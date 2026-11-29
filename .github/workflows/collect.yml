@@ -65,3 +65,12 @@ jobs:
           if [ -z "$CRON_SECRET" ]; then exit 0; fi
           # 公開・更新したイベントを IndexNow に知らせる（毎時の定期実行と同じ処理。前回から変わった分だけ送るので重複しない）
           echo "indexnow: $(curl -sS -X POST -H "Authorization: Bearer $CRON_SECRET" --max-time 30 "$SITE/api/cron/indexnow" || echo '{}')"
+      - name: Check collector health (止まっていたら失敗にして知らせる)
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          SITE: https://www.evenow.jp
+        run: |
+          if [ -z "$CRON_SECRET" ]; then echo "CRON_SECRET が未設定です"; exit 1; fi
+          res=$(curl -sS -X POST -H "Authorization: Bearer $CRON_SECRET" --max-time 30 "$SITE/api/cron/collect-health" || echo '{"ok":false,"problems":["点検を呼べませんでした"]}')
+          echo "$res"
+          echo "$res" | grep -q '"ok":true' || { echo "::error::自動収集に問題があります（上の problems を確認）"; exit 1; }

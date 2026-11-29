@@ -40,7 +40,10 @@ export type VenuePhoto = { url: string; credit: string; page: string };
 /** 会場の写真を探す（見つからなければ null） */
 export async function findVenuePhoto(ev: { name: string; venue_name: string; city: string; lat: number; lng: number }): Promise<VenuePhoto | null> {
   const venue = (ev.venue_name || '').replace(/[（(].*?[）)]/g, '').trim();
-  const words = [venue, venue.replace(/(公園|広場|会場|特設会場)$/, '')].map(norm).filter((w) => w.length >= 2);
+  // 写真の題名に入っていてほしい言葉：会場名と、イベント名から「イルミネーション」などを外した場所の名前
+  const place = ev.name.normalize('NFKC').replace(/[（(「『【].*?[）)」』】]/g, '').replace(/(19|20)\d{2}(\s*[-〜~–]\s*(19|20)?\d{2,4})?/g, '')
+    .split(/[\s　]/)[0].replace(/(ウィンター|ウインター|スイート|クリスマス)?(イルミネーション|イルミ|ライトアップ|ナイト|フェスタ|フェスティバル|まつり|祭り?|花火大会|花火).*$/, '');
+  const words = [venue, venue.replace(/(公園|広場|会場|特設会場)$/, ''), place].map(norm).filter((w) => w.length >= 3);
   const lists: { pages: Page[]; geo: boolean }[] = [];
   if (ev.lat || ev.lng) {
     lists.push({ geo: true, pages: await query({ generator: 'geosearch', ggscoord: `${ev.lat}|${ev.lng}`, ggsradius: '600', ggsnamespace: '6', ggslimit: '40' }).catch(() => []) });
@@ -59,10 +62,9 @@ export async function findVenuePhoto(ev: { name: string; venue_name: string; cit
       if (!OK_LICENSE.test(lic) || BAD_LICENSE.test(lic)) continue;
       const t = norm(`${p.title} ${strip(ii.extmetadata?.ObjectName?.value ?? '')}`);
       const nameHit = words.some((w) => t.includes(w));
-      // 位置で見つけたものは「会場の名前が写真の題名にある」か「すぐ近く」のもの。名前で探したものは題名に会場名があるものだけ
-      if (!nameHit && !geo) continue;
-      const score = (nameHit ? 10 : 0) + (geo ? 3 : 0) + Math.min(3, ii.width / 1500) - (p.index ?? 0) * 0.05;
-      if (!nameHit && geo && (p.index ?? 99) > 8) continue; // 名前が無いなら、位置の近い上位だけ
+      // 写真の題名に会場（場所）の名前があるものだけ使う（近くのビルなど、関係のない写真を避ける）
+      if (!nameHit) continue;
+      const score = (geo ? 3 : 0) + Math.min(3, ii.width / 1500) - (p.index ?? 0) * 0.05;
       if (!best || score > best.score) best = { p, score };
     }
   }

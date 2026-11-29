@@ -5,6 +5,7 @@ import { logout } from './actions';
 import AdminNav from './AdminNav';
 import Link from 'next/link';
 import { discoverSettings, monthSpend } from '@/lib/collect/discover';
+import { collectProblems } from '@/lib/collectHealth';
 
 export const dynamic = 'force-dynamic';
 // 未ログインのときはタイトルにも管理画面と出さない（「ページが見つかりません」と同じ表示にする）
@@ -18,6 +19,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const counts = await pendingCounts();
   // AIの費用（今月の使用額の目安・上限・残り）をどの画面でも見えるように
   const [{ budgetYen }, spend] = await Promise.all([discoverSettings(), monthSpend()]);
+  const problems = await collectProblems().catch(() => [] as string[]);
   const left = Math.max(0, budgetYen - spend), pct = budgetYen ? Math.min(100, Math.round((spend / budgetYen) * 100)) : 100;
   return (
     <div className="admin">
@@ -29,6 +31,12 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           <span>🤖 AIの費用（今月）<strong>約{Math.round(spend).toLocaleString()}円</strong> ／ 上限 {budgetYen.toLocaleString()}円 ・ 残り <strong>{Math.round(left).toLocaleString()}円</strong></span>
           <span className="ai-bar"><i style={{ width: `${pct}%` }} /></span>
         </Link>
+        {problems.length > 0 && (
+          <div className="collect-alert" role="alert">
+            <strong>⚠️ 自動収集に問題があります</strong>
+            <ul>{problems.map((p) => <li key={p}>{p}</li>)}</ul>
+          </div>
+        )}
         {children}
       </main>
     </div>
