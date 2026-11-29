@@ -38,13 +38,17 @@ function shortName(name: string) {
   return name.normalize('NFKC').replace(/[【\[（(「『].*?[】\]）)」』]/g, '').replace(/第?\s*\d+\s*回/g, '')
     .replace(/(19|20)\d{2}(\s*[-〜~–]\s*(19|20)?\d{2,4})?\s*(年度?)?/g, '').replace(/令和\s*\d+\s*年度?/g, '').replace(/\s+/g, ' ').trim();
 }
+/** イベントらしい言葉（花火・祭り・イルミネーションなど）を含む名前を優先する。人の名前・作品名だけの例を避けるため */
+const EVENT_WORD_RE = /(花火|祭|まつり|マツリ|フェス|イルミ|ライトアップ|ナイト|灯|あかり|カウントダウン|マラソン|マルシェ|市$|桜|紅葉|雪|ランタン|ルミナ|ミナージュ|イリュージョン|パレード|ビアガーデン|夏祭|盆踊|納涼)/i;
 function pickExamples(events: EventCardT[]): string[] {
   const out: string[] = [];
-  for (const e of events) {
+  // イベントらしい言葉を含むものが先（同じ条件なら元の並び＝現地の投稿あり→開催中→近日）
+  const sorted = [...events].sort((a, b) => Number(!EVENT_WORD_RE.test(a.name)) - Number(!EVENT_WORD_RE.test(b.name)));
+  for (const e of sorted) {
     // 短ければそのまま、長ければ最初の区切りまで（日本語の名前のときだけ。英字の1語だけ＝「KOBE」などは使わない）
     const full = shortName(e.name), first = full.split(' ')[0];
     const n = full.length <= 14 ? full : /[ぁ-んァ-ヶ一-龠]/.test(first) && first.length <= 14 ? first : '';
-    if (n.length < 3 || out.includes(n) || !e.name.normalize('NFKC').includes(n)) continue;
+    if (n.length < 3 || out.includes(n) || !e.name.normalize('NFKC').includes(n) || !EVENT_WORD_RE.test(n)) continue; // 短くした名前にもイベントらしい言葉が残るものだけ
     out.push(n);
     if (out.length >= 3) break;
   }
