@@ -30,8 +30,26 @@ const INFO: { slug: string; title: string; items: string; src: string }[] = [
   { slug: 'shuttle', title: 'シャトルバス', items: '乗り場・待ち時間・混雑', src: '来場者の投稿＋公式の案内' },
   { slug: 'traffic', title: '周辺道路', items: '交通規制・通行止め', src: '公式の案内' },
 ];
-/** 検索の例（表示だけ。押すとふつうの検索になる） */
-const EXAMPLES = ['大曲の花火', '長岡花火', '湘南祭'];
+/**
+ * 検索の例：実際に載っているイベントの名前から短く作る（押すとふつうの検索になり、必ず見つかる）。
+ * 年・回数・かっこ書きを外し、短いものを最大3つ。載っているイベントが無ければ出さない
+ */
+function shortName(name: string) {
+  return name.normalize('NFKC').replace(/[【\[（(「『].*?[】\]）)」』]/g, '').replace(/第?\s*\d+\s*回/g, '')
+    .replace(/(19|20)\d{2}(\s*[-〜~–]\s*(19|20)?\d{2,4})?\s*(年度?)?/g, '').replace(/令和\s*\d+\s*年度?/g, '').replace(/\s+/g, ' ').trim();
+}
+function pickExamples(events: EventCardT[]): string[] {
+  const out: string[] = [];
+  for (const e of events) {
+    // 短ければそのまま、長ければ最初の区切りまで（日本語の名前のときだけ。英字の1語だけ＝「KOBE」などは使わない）
+    const full = shortName(e.name), first = full.split(' ')[0];
+    const n = full.length <= 14 ? full : /[ぁ-んァ-ヶ一-龠]/.test(first) && first.length <= 14 ? first : '';
+    if (n.length < 3 || out.includes(n) || !e.name.normalize('NFKC').includes(n)) continue;
+    out.push(n);
+    if (out.length >= 3) break;
+  }
+  return out;
+}
 
 export default async function Home() {
   const [live, today, upcoming] = await Promise.all([
@@ -52,6 +70,7 @@ export default async function Home() {
     featured.map((e) => e.id)).catch(() => []) : [];
   const lastBy = new Map(lastRows.map((r) => [r.event_id, Number(r.last)]));
   const now = Date.now();
+  const examples = pickExamples([...featured, ...upcoming]);
 
   return (
     <div className="container hero-wrap home">
@@ -66,7 +85,7 @@ export default async function Home() {
           <SearchSuggest placeholder="イベント名・地域で探す" label="イベント名・地域・都道府県で探す" />
           <button className="btn pop home-search-btn" type="submit">🔍 探す</button>
         </form>
-        <p className="home-examples">例：{EXAMPLES.map((x) => <Link key={x} href={`/search?q=${encodeURIComponent(x)}`}>{x}</Link>)}</p>
+        {examples.length > 0 && <p className="home-examples">例：{examples.map((x) => <Link key={x} href={`/search?q=${encodeURIComponent(x)}`}>{x}</Link>)}</p>}
       </section>
 
       <FavList />
