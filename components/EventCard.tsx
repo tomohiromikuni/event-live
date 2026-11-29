@@ -75,7 +75,8 @@ export default function EventCard({ e, hero = false, statuses, now = 0 }: { e: E
 }
 
 /** 行型のコンパクトなカード（トップの「今日開催」など） */
-export function EventItem({ e, lang = 'ja' }: { e: EventCardT; lang?: Lang }) {
+/** post を渡すと「現地投稿あり・最終投稿 ○分前／現地投稿なし」を出す（実際の投稿の時刻だけを使う） */
+export function EventItem({ e, lang = 'ja', post }: { e: EventCardT; lang?: Lang; post?: { last: number | null; ago: string } }) {
   const en = lang !== 'ja';
   const tx = makeTx(lang);
   return (
@@ -87,7 +88,9 @@ export function EventItem({ e, lang = 'ja' }: { e: EventCardT; lang?: Lang }) {
         </span>
         <span className="name">{e.name}</span>
         <span className="sub">{en ? `${fmtRangeL(e.start_date, e.end_date, lang)} · ${e.city || prefName(e.prefecture, lang)}` : `${fmtRange(e.start_date, e.end_date)}・${e.prefecture} ${e.city}`}</span>
-        {e.live_count ? <span className="sub live-count">直近1時間で {e.live_count}件の投稿</span> : null}
+        {post ? (
+          <span className={`sub post-state ${post.last ? 'has' : ''}`}>{post.last ? <>● 現地投稿あり・最終投稿 {post.ago}</> : '現地投稿なし'}</span>
+        ) : e.live_count ? <span className="sub live-count">直近1時間で {e.live_count}件の投稿</span> : null}
       </span>
     </Link>
   );

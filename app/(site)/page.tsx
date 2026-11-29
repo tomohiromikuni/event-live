@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
-import { ItemList } from '@/components/EventCard';
+import { EventItem } from '@/components/EventCard';
+import { q } from '@/lib/db';
+import { relTime } from '@/lib/freshness';
 import { FavList } from '@/components/Favorites';
 import { liveEvents, searchEvents } from '@/lib/queries';
 import { SITE_NAME, SITE_NAME_KANA, UNOFFICIAL } from '@/lib/site';
@@ -18,13 +20,18 @@ export const metadata: Metadata = {
 /** 注目のイベントは少しだけ（ポータルにしない）。現地の投稿がある → 開催中 → 近日開催の順に、実際のデータから */
 const FEATURED_MAX = 6;
 
-/** イベナウで確認できる情報（何が分かるサービスかを最初に伝える） */
-const INFO: { slug: string; title: string; sub: string }[] = [
-  { slug: 'parking', title: '駐車場', sub: '空き状況・満車情報' },
-  { slug: 'toilet', title: 'トイレ', sub: '待ち時間・混雑状況' },
-  { slug: 'shuttle', title: 'シャトルバス', sub: '乗り場・待ち時間' },
-  { slug: 'traffic', title: '周辺道路', sub: '交通規制（公式の案内）' },
+/**
+ * イベナウで確認できる情報。情報の出どころ（来場者の投稿／公式の案内）を分けて書く（未実装のものを実装済みに見せない）。
+ * 周辺道路は来場者の投稿を受け付けていないため「公式の案内」だけ。
+ */
+const INFO: { slug: string; title: string; items: string; src: string }[] = [
+  { slug: 'parking', title: '駐車場', items: '空き状況・満車・入庫待ち', src: '来場者の投稿＋公式の案内' },
+  { slug: 'toilet', title: 'トイレ', items: '待ち時間・混雑状況', src: '来場者の投稿＋公式の案内' },
+  { slug: 'shuttle', title: 'シャトルバス', items: '乗り場・待ち時間・混雑', src: '来場者の投稿＋公式の案内' },
+  { slug: 'traffic', title: '周辺道路', items: '交通規制・通行止め', src: '公式の案内' },
 ];
+/** 検索の例（表示だけ。押すとふつうの検索になる） */
+const EXAMPLES = ['大曲の花火', '長岡花火', '湘南祭'];
 
 export default async function Home() {
   const [live, today, upcoming] = await Promise.all([
@@ -32,12 +39,19 @@ export default async function Home() {
     searchEvents({ when: 'today', limit: FEATURED_MAX }),
     searchEvents({ when: 'upcoming', limit: FEATURED_MAX }),
   ]);
+  // 並び：①現地からの投稿がある（直近1時間）→ ②開催中 → ③開催が近い。中止のイベントは紹介しない
   const seen = new Set<number>();
   const featured: EventCardT[] = [];
   for (const e of [...live, ...today, ...upcoming]) {
-    if (featured.length >= FEATURED_MAX || seen.has(e.id) || e.status === 'canceled') continue; // 中止のイベントは紹介しない
+    if (featured.length >= FEATURED_MAX || seen.has(e.id) || e.status === 'canceled') continue;
     seen.add(e.id); featured.push(e);
   }
+  // 各イベントの最新の投稿の時刻（非表示にした投稿は除く。推測はしない）
+  const lastRows = featured.length ? await q<{ event_id: number; last: number }>(
+    `SELECT event_id, MAX(created_at) AS last FROM reports WHERE hidden = 0 AND event_id IN (${featured.map((_, i) => `$${i + 1}`).join(', ')}) GROUP BY event_id`,
+    featured.map((e) => e.id)).catch(() => []) : [];
+  const lastBy = new Map(lastRows.map((r) => [r.event_id, Number(r.last)]));
+  const now = Date.now();
 
   return (
     <div className="container hero-wrap home">
@@ -48,10 +62,11 @@ export default async function Home() {
           <h1>イベント会場の<br className="sp-only" />「今」がわかる。</h1>
           <p>駐車場・トイレ・シャトルバス・周辺道路。<br />イベント当日のリアルな混雑情報を共有。</p>
         </div>
-        <form action="/search" className="search-box">
-          <SearchSuggest placeholder="イベント名・地域・都道府県で探す" label="キーワード" />
-          <button className="btn pop" type="submit">検索</button>
+        <form action="/search" className="search-box" role="search">
+          <SearchSuggest placeholder="イベント名・地域で探す" label="イベント名・地域・都道府県で探す" />
+          <button className="btn pop home-search-btn" type="submit">🔍 探す</button>
         </form>
+        <p className="home-examples">例：{EXAMPLES.map((x) => <Link key={x} href={`/search?q=${encodeURIComponent(x)}`}>{x}</Link>)}</p>
       </section>
 
       <FavList />
@@ -64,7 +79,8 @@ export default async function Home() {
             <div key={x.slug} className={`home-info-item ${x.slug}`}>
               <span className="hi-icon"><KindIcon kind="category" slug={x.slug} emoji="" size={22} strokeWidth={2.4} /></span>
               <strong>{x.title}</strong>
-              <span>{x.sub}</span>
+              <span className="hi-items">{x.items}</span>
+              <span className={`hi-src ${x.src === '公式の案内' ? 'official' : ''}`}>{x.src}</span>
             </div>
           ))}
         </div>
@@ -74,14 +90,21 @@ export default async function Home() {
       {featured.length > 0 && (
         <section className="section">
           <div className="section-head"><h2>注目のイベント</h2><Link href="/search">すべて見る</Link></div>
-          <p className="muted small home-lead">開催中・開催が近いイベントや、現地から投稿があるイベントを紹介しています。</p>
-          <ItemList events={featured} empty="" />
+          <p className="muted small home-lead">現地から投稿があるイベント、開催中・開催が近いイベントの順に紹介しています。</p>
+          <div className="event-list">
+            {featured.map((e) => { const last = lastBy.get(e.id) ?? null; return <EventItem key={e.id} e={e} post={{ last, ago: last ? relTime(last, now) : '' }} />; })}
+          </div>
         </section>
       )}
 
-      {/* ⑤ イベナウの使い方 */}
+      {/* ⑤ イベナウの使い方・投稿の案内（投稿はイベントのページから。トップには投稿フォームを置かない） */}
       <section className="section">
         <div className="section-head"><h2>イベナウの使い方</h2></div>
+        <div className="home-cta">
+          <h3>あなたの投稿が、誰かの助けになります。</h3>
+          <p>駐車場の空き状況やトイレの待ち時間など、今見えている状況を教えてください。あなたの情報が、これから会場に向かう人の役に立ちます。</p>
+          <ul className="home-cta-tags"><li>登録不要</li><li>選ぶだけのワンタップ</li><li>現地の状況を共有</li></ul>
+        </div>
         <ol className="home-steps">
           <li><span className="hs-n">1</span><div><strong>イベントを探す</strong><span>イベント名や地域で検索</span></div></li>
           <li><span className="hs-n">2</span><div><strong>現地の混雑を確認する</strong><span>駐車場・トイレの状況と地図を見る</span></div></li>
@@ -92,8 +115,12 @@ export default async function Home() {
       {/* ⑥ イベナウについて */}
       <section className="section home-about">
         <div className="section-head"><h2>イベナウについて</h2></div>
-        <p>イベナウは、全国のイベント当日の混雑情報を参加者同士で共有できるサービスです。公式情報だけでは分からない現地の状況を、来場者の投稿によって共有します。</p>
-        <p className="small muted">来場者の投稿と、公式サイトなどの公式情報は分けて表示しています。{UNOFFICIAL && 'イベナウは非公式のサービスで、各イベントの主催者・会場とは関係がありません。'}最新・正確な情報は、必ず各イベントの公式サイトでご確認ください。</p>
+        <p>イベナウは、全国のイベント情報とイベント当日の混雑状況を共有する情報サービスです。公式発表だけでは分からない駐車場やトイレの混雑など、実際に現地にいる人の情報を共有して、イベントに参加する人がより快適に過ごせることを目指しています。</p>
+        <ul className="home-about-points">
+          <li>来場者の投稿と、公式サイトなどの公式の案内は分けて表示しています。</li>
+          <li>{UNOFFICIAL ? 'イベナウは独立した情報サービスで、各イベントの主催者の公式サイトではありません（主催者・会場とは関係がありません）。' : 'イベナウは独立した情報サービスです。'}</li>
+          <li>最新・正確な情報は、各イベントの公式サイトでご確認ください。</li>
+        </ul>
         <p><Link href="/about" className="home-more">くわしく見る →</Link></p>
       </section>
     </div>
