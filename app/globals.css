@@ -583,9 +583,11 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .tc-btn .spot-name { font-weight: 900; }
 .map-card.map-top { padding: 0; overflow: hidden; }
 .map-card.map-top .live-map { margin: 0; border-top: 0; }
-.map-card.map-top .live-map .map { height: 36vh; min-height: 230px; max-height: 340px; border-top: 0; }
+.map-card.map-top .live-map .map { height: 46vh; min-height: 280px; max-height: 440px; border-top: 0; }
 .map-card.map-top .locate-far, .map-card.map-top .locate-err { margin: 0 12px 10px; }
-.map-lock-hint { position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); z-index: 800; background: rgba(28,23,48,.78); color: #fff; font-size: 12px; font-weight: 800; padding: 4px 12px; border-radius: 999px; white-space: nowrap; cursor: pointer; }
+.map-lock-hint { position: absolute; left: 50%; bottom: 30px; transform: translateX(-50%); z-index: 800; background: #ffd23f; color: var(--ink); border: 2.5px solid var(--ink); box-shadow: 0 3px 0 var(--ink); font-size: 14px; font-weight: 900; padding: 7px 16px; border-radius: 999px; white-space: nowrap; cursor: pointer; animation: hintPulse 1.6s ease-in-out infinite; }
+@keyframes hintPulse { 0%, 100% { transform: translateX(-50%) scale(1); } 50% { transform: translateX(-50%) scale(1.06); } }
+@media (prefers-reduced-motion: reduce) { .map-lock-hint { animation: none; } }
 .map-card .live-map { margin: 0 -14px -12px; border-top: 1.5px solid var(--border); border-radius: 0 0 var(--radius) var(--radius); overflow: hidden; }
 .sheet-posts { margin-top: 12px; border-top: 1.5px solid var(--border); padding-top: 8px; }
 .sheet-posts .feed-item { padding: 6px 0; }
@@ -1063,3 +1065,13 @@ details.tc-off[open] > summary { margin-bottom: 4px; }
 .ai-bar { display: block; height: 6px; margin-top: 6px; border-radius: 99px; background: #e2e8f0; overflow: hidden; }
 .ai-bar i { display: block; height: 100%; background: #22c55e; }
 .ai-budget.warn .ai-bar i { background: #ef4444; }
+/* 地図の全画面表示 */
+.map-card.map-top .live-map { position: relative; }
+.map-full-btn { position: absolute; left: 56px; top: 10px; z-index: 900; background: #fff; color: var(--ink); border: 2.5px solid var(--ink); box-shadow: 0 2px 0 var(--ink); border-radius: 12px; font-size: 13px; font-weight: 900; padding: 5px 11px; cursor: pointer; }
+.map-card.map-top.full { position: fixed; inset: 0; z-index: 2600; margin: 0; border-radius: 0; border: 0; display: flex; flex-direction: column; background: #fff; }
+.map-card.map-top.full .live-map { flex: 1; display: flex; flex-direction: column; }
+.map-card.map-top.full .live-map .map { flex: 1; height: auto; max-height: none; min-height: 0; }
+.map-card.map-top.full .map-full-btn { top: calc(12px + env(safe-area-inset-top)); left: 12px; font-size: 15px; padding: 8px 14px; }
+.map-card.map-top.full .leaflet-top.leaflet-left { top: calc(56px + env(safe-area-inset-top)); }
+.map-card.map-top.full .leaflet-top.leaflet-right { top: env(safe-area-inset-top); }
+.map-card.map-top.full .pin-report, .map-card.map-top.full .guide-ask, .map-card.map-top.full .locate-far { display: none; }

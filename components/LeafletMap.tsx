@@ -116,6 +116,8 @@ export default function LeafletMap(props: Props) {
       if (cbRef.current.geo && cbRef.current.locate) addLocateControl(map, lib);
       if (cbRef.current.mini) showMini(map, lib);
       if (cbRef.current.lockUntilTap) lockUntilTap(map, lib);
+      // 地図の枠の大きさが変わったら（全画面の切り替えなど）、地図を描き直す
+      if (typeof ResizeObserver !== 'undefined') { const ro = new ResizeObserver(() => map.invalidateSize()); ro.observe(map.getContainer()); }
       cbRef.current.onReady?.(map, lib);
     });
     return () => {
@@ -138,7 +140,8 @@ export default function LeafletMap(props: Props) {
     const unlock = () => { parts.forEach((h) => h.enable()); c.classList.remove('map-locked'); hint.remove(); };
     map.once('click', unlock);
     lib.DomEvent.on(hint, 'click', (e) => { lib.DomEvent.stop(e); unlock(); });
-    window.addEventListener('evenow:locate', () => { if (!(window as unknown as { __evenowQuiet?: boolean }).__evenowQuiet) unlock(); }, { once: true }); // 現在地ボタンを押したら自由に動かせるように（自動の現在地では固定のまま）
+    window.addEventListener('evenow:locate', () => { if (!(window as unknown as { __evenowQuiet?: boolean }).__evenowQuiet) unlock(); }, { once: true });
+    window.addEventListener('evenow:map-full', unlock, { once: true }); // 全画面にしたら自由に動かせるように // 現在地ボタンを押したら自由に動かせるように（自動の現在地では固定のまま）
   }
 
   /** 小さな地図：施設を真ん中に。自分が2km以内なら自分と施設の両方が入るように */

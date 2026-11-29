@@ -308,6 +308,16 @@ export default function EventLive(p: Props) {
 
   // 下から出る画面（地点の投稿・お礼）を開いている間は、後ろのページをスクロールさせない。
   // iPhone の Safari は overflow:hidden だけでは止まらないので、body を固定して、閉じたら元の位置に戻す
+  // 地図の全画面表示（後ろのページは動かさない）
+  const [mapFull, setMapFull] = useState(false);
+  useEffect(() => {
+    if (!mapFull) return;
+    const b = document.body.style, prev = b.overflow;
+    b.overflow = 'hidden';
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setMapFull(false); };
+    window.addEventListener('keydown', esc);
+    return () => { b.overflow = prev; window.removeEventListener('keydown', esc); };
+  }, [mapFull]);
   const sheetOpen = selected != null || !!thanks;
   // 下にスワイプして閉じる
   const swipeSel = useSwipeClose(() => setSelected(null));
@@ -430,8 +440,11 @@ export default function EventLive(p: Props) {
 
       {/* 地図（タブのすぐ下・選んだ種類だけ）。最初はページのスクロールを妨げないよう固定し、地図をタップすると動かせる */}
       {!p.simple && (
-        <div className="topic-card map-card map-top" id="map" style={{ scrollMarginTop: 70 }}>
+        <div className={`topic-card map-card map-top ${mapFull ? 'full' : ''}`} id="map" style={{ scrollMarginTop: 70 }}>
           <div className="live-map">
+            {/* 地図を大きく（全画面）／元に戻す */}
+            <button type="button" className="map-full-btn" onClick={() => setMapFull((v) => { if (!v) window.dispatchEvent(new Event('evenow:map-full')); return !v; })}
+              aria-label={t(mapFull ? '地図を閉じる' : '地図を大きく見る')}>{mapFull ? `✕ ${t('閉じる')}` : `⤢ ${t('大きく')}`}</button>
             <LeafletMap canvas={p.canvas} geo={p.geo} center={p.center} markers={markers} shapes={mapShapes} lockUntilTap
               onMarkerClick={setSelected} focus={sel && !sel.generic ? { lat: sel.lat, lng: sel.lng } : null} locate={p.geo} lang={lang} />
             <div className="legend">

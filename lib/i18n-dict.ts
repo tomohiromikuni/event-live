@@ -100,6 +100,9 @@ export const DICT: Record<string, [zh: string, ko: string]> = {
   "Show my location (never sent or saved)": ["显示当前位置（不会发送或保存）", "현재 위치 표시 (전송·저장되지 않음)"],
   "Back to the venue": ["回到会场显示", "행사장 표시로 돌아가기"],
   // 地点の画面
+  "Enlarge the map": ["放大地图", "지도 크게 보기"],
+  "Close the map": ["关闭地图", "지도 닫기"],
+  "Enlarge": ["放大", "크게"],
   "Go": ["前往", "가기"],
   "Tap the map to move it": ["点击地图后即可拖动", "지도를 누르면 움직일 수 있어요"],
   "📍 Go here": ["📍 前往这里", "📍 여기로 가기"],
