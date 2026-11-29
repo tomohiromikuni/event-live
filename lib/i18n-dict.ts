@@ -63,6 +63,9 @@ export const DICT: Record<string, [zh: string, ko: string]> = {
   "You can find it on the top page anytime (saved on this device only)": ["随时可在首页查看（只保存在这台设备上）", "언제든 첫 화면에서 볼 수 있어요 (이 기기에만 저장)"],
   "Favorites": ["收藏", "즐겨찾기"],
   "🚗 Parking & 🚻 toilet crowds, shared live by visitors (no sign-up)": ["🚗 停车场・🚻 厕所的拥挤情况，由到场者实时分享（无需注册）", "🚗 주차장·🚻 화장실 혼잡도를 방문자가 실시간으로 공유 (가입 불필요)"],
+  "Public toilet": ["公共厕所", "공중화장실"],
+  "Coin parking": ["投币停车场", "코인 주차장"],
+  "Public parking": ["公共停车场", "공영 주차장"],
   "Nearest": ["最近", "가장 가까움"],
   " (blue dot = you)": ["（蓝点是你）", " (파란 점이 나)"],
   // 地図

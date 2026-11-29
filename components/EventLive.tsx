@@ -160,8 +160,25 @@ export default function EventLive(p: Props) {
    * 臨時・仮設などの出どころは名前の前の印で示すので、ここには出さない
    */
   const fmtD = (m: number) => (m < 1000 ? `${Math.max(100, Math.round(m / 50) * 50)}m` : `${(m / 1000).toFixed(1)}km`);
-  const chipsOf = (s: Spot): { text: string; dist?: boolean }[] => {
-    const out: { text: string; dist?: boolean }[] = [];
+  /**
+   * 施設の種類（どんなトイレ・駐車場か）。臨時・仮設・来場者の報告は名前の前の印で示すので、ここではそれ以外だけ。
+   * - トイレ：OpenStreetMap の常設トイレ＝公共トイレ
+   * - 駐車場：名前・運営者からコインパーキング／公共駐車場を見分ける（分からなければ出さない）
+   */
+  const kindOf = (s: Spot): string => {
+    const slug = catById.get(s.category_id)?.slug;
+    if (s.source !== 'osm') return '';
+    if (slug === 'toilet') return t('公共トイレ');
+    if (slug !== 'parking') return '';
+    const txt = `${s.name} ${s.note}`;
+    if (/タイムズ|リパーク|パーク24|名鉄協商|NPC|コインパ|パークネット|ナビパーク|エコロパーク|トラストパーク|ザ・パーク|フルーツパーク|ユアー?パーキング|パラカ|日本駐車場開発|コイン|akippa/i.test(txt)) return t('コインパーキング');
+    if (/市営|町営|村営|県営|都営|区営|公営|市役所|区役所|町役場|村役場|道の駅|(市|町|村|県|都|区)(?=・|$|\s)/.test(txt)) return t('公共駐車場');
+    return '';
+  };
+  const chipsOf = (s: Spot): { text: string; dist?: boolean; kind?: boolean }[] => {
+    const out: { text: string; dist?: boolean; kind?: boolean }[] = [];
+    const k = kindOf(s);
+    if (k) out.push({ text: k, kind: true });
     if (placed(s) && me) { const d = distM(me, [s.lat, s.lng]); out.push({ text: d < 60 ? t('あなたのすぐ近く') : t('あなたから約{d}', { d: fmtD(d) }), dist: true }); }
     else if (placed(s) && venueAt) { const d = distM(venueAt, [s.lat, s.lng]); out.push({ text: d < 100 ? t('会場のすぐ近く') : t('会場から約{d}', { d: fmtD(d) }), dist: true }); }
     // 「・」で区切る（かっこの中の「・」では切らない）
@@ -178,7 +195,7 @@ export default function EventLive(p: Props) {
   const Chips = ({ s, className = '', none = false }: { s: Spot; className?: string; none?: boolean }) => {
     const cs = chipsOf(s);
     if (!cs.length && !none) return null;
-    return <span className={`spot-chips ${className}`}>{cs.map((c) => <span key={c.text} className={`spot-chip ${c.dist ? 'dist' : ''}`}>{c.text}</span>)}{none && <span className="spot-none">{t('投稿なし')}</span>}</span>;
+    return <span className={`spot-chips ${className}`}>{cs.map((c) => <span key={c.text} className={`spot-chip ${c.dist ? 'dist' : ''} ${c.kind ? 'kind' : ''}`}>{c.text}</span>)}{none && <span className="spot-none">{t('投稿なし')}</span>}</span>;
   };
   const distOf = (s: Spot) => (!placed(s) ? Infinity : me ? distM(me, [s.lat, s.lng]) : venueAt ? distM(venueAt, [s.lat, s.lng]) : Infinity);
 
