@@ -1,0 +1,37 @@
+# GA4 の確認（手動）：本番でタグが1回だけ読み込まれ、ページの表示と画面の移動が送られるかを確かめる（何も変更しない）
+name: check-ga
+on:
+  workflow_dispatch:
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Install Playwright
+        run: mkdir s && cd s && npm init -y >/dev/null && npm i playwright@1.49.1 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+      - name: Check GA4
+        run: |
+          cd s
+          cat > ga.js <<'JS'
+          const { chromium, devices } = require('playwright');
+          (async () => {
+            const b = await chromium.launch();
+            const p = await (await b.newContext({ ...devices['iPhone 13'] })).newPage();
+            const tags = [], hits = [];
+            p.on('request', (r) => {
+              const u = r.url();
+              if (/googletagmanager\.com\/gtag\/js/.test(u)) tags.push(u.slice(0, 90));
+              if (/google-analytics\.com\/(g\/)?collect|analytics\.google\.com\/g\/collect/.test(u)) {
+                const q = new URL(u).searchParams; hits.push(`${q.get('en') || 'hit'} ${q.get('dl') || ''}`);
+              }
+            });
+            await p.goto('https://www.evenow.jp/', { waitUntil: 'networkidle', timeout: 60000 }); await p.waitForTimeout(3000);
+            const link = p.locator('a.event-item').first();
+            if (await link.count()) { await link.click(); await p.waitForTimeout(4000); }
+            await p.goto('https://www.evenow.jp/en', { waitUntil: 'networkidle', timeout: 60000 }); await p.waitForTimeout(3000);
+            console.log('gtag.js loads:', tags.length, tags);
+            console.log('hits:', hits.length); hits.forEach((h) => console.log('  ', h));
+            await b.close();
+          })();
+          JS
+          node ga.js

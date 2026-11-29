@@ -9,7 +9,7 @@ export default function Privacy() {
   return (
     <div className="container prose" style={{ maxWidth: 820 }}>
       <h1 className="page-title">プライバシーポリシー</h1>
-      <p className="small muted">制定日：2026年11月26日</p>
+      <p className="small muted">制定日：2026年11月26日（2026年11月29日 アクセス解析について追記）</p>
       <p>{SITE_NAME}（イベナウ。以下「本サービス」）は、利用される方の情報を次のとおり取り扱います。本サービスは会員登録がなく、氏名などを集めることを目的としていません。</p>
 
       <h2>1. 集める情報と使い道</h2>
@@ -27,6 +27,7 @@ export default function Privacy() {
       <p>本サービスは、運営のために次の外部サービスを利用しています。</p>
       <ul>
         <li>サイトの配信・データの保存（Vercel、Neon）</li>
+        <li>アクセス解析（Google アナリティクス 4）：見られたページや使われている端末の種類などを、個人を特定しない形で集計し、サイトの改善に使います。Cookie を使います。投稿の内容・位置情報は送りません。Google による情報の扱いは <a href="https://policies.google.com/technologies/partner-sites?hl=ja" target="_blank" rel="noopener noreferrer">Google のポリシー</a> をご覧ください。計測を止めたいときは、ブラウザの設定で Cookie を拒否するか、<a href="https://tools.google.com/dlpage/gaoptout?hl=ja" target="_blank" rel="noopener noreferrer">Google アナリティクス オプトアウト アドオン</a> をお使いください。</li>
         <li>地図の表示（国土地理院の地理院タイル。地図を表示すると、お使いのブラウザから地理院タイルの配信元に通信が発生します）</li>
         <li>お問い合わせの通知メール（Resend）</li>
         <li>イベント情報の翻訳・ガイドマップの読み取り（Anthropic の AI。送っていただいたガイドマップの画像は読み取りのために送信されます）</li>
