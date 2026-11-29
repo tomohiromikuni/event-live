@@ -43,6 +43,9 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
  * 自動公開してよいか（運営者の方針：非公式サイトなので承認を待たずに公開する。ただし読み間違いを公開しないための最低限の条件）。
  * 満たさないものは今までどおり「収集した候補」に残り、管理画面で確認できる。
  */
+/** 展示・講座・式典など、当日の駐車場・トイレの混雑を共有する場面になりにくいイベント（名前で判定） */
+export const NOT_CROWD_RE = /(写真展|展覧会|美術展|企画展|特別展|作品展|展示会|講演会|講演|セミナー|シンポジウム|フォーラム|説明会|講座|教室|ワークショップ|研修|式典|出初式|表彰式|入学式|卒業式|会議|募集|公募|審査会)/;
+
 export function autoPublishBlocker(d: Extracted, isDuplicate: boolean): string | null {
   if (isDuplicate) return '既存のイベントと重複の可能性';
   if (!d.name?.trim()) return 'イベント名なし';
@@ -53,6 +56,8 @@ export function autoPublishBlocker(d: Extracted, isDuplicate: boolean): string |
   if (end < d.start_date) return '開催日が不正';
   if (!d.prefecture || !PREFECTURES.includes(d.prefecture)) return '都道府県が未確認';
   if (!d.venue_name && !d.address) return '会場・住所が未確認';
+  // 混雑（駐車場・トイレ）の共有に向かない種類は自動公開しない（候補に残すので、必要なら手で承認できる）
+  if (NOT_CROWD_RE.test(d.name)) return '混雑の共有に向かない種類（展示・講座・式典など）';
   return null;
 }
 
