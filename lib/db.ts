@@ -517,6 +517,9 @@ const V39 = `CREATE TABLE IF NOT EXISTS event_i18n (
   PRIMARY KEY (event_id, lang)
 )`;
 
+// 混雑の可能性が低い種類の候補は、確認待ちから外す（却下扱い・データは残す）
+const V43 = `UPDATE event_candidates SET status = 'rejected' WHERE status = 'pending' AND (data::json->>'name') ~ '(写真展|展覧会|美術展|企画展|特別展|作品展|展示会|講演会|講演|セミナー|シンポジウム|フォーラム|説明会|講座|教室|ワークショップ|研修|式典|出初式|表彰式|入学式|卒業式|会議|募集|公募|審査会)'`;
+
 // 自動で公開した、混雑の共有に向かない種類（展示・講座・式典など）を非公開に（lib/collect/publish.ts の NOT_CROWD_RE と同じ言葉。データは残す）
 const V42 = `UPDATE events SET published = 0 WHERE auto_published = 1 AND published = 1 AND name ~ '(写真展|展覧会|美術展|企画展|特別展|作品展|展示会|講演会|講演|セミナー|シンポジウム|フォーラム|説明会|講座|教室|ワークショップ|研修|式典|出初式|表彰式|入学式|卒業式|会議|募集|公募|審査会)'`;
 
@@ -526,7 +529,7 @@ const V41 = `DELETE FROM events WHERE is_sample = 1`;
 // 自動収集は有名な（来場者の多い）イベントから：AIが挙げた順位を覚えて、その順に取得する
 const V40 = `ALTER TABLE sweep_queue ADD COLUMN IF NOT EXISTS rank INTEGER NOT NULL DEFAULT 99`;
 
-const MIGRATIONS: (string | ((q: Q) => Promise<void>))[] = [SCHEMA, V2, V3, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13, V14, migrateShuttle, V16, V17, V18, V19, V20, V21, V22, V23, V24, V25, V26, V27, V28, V29, migrateCoarseOptions, V30, V31, repairAutoData, V32, V33, V34, V35, V36, V37, V38, V39, V40, V41, V42];
+const MIGRATIONS: (string | ((q: Q) => Promise<void>))[] = [SCHEMA, V2, V3, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13, V14, migrateShuttle, V16, V17, V18, V19, V20, V21, V22, V23, V24, V25, V26, V27, V28, V29, migrateCoarseOptions, V30, V31, repairAutoData, V32, V33, V34, V35, V36, V37, V38, V39, V40, V41, V42, V43];
 
 export type Param = string | number | null;
 /** SQL を実行して行を返す（プレースホルダは $1, $2 …） */

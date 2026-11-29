@@ -54,3 +54,51 @@ export function mergeColumns(d: Extracted, keys: string[]): [string, string][] {
   }
   return cols;
 }
+
+/**
+ * 重複の候補を自動でまとめる（運営者の判断・2026-11）：既存のイベントと同じと判定された候補は、
+ * 既存のイベントの**空欄の項目だけ**を候補の値で埋めて「まとめ済み（merged）」にする。
+ * すでに入っている値・開催日・開催状況は上書きしない（違いがあっても掲載中の内容を優先）。
+ * 開催日が重ならない（例：毎年開催の次の回）・都道府県が違うものは、管理者の確認に残す。
+ */
+/** 確認待ちの候補を片づける（候補はためない方針）：重複はまとめ、それ以外は自動公開を試す。公開できない（開催日・都道府県が不明）ものは却下 */
+export async function settlePendingCandidates(limit = 100): Promise<{ merged: number; published: number; rejected: number }> {
+  const { q } = await import('../db');
+  const { tryAutoPublish } = await import('./publish');
+  const merged = await autoMergeDuplicates(limit);
+  const rows = await q<{ id: number; match_event_id: number | null }>(`SELECT id, match_event_id FROM event_candidates WHERE status = 'pending' ORDER BY id LIMIT $1`, [limit]);
+  let published = 0, rejected = 0;
+  for (const r of rows) {
+    if (r.match_event_id) continue; // 別の回・別の場所かもしれない重複は、念のため確認に残す
+    const res = await tryAutoPublish(r.id, false).catch((e) => String(e));
+    if (res === 'published') published++;
+    else { await q("UPDATE event_candidates SET status = 'rejected', updated_at = $1 WHERE id = $2 AND status = 'pending'", [Date.now(), r.id]); rejected++; }
+  }
+  return { merged, published, rejected };
+}
+
+export async function autoMergeDuplicates(limit = 200): Promise<number> {
+  const { q } = await import('../db');
+  const { todayJST } = await import('../dates');
+  const rows = await q<{ id: number; data: string; match_event_id: number }>(
+    `SELECT id, data, match_event_id FROM event_candidates WHERE status = 'pending' AND match_event_id IS NOT NULL ORDER BY id LIMIT $1`, [limit]);
+  let n = 0;
+  for (const c of rows) {
+    const ev = (await q<Record<string, unknown>>('SELECT * FROM events WHERE id = $1', [c.match_event_id]))[0];
+    if (!ev) continue;
+    const d = JSON.parse(c.data) as Extracted;
+    const s = String(ev.start_date), e = String(ev.end_date), ds = d.start_date ?? '', de = d.end_date ?? ds;
+    const overlap = !!ds && ds <= e && de >= s;
+    if (!overlap || (d.prefecture && d.prefecture !== ev.prefecture)) continue; // 別の回・別の場所かもしれない → 確認に残す
+    const fill = candidateDiff(ev, d).filter((x) => x.key !== 'dates' && x.key !== 'status' && !x.current.trim());
+    const cols = mergeColumns(d, fill.map((x) => x.key));
+    if (cols.length) {
+      const sets = cols.map(([col], i) => `${col} = $${i + 1}`);
+      await q(`UPDATE events SET ${sets.join(', ')}, source_checked_at = $${cols.length + 1}, updated_at = $${cols.length + 2} WHERE id = $${cols.length + 3}`,
+        [...cols.map(([, v]) => v), todayJST(), Date.now(), c.match_event_id]);
+    }
+    await q("UPDATE event_candidates SET status = 'merged', event_id = $1, updated_at = $2 WHERE id = $3", [c.match_event_id, Date.now(), c.id]);
+    n++;
+  }
+  return n;
+}

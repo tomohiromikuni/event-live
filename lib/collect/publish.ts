@@ -50,12 +50,12 @@ export function autoPublishBlocker(d: Extracted, isDuplicate: boolean): string |
   if (isDuplicate) return '既存のイベントと重複の可能性';
   if (!d.name?.trim()) return 'イベント名なし';
   if (!d.start_date || !DATE_RE.test(d.start_date)) return '開催日が未確認';
-  if (!d.evidence?.date) return '開催日の根拠（本文の文）が無い';
   const end = d.end_date && DATE_RE.test(d.end_date) ? d.end_date : d.start_date;
   if (end < todayJST()) return '終了済み';
   if (end < d.start_date) return '開催日が不正';
   if (!d.prefecture || !PREFECTURES.includes(d.prefecture)) return '都道府県が未確認';
-  if (!d.venue_name && !d.address) return '会場・住所が未確認';
+  // 会場・住所は無くても公開する（運営者の判断：まず公開して、あやしいものは後で外す。会場が分からないと地図は作れないため、
+  // 載せられる情報が無ければ会場マップの自動作成のあとで非公開に戻る＝settleAutoPublish）
   // 混雑（駐車場・トイレ）の共有に向かない種類は自動公開しない（候補に残すので、必要なら手で承認できる）
   if (NOT_CROWD_RE.test(d.name)) return '混雑の共有に向かない種類（展示・講座・式典など）';
   return null;

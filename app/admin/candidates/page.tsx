@@ -3,7 +3,7 @@ import { q } from '@/lib/db';
 import { ApproveForm } from '@/components/admin/CollectForms';
 import { mergeCandidate, rejectCandidate } from '../collect-actions';
 import type { Extracted } from '@/lib/collect/extract';
-import { candidateDiff } from '@/lib/collect/merge';
+import { candidateDiff, settlePendingCandidates } from '@/lib/collect/merge';
 
 // 地図の自動作成（外部の地図データ・AIの読み取り）を含むため、1回の処理時間の上限を長めにする
 export const maxDuration = 60;
@@ -20,6 +20,8 @@ const STATUS: Record<string, string> = { scheduled: '開催予定', canceled: '�
 
 export default async function CandidatesPage({ searchParams }: { searchParams: Promise<{ all?: string }> }) {
   const { all } = await searchParams;
+  // 開いたときにも、既存のイベントと同じ候補を自動でまとめる（空欄だけ埋める。違う回・別の場所は残す）
+  await settlePendingCandidates().catch(() => null);
   const rows = await q<Row>(`SELECT c.*, e.name AS match_name, e.start_date AS match_start, e.end_date AS match_end
     FROM event_candidates c LEFT JOIN events e ON e.id = c.match_event_id
     ${all ? '' : "WHERE c.status = 'pending'"} ORDER BY c.status = 'pending' DESC, c.confidence DESC, c.id DESC LIMIT 100`);

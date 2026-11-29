@@ -5,7 +5,7 @@ import { PREFECTURES } from '../prefectures';
 import { fetchFeed, fetchPage } from './web';
 import { extractEvents, extractorReady, type Extracted } from './extract';
 import { confidence, datesOverlap, fingerprint, similarity } from './dedupe';
-import { settleAutoPublish, tryAutoPublish } from './publish';
+import { NOT_CROWD_RE, settleAutoPublish, tryAutoPublish } from './publish';
 
 /**
  * 自動収集の1回分。Vercel の実行時間に収まるよう、1回で扱う件数を絞り、残りは次回へ回す。
@@ -96,6 +96,7 @@ export async function runCollect(trigger: 'cron' | 'manual') {
           const e = clean(raw, src?.prefecture ?? '');
           if (!e) continue;
           if (e.end_date && e.end_date < today) continue; // すでに終わったイベントは候補にしない
+          if (NOT_CROWD_RE.test(e.name)) continue; // 混雑の可能性が低い種類（展示・講座・式典など）は候補にもしない（運営者の判断）
           const r = await saveCandidate(e, { pageId: p.id, sourceId: p.source_id, url: p.url, trust: src?.trust ?? 'other', mapLinks: JSON.parse(p.links || '[]') });
           if (r.kind === 'new') stats.new_candidates++; else if (r.kind === 'duplicate') stats.duplicates++;
           // 承認を待たずに公開（条件を満たすものだけ。会場マップは定期実行で自動作成）
@@ -173,9 +174,13 @@ async function saveCandidate(e: Extracted, ctx: { pageId: number; sourceId: numb
   // 既存のイベントと同じか（同じ都道府県・日程が重なる・名前が似ている）
   let match: number | null = null;
   if (e.start_date) {
-    const evs = await q<{ id: number; name: string; prefecture: string; start_date: string; end_date: string; recurring: number }>(
-      `SELECT id, name, prefecture, start_date, end_date, recurring FROM events WHERE ($1 = '' OR prefecture = $1)`, [e.prefecture ?? '']);
-    const hit = evs.find((x) => similarity(x.name, e.name) >= 0.7 && (datesOverlap(e.start_date, e.end_date, x.start_date, x.end_date) || x.recurring));
+    const evs = await q<{ id: number; name: string; prefecture: string; start_date: string; end_date: string; recurring: number; venue_name: string; official_url: string }>(
+      `SELECT id, name, prefecture, start_date, end_date, recurring, venue_name, official_url FROM events WHERE ($1 = '' OR prefecture = $1)`, [e.prefecture ?? '']);
+    // 名前が似ている、または「同じ会場・同じ公式サイト」で名前もある程度似ている（例：「大阪城イルミナージュ2026」と「大阪城イルミナージュ 光の章」）
+    const sameVenue = (x: { venue_name: string; official_url: string }) => (!!e.venue_name && !!x.venue_name && similarity(x.venue_name, e.venue_name) >= 0.6)
+      || (!!e.official_url && !!x.official_url && e.official_url.replace(/[?#].*$/, '') === x.official_url.replace(/[?#].*$/, ''));
+    const hit = evs.find((x) => (similarity(x.name, e.name) >= 0.7 || (similarity(x.name, e.name) >= 0.4 && sameVenue(x)))
+      && (datesOverlap(e.start_date, e.end_date, x.start_date, x.end_date) || x.recurring));
     match = hit?.id ?? null;
   }
   const [{ id }] = await q<{ id: number }>(`INSERT INTO event_candidates (page_id, source_id, source_url, fingerprint, data, confidence, status, match_event_id, created_at, updated_at)
