@@ -57,3 +57,11 @@ jobs:
             echo "$res" | grep -q '"done":true' && break
             sleep 5
           done
+      - name: Notify search engines (IndexNow)
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          SITE: https://www.evenow.jp
+        run: |
+          if [ -z "$CRON_SECRET" ]; then exit 0; fi
+          # 公開・更新したイベントを IndexNow に知らせる（毎時の定期実行と同じ処理。前回から変わった分だけ送るので重複しない）
+          echo "indexnow: $(curl -sS -X POST -H "Authorization: Bearer $CRON_SECRET" --max-time 30 "$SITE/api/cron/indexnow" || echo '{}')"

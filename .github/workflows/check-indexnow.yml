@@ -1,0 +1,16 @@
+# IndexNow の確認（手動）：鍵のファイルが公開されているか・通知が送れるかを確かめる（鍵の値はログに出さない）
+name: check-indexnow
+on:
+  workflow_dispatch:
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check key file and send notification
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          SITE: https://www.evenow.jp
+        run: |
+          if [ -z "$CRON_SECRET" ]; then echo "CRON_SECRET が未設定です"; exit 0; fi
+          res=$(curl -sS -X POST -H "Authorization: Bearer $CRON_SECRET" --max-time 30 "$SITE/api/cron/check-indexnow" || echo '{}')
+          echo "$res"

@@ -33,7 +33,19 @@ function withLang(req: NextRequest) {
   return NextResponse.next({ request: { headers: h } });
 }
 
+/**
+ * IndexNow の鍵のファイル：https://www.evenow.jp/<INDEXNOW_KEY>.txt で鍵そのものを返す（IndexNow の決まり）。
+ * 鍵が未設定・形式違いなら何もしない（ふつうのページとして扱う＝404）。
+ */
+function indexNowKeyFile(req: NextRequest) {
+  const key = (process.env.INDEXNOW_KEY || '').trim();
+  if (!/^[A-Za-z0-9-]{8,128}$/.test(key) || req.nextUrl.pathname !== `/${key}.txt`) return null;
+  return new NextResponse(key, { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=3600' } });
+}
+
 export function middleware(req: NextRequest) {
+  const keyFile = indexNowKeyFile(req);
+  if (keyFile) return keyFile;
   const entry = entryPath();
   if (!entry) return withLang(req);
   // 日本語などを含む値でも一致するよう、URLの文字をもとに戻して比べる（末尾の / も無視）
