@@ -25,6 +25,7 @@ export const MORE: Record<'vi', Record<string, string>> = {
     "Image": "Minh họa",
     "🗺️ Venue map": "🗺️ Bản đồ địa điểm",
     "Venue map": "Bản đồ địa điểm",
+    "Photo of the venue (not on the event day)": "Ảnh địa điểm (không phải ngày sự kiện)",
     "Photo: ": "Ảnh: ",
     "Visitor report": "Báo cáo của khách",
     "Your report": "Báo cáo của bạn",

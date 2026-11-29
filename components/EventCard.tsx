@@ -23,7 +23,7 @@ export function StatusBadges({ e, lang = 'ja' }: { e: EventCardT; lang?: Lang })
 
 function thumbStyle(e: EventCardT, small = false) {
   // 画像は利用権限が確認できたもののみ登録する前提。無ければテーマ写真（イメージ・詳細ページと同じ）、それも無ければジャンルの配色。
-  if (e.image_url) return { backgroundImage: `url(${e.image_url})` };
+  if (e.image_url) return { backgroundImage: `url(${small ? e.image_url.replace(/\/1200px-/, '/400px-') : e.image_url})`, backgroundSize: 'cover', backgroundPosition: 'center' };
   const t = themeFor({ name: e.name, genre_slug: e.genre_slug });
   if (t) return { backgroundImage: `url(/themes/${small ? 'sm/' : ''}${t.key}.webp)`, backgroundSize: 'cover', backgroundPosition: 'center' };
   return { background: `linear-gradient(135deg, ${e.genre_color}33, ${e.genre_color}77)` };
@@ -58,7 +58,7 @@ export default function EventCard({ e, hero = false, statuses, now = 0 }: { e: E
           <span className="badge genre" style={{ background: e.genre_color }}><KindIcon kind="genre" slug={e.genre_slug} emoji={e.genre_icon} size={13} strokeWidth={2.6} />{e.genre_name}</span>
           <StatusBadges e={e} />
         </div>
-        {!e.image_url && hasPhoto(e) && <span className="thumb-note">イメージ</span>}
+        {hasPhoto(e) && <span className="thumb-note">{e.image_url ? '会場' : 'イメージ'}</span>}
         {!hasPhoto(e) && <span className="thumb-icon"><KindIcon kind="genre" slug={e.genre_slug} emoji={e.genre_icon} size={hero ? 64 : 44} strokeWidth={2} /></span>}
       </div>
       <div className="body">

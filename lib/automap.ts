@@ -1,5 +1,6 @@
 import 'server-only';
 import { q, mapFingerprint, touchIfMapChanged } from './db';
+import { fillVenuePhoto } from './venuePhoto';
 import { importOsmFacilities } from './osm';
 import { importGuideMap } from './guidemap';
 import { settleAutoPublish } from './collect/publish';
@@ -36,6 +37,7 @@ export async function autoMap(eventId: number, opts: { guide?: boolean } = {}): 
       if (again?.message) msgs.push(`範囲の周りで探し直し：${again.message}`);
     }
   } catch { /* 囲めなくても地図は使える */ }
+  try { const m = await fillVenuePhoto(eventId); if (m) msgs.push(m); } catch { /* 写真はなくてもよい */ }
   await touchIfMapChanged(eventId, before).catch(() => {}); // 地図が変わったらサイトマップの lastmod も新しく
   return msgs.join(' ／ ');
 }

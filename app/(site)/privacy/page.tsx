@@ -28,6 +28,7 @@ export default function Privacy() {
       <ul>
         <li>サイトの配信・データの保存（Vercel、Neon）</li>
         <li>アクセス解析（Google アナリティクス 4）：見られたページや使われている端末の種類などを、個人を特定しない形で集計し、サイトの改善に使います。Cookie を使います。投稿の内容・位置情報は送りません。Google による情報の扱いは <a href="https://policies.google.com/technologies/partner-sites?hl=ja" target="_blank" rel="noopener noreferrer">Google のポリシー</a> をご覧ください。計測を止めたいときは、ブラウザの設定で Cookie を拒否するか、<a href="https://tools.google.com/dlpage/gaoptout?hl=ja" target="_blank" rel="noopener noreferrer">Google アナリティクス オプトアウト アドオン</a> をお使いください。</li>
+        <li>会場の写真の表示（Wikimedia Commons。写真を表示すると、お使いのブラウザから Wikimedia のサーバーに通信が発生します）</li>
         <li>地図の表示（国土地理院の地理院タイル。地図を表示すると、お使いのブラウザから地理院タイルの配信元に通信が発生します）</li>
         <li>お問い合わせの通知メール（Resend）</li>
         <li>イベント情報の翻訳・ガイドマップの読み取り（Anthropic の AI。送っていただいたガイドマップの画像は読み取りのために送信されます）</li>

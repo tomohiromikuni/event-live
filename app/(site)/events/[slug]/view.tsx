@@ -287,10 +287,16 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
         <div className="hero-media">
           {/* サムネイル：利用許諾済みの写真があればそれ、無ければテーマ写真・会場の地図・ジャンルの色（公式サイトの画像は転載しない） */}
           {e.image_url ? (
-            <figure className="event-thumb photo">
+            <figure className="event-thumb theme-thumb venue-photo">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={e.image_url} alt={`${e.name}の写真`} />
-              {e.image_credit && <figcaption>{e.image_credit}</figcaption>}
+              <img src={e.image_url} alt={isEn ? '' : `${e.venue_name || e.name}の写真`} fetchPriority="high" />
+              <span className="tt-note">{isEn ? tx('Photo of the venue (not on the event day)') : '会場の写真（イベント当日ではありません）'}</span>
+              {e.image_credit && (
+                <figcaption className="tt-credit">
+                  {isEn ? tx('Photo: ') : '写真：'}{(e as { image_page?: string }).image_page
+                    ? <a href={(e as { image_page?: string }).image_page} target="_blank" rel="noopener noreferrer">{e.image_credit}</a> : e.image_credit}
+                </figcaption>
+              )}
             </figure>
           ) : theme ? (
             <ThemeThumb theme={theme} mapLink={false} lang={lang} />

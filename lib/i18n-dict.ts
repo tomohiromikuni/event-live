@@ -27,6 +27,7 @@ export const DICT: Record<string, [zh: string, ko: string]> = {
   "Image": ["示意图", "이미지"],
   "🗺️ Venue map": ["🗺️ 会场地图", "🗺️ 행사장 지도"],
   "Venue map": ["会场地图", "행사장 지도"],
+  "Photo of the venue (not on the event day)": ["会场照片（非活动当天）", "행사장 사진 (행사 당일 아님)"],
   "Photo: ": ["照片：", "사진: "],
   // カード
   "Visitor report": ["到场者报告", "방문자 제보"],

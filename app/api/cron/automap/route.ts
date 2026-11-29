@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { cronAuthorized } from '@/lib/cron';
 import { autoMapPending } from '@/lib/automap';
+import { fillVenuePhotos } from '@/lib/venuePhoto';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -10,5 +11,7 @@ export const maxDuration = 60;
 export async function POST(req: Request) {
   if (!cronAuthorized(req)) return NextResponse.json({ ok: false, error: 'unauthorized' }, { status: 401 });
   const r = await autoMapPending(1);
-  return NextResponse.json({ ok: true, done: r.length < 1, results: r });
+  // 写真のないイベントに会場の写真を入れる（すでに地図のあるイベントも。1回3件）
+  const photos = await fillVenuePhotos(3).catch(() => []);
+  return NextResponse.json({ ok: true, done: r.length < 1 && photos.length < 3, results: r, photos });
 }

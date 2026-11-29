@@ -22,6 +22,7 @@ export const ZHT: Record<string, string> = {
  "Image": "示意圖",
  "🗺️ Venue map": "🗺️ 會場地圖",
  "Venue map": "會場地圖",
+ "Photo of the venue (not on the event day)": "會場照片（非活動當天）",
  "Photo: ": "照片：",
  "Visitor report": "到場者報告",
  "Your report": "你的報告",
