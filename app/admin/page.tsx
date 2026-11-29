@@ -1,6 +1,5 @@
 import Link from 'next/link';
 import { q } from '@/lib/db';
-import { resetSamples } from './actions';
 import { addDays, fmtRange, isEnded, todayJST } from '@/lib/dates';
 import { pendingCounts } from '@/lib/admin-data';
 
@@ -137,10 +136,6 @@ export default async function AdminEvents({ searchParams }: { searchParams: Prom
           </tbody>
         </table>
       </div>
-      {sp.reset && <div className="flash">サンプルデータを今日基準の日程で作り直しました</div>}
-      <form action={resetSamples} className="admin-foot-note">
-        サンプルデータ：<button className="linklike">今日を基準に作り直す</button>（サンプルイベントだけを削除して作り直します。実イベントには影響しません）
-      </form>
     </>
   );
 }
