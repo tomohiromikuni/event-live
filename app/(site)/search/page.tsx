@@ -4,20 +4,28 @@ import { ItemList } from '@/components/EventCard';
 import { listGenres, searchEvents } from '@/lib/queries';
 import SearchBeacon from '@/components/SearchBeacon';
 import SearchSuggest from '@/components/SearchSuggest';
+import Pager from '@/components/Pager';
 
 export const dynamic = 'force-dynamic';
 // 検索結果のページは中身が条件で変わる薄いページなので、検索エンジンには登録しない（リンク先のイベントページはたどってもらう）
 export const metadata: Metadata = { title: 'イベントを探す', robots: { index: false, follow: true } };
 
-type SP = { q?: string; genre?: string; pref?: string; when?: string; date?: string };
+type SP = { q?: string; genre?: string; pref?: string; when?: string; date?: string; page?: string };
+/** 1ページに出す件数（縦に長くならないように） */
+const PER_PAGE = 10;
 const WHEN_LABEL: Record<string, string> = { today: '今日', weekend: '今週末', upcoming: '今後' };
 
 export default async function SearchPage({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
   const params: SP = { q: sp.q?.slice(0, 100), genre: sp.genre, pref: sp.pref, when: sp.date ? undefined : sp.when, date: sp.date };
+  const page = Math.max(1, Math.floor(Number(sp.page)) || 1);
   if (params.date && !/^\d{4}-\d{2}-\d{2}$/.test(params.date)) params.date = undefined;
   const [genres, results] = await Promise.all([listGenres(), searchEvents({ ...params, limit: 300 })]);
   const genre = genres.find((g) => g.slug === params.genre);
+  const pages = Math.max(1, Math.ceil(results.length / PER_PAGE));
+  const cur = Math.min(page, pages);
+  const shown = results.slice((cur - 1) * PER_PAGE, cur * PER_PAGE);
+  const pageHref = (n: number) => `/search?${new URLSearchParams(Object.entries({ ...params, page: n > 1 ? String(n) : undefined }).filter(([, v]) => v) as [string, string][])}`;
   const conds = [params.q && `「${params.q}」`, genre?.name, params.pref, params.when && WHEN_LABEL[params.when], params.date].filter(Boolean);
 
   return (
@@ -36,7 +44,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
         <h2>{conds.length ? conds.join('・') : '開催予定のイベント'}<span className="count-badge">{results.length}件</span></h2>
         {conds.length > 0 && <Link href="/search">条件をクリア</Link>}
       </div>
-      {results.length > 0 ? <ItemList events={results} empty="" /> : (
+      {results.length > 0 ? <><ItemList events={shown} empty="" /><Pager page={cur} pages={pages} href={pageHref} /></> : (
         <div className="empty">
           {params.q ? <>「{params.q}」に一致するイベントは、まだ掲載していません。</> : '条件に一致するイベントは見つかりませんでした。'}
           <br /><span className="small">掲載してほしいイベントがあれば <Link href="/contact" style={{ textDecoration: 'underline' }}>お問い合わせ</Link> からお知らせください。</span>

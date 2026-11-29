@@ -206,6 +206,8 @@ export const DICT: Record<string, [zh: string, ko: string]> = {
   "Find an event": ["查找活动", "행사 찾기"],
   "Event or place name (e.g. Sapporo)": ["活动名称・地名（例：札幌）", "행사명·지명 (예: 삿포로)"],
   "Event or place name": ["活动名称・地名", "행사명·지명"],
+  "Prev": ["上一页", "이전"],
+  "Next": ["下一页", "다음"],
   "Search": ["搜索", "검색"],
   "Happening now & soon": ["进行中・即将举办的活动", "개최 중·곧 열리는 행사"],
   "Upcoming events": ["即将举办的活动", "예정된 행사"],

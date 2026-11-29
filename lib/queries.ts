@@ -33,7 +33,7 @@ export function searchEvents(p: SearchParams): Promise<EventCard[]> {
   else if (p.when === 'today') range = [today, today];
   else if (p.when === 'weekend') range = weekendRange(today);
   if (range) where.push(`e.start_date <= ${arg(range[1])} AND e.end_date >= ${arg(range[0])}`);
-  else if (!p.includePast) where.push(`e.end_date >= ${arg(today)}`);
+  if (!p.includePast) where.push(`e.end_date >= ${arg(today)}`); // 終わったイベントは出さない（日付を指定したときも）
   if (p.when === 'upcoming') where.push(`e.start_date > ${arg(today)}`);
   if (p.q) {
     // 将来的には全文検索（pg_trgm / 外部検索エンジン）に置き換える

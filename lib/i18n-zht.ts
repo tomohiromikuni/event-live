@@ -194,6 +194,8 @@ export const ZHT: Record<string, string> = {
  "Find an event": "查詢活動",
  "Event or place name (e.g. Sapporo)": "活動名稱・地名（例：札幌）",
  "Event or place name": "活動名稱・地名",
+ "Prev": "上一頁",
+ "Next": "下一頁",
  "Search": "搜尋",
  "Happening now & soon": "進行中・即將舉辦的活動",
  "Upcoming events": "即將舉辦的活動",

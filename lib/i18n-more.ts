@@ -197,6 +197,8 @@ export const MORE: Record<'vi', Record<string, string>> = {
     "Find an event": "Tìm sự kiện",
     "Event or place name (e.g. Sapporo)": "Tên sự kiện hoặc địa danh (vd: Sapporo)",
     "Event or place name": "Tên sự kiện hoặc địa danh",
+    "Prev": "Trước",
+    "Next": "Sau",
     "Search": "Tìm",
     "Happening now & soon": "Đang diễn ra & sắp diễn ra",
     "Upcoming events": "Sự kiện sắp tới",
