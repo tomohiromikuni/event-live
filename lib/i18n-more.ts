@@ -3,6 +3,9 @@
  */
 export const MORE: Record<'vi', Record<string, string>> = {
   vi: {
+    "Parking & toilets — right now": "Bãi đỗ xe & nhà vệ sinh — ngay lúc này",
+    "Parking, shuttle & toilets — right now": "Bãi đỗ xe, xe đưa đón & nhà vệ sinh — ngay lúc này",
+    "Shared live by visitors · no reports yet": "Khách chia sẻ trực tiếp · chưa có báo cáo",
     "Crowd now": "Đông người lúc này",
     "Shared by visitors · no sign-up": "Khách tham dự chia sẻ · không cần đăng ký",
     "{n} visitor reports · last {t}": "{n} báo cáo · mới nhất {t}",

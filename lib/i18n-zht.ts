@@ -1,5 +1,8 @@
 /** 自動生成（scripts/gen-zht.mjs）：英語の画面の文字 → 中国語（繁体字・台湾）。直接編集しない */
 export const ZHT: Record<string, string> = {
+ "Parking & toilets — right now": "停車場・廁所的「此刻」",
+ "Parking, shuttle & toilets — right now": "停車場・巴士・廁所的「此刻」",
+ "Shared live by visitors · no reports yet": "由到場者實時分享・暫無報告",
  "Crowd now": "實時擁擠情況",
  "Shared by visitors · no sign-up": "由到場者分享 · 無需註冊",
  "{n} visitor reports · last {t}": "到場者報告{n}條 · 最新 {t}",

@@ -32,7 +32,7 @@ export function altLanguages(bare: string, withJa = true): Record<string, string
 
 const EN: Record<string, string> = {
   // 上部・タブ
-  'いまの混雑': 'Crowd now', '来場者がタップで共有（登録不要）': 'Shared by visitors · no sign-up', '来場者{n}件・最終 {t}': '{n} visitor reports · last {t}',
+  'いまの混雑': 'Crowd now', '駐車場・トイレの「今」がわかる': 'Parking & toilets — right now', '駐車場・バス・トイレの「今」がわかる': 'Parking, shuttle & toilets — right now', '来場者がリアルタイムで共有・まだ投稿はありません': 'Shared live by visitors · no reports yet', '来場者がタップで共有（登録不要）': 'Shared by visitors · no sign-up', '来場者{n}件・最終 {t}': '{n} visitor reports · last {t}',
   '表示の切り替え': 'Switch view', '駐車場': 'Parking', 'シャトルバス': 'Shuttle bus', 'トイレ': 'Toilets', 'バス': 'Shuttle', '屋台': 'Food stalls',
   '投稿なし': 'No reports', '{n}か所': '{n} places', '場所の案内': 'Locations', '会場': 'Venue',
   '駐車場・トイレの現地の状況': 'Parking & toilets: live status', '駐車場・シャトルバス・トイレの現地の状況': 'Parking, shuttle & toilets: live status',

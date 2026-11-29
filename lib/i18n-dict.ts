@@ -5,6 +5,9 @@
  */
 export const DICT: Record<string, [zh: string, ko: string]> = {
   // 上部・タブ
+  "Parking & toilets — right now": ["停车场・厕所的「此刻」", "주차장·화장실의 '지금'"],
+  "Parking, shuttle & toilets — right now": ["停车场・巴士・厕所的「此刻」", "주차장·셔틀·화장실의 '지금'"],
+  "Shared live by visitors · no reports yet": ["由到场者实时分享・暂无报告", "방문자가 실시간 공유 · 아직 제보 없음"],
   "Crowd now": ["实时拥挤情况", "지금 혼잡도"],
   "Shared by visitors · no sign-up": ["由到场者分享 · 无需注册", "방문자가 공유 · 가입 불필요"],
   "{n} visitor reports · last {t}": ["到场者报告{n}条 · 最新 {t}", "방문자 제보 {n}건 · 최근 {t}"],

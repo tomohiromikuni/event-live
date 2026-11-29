@@ -408,15 +408,16 @@ export default function EventLive(p: Props) {
   return (
     <section id="live" className="live-cards" style={{ scrollMarginTop: 70 }}>
       {/* タブの上は1行だけ：「いまの混雑」と、最終更新（または投稿の受付について） */}
+      {/* いちばん目立つ見出し：このページで何が分かるか（「駐車場・トイレの『今』がわかる」）と、最終更新 */}
       <div className="now-bar">
-        <span className="nb-title">{fresh.length ? <span className="live-dot" /> : <span aria-hidden>📡</span>}{t('いまの混雑')}</span>
+        <h2 className="nb-title">{fresh.length ? <span className="live-dot" /> : <span aria-hidden>📡</span>}{t(topics.some((x) => x.id === 'shuttle') ? '駐車場・バス・トイレの「今」がわかる' : '駐車場・トイレの「今」がわかる')}</h2>
         {/* 最終更新は時計付きの太字バッジ（新しさがいちばん大事な情報のため）。30分以上前はオレンジ */}
         {p.postable && newest ? (
           <span className={`nb-time ${fresh.length ? '' : 'old'}`}>
             {fresh.length ? <>🕒 {t('最終更新 {t}', { t: rel(newest.created_at, now) })}</> : <>⚠️ {t('{t}の情報', { t: rel(newest.created_at, now) })}</>}
           </span>
         ) : (
-          <span className="nb-sub one-line">{!p.postable ? t(p.postBlockedReason) : t('まだ投稿はありません')}</span>
+          <span className="nb-sub one-line">{!p.postable ? t(p.postBlockedReason) : t('来場者がリアルタイムで共有・まだ投稿はありません')}</span>
         )}
       </div>
 

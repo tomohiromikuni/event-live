@@ -1076,3 +1076,5 @@ details.tc-off[open] > summary { margin-bottom: 4px; }
 .map-card.map-top.full .leaflet-top.leaflet-right { top: env(safe-area-inset-top); }
 .map-card.map-top.full .pin-report, .map-card.map-top.full .guide-ask, .map-card.map-top.full .locate-far { display: none; }
 .spot-chip.kind { color: #5b21b6; background: #f5f3ff; border-color: #ddd6fe; }
+.now-bar .nb-title { margin: 0; font-size: 19px; line-height: 1.3; white-space: normal; }
+.now-bar { margin-top: 18px; }
