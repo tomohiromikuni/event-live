@@ -19,10 +19,14 @@ const OVERPASS = process.env.OSM_OVERPASS_URL ? [process.env.OSM_OVERPASS_URL] :
 ];
 const UA = `EVENOW-bot/1.0 (+${process.env.NEXT_PUBLIC_SITE_URL || 'https://www.evenow.jp'}/about)`;
 
-export const RADIUS_M = 700;       // 会場の中心からこの範囲
+export const RADIUS_M = 700;       // 会場の中心からこの範囲（トイレ）
+/** 駐車場は車で来る人向けなので少し広く */
+export const PARKING_RADIUS_M = 1000;
 /** 700m以内に1つも無い種類（トイレ・駐車場）だけ、ここまで広げて近い順に探す */
 export const WIDE_M = 1500;
-const MAX = { toilet: 8, parking: 6 };
+const MAX = { toilet: 8, parking: 10 };
+/** コンビニ・駅のトイレは公衆トイレとは別に、近い順にこの数まで（公衆トイレを押し出さない） */
+const MAX_SHOP_TOILET = 4;
 
 type Geo = [number, number];
 
@@ -67,7 +71,7 @@ const roundDist = (m: number) => (m < 100 ? '100m以内' : `約${Math.round(m / 
  * .github/workflows/osm-data.yml が月1回作り直して osm-data ブランチに置く。© OpenStreetMap contributors（ODbL）
  */
 export const TILES_BASE = process.env.OSM_TILES_URL || 'https://raw.githubusercontent.com/tomohiromikuni/event-live/osm-data';
-type TileExtra = { k?: string; o?: string; a?: number; l?: number; c?: number; x?: number };
+type TileExtra = { k?: string; o?: string; a?: number; l?: number; c?: number; x?: number; v?: string };
 type TileRow = [string, number, number, number, string?, string?, string?, string?, TileExtra?];
 
 /** 点から多角形（会場の範囲）までの距離（中なら0）。おおよそ（頂点と辺までの最短） */
@@ -143,6 +147,8 @@ async function fromTiles(center: Geo, ring?: Geo[], radius = WIDE_M): Promise<Os
       if (ex.l) tags['building:levels'] = String(ex.l);
       if (ex.c) tags.changing_table = 'yes';
       if (ex.x) tags.unisex = 'yes';
+      if (ex.v === 'c') { tags.shop = 'convenience'; tags.amenity = ''; }
+      if (ex.v === 's') { tags.railway = 'station'; tags.toilets = 'yes'; tags.amenity = ''; }
       return { type: TYPES[k[1]] ?? 'node', id, lat: la, lon: lo, tags };
     });
 }
@@ -151,7 +157,7 @@ async function fromTiles(center: Geo, ring?: Geo[], radius = WIDE_M): Promise<Os
 export async function fetchFacilities(center: Geo, o: { patient?: boolean; ring?: Geo[] } = {}): Promise<Facility[]> {
   const [lat, lng] = center;
   // 1回の検索で済ませ、サーバーの負担を軽くする（混んでいても通りやすくするため）
-  const query = `[out:json][timeout:20];nwr(around:${WIDE_M},${lat},${lng})[amenity~"^(toilets|parking)$"];out center tags;`;
+  const query = `[out:json][timeout:20];(nwr(around:${WIDE_M},${lat},${lng})[amenity~"^(toilets|parking)$"];nwr(around:${RADIUS_M},${lat},${lng})[shop=convenience];nwr(around:${RADIUS_M},${lat},${lng})[railway=station][toilets=yes];);out center tags;`;
   // まず自前の抽出データ（月1回作り直す・osm-data ブランチ）から読む。読めなかったときだけ公開の Overpass サーバーに問い合わせる
   let els: OsmEl[] | null = await fromTiles(center, o.ring).catch(() => null);
   const errs: string[] = [];
@@ -178,14 +184,17 @@ export async function fetchFacilities(center: Geo, o: { patient?: boolean; ring?
     const t = el.tags ?? {};
     const p: Geo | null = el.lat != null ? [el.lat, el.lon!] : el.center ? [el.center.lat, el.center.lon] : null;
     if (!p) continue;
-    const cat = t.amenity === 'toilets' ? 'toilet' : t.amenity === 'parking' ? 'parking' : null;
+    // コンビニ（トイレが無いと書かれていないもの）・トイレありの駅もトイレとして扱う（説明に種類を書く）
+    const shop = t.amenity !== 'toilets' && t.amenity !== 'parking' && t.shop === 'convenience' && t.toilets !== 'no' ? 'c'
+      : t.amenity !== 'toilets' && t.amenity !== 'parking' && t.toilets === 'yes' && (t.railway === 'station' || t.public_transport === 'station') ? 's' : '';
+    const cat = t.amenity === 'toilets' || shop ? 'toilet' : t.amenity === 'parking' ? 'parking' : null;
     if (!cat) continue;
     // 一般の人が使えないもの（関係者用・店の客専用など）は除く
     if (['private', 'no', 'customers', 'permissive_members', 'staff', 'delivery'].includes(t.access ?? '')) continue;
     if (cat === 'parking' && ['street_side', 'lane'].includes(t.parking ?? '')) continue;
     const dist = distanceM(center, p);
     const where = `会場から${direction(center, p)}へ${roundDist(dist)}`;
-    const name = (t['name:ja'] || t.name || '').trim();
+    const name = (t['name:ja'] || t.name || (shop === 'c' ? t['brand:ja'] || t.brand : '') || '').trim();
     const notes = cat === 'parking' ? [
       { 'multi-storey': '立体', underground: '地下', surface: '平面' }[t.parking ?? ''] ?? '',
       t.fee === 'yes' ? '有料' : t.fee === 'no' ? '無料' : '',
@@ -193,6 +202,7 @@ export async function fetchFacilities(center: Geo, o: { patient?: boolean; ring?
       (t.operator ?? '').slice(0, 20),
       name ? where : '',
     ] : [
+      shop === 'c' ? 'コンビニのトイレ（お店の判断で使えないことがあります）' : shop === 's' ? '駅のトイレ（改札の中のことがあります）' : '',
       t.wheelchair === 'yes' ? '車いす対応' : '',
       t.changing_table === 'yes' ? 'おむつ替え台' : '',
       t.unisex === 'yes' ? '男女共用' : '',
@@ -201,20 +211,22 @@ export async function fetchFacilities(center: Geo, o: { patient?: boolean; ring?
     const dRing = o.ring?.length ? distToRing(p, o.ring) : dist;
     out.push({
       cat, extId: `${el.type}/${el.id}`, dist: dRing, lat: p[0], lng: p[1],
-      name: (name ? name : `${cat === 'toilet' ? 'トイレ' : '駐車場'}（${where}）`).slice(0, 60),
+      name: (name ? name : `${shop === 'c' ? 'コンビニ' : cat === 'toilet' ? 'トイレ' : '駐車場'}（${where}）`).slice(0, 60),
       note: notes.filter(Boolean).join('・').slice(0, 100),
     });
   }
   // 種類ごとに近い順で上限まで
   // 700m以内にあればその中から。1つも無い種類だけ、1.5km以内の近いものを出す（無い場所を推測で埋めない）
   // 会場の範囲が分かるときは、範囲の周りから最大12か所を、端から端までばらけるように選ぶ
-  const pick = (cat: 'toilet' | 'parking') => {
-    const all = out.filter((f) => f.cat === cat).sort((a, b) => a.dist - b.dist);
+  const isShop = (f: Facility) => /^(コンビニ|駅)のトイレ/.test(f.note);
+  const pick = (cat: 'toilet' | 'parking', shopOnly = false) => {
+    const all = out.filter((f) => f.cat === cat && (cat !== 'toilet' || isShop(f) === shopOnly)).sort((a, b) => a.dist - b.dist);
+    if (shopOnly) return all.filter((f) => f.dist <= RADIUS_M).slice(0, MAX_SHOP_TOILET);
     if (o.ring?.length) return spread(all, 12);
-    const near = all.filter((f) => f.dist <= RADIUS_M);
+    const near = all.filter((f) => f.dist <= (cat === 'parking' ? PARKING_RADIUS_M : RADIUS_M));
     return (near.length ? near : all).slice(0, MAX[cat]);
   };
-  return [...pick('toilet'), ...pick('parking')];
+  return [...pick('toilet'), ...pick('toilet', true), ...pick('parking')];
 }
 
 /** 駐車場の規模の目安（台数が書かれていればそれ、無ければ地図上の広さ×階数から。1台あたり約30m²） */

@@ -66,6 +66,8 @@ export const MORE: Record<'vi', Record<string, string>> = {
     "🚗 Parking & 🚻 toilet crowds, shared live by visitors (no sign-up)": "🚗 Bãi đỗ xe & 🚻 nhà vệ sinh: mức đông người do khách chia sẻ trực tiếp (không cần đăng ký)",
     "Public toilet": "Nhà vệ sinh công cộng",
     "Coin parking": "Bãi đỗ xe tính giờ",
+    "Convenience store": "Cửa hàng tiện lợi",
+    "Station toilet": "Nhà vệ sinh nhà ga",
     "Public parking": "Bãi đỗ xe công cộng",
     "Nearest": "Gần nhất",
     " (blue dot = you)": " (chấm xanh = bạn)",

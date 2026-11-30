@@ -63,6 +63,8 @@ export const ZHT: Record<string, string> = {
  "🚗 Parking & 🚻 toilet crowds, shared live by visitors (no sign-up)": "🚗 停車場・🚻 廁所的擁擠情況，由到場者實時分享（無需註冊）",
  "Public toilet": "公共廁所",
  "Coin parking": "投幣停車場",
+ "Convenience store": "便利店",
+ "Station toilet": "車站廁所",
  "Public parking": "公共停車場",
  "Nearest": "最近",
  " (blue dot = you)": "（藍點是你）",

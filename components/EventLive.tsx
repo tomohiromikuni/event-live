@@ -168,7 +168,7 @@ export default function EventLive(p: Props) {
   const kindOf = (s: Spot): string => {
     const slug = catById.get(s.category_id)?.slug;
     if (s.source !== 'osm') return '';
-    if (slug === 'toilet') return t('公共トイレ');
+    if (slug === 'toilet') return /^コンビニのトイレ/.test(s.note) ? t('コンビニ') : /^駅のトイレ/.test(s.note) ? t('駅のトイレ') : t('公共トイレ');
     if (slug !== 'parking') return '';
     const txt = `${s.name} ${s.note}`;
     if (/タイムズ|リパーク|パーク24|名鉄協商|NPC|コインパ|パークネット|ナビパーク|エコロパーク|トラストパーク|ザ・パーク|フルーツパーク|ユアー?パーキング|パラカ|日本駐車場開発|コイン|akippa/i.test(txt)) return t('コインパーキング');

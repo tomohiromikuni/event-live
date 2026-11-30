@@ -41,8 +41,15 @@ def main(out):
         f = json.loads(line)
         p = f.get('properties') or {}
         am = p.get('amenity')
+        # コンビニ（トイレが無いと書かれていないもの）と、トイレありと書かれた駅も、トイレとして入れる（種類を v に記録）
+        sub = ''
         if am not in ('toilets', 'parking'):
-            continue
+            if p.get('shop') == 'convenience' and p.get('toilets', '') != 'no':
+                am, sub = 'toilets', 'c'
+            elif p.get('toilets') == 'yes' and (p.get('railway') == 'station' or p.get('public_transport') == 'station'):
+                am, sub = 'toilets', 's'
+            else:
+                continue
         if p.get('access', '') in EXCLUDE_ACCESS:
             continue
         if am == 'parking' and p.get('parking', '') in EXCLUDE_PARKING:
@@ -58,7 +65,10 @@ def main(out):
         lat, lng = c
         if not (20 <= lat <= 46 and 122 <= lng <= 154):
             continue
-        name = (p.get('name:ja') or p.get('name') or '').strip()[:60]
+        name = (p.get('name:ja') or p.get('name') or '').strip()
+        if sub == 'c' and not name:
+            name = (p.get('brand:ja') or p.get('brand') or '').strip()
+        name = name[:60]
         cap = p.get('capacity', '')
         # 追加の情報（あるものだけ）：駐車場＝種類・運営・広さ・階数、トイレ＝おむつ替え・男女共用
         extra = {}
@@ -78,6 +88,8 @@ def main(out):
             if str(lv).isdigit():
                 extra['l'] = int(lv)
         else:
+            if sub:
+                extra['v'] = sub
             if p.get('changing_table') == 'yes' or p.get('diaper') == 'yes':
                 extra['c'] = 1
             if p.get('unisex') == 'yes':
