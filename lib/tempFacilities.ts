@@ -151,6 +151,8 @@ async function readTempItems(name: string, urls: string[], directPdfs: string[] 
   for (const d of docs) h.update(d.source.data);
   const hash = h.digest('hex').slice(0, 32);
   if (prevHash && hash === prevHash) return { items: [], hash, same: true };
+  // 臨時・駐車場・トイレ・バス・交通規制の言葉が1つも無ければ、AI には読ませない（0円。PDF はリンクの言葉で選んでいるので読む）
+  if (!docs.length && !texts.some((t) => TEMP_WORDS.test(t))) return { items: [], hash, same: false };
   client ??= new Anthropic();
   const res = await client.beta.messages.create({
     model: collectModel(), max_tokens: 2000,
@@ -172,13 +174,19 @@ async function readTempItems(name: string, urls: string[], directPdfs: string[] 
  */
 /** 臨時・仮設の Web 検索だけの月の上限（円）。全体の上限金額の内側 */
 export const TEMP_SEARCH_BUDGET_YEN = 1500;
+/** 大きいイベントか（SQL・events を e として） */
+export const BIG_EVENT_SQL = `(e.police = 1 OR e.special = 1 OR EXISTS (SELECT 1 FROM portal_events pe WHERE pe.official_url <> '' AND pe.official_url = e.official_url AND pe.size = '大'))`;
+/** 臨時の案内がありそうなページの言葉（無ければ AI に読ませない） */
+const TEMP_WORDS = /(臨時|仮設|駐車場|パーキング|トイレ|シャトル|臨時バス|乗り場|交通規制|通行止め|パーク(＆|&|アンド)ライド)/;
 /** 臨時駐車場などを Web 検索で探す範囲：開催60日以内（集めたらすぐ調べる・運営者の判断 2026-11） */
 export const TEMP_SEARCH_DAYS = 60;
 
 export async function searchTempFacilities(eventId: number): Promise<string> {
-  const ev = await one<{ name: string; prefecture: string; city: string; start_date: string; end_date: string; official_url: string; source_url: string; temp_search_at: number }>(
-    'SELECT name, prefecture, city, start_date, end_date, official_url, source_url, temp_search_at FROM events WHERE id = $1', [eventId]);
+  const ev = await one<{ name: string; prefecture: string; city: string; start_date: string; end_date: string; official_url: string; source_url: string; temp_search_at: number; big: boolean }>(
+    `SELECT name, prefecture, city, start_date, end_date, official_url, source_url, temp_search_at, ${BIG_EVENT_SQL} AS big FROM events e WHERE id = $1`, [eventId]);
   if (!ev || !extractorReady()) return '';
+  // いちばん高い作業（1回 約5円）なので、大きいイベント（警察の交通規制・特別・名簿で「大」）だけ（運営者の判断・2026-11：大型イベントの情報を厚く）
+  if (!ev.big) return '';
   const today = todayJST();
   if (ev.end_date < today || ev.start_date > addDays(today, TEMP_SEARCH_DAYS)) return '';
   if (!tempDue(ev.start_date, Number(ev.temp_search_at), today)) return '';

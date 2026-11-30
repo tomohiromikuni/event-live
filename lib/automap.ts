@@ -7,7 +7,7 @@ import { settleAutoPublish } from './collect/publish';
 import { todayJST } from './dates';
 import { enrichOfficialInfo } from './collect/enrich';
 import { importVenueArea } from './venueArea';
-import { importTempFacilities, relocateTempItems, searchTempFacilities, TEMP_SEARCH_DAYS } from './tempFacilities';
+import { BIG_EVENT_SQL, importTempFacilities, relocateTempItems, searchTempFacilities, TEMP_SEARCH_DAYS } from './tempFacilities';
 import { isFinalWindow, tempDue } from './tempSchedule';
 import { addDays } from './dates';
 
@@ -55,7 +55,8 @@ export async function autoMapPending(limit = 1): Promise<{ id: number; name: str
         SELECT 1 FROM spots s WHERE s.event_id = e.id AND s.generic = 0 AND s.source = '')))
     -- まだ地図を作っていない（＝まだ公開できていない）イベントを先に、その中でも開催中→開催が近い順（運営者の判断：いまやっているイベントを優先）
     -- 2か月より先のイベントは後回し（直近のイベントを優先）
-    ORDER BY (e.automap_at = 0 AND e.start_date <= $7) DESC, (e.start_date <= $6) DESC, (e.start_date <= $7) DESC, e.published, e.start_date LIMIT $3`, [todayJST(), weekAgo, limit, addDays(todayJST(), 14), Date.now() - 2 * 86400_000, todayJST(), addDays(todayJST(), 60)]);
+    -- 大きいイベント（警察の交通規制・特別・名簿で「大」）を先に（運営者の判断・2026-11）
+    ORDER BY (e.automap_at = 0 AND e.start_date <= $7) DESC, ${BIG_EVENT_SQL} DESC, (e.start_date <= $6) DESC, (e.start_date <= $7) DESC, e.published, e.start_date LIMIT $3`, [todayJST(), weekAgo, limit, addDays(todayJST(), 14), Date.now() - 2 * 86400_000, todayJST(), addDays(todayJST(), 60)]);
   const out = [];
   for (const e of evs) {
     await q('UPDATE events SET automap_at = $1 WHERE id = $2', [Date.now(), e.id]); // 失敗しても毎回同じイベントで止まらないよう、先に記録
@@ -104,7 +105,7 @@ export async function searchTempPending(): Promise<{ id: number; name: string; m
   // 調べるのは「集めたとき」と「前日」だけ（tempDue）。前日は、すでに臨時の情報があっても追加・変更を探す
   const rows = await q<{ id: number; name: string; start_date: string; temp_search_at: number; has_temp: boolean }>(`SELECT e.id, e.name, e.start_date, e.temp_search_at,
       EXISTS (SELECT 1 FROM spots s WHERE s.event_id = e.id AND s.source = 'official_temp') AS has_temp
-    FROM events e WHERE e.end_date >= $1 AND e.start_date <= $2 AND e.is_sample = 0
+    FROM events e WHERE e.end_date >= $1 AND e.start_date <= $2 AND e.is_sample = 0 AND ${BIG_EVENT_SQL}
     ORDER BY (e.start_date <= $3) DESC, e.police DESC, (e.temp_search_at = 0) DESC, e.start_date, e.temp_search_at LIMIT 300`,
     [today, addDays(today, TEMP_SEARCH_DAYS), addDays(today, 1)]);
   const e = rows.filter((r) => (!r.has_temp || isFinalWindow(r.start_date, today)) && tempDue(r.start_date, Number(r.temp_search_at), today));

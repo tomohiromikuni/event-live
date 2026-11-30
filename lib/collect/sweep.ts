@@ -18,7 +18,8 @@ const EST_YEN_PER_REQUEST = 5; // 1件あたりの見積もり（検索3回＋AI
 let client: Anthropic | null = null;
 
 /** まとめ探しの回の印（例：2026-11-b＝11月の後半） */
-export const sweepKey = (d = todayJST()) => `${d.slice(0, 7)}-${Number(d.slice(8, 10)) <= 15 ? 'a' : 'b'}`;
+// 月1回（運営者の判断・2026-11：大きいイベントはまとめサイトの名簿と警察の照合で見つけるので、AIの Web 検索のまとめ探しは抜けを補う程度）
+export const sweepKey = (d = todayJST()) => d.slice(0, 7);
 
 async function plan(): Promise<Target[]> {
   // 都道府県 × テーマのグループごとに1回（例：12月はクリスマス・年の瀬・初詣の3回）。期間は今日から6週間
