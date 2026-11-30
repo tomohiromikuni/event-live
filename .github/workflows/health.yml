@@ -27,7 +27,7 @@ jobs:
           for u in https://www.japan47go.travel/robots.txt https://www.japan47go.travel/ja/event; do
             echo "== $u"; curl -sS -L -m 20 -A 'Mozilla/5.0 (EVENOW check)' "$u" | sed -e 's/<[^>]*>/ /g' | tr -s ' \n' | head -c 3000; echo
           done
-          echo "== terms links"; curl -sS -L -m 20 https://www.japan47go.travel/ja/event | grep -oiE 'href="[^"]*(terms|policy|kiyaku|rule|about|privacy)[^"]*"' | sort -u | head -20
+          echo "== about（規約の関係する文）"; curl -sS -L -m 20 https://www.japan47go.travel/ja/about | sed -e 's/<[^>]*>/\n/g' | grep -E '著作|転載|複製|二次|リンク|自動|クロール|スクレイピング|禁止|営利|商用|引用' | sed 's/^[ \t]*//' | awk 'length>5' | head -40
       - name: Check pages
         env:
           SITE: https://www.evenow.jp
