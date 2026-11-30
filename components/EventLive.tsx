@@ -417,9 +417,14 @@ export default function EventLive(p: Props) {
             {fresh.length ? <>🕒 {t('最終更新 {t}', { t: rel(newest.created_at, now) })}</> : <>⚠️ {t('{t}の情報', { t: rel(newest.created_at, now) })}</>}
           </span>
         ) : (
-          <span className="nb-sub one-line">{!p.postable ? t(p.postBlockedReason) : t('来場者がリアルタイムで共有・まだ投稿はありません')}</span>
+          // 投稿の受付外（開催前など）の理由は、下の「当日は〜」の1行にまとめる（同じことを2行で書かない）
+          !p.postable && newest ? <span className="nb-sub one-line">{t(p.postBlockedReason)}</span> : null
         )}
       </div>
+      {!newest && (
+        <p className="nb-how">👥 {p.postable ? t('来場者の「空いてる・混んでる」がここに出ます。現地にいたら、ワンタップで教えてください（登録不要）')
+          : t('当日は、来場者の「空いてる・混んでる」がここに出ます。いまは地図で駐車場・トイレの場所を確認できます')}</p>
+      )}
 
       <div className="ev-tabs seg" role="tablist" aria-label={t('表示の切り替え')} ref={tabsRef} style={{ ['--n' as string]: tabIds.length }}>
         {topics.map((tp) => {
@@ -428,8 +433,7 @@ export default function EventLive(p: Props) {
           // 最新の状況（複数か所なら一番新しく投稿があった場所）
           const best = spots.map((s) => latestBySpot.get(s.id)).filter(Boolean).sort((a, b) => b!.created_at - a!.created_at)[0];
           const stale = best && freshness(best.created_at, now) === 'stale';
-          // タブは「どんな状況が混ざっているか（色の点）」と「最新の投稿が何分前か」だけ。
-          // 地点の数は会場ごとに違い、数字は目安にならないため出さない（どこが空いているかは地図のピンの色で見る）
+          // タブは「何か所載っているか（臨時・仮設は別に）」と「どんな状況が混ざっているか（色の点）」「最新の投稿が何分前か」
           const freshR = spots.map((s) => latestBySpot.get(s.id)).filter((r): r is Report => !!r && freshness(r.created_at, now) !== 'stale');
           const kinds = [...new Map(freshR.map((r) => [r.label, r.level] as const)).entries()].sort((x, y) => x[1] - y[1]);
           return (
@@ -437,6 +441,13 @@ export default function EventLive(p: Props) {
               className={`ev-tab ${tab === tp.id ? 'on' : ''}`} style={{ ['--c' as string]: cat?.color ?? '#64748b' }} onClick={() => openTab(tp.id)}>
               <span className="et-head"><span className="et-icon">{cat && <KindIcon kind="category" slug={cat.slug} emoji={cat.icon} size={16} />}</span>
               <span className="et-name">{tp.id === 'shuttle' ? t('バス') : t(tp.title)}</span></span>
+              {/* 何か所載っているか（臨時・仮設は別に）。ファーストビューで「何が得られるか」が一目で分かるように */}
+              {(() => {
+                const temp = spots.filter((s) => s.source === 'official_temp').length;
+                if (!spots.length) return <span className="et-count">{t('公式の案内')}</span>;
+                return <span className="et-count">{tp.id === 'shuttle' ? t('乗り場 {n}', { n: spots.length }) : t('{n}か所', { n: spots.length })}
+                  {temp && tp.id !== 'shuttle' ? <em>{t(tp.id === 'toilet' ? '（仮設{n}）' : '（臨時{n}）', { n: temp })}</em> : null}</span>;
+              })()}
               {best && !stale ? (
                 <span className="et-val multi" title={kinds.map(([l]) => lab(l)).join(' / ')}>
                   {kinds.map(([label, level]) => <i key={label} style={{ background: levelColor(level) }} />)}
