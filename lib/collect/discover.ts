@@ -64,6 +64,14 @@ export function seasonThemes(month: number): string[] {
   const c = CALENDAR[month] ?? CALENDAR[1];
   return [...new Set([...c.east, ...c.west, ...c.north, ...c.south])];
 }
+/**
+ * 人が多く集まる大都市圏（運営者の判断・2026-11：関東・関西の中心などは探す頻度を上げる）。
+ * METRO：まとめ探しでテーマを2つに分けて2回探す（1回で拾える数に上限があるため）＋毎日の追加分で順に探す。
+ * NEAR_METRO：毎日の追加分で順に探す（関東・関西のまわり）。
+ */
+export const METRO = ['東京都', '神奈川県', '埼玉県', '千葉県', '大阪府', '京都府', '兵庫県', '愛知県', '福岡県'];
+export const NEAR_METRO = ['茨城県', '栃木県', '群馬県', '奈良県', '滋賀県'];
+
 /** 探す期間：今日から6週間（いま開催中・もうすぐ始まるものを先に） */
 export const SEARCH_DAYS = 42;
 
@@ -78,9 +86,11 @@ export async function discoverSettings() {
 
 /** 次に探す「都道府県 × テーマ」と期間（今日から60日先まで） */
 export async function nextTarget() {
+  // 毎日の追加分は大都市圏とそのまわりを順に（全国はまとめ探しで月2回）
   const today = todayJST(), to = addDays(today, SEARCH_DAYS);
   const { prefs } = await discoverSettings();
-  const plan = prefs.map((p) => ({ pref: p, theme: themesFor(p, today).join('・') }));
+  const targets = [...METRO, ...NEAR_METRO].filter((p) => prefs.includes(p));
+  const plan = (targets.length ? targets : prefs).map((p) => ({ pref: p, theme: themesFor(p, today).join('・') }));
   const cursor = Number(await getSetting('discover_cursor', '0')) || 0;
   return { ...plan[cursor % plan.length], from: today, to, index: cursor % plan.length, total: plan.length, cursor };
 }

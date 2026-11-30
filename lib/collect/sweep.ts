@@ -4,7 +4,7 @@ import { one, q } from '../db';
 import { addDays, todayJST } from '../dates';
 import { extractorReady } from './extract';
 import { getSetting, setSetting } from './run';
-import { addLog, addSpend, costYen, discoverSettings, monthSpend, parseUrls, queuePage, searchParams, SEARCH_DAYS, themesFor, type Target } from './discover';
+import { addLog, addSpend, costYen, discoverSettings, monthSpend, parseUrls, queuePage, searchParams, SEARCH_DAYS, METRO, themesFor, type Target } from './discover';
 
 /**
  * まとめ探し（月2回）：対象の都道府県ごとに、その地域・季節のテーマ（`themesFor`）をまとめて（47通り）を、Message Batches API でまとめて検索する。
@@ -24,7 +24,13 @@ async function plan(): Promise<Target[]> {
   // 都道府県ごとに1回（その地域・季節のテーマをまとめて探す＝47通り）。期間は今日から6週間
   const today = todayJST(), to = addDays(today, SEARCH_DAYS);
   const { prefs } = await discoverSettings();
-  return prefs.map((pref) => ({ pref, theme: themesFor(pref, today).join('・'), from: today, to }));
+  // 大都市圏はテーマを2つに分けて2回探す（1回で挙げられる数に上限があるため、混む地域ほど多く拾う）
+  return prefs.flatMap((pref) => {
+    const t = themesFor(pref, today);
+    if (!METRO.includes(pref) || t.length < 2) return [{ pref, theme: t.join('・'), from: today, to }];
+    const half = Math.ceil(t.length / 2);
+    return [t.slice(0, half), t.slice(half)].map((x) => ({ pref, theme: x.join('・'), from: today, to }));
+  });
 }
 
 /** 今月のまとめ探しを送る（送っていなければ）。上限金額を超えそうなら送らない */

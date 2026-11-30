@@ -538,7 +538,11 @@ const V40 = `ALTER TABLE sweep_queue ADD COLUMN IF NOT EXISTS rank INTEGER NOT N
 
 const V46 = `ALTER TABLE events ADD COLUMN IF NOT EXISTS temp_search_at BIGINT NOT NULL DEFAULT 0`;
 
-const MIGRATIONS: (string | ((q: Q) => Promise<void>))[] = [SCHEMA, V2, V3, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13, V14, migrateShuttle, V16, V17, V18, V19, V20, V21, V22, V23, V24, V25, V26, V27, V28, V29, migrateCoarseOptions, V30, V31, repairAutoData, V32, V33, V34, V35, V36, V37, V38, V39, V40, V41, V42, V43, V44, V45, V46];
+// 毎日の追加分（大都市圏を順に探す）を0回なら2回に（運営者の依頼・2026-11）
+const V47 = `UPDATE app_settings SET value = '2' WHERE key = 'discover_per_day' AND value = '0';
+INSERT INTO app_settings (key, value) VALUES ('discover_per_day', '2') ON CONFLICT (key) DO NOTHING`;
+
+const MIGRATIONS: (string | ((q: Q) => Promise<void>))[] = [SCHEMA, V2, V3, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13, V14, migrateShuttle, V16, V17, V18, V19, V20, V21, V22, V23, V24, V25, V26, V27, V28, V29, migrateCoarseOptions, V30, V31, repairAutoData, V32, V33, V34, V35, V36, V37, V38, V39, V40, V41, V42, V43, V44, V45, V46, V47];
 
 export type Param = string | number | null;
 /** SQL を実行して行を返す（プレースホルダは $1, $2 …） */

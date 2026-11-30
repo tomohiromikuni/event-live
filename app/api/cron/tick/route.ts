@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { cronAuthorized } from '@/lib/cron';
 import { runSnsCron } from '@/lib/sns/auto';
+import { collectStep, discoverStep, healthStep } from '@/lib/collect/cronSteps';
 import { notifySnsDrafts } from '@/lib/sns/notify';
 import { autoMapPending, retryOsmPending, searchTempPending } from '@/lib/automap';
 import { translatePending } from '@/lib/translate';
@@ -18,6 +19,10 @@ export const maxDuration = 60;
  * そのあと、重い処理を1回に1つだけ（60秒の制限に収めるため）。前回からの間隔がいちばん過ぎているものから順に。
  */
 const JOBS: { key: string; everyMin: number; run: () => Promise<unknown> }[] = [
+  // 自動収集（GitHub から本番につながらないことがあるため、ここでも回す）
+  { key: 'discover', everyMin: 30, run: () => discoverStep() },
+  { key: 'collect', everyMin: 30, run: () => collectStep() },
+  { key: 'health', everyMin: 24 * 60, run: () => healthStep() },
   { key: 'temp_search', everyMin: 30, run: () => searchTempPending() },
   { key: 'translate', everyMin: 30, run: () => translatePending(3) },
   { key: 'osm_retry', everyMin: 60, run: () => retryOsmPending(1) },
