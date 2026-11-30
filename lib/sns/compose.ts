@@ -33,6 +33,9 @@ function tags(e: Ev, ctx: 'tomorrow' | 'today' | 'live' | 'default') {
   return [OFFICIAL_TAG, ...(nameTag ? [nameTag] : []), ...rest].filter((t, i, a) => a.indexOf(t) === i).slice(0, 3);
 }
 const link = (e: Ev, ref: string) => `${siteUrl()}/events/${e.slug}?ref=${ref}`;
+/** 下書きの長さの上限（X の無料アカウントの上限 280＝日本語なら約140字。名前やタグで超えないよう余裕を持たせる） */
+export const DRAFT_LIMIT = 240;
+const post = (lines: string[], url: string, t: string[]) => composePost(lines, url, t, DRAFT_LIMIT);
 
 /** 公式情報があるものだけを「まとめています」と書く（無いものを書くと誤解させるため） */
 function topics(e: Ev) {
@@ -41,7 +44,7 @@ function topics(e: Ev) {
 
 function preText(e: Ev) {
   const t = topics(e);
-  return composePost([
+  return post([
     `【${e.name}】`,
     'いよいよ明日開催！',
     t.length ? `${t.join('・')}などの情報をまとめています。` : '',
@@ -49,10 +52,10 @@ function preText(e: Ev) {
   ], link(e, 'x_auto'), tags(e, 'tomorrow'));
 }
 
-function todayText(e: Ev) {
+function todayText(e: Ev, ongoing = false) {
   const t = topics(e);
-  return composePost([
-    `【${e.name}｜本日開催】`,
+  return post([
+    `【${e.name}｜${ongoing ? '開催中' : '本日開催'}】`,
     t.length ? `${t.join('・')}の情報と、現地の混雑状況はこちら。` : '現地の混雑状況はこちら。',
     '参加予定の方は事前にご確認ください。',
   ], link(e, 'x_auto'), tags(e, 'today'));
@@ -60,7 +63,7 @@ function todayText(e: Ev) {
 
 function statusText(e: Ev) {
   const label = e.status === 'canceled' ? '開催中止' : '延期';
-  return composePost([
+  return post([
     `【${e.name}｜${label}】`,
     `${label}の情報を掲載しました。最新情報は必ず公式サイトでご確認ください。`,
   ], link(e, 'x_auto'), tags(e, 'default'));
@@ -87,41 +90,92 @@ function liveText(e: Ev, reps: Rep[]) {
     ...items.map((r) => `・${r.spot_name}：${r.label}（${clockTime(r.created_at)}）`),
   ];
   // 長すぎるときは composePost が後ろ（古い投稿）の行から削る
-  const text = composePost(lines, link(e, 'x_auto_live'), tags(e, 'live'));
+  const text = post(lines, link(e, 'x_auto_live'), tags(e, 'live'));
   const content = items.map((r) => `${r.spot_id}:${r.label}`).join('|');
   return { text, content, newest, count: reps.length };
 }
 
+/**
+ * 1日に作る下書きは3件まで（運営者の判断・2026-11：選ぶのはイベナウ側）。中止・延期は数えない（必ず知らせる）。
+ * 選び方（点数の高い順）：現地の投稿（いちばんの価値）＞ 大都市圏 ＞ 臨時駐車場・仮設トイレなど公式の案内がある ＞ 最近よく見られている。
+ * 時間帯：当日案内は朝（6〜12時・最大2件。夕方の前日案内に1件残す）、前日案内は15〜21時、現地の投稿は8〜23時。
+ * 何日も続くイベント（14日以内）は「開催中」として当日案内の候補にする（同じイベントは7日に1回まで）。
+ */
+export const DAILY_DRAFTS = 3;
+const METRO_PREFS = ['東京都', '神奈川県', '埼玉県', '千葉県', '大阪府', '京都府', '兵庫県', '愛知県', '福岡県'];
+const hourJST = () => new Date(Date.now() + 9 * 3600_000).getUTCHours();
+
+type Scored = { e: Ev; score: number };
+async function scoreEvents(list: Ev[]): Promise<Scored[]> {
+  if (!list.length) return [];
+  const ids = list.map((e) => e.id);
+  const inList = (offset: number) => ids.map((_, i) => `$${i + offset}`).join(', ');
+  const views = new Map((await q<{ event_id: number; v: number }>(`SELECT event_id, SUM(views)::int AS v FROM event_views
+    WHERE day >= $1 AND event_id IN (${inList(2)}) GROUP BY event_id`, [addDays(todayJST(), -7), ...ids])).map((r) => [r.event_id, r.v]));
+  const temp = new Map((await q<{ event_id: number; n: number }>(`SELECT event_id, COUNT(*)::int AS n FROM spots
+    WHERE source = 'official_temp' AND event_id IN (${inList(1)}) GROUP BY event_id`, ids)).map((r) => [r.event_id, r.n]));
+  return list.map((e) => ({
+    e,
+    score: (METRO_PREFS.includes(e.prefecture) ? 30 : 0) + Math.min(30, (temp.get(e.id) ?? 0) * 10) + topics(e).length * 5 + Math.min(40, views.get(e.id) ?? 0),
+  })).sort((a, b) => b.score - a.score);
+}
+
 export async function buildDrafts(opts: { liveMinUsers: number; liveGapMin: number }): Promise<Draft[]> {
-  const today = todayJST(), tomorrow = addDays(today, 1);
+  const today = todayJST(), tomorrow = addDays(today, 1), h = hourJST();
   const out: Draft[] = [];
-  // 前日案内
-  for (const e of await q<Ev>(`${EV_SELECT} AND e.status = 'scheduled' AND e.start_date = $1`, [tomorrow])) {
-    out.push({ event_id: e.id, kind: 'pre', text: preText(e), dedupe_key: `pre:${e.id}:${e.start_date}`, snapshot: '' });
-  }
-  // 当日案内（1イベント1回：初日）
-  for (const e of await q<Ev>(`${EV_SELECT} AND e.status = 'scheduled' AND e.start_date = $1`, [today])) {
-    out.push({ event_id: e.id, kind: 'today', text: todayText(e), dedupe_key: `today:${e.id}:${e.start_date}`, snapshot: '' });
-  }
-  // 中止・延期（終了していないもの。必ず管理者が確認してから投稿）
+  // 今日すでに作った分（取り消したものも数える＝作り直さない）
+  const dayStart = Date.parse(`${today}T00:00:00+09:00`);
+  const made = await q<{ kind: string }>(`SELECT kind FROM sns_posts WHERE created_at >= $1 AND kind IN ('pre', 'today', 'live')`, [dayStart]);
+  let left = DAILY_DRAFTS - made.length;
+  const madeToday = made.filter((m) => m.kind === 'today').length;
+
+  // 中止・延期（数に入れない。終了していないもの。必ず管理者が確認してから投稿）
   for (const e of await q<Ev>(`${EV_SELECT} AND e.status IN ('canceled', 'postponed') AND e.end_date >= $1`, [today])) {
     out.push({ event_id: e.id, kind: 'status', text: statusText(e), dedupe_key: `status:${e.id}:${e.status}:${e.start_date}`, snapshot: '' });
   }
-  // 現地の投稿（開催中・直近の投稿が複数人から・前回の現地投稿の下書き/投稿から一定時間あいている）
-  const since = Date.now() - FRESH_MIN * 60_000;
-  for (const e of await q<Ev>(`${EV_SELECT} AND e.status = 'scheduled' AND e.start_date <= $1 AND e.end_date >= $1`, [today])) {
-    const reps = await q<Rep>(`SELECT r.spot_id, s.name AS spot_name, r.value, r.label, r.level, r.created_at, r.client_id FROM reports r JOIN spots s ON s.id = r.spot_id
-      WHERE r.event_id = $1 AND r.hidden = 0 AND r.created_at >= $2 ORDER BY r.created_at DESC`, [e.id, since]);
-    if (new Set(reps.map((r) => r.client_id)).size < opts.liveMinUsers) continue; // 1人だけの投稿では発信しない
-    const last = (await q<{ created_at: number; snapshot: string }>(`SELECT created_at, snapshot FROM sns_posts WHERE event_id = $1 AND kind = 'live'
-      AND status IN ('draft', 'posted') ORDER BY created_at DESC LIMIT 1`, [e.id]))[0];
-    if (last && Date.now() - last.created_at < opts.liveGapMin * 60_000) continue;
-    const l = liveText(e, reps);
-    if (!l) continue;
-    if (last && (JSON.parse(last.snapshot || '{}') as { content?: string }).content === l.content) continue; // 前回と同じ状況なら出さない
-    const hash = crypto.createHash('sha1').update(l.content).digest('hex').slice(0, 12);
-    out.push({ event_id: e.id, kind: 'live', text: l.text, dedupe_key: `live:${e.id}:${today}:${hash}`,
-      snapshot: JSON.stringify({ content: l.content, newest: l.newest, count: l.count }) });
+  if (left <= 0) return out;
+
+  // 現地の投稿（開催中・直近の投稿が複数人から・前回から一定時間あいている）＝いちばん優先
+  if (h >= 8 && h < 23) {
+    const since = Date.now() - FRESH_MIN * 60_000;
+    for (const e of await q<Ev>(`${EV_SELECT} AND e.status = 'scheduled' AND e.start_date <= $1 AND e.end_date >= $1`, [today])) {
+      if (left <= 0) break;
+      const reps = await q<Rep>(`SELECT r.spot_id, s.name AS spot_name, r.value, r.label, r.level, r.created_at, r.client_id FROM reports r JOIN spots s ON s.id = r.spot_id
+        WHERE r.event_id = $1 AND r.hidden = 0 AND r.created_at >= $2 ORDER BY r.created_at DESC`, [e.id, since]);
+      if (new Set(reps.map((r) => r.client_id)).size < opts.liveMinUsers) continue; // 1人だけの投稿では発信しない
+      const last = (await q<{ created_at: number; snapshot: string }>(`SELECT created_at, snapshot FROM sns_posts WHERE event_id = $1 AND kind = 'live'
+        AND status IN ('draft', 'posted') ORDER BY created_at DESC LIMIT 1`, [e.id]))[0];
+      if (last && Date.now() - last.created_at < opts.liveGapMin * 60_000) continue;
+      const l = liveText(e, reps);
+      if (!l) continue;
+      if (last && (JSON.parse(last.snapshot || '{}') as { content?: string }).content === l.content) continue; // 前回と同じ状況なら出さない
+      const hash = crypto.createHash('sha1').update(l.content).digest('hex').slice(0, 12);
+      out.push({ event_id: e.id, kind: 'live', text: l.text, dedupe_key: `live:${e.id}:${today}:${hash}`,
+        snapshot: JSON.stringify({ content: l.content, newest: l.newest, count: l.count }) });
+      left--;
+    }
+  }
+
+  // 当日案内（朝）：今日から始まるもの＋何日も続く開催中のもの（14日以内・同じイベントは7日に1回）。夕方の前日案内に1件残す
+  if (left > 0 && h >= 6 && h < 12) {
+    const room = Math.min(left - 1, 2 - madeToday);
+    if (room > 0) {
+      const recent = new Set((await q<{ event_id: number }>(`SELECT event_id FROM sns_posts WHERE kind = 'today' AND created_at >= $1`, [Date.now() - 7 * 86400_000])).map((r) => r.event_id));
+      const cands = (await q<Ev>(`${EV_SELECT} AND e.status = 'scheduled' AND e.start_date <= $1 AND e.end_date >= $1
+        AND e.end_date::date - e.start_date::date <= 14`, [today])).filter((e) => !recent.has(e.id));
+      for (const { e } of (await scoreEvents(cands)).slice(0, room)) {
+        out.push({ event_id: e.id, kind: 'today', text: todayText(e, e.start_date < today), dedupe_key: `today:${e.id}:${today}`, snapshot: '' });
+        left--;
+      }
+    }
+  }
+
+  // 前日案内（夕方）：明日から始まるもの
+  if (left > 0 && h >= 15 && h < 21) {
+    const cands = await q<Ev>(`${EV_SELECT} AND e.status = 'scheduled' AND e.start_date = $1`, [tomorrow]);
+    for (const { e } of (await scoreEvents(cands)).slice(0, left)) {
+      out.push({ event_id: e.id, kind: 'pre', text: preText(e), dedupe_key: `pre:${e.id}:${e.start_date}`, snapshot: '' });
+    }
   }
   return out;
 }

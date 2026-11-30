@@ -16,8 +16,8 @@ type Run = { id: number; trigger: string; started_at: number; finished_at: numbe
 
 const fmt = (t: number) => new Date(t).toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 
-export default async function CollectPage({ searchParams }: { searchParams: Promise<{ ran?: string; automap?: string; discovered?: string }> }) {
-  const { ran, automap, discovered } = await searchParams;
+export default async function CollectPage({ searchParams }: { searchParams: Promise<{ ran?: string; automap?: string; discovered?: string; saved?: string }> }) {
+  const { ran, automap, discovered, saved } = await searchParams;
   const ds = await discoverSettings();
   const autoPub = (await getSetting('auto_publish', '1')) === '1';
   const sw = await sweepStatus();
@@ -43,6 +43,7 @@ export default async function CollectPage({ searchParams }: { searchParams: Prom
       {ran && <div className="flash">収集を1回実行しました（結果は下の履歴）</div>}
       {automap && <div className="flash" style={{ whiteSpace: 'pre-wrap' }}>🗺️ {automap}</div>}
       {discovered && <div className="flash">🔎 {discovered}</div>}
+      {saved && <div className="flash">✅ {saved}</div>}
       <div className="panel">
         <h2>自動公開：{autoPub ? 'ON' : 'OFF'}</h2>
         <p className="muted small" style={{ marginTop: 0 }}>
@@ -68,10 +69,10 @@ export default async function CollectPage({ searchParams }: { searchParams: Prom
           見つかったイベントは「収集した候補」に入ります（確認して承認）。費用の目安：1回 約5円（検索3回＋AI）。上限を超えそうなときは自動で止まります。
         </p>
         <div className="small">次に探す：<strong>{next.pref}の「{next.theme}」</strong>（{next.index + 1} / {next.total}）・{next.from}〜{next.to} に開催</div>
-        <form action={saveDiscoverSettings} className="row" style={{ gap: 10, flexWrap: 'wrap', alignItems: 'end', margin: '10px 0' }}>
-          <label className="small">毎日の追加分（回／日・0で停止）<br /><input className="input" type="number" name="per_day" min={0} max={20} defaultValue={ds.perDay} style={{ width: 90 }} /></label>
-          <label className="small">月の上限（円）<br /><input className="input" type="number" name="budget_yen" min={0} max={100000} defaultValue={ds.budgetYen} style={{ width: 110 }} /></label>
-          <label className="small" style={{ flex: 1, minWidth: 220 }}>対象の都道府県（空欄＝全国。例：千葉県, 東京都）<br />
+        <form id="discover" action={saveDiscoverSettings} className="row" style={{ gap: 10, flexWrap: 'wrap', alignItems: 'end', margin: '10px 0' }}>
+          <label className="small" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>毎日の追加分（回／日・0で停止）<input className="input" type="number" name="per_day" min={0} max={20} defaultValue={ds.perDay} style={{ width: 90 }} /></label>
+          <label className="small" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>月の上限（円）<input className="input" type="number" name="budget_yen" min={0} max={100000} defaultValue={ds.budgetYen} style={{ width: 110 }} /></label>
+          <label className="small" style={{ flex: 1, minWidth: 220, display: 'flex', flexDirection: 'column', gap: 4 }}>対象の都道府県（空欄＝全国。例：千葉県, 東京都）
             <input className="input" name="prefs" defaultValue={ds.prefs.length === PREFECTURES.length ? '' : ds.prefs.join(', ')} style={{ width: '100%' }} /></label>
           <button className="btn sm ghost">保存</button>
         </form>

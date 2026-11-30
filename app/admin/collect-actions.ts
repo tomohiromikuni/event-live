@@ -130,8 +130,11 @@ export async function saveDiscoverSettings(f: FormData) {
   const n = Math.min(Math.max(Math.round(Number(f.get('per_day')) || 0), 0), 20);
   await setSetting('discover_per_day', String(n));
   await setSetting('discover_prefs', String(f.get('prefs') ?? '').split(/[,、\s]+/).filter((p) => PREFECTURES.includes(p)).join(','));
-  await setSetting('discover_budget_yen', String(Math.min(Math.max(Math.round(Number(f.get('budget_yen')) || 0), 0), 100000)));
+  const yen = Math.min(Math.max(Math.round(Number(f.get('budget_yen')) || 0), 0), 100000);
+  await setSetting('discover_budget_yen', String(yen));
   revalidatePath('/admin/collect');
+  // 押したことが分かるように、保存した内容を画面の上に出す
+  redirect(`/admin/collect?saved=${encodeURIComponent(`保存しました：毎日の追加分 ${n}回／日・月の上限 ${yen.toLocaleString()}円`)}#discover`);
 }
 
 export async function runDiscoverNow() {
