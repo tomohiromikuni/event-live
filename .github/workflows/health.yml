@@ -29,6 +29,9 @@ jobs:
           chk /admin 404
           # サイトマップの先頭5件のイベントページ
           for u in $(grep -o '<loc>[^<]*/events/[^<]*</loc>' /tmp/b 2>/dev/null | head -0); do :; done
+          # Google Search Console の確認用タグ（値は出さず、あるかどうかだけ）
+          if curl -sS -m 30 "$SITE/" | grep -q 'name="google-site-verification"'; then echo "search console tag: あり"; else echo "search console tag: なし"; fi
+          echo "sitemap urls: $(curl -sS -m 30 "$SITE/sitemap.xml" | grep -c '<loc>')"
           curl -sS -m 30 "$SITE/sitemap.xml" | grep -o '/events/[^<]*' | head -5 > /tmp/ev || true
           echo "events in sitemap (first 5):"; cat /tmp/ev
           while read -r p; do chk "$p" 200 'application/ld+json'; grep -o '<title>[^<]*' /tmp/b | head -1; grep -c 'topic-card' /tmp/b | sed 's/^/  cards: /'; done < /tmp/ev
