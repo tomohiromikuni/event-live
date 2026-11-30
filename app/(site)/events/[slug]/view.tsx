@@ -227,6 +227,8 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
 
   // 「概要」タブの中身（開催概要）
   const summary = crowdSummary(e, spots, categories);
+  const shuttleCat = categories.find((c) => c.slug === 'shuttle');
+  const hasShuttle = !!e.shuttle_info?.trim() || (!!shuttleCat && spots.some((s) => s.category_id === shuttleCat.id && s.source !== 'user'));
   // 会場ページがある会場か（常設の施設が3件以上）
   const venueOk = !isEn && !!raw?.venue_name && spots.filter((s) => s.source === 'osm' && !s.generic).length >= MIN_VENUE_SPOTS;
   const overview = (
@@ -282,18 +284,23 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
       {e.status === 'postponed' && <div className="banner postponed"><span className="banner-label">延期</span><span><strong>延期</strong>　{e.status_note}</span></div>}
 
       <div className="event-head hero-b">
-        {/* お気に入り（この端末だけ・写真の右上） */}
-        {/* 見た人の数（写真の右上・ハートの左。実データのみ・少ないうちは出さない） */}
-        {!isEn && !e.is_sample && views && views.total >= MIN_VIEWS_TO_SHOW && (
-          <span className="views-chip" title={`${views.today > 0 ? `今日${views.today.toLocaleString()}人・` : ''}これまでのべ${views.total.toLocaleString()}人が見ました`}
-            aria-label={`${views.today > 0 ? `今日${views.today.toLocaleString()}人・` : ''}これまでのべ${views.total.toLocaleString()}人が見ました`}>
-            <svg aria-hidden width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M2 12s3.8-7 10-7 10 7 10 7-3.8 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></svg>
-            {views.total.toLocaleString()}
-          </span>
-        )}
-        {!e.is_sample && <FavButton lang={lang} ev={{ slug: e.slug, name: e.name, start: e.start_date, end: e.end_date, place: `${fmt(e.start_date, e.end_date)}・${place}` }} />}
         {/* 上部（案B）：写真の上に、開催状況・イベント名・日程と場所の1行を重ねる。時間・会場の詳しい名前は開催概要へ */}
+        {/* いちばん上：このページで何が分かるか（案A2・運営者の判断 2026-11）。検索から来た人が一瞬で「何のサービスか」「何のイベントか」を分かるように */}
+        <div className="hero-band">
+          <h2>{t(hasShuttle ? '駐車場・バス・トイレの「今」がわかる' : '駐車場・トイレの「今」がわかる')}</h2>
+          <span>{t('来場者の投稿 ＋ 公式の臨時・仮設の案内')}</span>
+        </div>
         <div className="hero-media">
+          {/* お気に入り（この端末だけ・写真の右上） */}
+          {/* 見た人の数（写真の右上・ハートの左。実データのみ・少ないうちは出さない） */}
+          {!isEn && !e.is_sample && views && views.total >= MIN_VIEWS_TO_SHOW && (
+            <span className="views-chip" title={`${views.today > 0 ? `今日${views.today.toLocaleString()}人・` : ''}これまでのべ${views.total.toLocaleString()}人が見ました`}
+              aria-label={`${views.today > 0 ? `今日${views.today.toLocaleString()}人・` : ''}これまでのべ${views.total.toLocaleString()}人が見ました`}>
+              <svg aria-hidden width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M2 12s3.8-7 10-7 10 7 10 7-3.8 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></svg>
+              {views.total.toLocaleString()}
+            </span>
+          )}
+          {!e.is_sample && <FavButton lang={lang} ev={{ slug: e.slug, name: e.name, start: e.start_date, end: e.end_date, place: `${fmt(e.start_date, e.end_date)}・${place}` }} />}
           {/* サムネイル：利用許諾済みの写真があればそれ、無ければテーマ写真・会場の地図・ジャンルの色（公式サイトの画像は転載しない） */}
           {e.image_url ? (
             <figure className="event-thumb theme-thumb venue-photo">

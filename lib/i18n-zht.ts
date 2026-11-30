@@ -64,6 +64,7 @@ export const ZHT: Record<string, string> = {
  "Public toilet": "公共廁所",
  "Coin parking": "投幣停車場",
  "{n} stops": "{n}個上車點",
+ "Visitor reports + official temporary parking & toilets": "來訪者的實時分享 ＋ 官方臨時停車場・臨時廁所資訊",
  "On the day, live “empty / crowded” reports from visitors show up here. For now, check parking and toilet locations on the map.": "活動當天，來訪者分享的“空閒／擁擠”實時狀況會顯示在這裡。現在可以在地圖上確認停車場和廁所的位置。",
  " ({n} temporary)": "（臨時{n}）",
  "Live “empty / crowded” reports from visitors show up here. At the venue? Share with one tap (no sign-up).": "來訪者分享的“空閒／擁擠”實時狀況會顯示在這裡。在現場的話，一鍵告訴大家吧（無需註冊）。",

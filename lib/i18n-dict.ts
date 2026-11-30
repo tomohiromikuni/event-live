@@ -70,6 +70,7 @@ export const DICT: Record<string, [zh: string, ko: string]> = {
   "Public toilet": ["公共厕所", "공중화장실"],
   "Coin parking": ["投币停车场", "코인 주차장"],
   "{n} stops": ["{n}个上车点", "승차장 {n}곳"],
+  "Visitor reports + official temporary parking & toilets": ["来访者的实时分享 ＋ 官方临时停车场・临时厕所信息", "방문객 공유 ＋ 공식 임시 주차장・임시 화장실 안내"],
   "On the day, live “empty / crowded” reports from visitors show up here. For now, check parking and toilet locations on the map.": ["活动当天，来访者分享的“空闲／拥挤”实时状况会显示在这里。现在可以在地图上确认停车场和厕所的位置。", "당일에는 방문객이 공유하는 ‘여유／혼잡’ 실시간 상황이 여기에 표시됩니다. 지금은 지도에서 주차장과 화장실 위치를 확인할 수 있어요."],
   " ({n} temporary)": ["（临时{n}）", " (임시 {n})"],
   "Live “empty / crowded” reports from visitors show up here. At the venue? Share with one tap (no sign-up).": ["来访者分享的“空闲／拥挤”实时状况会显示在这里。在现场的话，一键告诉大家吧（无需注册）。", "방문객이 공유하는 ‘여유／혼잡’ 실시간 상황이 여기에 표시됩니다. 현장에 있다면 원탭으로 알려 주세요(가입 불필요)."],

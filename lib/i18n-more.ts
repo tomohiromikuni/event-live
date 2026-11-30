@@ -66,6 +66,7 @@ export const MORE: Record<'vi', Record<string, string>> = {
     "Public toilet": "Nhà vệ sinh công cộng",
     "Coin parking": "Bãi đỗ xe tính giờ",
     "{n} stops": "{n} điểm đón",
+    "Visitor reports + official temporary parking & toilets": "Báo cáo của khách ＋ bãi đỗ xe tạm và nhà vệ sinh tạm chính thức",
     "On the day, live “empty / crowded” reports from visitors show up here. For now, check parking and toilet locations on the map.": "Vào ngày diễn ra, báo cáo “vắng / đông” trực tiếp của khách sẽ hiện ở đây. Hiện tại bạn có thể xem vị trí bãi đỗ xe và nhà vệ sinh trên bản đồ.",
     "Official info": "Thông tin chính thức",
     " ({n} temporary)": " ({n} tạm thời)",
