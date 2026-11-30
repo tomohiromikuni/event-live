@@ -105,7 +105,7 @@ export async function searchTempPending(): Promise<{ id: number; name: string; m
   const rows = await q<{ id: number; name: string; start_date: string; temp_search_at: number; has_temp: boolean }>(`SELECT e.id, e.name, e.start_date, e.temp_search_at,
       EXISTS (SELECT 1 FROM spots s WHERE s.event_id = e.id AND s.source = 'official_temp') AS has_temp
     FROM events e WHERE e.end_date >= $1 AND e.start_date <= $2 AND e.is_sample = 0
-    ORDER BY (e.start_date <= $3) DESC, (e.temp_search_at = 0) DESC, e.start_date, e.temp_search_at LIMIT 300`,
+    ORDER BY (e.start_date <= $3) DESC, e.police DESC, (e.temp_search_at = 0) DESC, e.start_date, e.temp_search_at LIMIT 300`,
     [today, addDays(today, TEMP_SEARCH_DAYS), addDays(today, 1)]);
   const e = rows.filter((r) => (!r.has_temp || isFinalWindow(r.start_date, today))
     && Date.now() - Number(r.temp_search_at) >= tempIntervalHours(r.start_date, today, true) * 3600_000 - 1800_000);

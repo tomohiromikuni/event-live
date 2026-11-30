@@ -1,0 +1,172 @@
+import 'server-only';
+import Anthropic from '@anthropic-ai/sdk';
+import { q } from '../db';
+import { addDays, todayJST } from '../dates';
+import { PREFECTURES } from '../prefectures';
+import { fetchHtml, fetchText } from './web';
+import { collectModel, extractorReady } from './extract';
+import { addLog, addSpend, costYen, discoverSettings, METRO, monthSpend } from './discover';
+import { getSetting, setSetting } from './run';
+import { notTarget } from './publish';
+
+/**
+ * まとめサイト（JAPAN 47 GO・日本観光振興協会）を「どんな大きなイベントがあるか」の下調べ名簿として使う（運営者の判断・2026-11）。
+ * - 使うのは「イベント名・日付・場所・種類・公式サイトのURL」という事実だけ。まとめサイトの文章・写真はイベナウに一切のせない
+ *   （規約：コンテンツの無断転用・転載はお断り）。中身は各イベントの公式サイトから読む（今までの仕組み）。
+ * - robots.txt を守り、1.5秒に1回まで・1日1回の巡回にして相手のサイトに負担をかけない。止めてほしいと言われたらすぐやめる。
+ * 流れ（0円の作業が中心）：
+ *   ① サイトマップ（74ページ・約7,400件）を1日1回見て、新しい・更新されたイベントだけ印をつける
+ *   ② その詳細ページを少しずつ読み、名前・日付・場所・種類・公式サイトのURLを取る
+ *   ③ 開催60日以内・名前で小さい行事を除いたものを、AIで50件ずつ「大・中・小」に分ける（1回 約0.5円）
+ *   ④ 大・中は公式サイトの読み取りの列（sweep_queue）へ。警察の交通規制のお知らせに載っているものは最優先
+ */
+const BASE = 'https://www.japan47go.travel';
+const INDEX = `${BASE}/server-sitemap-index.xml`;
+const WINDOW_DAYS = 60;
+const SITEMAP_PER_CALL = 8;  // 1回の呼び出しで読むサイトマップのページ数
+const DETAIL_PER_CALL = 12;  // 1回の呼び出しで読む詳細ページの数（1.5秒に1回）
+const SIZE_BATCH = 50;       // AIで大きさを判定する件数（1回）
+
+const decode = (s: string) => s.replace(/&amp;/g, '&');
+
+/** ① サイトマップ：1日1回、全ページを少しずつ読む（新しい・更新されたイベントに印） */
+async function sitemapStep(): Promise<string> {
+  const today = todayJST();
+  if ((await getSetting('portal_sitemap_day', '')) === today) return '';
+  let pages = JSON.parse(await getSetting('portal_sitemap_pages', '[]')) as string[];
+  let cursor = Number(await getSetting('portal_sitemap_cursor', '0')) || 0;
+  if (!pages.length || cursor === 0) {
+    const idx = await fetchText(INDEX);
+    if (!idx) return 'まとめサイトの一覧を読めませんでした（robots.txt で禁止、または取得の失敗）';
+    pages = [...idx.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => decode(m[1])).filter((u) => /contentType=event/.test(u) && /lang=ja/.test(u));
+    await setSetting('portal_sitemap_pages', JSON.stringify(pages));
+    cursor = 0;
+  }
+  let marked = 0;
+  for (const u of pages.slice(cursor, cursor + SITEMAP_PER_CALL)) {
+    const xml = await fetchText(u).catch(() => null);
+    if (!xml) continue;
+    for (const m of xml.matchAll(/<url>\s*<loc>([^<]+)<\/loc>(?:\s*<lastmod>([^<]+)<\/lastmod>)?/g)) {
+      const slug = decode(m[1]).match(/\/ja\/detail\/([0-9a-f-]+)/)?.[1];
+      if (!slug) continue;
+      const lastmod = m[2] ?? '';
+      const r = await q(`INSERT INTO portal_events (slug, lastmod, status, updated_at) VALUES ($1, $2, 'new', $3)
+        ON CONFLICT (slug) DO UPDATE SET lastmod = $2, status = 'new', updated_at = $3
+          WHERE portal_events.lastmod <> $2 AND portal_events.status <> 'queued'
+        RETURNING slug`, [slug, lastmod, Date.now()]);
+      marked += r.length;
+    }
+  }
+  cursor += SITEMAP_PER_CALL;
+  if (cursor >= pages.length) { await setSetting('portal_sitemap_day', today); cursor = 0; }
+  await setSetting('portal_sitemap_cursor', String(cursor));
+  return `まとめサイトの一覧：${Math.min(cursor || pages.length, pages.length)}/${pages.length}ページ・新しい／更新 ${marked}件`;
+}
+
+type Article = { name?: string; prefecture?: { label?: string }; city?: { label?: string }; startDate?: string; endDate?: string;
+  categoryTag?: { text1?: string; text2?: string }; url?: string };
+
+/** ② 詳細ページ：名前・日付・場所・種類・公式サイトのURLだけを取る */
+async function detailStep(): Promise<string> {
+  const today = todayJST(), until = addDays(today, WINDOW_DAYS);
+  const rows = await q<{ slug: string }>(`SELECT slug FROM portal_events WHERE status = 'new' ORDER BY updated_at LIMIT $1`, [DETAIL_PER_CALL]);
+  let ok = 0, later = 0, skip = 0;
+  for (const r of rows) {
+    const html = await fetchHtml(`${BASE}/ja/detail/${r.slug}`).catch(() => null);
+    const json = html?.match(/<script id="__NEXT_DATA__" type="application\/json">([\s\S]*?)<\/script>/)?.[1];
+    let a: Article | null = null;
+    try { a = json ? (JSON.parse(json).props?.pageProps?.article as Article) : null; } catch { a = null; }
+    if (!a?.name) { await q("UPDATE portal_events SET status = 'skip', updated_at = $1 WHERE slug = $2", [Date.now(), r.slug]); skip++; continue; }
+    const pref = a.prefecture?.label ?? '';
+    const start = (a.startDate ?? '').slice(0, 10), end = (a.endDate ?? a.startDate ?? '').slice(0, 10);
+    const official = /^https?:\/\//.test(a.url ?? '') && !/japan47go\.travel/.test(a.url ?? '') ? a.url! : '';
+    let status = 'fetched';
+    if (notTarget(a.name) || !PREFECTURES.includes(pref)) status = 'skip';
+    else if (!start || end < today || start > until) status = 'later'; // まだ先・終わった・日付不明（日付が近づいたら③の対象へ）
+    await q(`UPDATE portal_events SET name = $1, pref = $2, city = $3, start_date = $4, end_date = $5, category = $6, official_url = $7, status = $8, updated_at = $9 WHERE slug = $10`,
+      [a.name.slice(0, 120), pref, (a.city?.label ?? '').slice(0, 40), start, end, [a.categoryTag?.text1, a.categoryTag?.text2].filter(Boolean).join('／').slice(0, 60), official, status, Date.now(), r.slug]);
+    if (status === 'fetched') ok++; else if (status === 'later') later++; else skip++;
+  }
+  // 日付が近づいてきた「まだ先」を判定の対象へ（読み直しはしない＝0円）
+  await q(`UPDATE portal_events SET status = 'fetched' WHERE status = 'later' AND start_date <> '' AND start_date <= $1 AND end_date >= $2`, [until, today]);
+  return rows.length ? `詳細 ${rows.length}件（対象 ${ok}・まだ先 ${later}・対象外 ${skip}）` : '';
+}
+
+let client: Anthropic | null = null;
+const SIZE_SCHEMA = {
+  type: 'object', additionalProperties: false, required: ['items'],
+  properties: { items: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['i', 'size'],
+    properties: { i: { type: 'integer' }, size: { type: 'string', enum: ['大', '中', '小'] } } } } },
+};
+
+/** ③ 大きさの判定：名前・場所・種類から、AIに50件ずつ「大・中・小」を付けてもらう（1回 約0.5円） */
+async function sizeStep(): Promise<string> {
+  if (!extractorReady()) return '';
+  const { budgetYen } = await discoverSettings();
+  if ((await monthSpend()) + 2 > budgetYen) return '';
+  const rows = await q<{ slug: string; name: string; pref: string; city: string; category: string; start_date: string }>(
+    `SELECT slug, name, pref, city, category, start_date FROM portal_events WHERE status = 'fetched' ORDER BY start_date LIMIT $1`, [SIZE_BATCH]);
+  if (!rows.length) return '';
+  client ??= new Anthropic();
+  const list = rows.map((r, i) => `${i}\t${r.name}\t${r.pref}${r.city}\t${r.category}`).join('\n');
+  const res = await client.beta.messages.create({
+    model: collectModel(), max_tokens: 2000,
+    system: [{ type: 'text', cache_control: { type: 'ephemeral' }, text: `日本のイベントの一覧を見て、来場者の多さで「大・中・小」に分けてください。
+- 大：全国・地方で有名、来場者が数万人以上（有名な花火大会・祭り・初詣の大きな寺社・大規模なイルミネーションなど）
+- 中：県内で有名、来場者が1万人前後
+- 小：地域の小さな催し・講座・展示・体験・市場など、駐車場やトイレが混むほど人が集まらないもの
+分からないものは「小」。番号（i）ごとに答える。` }],
+    messages: [{ role: 'user', content: `番号\tイベント名\t場所\t種類\n${list}` }],
+    output_config: { effort: 'low', format: { type: 'json_schema', schema: SIZE_SCHEMA as unknown as Record<string, unknown> } },
+  } as Anthropic.Beta.Messages.MessageCreateParamsNonStreaming);
+  const input = res.usage.input_tokens + (res.usage.cache_read_input_tokens ?? 0) + (res.usage.cache_creation_input_tokens ?? 0);
+  await addSpend(costYen({ searches: 0, input, output: res.usage.output_tokens }));
+  const got = JSON.parse(res.content.map((b) => (b.type === 'text' ? b.text : '')).join('')) as { items?: { i: number; size: string }[] };
+  const sizes = new Map((got.items ?? []).map((x) => [x.i, x.size]));
+  let big = 0, mid = 0;
+  for (const [i, r] of rows.entries()) {
+    const size = sizes.get(i) ?? '小';
+    await q(`UPDATE portal_events SET size = $1, status = $2, updated_at = $3 WHERE slug = $4`, [size, size === '小' ? 'skip' : 'sized', Date.now(), r.slug]);
+    if (size === '大') big++; else if (size === '中') mid++;
+  }
+  return `大きさの判定 ${rows.length}件（大 ${big}・中 ${mid}）`;
+}
+
+/** ④ 大・中を公式サイトの読み取りの列へ（警察の交通規制に載っているもの → 大 → 中 の順、同じなら大都市圏・開催が近い順） */
+async function queueStep(): Promise<string> {
+  const rows = await q<{ slug: string; official_url: string; pref: string; size: string; police: number; name: string }>(
+    `SELECT slug, official_url, pref, size, police, name FROM portal_events WHERE status = 'sized' AND official_url <> ''
+     ORDER BY police DESC, (size = '大') DESC, start_date LIMIT 30`);
+  let n = 0;
+  for (const r of rows) {
+    const rank = (r.police ? -100 : 0) + (r.size === '大' ? 0 : 100) + (METRO.includes(r.pref) ? 0 : 10);
+    const ins = await q(`INSERT INTO sweep_queue (url, pref, theme, status, found_at, rank) VALUES ($1, $2, $3, 'new', $4, $5)
+      ON CONFLICT (url) DO UPDATE SET rank = LEAST(sweep_queue.rank, $5) RETURNING url`, [r.official_url, r.pref, `まとめサイト：${r.name}`.slice(0, 80), Date.now(), rank]);
+    await q("UPDATE portal_events SET status = 'queued', updated_at = $1 WHERE slug = $2", [Date.now(), r.slug]);
+    n += ins.length;
+  }
+  // 公式サイトのURLが無い大・中は、読み取れないので待たせない（名簿には残る＝警察の照合には使う）
+  await q("UPDATE portal_events SET status = 'nourl' WHERE status = 'sized' AND official_url = ''");
+  return n ? `公式サイトの読み取りへ ${n}件` : '';
+}
+
+/** 定期実行の1回分（tick から）：①→②→③→④ を時間の許す範囲で */
+export async function portalStep(): Promise<{ done: boolean; message: string }> {
+  if ((await getSetting('portal_enabled', '1')) !== '1') return { done: true, message: 'まとめサイトの下調べはOFF' };
+  const started = Date.now();
+  const msgs: string[] = [];
+  try { const m = await sitemapStep(); if (m) msgs.push(m); } catch (e) { msgs.push(`一覧：${e instanceof Error ? e.message : e}`); }
+  if (Date.now() - started < 20_000) { try { const m = await detailStep(); if (m) msgs.push(m); } catch (e) { msgs.push(`詳細：${e instanceof Error ? e.message : e}`); } }
+  if (Date.now() - started < 40_000) { try { const m = await sizeStep(); if (m) msgs.push(m); } catch (e) { msgs.push(`判定：${e instanceof Error ? e.message : e}`); } }
+  try { const m = await queueStep(); if (m) msgs.push(m); } catch (e) { msgs.push(`列：${e instanceof Error ? e.message : e}`); }
+  const message = msgs.join(' ／ ');
+  if (/読み取りへ|大きさの判定/.test(message)) await addLog(`まとめサイト：${message}`);
+  return { done: !msgs.length, message };
+}
+
+/** 管理画面・点検用の件数 */
+export async function portalStats() {
+  const rows = await q<{ status: string; n: number }>('SELECT status, COUNT(*)::int AS n FROM portal_events GROUP BY status');
+  const big = await q<{ size: string; n: number }>("SELECT size, COUNT(*)::int AS n FROM portal_events WHERE size <> '' GROUP BY size");
+  return { status: Object.fromEntries(rows.map((r) => [r.status, r.n])), size: Object.fromEntries(big.map((r) => [r.size, r.n])) };
+}

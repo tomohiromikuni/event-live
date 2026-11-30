@@ -133,6 +133,13 @@ function decode(s: string) {
     .replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&amp;/g, '&');
 }
 
+/** robots.txt を守って、文字のファイル（サイトマップの XML など）をそのまま取る。禁止・失敗なら null */
+export async function fetchText(url: string): Promise<string | null> {
+  if (!(await robotsAllows(url))) return null;
+  const r = await rawFetch(url);
+  return r.status === 200 ? r.body : null;
+}
+
 /** robots.txt を守って HTML をそのまま取る（ガイドマップの画像を探すため）。禁止なら null */
 export async function fetchHtml(url: string): Promise<string | null> {
   if (!(await robotsAllows(url))) return null;

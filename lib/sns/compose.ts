@@ -18,11 +18,11 @@ export const KIND_LABEL: Record<SnsKind, string> = { pre: '前日案内', today:
 
 type Ev = {
   id: number; slug: string; name: string; prefecture: string; start_date: string; end_date: string; status: string; hashtags: string;
-  genre_slug: string; parking_info: string; shuttle_info: string; traffic_info: string; toilet_info: string; food_info: string;
+  genre_slug: string; police?: number; parking_info: string; shuttle_info: string; traffic_info: string; toilet_info: string; food_info: string;
 };
 export type Draft = { event_id: number; kind: SnsKind; text: string; dedupe_key: string; snapshot: string };
 
-const EV_SELECT = `SELECT e.id, e.slug, e.name, e.prefecture, e.start_date, e.end_date, e.status, e.hashtags, g.slug AS genre_slug,
+const EV_SELECT = `SELECT e.id, e.slug, e.name, e.prefecture, e.start_date, e.end_date, e.status, e.hashtags, g.slug AS genre_slug, e.police,
   e.parking_info, e.shuttle_info, e.traffic_info, e.toilet_info, e.food_info
   FROM events e JOIN genres g ON g.id = e.genre_id WHERE e.published = 1 AND e.is_sample = 0`;
 
@@ -116,7 +116,7 @@ async function scoreEvents(list: Ev[]): Promise<Scored[]> {
     WHERE source = 'official_temp' AND event_id IN (${inList(1)}) GROUP BY event_id`, ids)).map((r) => [r.event_id, r.n]));
   return list.map((e) => ({
     e,
-    score: (METRO_PREFS.includes(e.prefecture) ? 30 : 0) + Math.min(30, (temp.get(e.id) ?? 0) * 10) + topics(e).length * 5 + Math.min(40, views.get(e.id) ?? 0),
+    score: (e.police ? 50 : 0) + (METRO_PREFS.includes(e.prefecture) ? 30 : 0) + Math.min(30, (temp.get(e.id) ?? 0) * 10) + topics(e).length * 5 + Math.min(40, views.get(e.id) ?? 0),
   })).sort((a, b) => b.score - a.score);
 }
 

@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { cronAuthorized } from '@/lib/cron';
 import { runSnsCron } from '@/lib/sns/auto';
 import { collectStep, discoverStep, healthStep } from '@/lib/collect/cronSteps';
+import { portalStep, portalStats } from '@/lib/collect/portal';
+import { policeStep, policeStats } from '@/lib/collect/police';
 import { notifySnsDrafts } from '@/lib/sns/notify';
 import { autoMapPending, refreshFinalPending, retryOsmPending, searchTempPending } from '@/lib/automap';
 import { translatePending } from '@/lib/translate';
@@ -24,7 +26,10 @@ const JOBS: { key: string; everyMin: number; run: () => Promise<unknown> }[] = [
   { key: 'collect', everyMin: 30, run: () => collectStep() },
   { key: 'health', everyMin: 24 * 60, run: () => healthStep() },
   { key: 'temp_search', everyMin: 15, run: () => searchTempPending() }, // 公式の臨時駐車場（いちばん大事）は多めに
-  { key: 'temp_final', everyMin: 15, run: () => refreshFinalPending() }, // 直前（1週間前〜当日）の公式サイト・PDFの読み直し
+  { key: 'temp_final', everyMin: 15, run: () => refreshFinalPending() },
+  // まとめサイトの下調べ名簿（0円中心）と、警察の交通規制のお知らせとの照合
+  { key: 'portal', everyMin: 15, run: () => portalStep() },
+  { key: 'police', everyMin: 30, run: () => policeStep() }, // 直前（1週間前〜当日）の公式サイト・PDFの読み直し
   { key: 'translate', everyMin: 30, run: () => translatePending(3) },
   { key: 'osm_retry', everyMin: 60, run: () => retryOsmPending(1) },
   { key: 'indexnow', everyMin: 60, run: () => pingIndexNow() },
@@ -53,7 +58,8 @@ export async function POST(req: Request) {
       FROM events WHERE is_sample = 0 AND end_date >= $1`, [todayJST(), addDays(todayJST(), 90)]);
     const themes = await q<{ theme: string; n: number }>(`SELECT g.name AS theme, COUNT(*)::int AS n FROM events e JOIN genres g ON g.id = e.genre_id
       WHERE e.is_sample = 0 AND e.end_date >= $1 GROUP BY g.name ORDER BY n DESC`, [todayJST()]);
-    return NextResponse.json({ ok: true, last, mail: !!(process.env.RESEND_API_KEY && process.env.CONTACT_EMAIL), stats, themes });
+    return NextResponse.json({ ok: true, last, mail: !!(process.env.RESEND_API_KEY && process.env.CONTACT_EMAIL), stats, themes,
+      portal: await portalStats().catch(() => null), police: await policeStats().catch(() => null) });
   }
   const out: Record<string, unknown> = {};
   try { out.sns = await runSnsCron(); } catch (e) { out.sns = { error: e instanceof Error ? e.message : String(e) }; }

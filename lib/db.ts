@@ -545,7 +545,48 @@ INSERT INTO app_settings (key, value) VALUES ('discover_per_day', '2') ON CONFLI
 // 自動で公開した、小さな地域の行事を非公開に（運営者の判断・2026-11。lib/collect/publish.ts の SMALL_LOCAL_RE と同じ言葉）
 const V48 = `UPDATE events SET published = 0 WHERE auto_published = 1 AND published = 1 AND name ~ '(町内会|自治会|子ども会|子供会|こども会|公民館|老人会|婦人会|PTA|保育園|保育所|幼稚園|こども園|小学校|中学校|高等学校|運動会|学芸会|文化祭|町民|村民|集落|地区の)'`;
 
-const MIGRATIONS: (string | ((q: Q) => Promise<void>))[] = [SCHEMA, V2, V3, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13, V14, migrateShuttle, V16, V17, V18, V19, V20, V21, V22, V23, V24, V25, V26, V27, V28, V29, migrateCoarseOptions, V30, V31, repairAutoData, V32, V33, V34, V35, V36, V37, V38, V39, V40, V41, V42, V43, V44, V45, V46, V47, V48];
+// まとめサイト（JAPAN 47 GO）のイベントの下調べ名簿と、都道府県警察の交通規制ページとの照合（運営者の判断・2026-11）
+// 名簿は「どんな大きなイベントがあるか」を知るためだけに使い、中身は各イベントの公式サイトから読む（まとめサイトの文章・写真は使わない）
+const V49 = `CREATE TABLE IF NOT EXISTS portal_events (
+  slug TEXT PRIMARY KEY,
+  lastmod TEXT NOT NULL DEFAULT '',
+  name TEXT NOT NULL DEFAULT '',
+  pref TEXT NOT NULL DEFAULT '',
+  city TEXT NOT NULL DEFAULT '',
+  start_date TEXT NOT NULL DEFAULT '',
+  end_date TEXT NOT NULL DEFAULT '',
+  category TEXT NOT NULL DEFAULT '',
+  official_url TEXT NOT NULL DEFAULT '',
+  size TEXT NOT NULL DEFAULT '',          -- 大 / 中 / 小（AIの判定）
+  police INTEGER NOT NULL DEFAULT 0,      -- 警察の交通規制のお知らせに載っている＝大きなイベントと確定
+  status TEXT NOT NULL DEFAULT 'new',     -- new（詳細を読む前）/ later（まだ先・日付不明）/ fetched（大きさの判定待ち）/ sized / queued（公式サイトの読み取りへ）/ skip（小さい・対象外）
+  updated_at BIGINT NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_portal_events_status ON portal_events(status, start_date);
+CREATE TABLE IF NOT EXISTS police_pages (
+  pref TEXT PRIMARY KEY,
+  url TEXT NOT NULL DEFAULT '',
+  hash TEXT NOT NULL DEFAULT '',
+  found_at BIGINT NOT NULL DEFAULT 0,
+  checked_at BIGINT NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS police_events (
+  id SERIAL PRIMARY KEY,
+  pref TEXT NOT NULL,
+  name TEXT NOT NULL,
+  start_date TEXT NOT NULL DEFAULT '',
+  end_date TEXT NOT NULL DEFAULT '',
+  place TEXT NOT NULL DEFAULT '',
+  traffic TEXT NOT NULL DEFAULT '',
+  url TEXT NOT NULL DEFAULT '',
+  event_id INTEGER,
+  portal_slug TEXT NOT NULL DEFAULT '',
+  created_at BIGINT NOT NULL DEFAULT 0,
+  UNIQUE (pref, name, start_date)
+);
+ALTER TABLE events ADD COLUMN IF NOT EXISTS police INTEGER NOT NULL DEFAULT 0`;
+
+const MIGRATIONS: (string | ((q: Q) => Promise<void>))[] = [SCHEMA, V2, V3, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13, V14, migrateShuttle, V16, V17, V18, V19, V20, V21, V22, V23, V24, V25, V26, V27, V28, V29, migrateCoarseOptions, V30, V31, repairAutoData, V32, V33, V34, V35, V36, V37, V38, V39, V40, V41, V42, V43, V44, V45, V46, V47, V48, V49];
 
 export type Param = string | number | null;
 /** SQL を実行して行を返す（プレースホルダは $1, $2 …） */
