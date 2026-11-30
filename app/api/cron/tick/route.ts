@@ -6,6 +6,8 @@ import { autoMapPending, retryOsmPending, searchTempPending } from '@/lib/automa
 import { translatePending } from '@/lib/translate';
 import { pingIndexNow } from '@/lib/indexnow';
 import { getSetting, setSetting } from '@/lib/collect/run';
+import { q } from '@/lib/db';
+import { addDays, todayJST } from '@/lib/dates';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -32,7 +34,21 @@ export async function POST(req: Request) {
       const t = Number(await getSetting(`tick_last_${j.key}`, '0')) || 0;
       last[j.key] = t ? new Date(t + 9 * 3600_000).toISOString().slice(0, 16).replace('T', ' ') : 'まだ';
     }
-    return NextResponse.json({ ok: true, last, mail: !!(process.env.RESEND_API_KEY && process.env.CONTACT_EMAIL) });
+    // 終わっていないイベントの内訳（公開・非公開の理由の目安）
+    const [stats] = await q<Record<string, number>>(`SELECT
+        COUNT(*)::int AS total,
+        COUNT(*) FILTER (WHERE published = 1)::int AS published,
+        COUNT(*) FILTER (WHERE published = 0 AND auto_published = 1)::int AS waiting,
+        COUNT(*) FILTER (WHERE published = 0 AND auto_published = 1 AND automap_at = 0)::int AS waiting_not_mapped,
+        COUNT(*) FILTER (WHERE published = 0 AND auto_published = 1 AND automap_at > 0 AND lat = 0 AND lng = 0)::int AS waiting_no_location,
+        COUNT(*) FILTER (WHERE published = 0 AND auto_published = 1 AND automap_at > 0 AND (lat <> 0 OR lng <> 0))::int AS waiting_mapped_no_info,
+        COUNT(*) FILTER (WHERE start_date <= $1)::int AS ongoing,
+        COUNT(*) FILTER (WHERE start_date <= $1 AND published = 1)::int AS ongoing_published,
+        COUNT(*) FILTER (WHERE start_date > $2)::int AS over_90days
+      FROM events WHERE is_sample = 0 AND end_date >= $1`, [todayJST(), addDays(todayJST(), 90)]);
+    const themes = await q<{ theme: string; n: number }>(`SELECT g.name AS theme, COUNT(*)::int AS n FROM events e JOIN genres g ON g.id = e.genre_id
+      WHERE e.is_sample = 0 AND e.end_date >= $1 GROUP BY g.name ORDER BY n DESC`, [todayJST()]);
+    return NextResponse.json({ ok: true, last, mail: !!(process.env.RESEND_API_KEY && process.env.CONTACT_EMAIL), stats, themes });
   }
   const out: Record<string, unknown> = {};
   try { out.sns = await runSnsCron(); } catch (e) { out.sns = { error: e instanceof Error ? e.message : String(e) }; }
