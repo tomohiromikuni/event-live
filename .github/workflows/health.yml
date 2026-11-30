@@ -27,7 +27,8 @@ jobs:
           for u in https://www.japan47go.travel/robots.txt https://www.japan47go.travel/ja/event; do
             echo "== $u"; curl -sS -L -m 20 -A 'Mozilla/5.0 (EVENOW check)' "$u" | sed -e 's/<[^>]*>/ /g' | tr -s ' \n' | head -c 3000; echo
           done
-          echo "== opendata"; curl -sS -L -m 20 https://www.japan47go.travel/ja/opendata | python3 -c "import sys,re,html,json; t=sys.stdin.read(); m=re.search(r'\"body\":(\"(?:[^\"\\\\]|\\\\.)*\")', t); b=json.loads(m.group(1)) if m else t; print(re.sub(r'\\s+',' ',html.unescape(re.sub(r'<[^>]+>',' ',b)))[:4000])"
+          echo "== opendata"; u=$(curl -sS -L -m 20 https://www.japan47go.travel/ja/about | grep -oE 'href="[^"]+"' | grep -iE 'data|open|riyou|use' | head -5); echo "links: $u"
+          for h in $(echo "$u" | sed -E 's/href="([^"]+)"/\1/' | head -3); do case "$h" in http*) url=$h;; *) url="https://www.japan47go.travel$h";; esac; echo "-- $url"; curl -sS -L -m 20 "$url" | python3 -c "import sys,re,html; t=sys.stdin.read(); t=re.sub(r'<(script|style)[^>]*>.*?</\\1>',' ',t,flags=re.S); print(re.sub(r'\\s+',' ',html.unescape(re.sub(r'<[^>]+>',' ',t)))[:3000])"; done
           echo "== about（規約の関係する文）"; curl -sS -L -m 20 https://www.japan47go.travel/ja/about | sed -e 's/<[^>]*>/\n/g' | grep -E '著作|転載|複製|二次|リンク|自動|クロール|スクレイピング|禁止|営利|商用|引用' | sed 's/^[ \t]*//' | awk 'length>5' | head -40
       - name: Check pages
         env:
