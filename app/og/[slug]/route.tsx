@@ -50,7 +50,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
   const status = e.status === 'canceled' ? '中止' : e.status === 'postponed' ? '延期' : '';
   const cta = '会場の混雑・待ち時間を、来場者がリアルタイムで共有';
   const note = UNOFFICIAL ? '非公式・主催者とは無関係の情報共有サービス' : '';
-  const brand = 'EVENOW イベナウ サンプル';
+  const brand = 'EVENOW イベナウ！ サンプル';
   // いまの状況（現地の投稿）。古い投稿・投稿なしのときは出さない
   const now = Date.now();
   const live = e.status === 'canceled' ? [] : ((await latestSpotStatuses([e.id], 2).catch(() => ({} as Awaited<ReturnType<typeof latestSpotStatuses>>)))[e.id] ?? []).map((s) => ({
@@ -87,7 +87,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
         <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
           <img src={svgData(mark)} width={70} height={66} alt="" />
           <div style={{ fontSize: 44, fontWeight: 900 }}>EVENOW</div>
-          <div style={{ fontSize: 22, fontWeight: 900, color: MUTED, marginLeft: 6 }}>イベナウ</div>
+          <div style={{ fontSize: 22, fontWeight: 900, color: MUTED, marginLeft: 6 }}>イベナウ！</div>
         </div>
 
         {/* イベント */}

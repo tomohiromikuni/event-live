@@ -4,7 +4,7 @@ import { SITE_NAME } from '@/lib/site';
 
 export const metadata: Metadata = {
   title: 'スポンサー・協賛の募集',
-  description: 'イベント当日の駐車場・トイレ・シャトルバスの混雑を共有するイベナウ（非公式）のスポンサー・協賛を募集しています。ご相談は無料です。',
+  description: 'イベント当日の駐車場・トイレ・シャトルバスの混雑を共有するイベナウ！（非公式）のスポンサー・協賛を募集しています。ご相談は無料です。',
 };
 
 /**
@@ -16,7 +16,7 @@ export default function SponsorPage() {
   return (
     <div className="container" style={{ maxWidth: 720, paddingTop: 16 }}>
       <h1 className="page-title">スポンサー・協賛の募集</h1>
-      <p>{SITE_NAME}（イベナウ）は、イベント当日の<strong>駐車場・トイレ・シャトルバスの混雑</strong>を来場者どうしで共有する、非公式のサービスです。
+      <p>{SITE_NAME}（イベナウ！）は、イベント当日の<strong>駐車場・トイレ・シャトルバスの混雑</strong>を来場者どうしで共有する、非公式のサービスです。
         「当日の困った」を減らす取り組みに協賛してくださる企業・団体・お店を募集しています。<strong>ご相談は無料</strong>です。</p>
 
       <section className="section">
@@ -40,8 +40,8 @@ export default function SponsorPage() {
       <section className="section">
         <h2>お伝えしておくこと</h2>
         <ul>
-          <li>イベナウは始まったばかりのサービスです。閲覧数・投稿数などの数字は、<strong>実際の数字だけ</strong>をお伝えします（見込みの数字で大きく見せることはしません）。</li>
-          <li>イベナウは非公式のサービスで、各イベントの主催者・会場とは関係がありません。協賛いただいても、主催者の公認にはなりません。</li>
+          <li>イベナウ！は始まったばかりのサービスです。閲覧数・投稿数などの数字は、<strong>実際の数字だけ</strong>をお伝えします（見込みの数字で大きく見せることはしません）。</li>
+          <li>イベナウ！は非公式のサービスで、各イベントの主催者・会場とは関係がありません。協賛いただいても、主催者の公認にはなりません。</li>
         </ul>
       </section>
 

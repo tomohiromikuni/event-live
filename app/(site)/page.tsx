@@ -96,7 +96,7 @@ export default async function Home() {
 
       {/* ③ イベナウで確認できる情報 */}
       <section className="section">
-        <div className="section-head"><h2>イベナウで確認できる情報</h2></div>
+        <div className="section-head"><h2>イベナウ！で確認できる情報</h2></div>
         <div className="home-info">
           {INFO.map((x) => (
             <div key={x.slug} className={`home-info-item ${x.slug}`}>
@@ -122,7 +122,7 @@ export default async function Home() {
 
       {/* ⑤ イベナウの使い方・投稿の案内（投稿はイベントのページから。トップには投稿フォームを置かない） */}
       <section className="section">
-        <div className="section-head"><h2>イベナウの使い方</h2></div>
+        <div className="section-head"><h2>イベナウ！の使い方</h2></div>
         <div className="home-cta">
           <h3>あなたの投稿が、誰かの助けになります。</h3>
           <p>駐車場の空き状況やトイレの待ち時間など、今見えている状況を教えてください。あなたの情報が、これから会場に向かう人の役に立ちます。</p>
@@ -137,11 +137,11 @@ export default async function Home() {
 
       {/* ⑥ イベナウについて */}
       <section className="section home-about">
-        <div className="section-head"><h2>イベナウについて</h2></div>
-        <p>イベナウは、全国のイベント情報とイベント当日の混雑状況を共有する情報サービスです。公式発表だけでは分からない駐車場やトイレの混雑など、実際に現地にいる人の情報を共有して、イベントに参加する人がより快適に過ごせることを目指しています。</p>
+        <div className="section-head"><h2>イベナウ！について</h2></div>
+        <p>イベナウ！は、全国のイベント情報とイベント当日の混雑状況を共有する情報サービスです。公式発表だけでは分からない駐車場やトイレの混雑など、実際に現地にいる人の情報を共有して、イベントに参加する人がより快適に過ごせることを目指しています。</p>
         <ul className="home-about-points">
           <li>来場者の投稿と、公式サイトなどの公式の案内は分けて表示しています。</li>
-          <li>{UNOFFICIAL ? 'イベナウは独立した情報サービスで、各イベントの主催者の公式サイトではありません（主催者・会場とは関係がありません）。' : 'イベナウは独立した情報サービスです。'}</li>
+          <li>{UNOFFICIAL ? 'イベナウ！は独立した情報サービスで、各イベントの主催者の公式サイトではありません（主催者・会場とは関係がありません）。' : 'イベナウ！は独立した情報サービスです。'}</li>
           <li>最新・正確な情報は、各イベントの公式サイトでご確認ください。</li>
         </ul>
         <p><Link href="/about" className="home-more">くわしく見る →</Link></p>

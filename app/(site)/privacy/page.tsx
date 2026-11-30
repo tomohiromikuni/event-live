@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { SITE_NAME } from '@/lib/site';
 
-export const metadata: Metadata = { title: 'プライバシーポリシー', description: `${SITE_NAME}（イベナウ）での情報の取り扱いについてです。` };
+export const metadata: Metadata = { title: 'プライバシーポリシー', description: `${SITE_NAME}（イベナウ！）での情報の取り扱いについてです。` };
 
 /** プライバシーポリシー（実際の作りに合わせて書く。作りを変えたらここも直す） */
 export default function Privacy() {
@@ -10,7 +10,7 @@ export default function Privacy() {
     <div className="container prose" style={{ maxWidth: 820 }}>
       <h1 className="page-title">プライバシーポリシー</h1>
       <p className="small muted">制定日：2026年11月26日（2026年11月29日 アクセス解析について追記）</p>
-      <p>{SITE_NAME}（イベナウ。以下「本サービス」）は、利用される方の情報を次のとおり取り扱います。本サービスは会員登録がなく、氏名などを集めることを目的としていません。</p>
+      <p>{SITE_NAME}（イベナウ！。以下「本サービス」）は、利用される方の情報を次のとおり取り扱います。本サービスは会員登録がなく、氏名などを集めることを目的としていません。</p>
 
       <h2>1. 集める情報と使い道</h2>
       <ul>
@@ -40,7 +40,7 @@ export default function Privacy() {
 
       <h2>4. 変更・お問い合わせ</h2>
       <p>この方針は必要に応じて変更し、このページでお知らせします。情報の取り扱いについてのお問い合わせは、<Link href="/contact">お問い合わせフォーム</Link>からお送りください。</p>
-      <p className="small">関連：<Link href="/terms">利用規約</Link>／<Link href="/about">イベナウについて</Link></p>
+      <p className="small">関連：<Link href="/terms">利用規約</Link>／<Link href="/about">イベナウ！について</Link></p>
     </div>
   );
 }

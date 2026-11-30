@@ -43,8 +43,8 @@ export default function About() {
       <section className="section" id="operator" style={{ scrollMarginTop: 70 }}>
         <h2>運営情報</h2>
         <ul>
-          <li>サービス名：{SITE_NAME}（イベナウ）</li>
-          <li>運営：イベナウ運営（個人で運営しています）</li>
+          <li>サービス名：{SITE_NAME}（イベナウ！）</li>
+          <li>運営：イベナウ！運営（個人で運営しています）</li>
           <li>連絡先：<Link href="/contact">お問い合わせフォーム</Link>（メールアドレスは迷惑メール対策のため掲載していません）</li>
           <li><Link href="/terms">利用規約</Link>／<Link href="/privacy">プライバシーポリシー</Link></li>
         </ul>

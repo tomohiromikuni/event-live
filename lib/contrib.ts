@@ -53,7 +53,7 @@ const BADGES: (Badge & { ok: (c: Omit<Contribution, 'badges' | 'history' | 'view
   { key: 'parking', name: '駐車場情報サポーター', desc: '駐車場の情報を5件以上投稿', ok: (c) => c.parking >= 5 },
   { key: 'toilet', name: 'トイレ情報サポーター', desc: 'トイレの情報を5件以上投稿', ok: (c) => c.toilet >= 5 },
   { key: 'shuttle', name: 'シャトルバス情報サポーター', desc: 'シャトルバスの情報を5件以上投稿', ok: (c) => c.shuttle >= 5 },
-  { key: 'member', name: 'イベナウ貢献メンバー', desc: '5つ以上のイベントで30件以上投稿', ok: (c) => c.total >= 30 && c.events >= 5 },
+  { key: 'member', name: 'イベナウ！貢献メンバー', desc: '5つ以上のイベントで30件以上投稿', ok: (c) => c.total >= 30 && c.events >= 5 },
 ];
 export const ALL_BADGES: Badge[] = BADGES.map(({ key, name, desc }) => ({ key, name, desc }));
 

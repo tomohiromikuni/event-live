@@ -32,7 +32,7 @@ function SparkO({ size }: { size: number }) {
 export function LogoLockup({ fontSize = 40, kana = true }: { fontSize?: number; kana?: boolean }) {
   const mark = fontSize * 1.5;
   return (
-    <span className="logo-lockup" role="img" aria-label="EVENOW（イベナウ）" style={{ display: 'inline-flex', alignItems: 'center', gap: fontSize * 0.26 }}>
+    <span className="logo-lockup" role="img" aria-label="EVENOW（イベナウ！）" style={{ display: 'inline-flex', alignItems: 'center', gap: fontSize * 0.26 }}>
       <svg aria-hidden width={mark} height={mark * 104 / 110} viewBox="0 0 110 104" style={{ flex: 'none' }}>
         <path d={BUBBLE} fill={INK} transform="translate(5 5)" />
         <path d={BUBBLE} fill={YELLOW} stroke={INK} strokeWidth="6" strokeLinejoin="round" />
@@ -43,7 +43,7 @@ export function LogoLockup({ fontSize = 40, kana = true }: { fontSize?: number; 
         <span style={{ display: 'inline-flex', alignItems: 'center', fontWeight: 900, fontSize, lineHeight: 1, color: INK }}>
           EVEN<SparkO size={fontSize * 1.06} />W
         </span>
-        {kana && <span style={{ fontWeight: 800, fontSize: Math.max(11, fontSize * 0.27), letterSpacing: '.3em', color: 'var(--muted)', marginTop: fontSize * 0.1, paddingLeft: 2 }}>イベナウ</span>}
+        {kana && <span style={{ fontWeight: 800, fontSize: Math.max(11, fontSize * 0.27), letterSpacing: '.3em', color: 'var(--muted)', marginTop: fontSize * 0.1, paddingLeft: 2 }}>イベナウ！</span>}
       </span>
     </span>
   );

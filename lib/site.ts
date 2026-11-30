@@ -4,7 +4,7 @@
  *   将来、主催者と提携した場合などに環境変数 NEXT_PUBLIC_UNOFFICIAL=0 で表示を外せる。
  */
 export const SITE_NAME = 'EVENOW';
-export const SITE_NAME_KANA = 'イベナウ';
+export const SITE_NAME_KANA = 'イベナウ！';
 export const UNOFFICIAL = process.env.NEXT_PUBLIC_UNOFFICIAL !== '0';
 
 /**

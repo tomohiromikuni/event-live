@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { SITE_NAME } from '@/lib/site';
 
-export const metadata: Metadata = { title: '利用規約', description: `${SITE_NAME}（イベナウ）の利用規約です。` };
+export const metadata: Metadata = { title: '利用規約', description: `${SITE_NAME}（イベナウ！）の利用規約です。` };
 
 /** 利用規約（運営方針に合わせた最小限の内容。変えるときは制定日・改定日を更新する） */
 export default function Terms() {
@@ -10,7 +10,7 @@ export default function Terms() {
     <div className="container prose" style={{ maxWidth: 820 }}>
       <h1 className="page-title">利用規約</h1>
       <p className="small muted">制定日：2026年11月26日</p>
-      <p>この利用規約は、{SITE_NAME}（イベナウ。以下「本サービス」）の利用条件を定めるものです。本サービスを利用した方は、この規約に同意したものとみなします。</p>
+      <p>この利用規約は、{SITE_NAME}（イベナウ！。以下「本サービス」）の利用条件を定めるものです。本サービスを利用した方は、この規約に同意したものとみなします。</p>
 
       <h2>1. 本サービスについて</h2>
       <ul>
@@ -47,7 +47,7 @@ export default function Terms() {
 
       <h2>6. お問い合わせ</h2>
       <p>本サービスへのお問い合わせ・掲載の訂正や停止のご依頼は、<Link href="/contact">お問い合わせフォーム</Link>からお送りください。</p>
-      <p className="small">関連：<Link href="/privacy">プライバシーポリシー</Link>／<Link href="/about">イベナウについて</Link></p>
+      <p className="small">関連：<Link href="/privacy">プライバシーポリシー</Link>／<Link href="/about">イベナウ！について</Link></p>
     </div>
   );
 }

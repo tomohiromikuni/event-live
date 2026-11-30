@@ -10,7 +10,7 @@ type Ev = { name: string; slug: string; start_date: string; end_date: string; ve
 const ymd = (d: string) => d.replace(/-/g, '');
 const place = (e: Ev) => [e.venue_name, e.address || `${e.prefecture}${e.city}`].filter(Boolean).join(' ');
 const details = (e: Ev, base: string) =>
-  `当日の駐車場・トイレの混み具合（来場者の投稿）と地図は、イベナウで確認できます。\n${shareUrl(base, `/events/${e.slug}`, 'calendar')}\n\n※イベナウは非公式の情報共有サービスです。最新の情報は公式サイトでご確認ください。`;
+  `当日の駐車場・トイレの混み具合（来場者の投稿）と地図は、イベナウ！で確認できます。\n${shareUrl(base, `/events/${e.slug}`, 'calendar')}\n\n※イベナウ！は非公式の情報共有サービスです。最新の情報は公式サイトでご確認ください。`;
 
 /** Google カレンダーの予定作成画面 */
 export function googleCalendarUrl(e: Ev, base: string): string {
@@ -42,7 +42,7 @@ export function icsText(e: Ev, base: string): string {
     'BEGIN:VEVENT', `UID:${e.slug}@evenow.jp`, `DTSTAMP:${now}`,
     `DTSTART;VALUE=DATE:${ymd(e.start_date)}`, `DTEND;VALUE=DATE:${ymd(addDays(e.end_date, 1))}`,
     `SUMMARY:${esc(e.name)}`, `LOCATION:${esc(place(e))}`, `DESCRIPTION:${esc(details(e, base))}`, `URL:${url}`,
-    'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${esc(`今日は${e.name}。駐車場・トイレの状況はイベナウで`)}`, 'TRIGGER:PT8H', 'END:VALARM',
+    'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${esc(`今日は${e.name}。駐車場・トイレの状況はイベナウ！で`)}`, 'TRIGGER:PT8H', 'END:VALARM',
     'END:VEVENT', 'END:VCALENDAR',
   ];
   return lines.map(fold).join('\r\n') + '\r\n';

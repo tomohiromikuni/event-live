@@ -53,7 +53,7 @@ export async function SiteFooter() {
   const ja = lang === 'ja';
   const tx = makeTx(lang);
   const links: [string, string][] = ja ? [
-    ['/about', 'イベナウについて'], ['/contact', 'お問い合わせ'],
+    ['/about', 'イベナウ！について'], ['/contact', 'お問い合わせ'],
     ['/terms', '利用規約'], ['/privacy', 'プライバシーポリシー'],
     ['/me', 'あなたの貢献実績'], ['/sponsor', 'スポンサー募集'],
     ['/about#operator', '運営情報'], ['/about#photo-credits', '写真のクレジット'],
