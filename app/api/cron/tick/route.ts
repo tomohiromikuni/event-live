@@ -18,7 +18,6 @@ export const maxDuration = 60;
  * そのあと、重い処理を1回に1つだけ（60秒の制限に収めるため）。前回からの間隔がいちばん過ぎているものから順に。
  */
 const JOBS: { key: string; everyMin: number; run: () => Promise<unknown> }[] = [
-  { key: 'automap', everyMin: 20, run: () => autoMapPending(1) },
   { key: 'temp_search', everyMin: 30, run: () => searchTempPending() },
   { key: 'translate', everyMin: 30, run: () => translatePending(3) },
   { key: 'osm_retry', everyMin: 60, run: () => retryOsmPending(1) },
@@ -30,7 +29,7 @@ export async function POST(req: Request) {
   // ?status=1：動かさずに、各処理を最後に動かした時刻（日本時間）だけを返す（点検用）
   if (new URL(req.url).searchParams.get('status')) {
     const last: Record<string, string> = {};
-    for (const j of JOBS) {
+    for (const j of [{ key: 'automap' }, ...JOBS]) {
       const t = Number(await getSetting(`tick_last_${j.key}`, '0')) || 0;
       last[j.key] = t ? new Date(t + 9 * 3600_000).toISOString().slice(0, 16).replace('T', ' ') : 'まだ';
     }
@@ -53,7 +52,13 @@ export async function POST(req: Request) {
   const out: Record<string, unknown> = {};
   try { out.sns = await runSnsCron(); } catch (e) { out.sns = { error: e instanceof Error ? e.message : String(e) }; }
   try { const m = await notifySnsDrafts(); if (m) out.snsMail = m; } catch { /* 知らせは無くてもよい */ }
+  const started = Date.now();
+  // 会場マップの自動作成は毎回1件（地図ができないとイベントを公開できないため、いちばん優先）
+  await setSetting('tick_last_automap', String(started));
+  try { out.automap = await autoMapPending(1); } catch (e) { out.automap = { error: e instanceof Error ? e.message : String(e) }; }
   const now = Date.now();
+  // 時間が残っていれば（60秒の制限の手前まで）、ほかの重い処理を1つ
+  if (now - started > 30_000) return NextResponse.json({ ok: true, job: 'automap', ...out });
   // 間隔を過ぎている処理のうち、いちばん待っているもの
   let pick: (typeof JOBS)[number] | null = null, overdue = 0;
   for (const j of JOBS) {
