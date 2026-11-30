@@ -17,6 +17,7 @@ import { FavButton } from '@/components/Favorites';
 import MapThumb from '@/components/MapThumb';
 import ThemeThumb from '@/components/ThemeThumb';
 import { themeFor } from '@/lib/themes';
+import { crowdSummary } from '@/lib/summary';
 import { pinStats, pinVisible } from '@/lib/pins';
 import ViewBeacon from '@/components/ViewBeacon';
 import { eventTag, hashtagsFor, type TagContext } from '@/lib/hashtags';
@@ -220,6 +221,7 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
   const shortTime = firstTime.length <= 16 ? firstTime : '';
 
   // 「概要」タブの中身（開催概要）
+  const summary = crowdSummary(e, spots, categories);
   const overview = (
     <>
         <h2 className="info-h">{t('開催概要')}</h2>
@@ -342,6 +344,16 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
           <span>{tx('Toilet etiquette, trash rules, IC cards and saving a spot for fireworks.')}</span>
           <span className="go">{tx('Read the tips →')}</span>
         </a>
+      )}
+
+      {/* 駐車場・トイレのまとめ（日本語版だけ。載っているデータだけで作る文章＝「イベント名＋駐車場／トイレ」で調べた人への答え） */}
+      {!isEn && summary && (
+        <section className="topic-card info-card crowd-summary">
+          <h2 className="info-h">{e.name}の駐車場・トイレ</h2>
+          {summary.parking.length > 0 && <><h3>🅿️ 駐車場</h3>{summary.parking.map((x) => <p key={x}>{x}</p>)}</>}
+          {summary.toilet.length > 0 && <><h3>🚻 トイレ</h3>{summary.toilet.map((x) => <p key={x}>{x}</p>)}</>}
+          <p className="muted small">地図の施設は OpenStreetMap・公式の案内などからの情報で、イベント当日に使えるとは限りません。いまの混み具合は、上の地図と一覧で来場者の投稿を確認してください。</p>
+        </section>
       )}
 
       {/* 開催概要（「みんなに伝える」の下） */}
