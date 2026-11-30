@@ -63,9 +63,10 @@ export async function saveTempItems(tq: Q, eventId: number, items: TempItem[], f
     have.add(ext);
     const pos = (it.kind !== 'shuttle' && center ? await findFacilityByName(center, name, it.kind).catch(() => null) : null)
       ?? await locateByName(name, ev, center).catch(() => null);
-    const note = [`${KIND_LABEL[it.kind]}（公式・${from}）`, it.note.trim().slice(0, 60), pos ? '位置は名前からの目安' : '地図の位置は未確認'].filter(Boolean).join('・');
+    // シャトルバスは運行の間隔・時間・料金・行き先まで残す（長め）。ほかは短く
+    const note = [`${KIND_LABEL[it.kind]}（公式・${from}）`, it.note.trim().slice(0, it.kind === 'shuttle' ? 110 : 60), pos ? '位置は名前からの目安' : '地図の位置は未確認'].filter(Boolean).join('・');
     await tq(`INSERT INTO spots (event_id, category_id, name, note, lat, lng, sort, generic, source, ext_id) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-      [eventId, catId, name, note.slice(0, 140), pos?.[0] ?? 0, pos?.[1] ?? 0, -50 + i, pos ? 0 : 1, TEMP_SOURCE, ext]);
+      [eventId, catId, name, note.slice(0, it.kind === 'shuttle' ? 200 : 140), pos?.[0] ?? 0, pos?.[1] ?? 0, -50 + i, pos ? 0 : 1, TEMP_SOURCE, ext]);
     added++;
     if (pos) onMap++;
   }
@@ -88,6 +89,7 @@ const SYSTEM = `あなたはイベントの公式ページから、イベント�
 - 本文に、そのイベントのために用意されると書かれていて、場所の名前があるものだけ（例：「臨時駐車場：○○小学校グラウンド」「仮設トイレ：西4丁目」「シャトルバス乗り場：○○駅東口」）。
 - name は場所の名前（例：「○○小学校グラウンド」「西4丁目 仮設トイレ」「○○駅東口」）。kind は toilet / parking / shuttle。
 - note は台数・料金・時間など書かれている補足を短く（無ければ空文字）。
+- シャトルバス（shuttle）の note は、書かれていれば次の順で：「行き先：○○／運行：9:00〜21:00・約10分おき／所要：約15分／料金：大人300円」（運行の間隔・始発と最終・所要時間・料金・行き先。書かれていない項目は入れない。数字を推測しない）。乗り場が複数あれば、乗り場ごとに1件ずつ。
 - 公式が来場者に案内している常設の駐車場（「お車の方は○○駐車場をご利用ください」）も入れてよい。その場合 note に「常設」と書く。臨時・仮設のものは name か note に「臨時」「仮設」の言葉を残す。
 - 場所の名前が無いもの（「臨時駐車場あり」だけ）、別のイベント・別の年のものは入れない。推測しない。無ければ items は空配列。`;
 
