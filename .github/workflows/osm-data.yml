@@ -11,7 +11,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - name: Install osmium
@@ -20,8 +20,11 @@ jobs:
         run: |
           # Geofabrik につながらないときは、フランスの OpenStreetMap 協会のミラーから取る
           A='EVENOW-osm-data/1.0 (+https://www.evenow.jp/about)'
-          curl -sSfL --connect-timeout 30 --max-time 900 --retry 3 --retry-delay 30 --retry-all-errors -A "$A" -o japan.osm.pbf https://download.geofabrik.de/asia/japan-latest.osm.pbf \
-            || curl -sSfL --connect-timeout 30 --max-time 1200 --retry 2 --retry-delay 30 --retry-all-errors -A "$A" -o japan.osm.pbf https://download.openstreetmap.fr/extracts/asia/japan-latest.osm.pbf
+          # 遅すぎる（1分間 500KB/秒 未満）ときは打ち切って次へ（ふだんは1〜2分で終わる）
+          get() { curl -sSfL --connect-timeout 30 --speed-limit 500000 --speed-time 60 --max-time 900 -A "$A" -o japan.osm.pbf "$1"; }
+          get https://download.geofabrik.de/asia/japan-latest.osm.pbf \
+            || { sleep 30; get https://download.geofabrik.de/asia/japan-latest.osm.pbf; } \
+            || get https://download.openstreetmap.fr/extracts/asia/japan-latest.osm.pbf
           ls -lh japan.osm.pbf
       - name: Extract toilets and parking
         run: |
