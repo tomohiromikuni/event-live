@@ -7,6 +7,7 @@ import { cleanTag, hashtagsFor, OFFICIAL_TAG } from '../hashtags';
 import { composePost } from '../share';
 import { consensus } from '../consensus';
 import { siteUrl } from '../site';
+import { BIG_EVENT_SQL } from '../tempFacilities';
 
 /**
  * SNS投稿の下書きを作る（AIは使わず決まった型で作る：実際のデータ以外が入らない・費用がかからない）。
@@ -97,7 +98,7 @@ function liveText(e: Ev, reps: Rep[]) {
 
 /**
  * 1日に作る下書きは3件まで（運営者の判断・2026-11：選ぶのはイベナウ側）。中止・延期は数えない（必ず知らせる）。
- * 選び方（点数の高い順）：現地の投稿（いちばんの価値）＞ 大都市圏 ＞ 臨時駐車場・仮設トイレなど公式の案内がある ＞ 最近よく見られている。
+ * 選び方（点数の高い順）：現地の投稿（いちばんの価値）＞ 大型イベント（交通規制・特別・名簿で「大」）＞ 大都市圏 ＞ 臨時駐車場・仮設トイレなど公式の案内がある ＞ 最近よく見られている。
  * 時間帯：当日案内は朝（6〜12時・最大2件。夕方の前日案内に1件残す）、前日案内は15〜21時、現地の投稿は8〜23時。
  * 何日も続くイベント（14日以内）は「開催中」として当日案内の候補にする（同じイベントは7日に1回まで）。
  */
@@ -114,9 +115,11 @@ async function scoreEvents(list: Ev[]): Promise<Scored[]> {
     WHERE day >= $1 AND event_id IN (${inList(2)}) GROUP BY event_id`, [addDays(todayJST(), -7), ...ids])).map((r) => [r.event_id, r.v]));
   const temp = new Map((await q<{ event_id: number; n: number }>(`SELECT event_id, COUNT(*)::int AS n FROM spots
     WHERE source = 'official_temp' AND event_id IN (${inList(1)}) GROUP BY event_id`, ids)).map((r) => [r.event_id, r.n]));
+  // 大型イベント（警察の交通規制・管理画面の「特別」・まとめサイトの名簿で「大」）を最優先（運営者の判断・2026-11）
+  const big = new Set((await q<{ id: number }>(`SELECT e.id FROM events e WHERE e.id IN (${inList(1)}) AND ${BIG_EVENT_SQL}`, ids)).map((r) => r.id));
   return list.map((e) => ({
     e,
-    score: (e.police ? 50 : 0) + (METRO_PREFS.includes(e.prefecture) ? 30 : 0) + Math.min(30, (temp.get(e.id) ?? 0) * 10) + topics(e).length * 5 + Math.min(40, views.get(e.id) ?? 0),
+    score: (big.has(e.id) ? 200 : 0) + (e.police ? 50 : 0) + (METRO_PREFS.includes(e.prefecture) ? 30 : 0) + Math.min(30, (temp.get(e.id) ?? 0) * 10) + topics(e).length * 5 + Math.min(40, views.get(e.id) ?? 0),
   })).sort((a, b) => b.score - a.score);
 }
 
