@@ -44,6 +44,13 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
  * 満たさないものは今までどおり「収集した候補」に残り、管理画面で確認できる。
  */
 /** 展示・講座・式典など、当日の駐車場・トイレの混雑を共有する場面になりにくいイベント（名前で判定） */
+/**
+ * 小さな地域の行事（運営者の判断・2026-11：小規模な自治体・地域の催しは拾わない）。
+ * 町内会・自治会・公民館・学校・保育園などの行事は、駐車場・トイレの混雑を共有するほど人が集まらないため、候補にも公開にもしない。
+ */
+export const SMALL_LOCAL_RE = /(町内会|自治会|子ども会|子供会|こども会|公民館|老人会|婦人会|PTA|保育園|保育所|幼稚園|こども園|小学校|中学校|高等学校|運動会|学芸会|文化祭|町民|村民|集落|地区の)/;
+/** 掲載しない種類か（混雑の可能性が低い種類・小さな地域の行事） */
+export const notTarget = (name: string) => NOT_CROWD_RE.test(name) || SMALL_LOCAL_RE.test(name);
 export const NOT_CROWD_RE = /(写真展|展覧会|美術展|企画展|特別展|作品展|展示会|講演会|講演|セミナー|シンポジウム|フォーラム|説明会|講座|教室|ワークショップ|研修|式典|出初式|表彰式|入学式|卒業式|会議|募集|公募|審査会)/;
 
 export function autoPublishBlocker(d: Extracted, isDuplicate: boolean): string | null {
@@ -58,6 +65,7 @@ export function autoPublishBlocker(d: Extracted, isDuplicate: boolean): string |
   // 載せられる情報が無ければ会場マップの自動作成のあとで非公開に戻る＝settleAutoPublish）
   // 混雑（駐車場・トイレ）の共有に向かない種類は自動公開しない（候補に残すので、必要なら手で承認できる）
   if (NOT_CROWD_RE.test(d.name)) return '混雑の共有に向かない種類（展示・講座・式典など）';
+  if (SMALL_LOCAL_RE.test(d.name)) return '小さな地域の行事（町内会・公民館・学校など）';
   return null;
 }
 
@@ -95,9 +103,10 @@ export async function hasUsefulInfo(eventId: number): Promise<boolean> {
 
 /** 自動で作ったイベントの公開・非公開を、載せられる情報の有無で決める（自動作成したもので、まだ終わっていないものだけ） */
 export async function settleAutoPublish(eventId: number): Promise<'published' | 'hidden' | null> {
-  const ev = await one<{ auto_published: number; published: number; end_date: string }>('SELECT auto_published, published, end_date FROM events WHERE id = $1', [eventId]);
+  const ev = await one<{ auto_published: number; published: number; end_date: string; name: string }>('SELECT auto_published, published, end_date, name FROM events WHERE id = $1', [eventId]);
   if (!ev || !ev.auto_published || ev.end_date < todayJST()) return null;
-  const ok = await hasUsefulInfo(eventId);
+  // 掲載しない種類（展示・講座・小さな地域の行事など）は、情報があっても公開しない
+  const ok = !notTarget(ev.name) && await hasUsefulInfo(eventId);
   if (ok && !ev.published) { await q('UPDATE events SET published = 1, updated_at = $1 WHERE id = $2', [Date.now(), eventId]); return 'published'; }
   if (!ok && ev.published) { await q('UPDATE events SET published = 0, updated_at = $1 WHERE id = $2', [Date.now(), eventId]); return 'hidden'; }
   return null;

@@ -542,7 +542,10 @@ const V46 = `ALTER TABLE events ADD COLUMN IF NOT EXISTS temp_search_at BIGINT N
 const V47 = `UPDATE app_settings SET value = '2' WHERE key = 'discover_per_day' AND value = '0';
 INSERT INTO app_settings (key, value) VALUES ('discover_per_day', '2') ON CONFLICT (key) DO NOTHING`;
 
-const MIGRATIONS: (string | ((q: Q) => Promise<void>))[] = [SCHEMA, V2, V3, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13, V14, migrateShuttle, V16, V17, V18, V19, V20, V21, V22, V23, V24, V25, V26, V27, V28, V29, migrateCoarseOptions, V30, V31, repairAutoData, V32, V33, V34, V35, V36, V37, V38, V39, V40, V41, V42, V43, V44, V45, V46, V47];
+// 自動で公開した、小さな地域の行事を非公開に（運営者の判断・2026-11。lib/collect/publish.ts の SMALL_LOCAL_RE と同じ言葉）
+const V48 = `UPDATE events SET published = 0 WHERE auto_published = 1 AND published = 1 AND name ~ '(町内会|自治会|子ども会|子供会|こども会|公民館|老人会|婦人会|PTA|保育園|保育所|幼稚園|こども園|小学校|中学校|高等学校|運動会|学芸会|文化祭|町民|村民|集落|地区の)'`;
+
+const MIGRATIONS: (string | ((q: Q) => Promise<void>))[] = [SCHEMA, V2, V3, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13, V14, migrateShuttle, V16, V17, V18, V19, V20, V21, V22, V23, V24, V25, V26, V27, V28, V29, migrateCoarseOptions, V30, V31, repairAutoData, V32, V33, V34, V35, V36, V37, V38, V39, V40, V41, V42, V43, V44, V45, V46, V47, V48];
 
 export type Param = string | number | null;
 /** SQL を実行して行を返す（プレースホルダは $1, $2 …） */

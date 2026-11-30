@@ -5,7 +5,7 @@ import { PREFECTURES } from '../prefectures';
 import { fetchFeed, fetchPage } from './web';
 import { extractEvents, extractorReady, type Extracted } from './extract';
 import { confidence, datesOverlap, fingerprint, similarity } from './dedupe';
-import { NOT_CROWD_RE, settleAutoPublish, tryAutoPublish } from './publish';
+import { notTarget, settleAutoPublish, tryAutoPublish } from './publish';
 
 /**
  * 自動収集の1回分。Vercel の実行時間に収まるよう、1回で扱う件数を絞り、残りは次回へ回す。
@@ -96,7 +96,7 @@ export async function runCollect(trigger: 'cron' | 'manual') {
           const e = clean(raw, src?.prefecture ?? '');
           if (!e) continue;
           if (e.end_date && e.end_date < today) continue; // すでに終わったイベントは候補にしない
-          if (NOT_CROWD_RE.test(e.name)) continue; // 混雑の可能性が低い種類（展示・講座・式典など）は候補にもしない（運営者の判断）
+          if (notTarget(e.name)) continue; // 混雑の可能性が低い種類（展示・講座・式典など）は候補にもしない（運営者の判断）
           const r = await saveCandidate(e, { pageId: p.id, sourceId: p.source_id, url: p.url, trust: src?.trust ?? 'other', mapLinks: JSON.parse(p.links || '[]') });
           if (r.kind === 'new') stats.new_candidates++; else if (r.kind === 'duplicate') stats.duplicates++;
           // 承認を待たずに公開（条件を満たすものだけ。会場マップは定期実行で自動作成）
