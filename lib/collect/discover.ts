@@ -29,44 +29,61 @@ export const BLOCKED_DOMAINS = [
 
 /**
  * 探すテーマの年間カレンダー（運営者の判断・2026-11）：「駐車場・トイレで困るほど混む行事」を、月 × 地域で決める。
+ * テーマは「グループ」に分け、グループごとに1回検索する（1回の検索で挙げられる数に上限があるため、まとめると漏れる）。
+ * 例：12月＝クリスマス／年の瀬（歳の市・除夜の鐘・カウントダウン）／初詣 の3回。
  * 紅葉・桜・雪は地域で時期がずれる（紅葉は北から南へ、桜は南から北へ）。
  * 地域：north＝北海道・東北／east＝関東・中部／west＝近畿・中国・四国／south＝九州・沖縄
  */
 type Area = 'north' | 'east' | 'west' | 'south';
 const AREA_OF: Record<string, Area> = {};
 for (const r of REGIONS) for (const p of r.prefs) AREA_OF[p] = r.name.startsWith('北海道') ? 'north' : r.name === '関東' || r.name === '中部' ? 'east' : r.name === '九州・沖縄' ? 'south' : 'west';
-const ALL = (t: string[]): Record<Area, string[]> => ({ north: t, east: t, west: t, south: t });
-const CALENDAR: Record<number, Record<Area, string[]>> = {
-  1: { ...ALL(['初詣（有名な寺社）', 'どんど焼き', '冬の花火']), north: ['雪まつり', '氷まつり', '初詣（有名な寺社）'] },
-  2: { ...ALL(['梅まつり', '冬の花火', 'イルミネーション']), north: ['雪まつり', '氷まつり'], south: ['梅まつり', '桜まつり（早咲き）'] },
-  3: { ...ALL(['桜まつり', '梅まつり']), north: ['梅まつり', '春祭り'] },
-  4: { ...ALL(['桜まつり', '春祭り']), north: ['桜まつり', '春祭り'] },
-  5: { ...ALL(['藤まつり', 'バラまつり', '春祭り']), north: ['桜まつり', '春祭り'] },
-  6: ALL(['あじさいまつり', 'ほたる祭り', '夏祭り']),
-  7: ALL(['花火大会', '夏祭り', '七夕まつり']),
-  8: ALL(['花火大会', '夏祭り', '盆踊り']),
-  9: ALL(['秋祭り', '花火大会']),
-  10: { ...ALL(['秋祭り', 'ハロウィン', '花火大会']), north: ['紅葉まつり', '秋祭り'], east: ['紅葉まつり', '秋祭り', 'ハロウィン'] },
-  11: { ...ALL(['紅葉まつり', '紅葉ライトアップ', 'イルミネーション', '秋祭り']), north: ['イルミネーション', '冬のまつり'] },
-  12: { ...ALL(['イルミネーション', '初詣（有名な寺社）', 'カウントダウン', 'クリスマスマーケット']), north: ['イルミネーション', '初詣（有名な寺社）', '雪まつり', 'カウントダウン'], south: ['紅葉ライトアップ', 'イルミネーション', '初詣（有名な寺社）', 'カウントダウン'] },
+type Groups = string[][];
+const ALL = (g: Groups): Record<Area, Groups> => ({ north: g, east: g, west: g, south: g });
+const XMAS = ['クリスマスマーケット', 'クリスマスイベント', 'イルミネーション'];
+const YEAR_END = ['年の瀬の行事（歳の市・羽子板市・除夜の鐘）', 'カウントダウン', '年越しイベント'];
+const HATSUMODE = ['初詣（参拝者の多い有名な寺社）'];
+const CALENDAR: Record<number, Record<Area, Groups>> = {
+  1: { ...ALL([HATSUMODE, ['どんど焼き', '冬の花火', '梅まつり']]), north: [HATSUMODE, ['雪まつり', '氷まつり', '冬の花火']] },
+  2: { ...ALL([['梅まつり'], ['冬の花火', 'ランタンまつり', 'イルミネーション']]), north: [['雪まつり', '氷まつり'], ['冬の花火', 'イルミネーション']], south: [['梅まつり', '早咲きの桜まつり'], ['ランタンまつり', 'イルミネーション']] },
+  3: { ...ALL([['桜まつり'], ['梅まつり', '春祭り']]), north: [['梅まつり', '春祭り']] },
+  4: { ...ALL([['桜まつり'], ['春祭り', 'チューリップまつり', 'ネモフィラ']]), north: [['桜まつり'], ['春祭り']] },
+  5: { ...ALL([['藤まつり', 'バラまつり', 'つつじまつり'], ['ゴールデンウィークの祭り', '春祭り']]), north: [['桜まつり'], ['春祭り', 'ゴールデンウィークの祭り']] },
+  6: ALL([['あじさいまつり', 'ほたる祭り'], ['夏祭り', '花火大会']]),
+  7: ALL([['花火大会'], ['夏祭り', '七夕まつり']]),
+  8: ALL([['花火大会'], ['夏祭り', '盆踊り']]),
+  9: ALL([['秋祭り', 'だんじり'], ['花火大会', 'お月見']]),
+  10: { ...ALL([['秋祭り'], ['ハロウィン', '花火大会']]), north: [['紅葉まつり', '紅葉ライトアップ'], ['秋祭り']], east: [['紅葉まつり', '紅葉ライトアップ'], ['秋祭り'], ['ハロウィン', '花火大会']] },
+  11: { ...ALL([['紅葉まつり', '紅葉ライトアップ'], ['イルミネーション'], ['秋祭り', '酉の市']]), north: [['イルミネーション', '冬のまつり'], ['紅葉ライトアップ']] },
+  12: { ...ALL([XMAS, YEAR_END, HATSUMODE]), north: [[...XMAS, '雪まつり'], YEAR_END, HATSUMODE], south: [[...XMAS, '紅葉ライトアップ'], YEAR_END, HATSUMODE] },
 };
-/** 都道府県と日付から探すテーマ（今月＋来月の分。6週間先までを探すため）。最大6つ */
-export function themesFor(pref: string, date: string): string[] {
+/** 沖縄は紅葉・雪・氷が無いので外す */
+const fit = (pref: string, g: string[]) => (pref === '沖縄県' ? g.filter((t) => !/紅葉|雪|氷/.test(t)) : g);
+/**
+ * 都道府県と日付から、探すテーマのグループ（1グループ＝1回の検索）。
+ * 6週間先までを探すので、月の後半は来月のグループも足す（最大5グループ）。
+ */
+export function themeGroupsFor(pref: string, date: string): string[][] {
   const area = AREA_OF[pref] ?? 'east';
   const m = Number(date.slice(5, 7)), next = (m % 12) + 1;
-  const late = Number(date.slice(8, 10)) > 15; // 月の後半は来月のテーマも
-  // 今月の上位3つ＋（月の後半は）来月の上位3つ。沖縄は紅葉・雪が無いので外す
-  const list = late ? [...CALENDAR[m][area].slice(0, 3), ...CALENDAR[next][area].slice(0, 3)] : CALENDAR[m][area];
-  return [...new Set(list)].filter((t) => pref !== '沖縄県' || !/紅葉|雪|氷/.test(t)).slice(0, 6);
+  const late = Number(date.slice(8, 10)) > 15;
+  // 月の後半は「今月のいちばん上 → 来月の分 → 今月の残り」の順（例：11月後半＝紅葉・クリスマス・年の瀬・初詣、12月後半＝クリスマス・初詣・どんど焼き等・年の瀬）
+  const cur = CALENDAR[m][area];
+  const list = (late ? [cur[0], ...CALENDAR[next][area], ...cur.slice(1)] : cur).map((g) => fit(pref, g)).filter((g) => g.length);
+  const seen = new Set<string>();
+  return list.filter((g) => { const k = g.join('・'); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 5);
+}
+/** 1行で見せる用（テーマをすべてつなげる） */
+export function themesFor(pref: string, date: string): string[] {
+  return [...new Set(themeGroupsFor(pref, date).flat())];
 }
 /** 管理画面の表示用：その月の全国のテーマ（地域の分をまとめたもの） */
 export function seasonThemes(month: number): string[] {
   const c = CALENDAR[month] ?? CALENDAR[1];
-  return [...new Set([...c.east, ...c.west, ...c.north, ...c.south])];
+  return [...new Set([...c.east, ...c.west, ...c.north, ...c.south].flat())];
 }
 /**
  * 人が多く集まる大都市圏（運営者の判断・2026-11：関東・関西の中心などは探す頻度を上げる）。
- * METRO：まとめ探しでテーマを2つに分けて2回探す（1回で拾える数に上限があるため）＋毎日の追加分で順に探す。
+ * METRO：1回の検索で挙げる数を多く（12件。ほかは8件）＋毎日の追加分で順に探す。
  * NEAR_METRO：毎日の追加分で順に探す（関東・関西のまわり）。
  */
 export const METRO = ['東京都', '神奈川県', '埼玉県', '千葉県', '大阪府', '京都府', '兵庫県', '愛知県', '福岡県'];
@@ -90,7 +107,7 @@ export async function nextTarget() {
   const today = todayJST(), to = addDays(today, SEARCH_DAYS);
   const { prefs } = await discoverSettings();
   const targets = [...METRO, ...NEAR_METRO].filter((p) => prefs.includes(p));
-  const plan = (targets.length ? targets : prefs).map((p) => ({ pref: p, theme: themesFor(p, today).join('・') }));
+  const plan = (targets.length ? targets : prefs).flatMap((p) => themeGroupsFor(p, today).map((g) => ({ pref: p, theme: g.join('・'), max: METRO.includes(p) ? 12 : 8 })));
   const cursor = Number(await getSetting('discover_cursor', '0')) || 0;
   return { ...plan[cursor % plan.length], from: today, to, index: cursor % plan.length, total: plan.length, cursor };
 }
@@ -107,7 +124,7 @@ export async function ensureSource() {
   return r.id;
 }
 
-export type Target = { pref: string; theme: string; from: string; to: string };
+export type Target = { pref: string; theme: string; from: string; to: string; max?: number };
 
 /** 検索の依頼（毎日の探索・まとめ探しで共通） */
 export function searchParams(t: Target): Anthropic.MessageCreateParamsNonStreaming {
@@ -124,7 +141,7 @@ export function searchParams(t: Target): Anthropic.MessageCreateParamsNonStreami
 - 公式サイト＝主催者・実行委員会・自治体・観光協会のページ。まとめサイト・ポータル・ブログ・SNS・ニュースは使わない。
 - 今年（${t.from.slice(0, 4)}年）以降の開催情報が載っているページだけ。過去の開催報告は除く。
 - **有名で来場者の多いイベントから順に**（例：全国的に知られた花火大会・祭り、来場者数の多いもの、観光の目玉になっているもの）。小さな地域行事は後回し。
-- 最大8件。見つからなければ「なし」とだけ答える。
+- 最大${t.max ?? 8}件。見つからなければ「なし」とだけ答える。
 最後に、有名な順に1行に1件ずつ「URL<タブ>イベント名」の形で書いてください（説明は不要）。`,
     }],
   } as Anthropic.MessageCreateParamsNonStreaming;

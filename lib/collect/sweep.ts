@@ -4,10 +4,10 @@ import { one, q } from '../db';
 import { addDays, todayJST } from '../dates';
 import { extractorReady } from './extract';
 import { getSetting, setSetting } from './run';
-import { addLog, addSpend, costYen, discoverSettings, monthSpend, parseUrls, queuePage, searchParams, SEARCH_DAYS, METRO, themesFor, type Target } from './discover';
+import { addLog, addSpend, costYen, discoverSettings, monthSpend, parseUrls, queuePage, searchParams, SEARCH_DAYS, METRO, themeGroupsFor, type Target } from './discover';
 
 /**
- * まとめ探し（月2回）：対象の都道府県ごとに、その地域・季節のテーマ（`themesFor`）をまとめて（47通り）を、Message Batches API でまとめて検索する。
+ * まとめ探し（月2回）：対象の都道府県 × その地域・季節のテーマのグループ（`themeGroupsFor`・12月なら3つ＝約140通り）を、Message Batches API でまとめて検索する。
  * - バッチは AI の利用料が半額（Web検索の料金は同じ）。結果は最大24時間以内に返る → 次の定期実行で受け取る。
  * - 受け取った公式ページの URL は一覧（sweep_queue）に入れ、定期実行のたびに少しずつ取得して「AI整理待ち」へ（実行時間の上限に収めるため）。
  * - 月の上限金額（管理画面で設定）を超えそうなら送らない。
@@ -21,16 +21,11 @@ let client: Anthropic | null = null;
 export const sweepKey = (d = todayJST()) => `${d.slice(0, 7)}-${Number(d.slice(8, 10)) <= 15 ? 'a' : 'b'}`;
 
 async function plan(): Promise<Target[]> {
-  // 都道府県ごとに1回（その地域・季節のテーマをまとめて探す＝47通り）。期間は今日から6週間
+  // 都道府県 × テーマのグループごとに1回（例：12月はクリスマス・年の瀬・初詣の3回）。期間は今日から6週間
+  // 大都市圏は1回で挙げる数を多く（12件・ほかは8件）
   const today = todayJST(), to = addDays(today, SEARCH_DAYS);
   const { prefs } = await discoverSettings();
-  // 大都市圏はテーマを2つに分けて2回探す（1回で挙げられる数に上限があるため、混む地域ほど多く拾う）
-  return prefs.flatMap((pref) => {
-    const t = themesFor(pref, today);
-    if (!METRO.includes(pref) || t.length < 2) return [{ pref, theme: t.join('・'), from: today, to }];
-    const half = Math.ceil(t.length / 2);
-    return [t.slice(0, half), t.slice(half)].map((x) => ({ pref, theme: x.join('・'), from: today, to }));
-  });
+  return prefs.flatMap((pref) => themeGroupsFor(pref, today).map((g) => ({ pref, theme: g.join('・'), from: today, to, max: METRO.includes(pref) ? 12 : 8 })));
 }
 
 /** 今月のまとめ探しを送る（送っていなければ）。上限金額を超えそうなら送らない */
