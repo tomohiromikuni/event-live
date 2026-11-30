@@ -29,7 +29,8 @@ export function crowdSummary(ev: Ev, spots: Spot[], cats: Category[]): { parking
     const named = pkPerm.filter((s) => !plain(s)).slice(0, 3);
     const desc = (s: Spot) => {
       const n = s.note;
-      const extra = [/有料/.test(n) ? '有料' : /無料/.test(n) ? '無料' : '', n.match(/約\d+台/)?.[0] ?? ''].filter(Boolean).join('・');
+      const fee = n.match(/料金：[^・]+/)?.[0]?.replace('料金：', '') ?? (/有料/.test(n) ? '有料' : /無料/.test(n) ? '無料' : '');
+      const extra = [fee, n.match(/約\d+台/)?.[0] ?? ''].filter(Boolean).join('・');
       return `${label(s)}（${venue}から${fmt(dist(s))}${extra ? `・${extra}` : ''}）`;
     };
     parking.push(`${venue}の周り（地図の範囲）には常設の駐車場が${pkPerm.length}か所あります${named.length ? `。近いところでは${named.map(desc).join('、')}があります` : `。いちばん近いものは${venue}から${fmt(dist(pkPerm[0]))}です`}。`);

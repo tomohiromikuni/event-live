@@ -71,7 +71,7 @@ const roundDist = (m: number) => (m < 100 ? '100m以内' : `約${Math.round(m / 
  * .github/workflows/osm-data.yml が月1回作り直して osm-data ブランチに置く。© OpenStreetMap contributors（ODbL）
  */
 export const TILES_BASE = process.env.OSM_TILES_URL || 'https://raw.githubusercontent.com/tomohiromikuni/event-live/osm-data';
-type TileExtra = { k?: string; o?: string; a?: number; l?: number; c?: number; x?: number; v?: string };
+type TileExtra = { k?: string; o?: string; a?: number; l?: number; c?: number; x?: number; v?: string; f?: string };
 type TileRow = [string, number, number, number, string?, string?, string?, string?, TileExtra?];
 
 /** 点から多角形（会場の範囲）までの距離（中なら0）。おおよそ（頂点と辺までの最短） */
@@ -143,6 +143,7 @@ async function fromTiles(center: Geo, ring?: Geo[], radius = WIDE_M): Promise<Os
       if (wheelchair) tags.wheelchair = wheelchair;
       if (ex.k) tags.parking = { m: 'multi-storey', u: 'underground', s: 'surface' }[ex.k] ?? '';
       if (ex.o) tags.operator = ex.o;
+      if (ex.f) tags.charge = ex.f;
       if (ex.a) tags['x:area'] = String(ex.a);
       if (ex.l) tags['building:levels'] = String(ex.l);
       if (ex.c) tags.changing_table = 'yes';
@@ -197,7 +198,8 @@ export async function fetchFacilities(center: Geo, o: { patient?: boolean; ring?
     const name = (t['name:ja'] || t.name || (shop === 'c' ? t['brand:ja'] || t.brand : '') || '').trim();
     const notes = cat === 'parking' ? [
       { 'multi-storey': '立体', underground: '地下', surface: '平面' }[t.parking ?? ''] ?? '',
-      t.fee === 'yes' ? '有料' : t.fee === 'no' ? '無料' : '',
+      t.fee === 'yes' && !chargeText(t['charge:ja'] || t.charge) ? '有料' : t.fee === 'no' ? '無料' : '',
+      chargeText(t['charge:ja'] || t.charge),
       parkingScale(t),
       (t.operator ?? '').slice(0, 20),
       name ? where : '',
@@ -227,6 +229,26 @@ export async function fetchFacilities(center: Geo, o: { patient?: boolean; ring?
     return (near.length ? near : all).slice(0, MAX[cat]);
   };
   return [...pick('toilet'), ...pick('toilet', true), ...pick('parking')];
+}
+
+/**
+ * 駐車場の料金（OpenStreetMap の charge）を日本語の短い形に。書かれていなければ空（推測しない）。
+ * 例：「300 JPY/hour」→「料金：300円／1時間」、「1000 JPY/day」→「料金：1,000円／1日」、日本語で書かれたものはそのまま。
+ */
+export function chargeText(raw?: string): string {
+  const s = (raw ?? '').trim();
+  if (!s) return '';
+  const unit = (u: string) => ({ hour: '1時間', h: '1時間', hr: '1時間', day: '1日', d: '1日', entry: '1回', visit: '1回', night: '1泊' } as Record<string, string>)[u.toLowerCase()] ?? '';
+  const m = s.match(/^([\d,.]+)\s*(JPY|yen|円|¥)\s*(?:\/\s*(\d+)?\s*(minutes?|mins?|min|hours?|hour|hr|h|day|d|entry|visit|night))?$/i);
+  if (m) {
+    const yen = Number(m[1].replace(/,/g, '')).toLocaleString('ja-JP');
+    const n = m[3], u = m[4] ?? '';
+    const per = /^min/i.test(u) ? `${n ?? 1}分` : u ? (n && n !== '1' ? `${n}${unit(u.replace(/s$/, '')).replace('1', '')}` : unit(u.replace(/s$/, ''))) : '';
+    return `料金：${yen}円${per ? `／${per}` : ''}`;
+  }
+  // 日本語で書かれたもの（「最初の1時間無料、以降100円/30分」など）は短くしてそのまま
+  if (/[ぁ-んァ-ヶ一-龠]/.test(s)) return `料金：${s.slice(0, 30)}`;
+  return '';
 }
 
 /** 駐車場の規模の目安（台数が書かれていればそれ、無ければ地図上の広さ×階数から。1台あたり約30m²） */

@@ -79,6 +79,10 @@ def main(out):
             op = (p.get('operator:ja') or p.get('operator') or p.get('brand') or '').strip()
             if op:
                 extra['o'] = op[:30]
+            # 料金（OpenStreetMap の charge。例：「300 JPY/hour」「1時間200円」）。書かれているものだけ
+            ch = (p.get('charge:ja') or p.get('charge') or '').strip()
+            if ch:
+                extra['f'] = ch[:60]
             if f['geometry']['type'] in ('Polygon', 'MultiPolygon'):
                 ring = f['geometry']['coordinates'][0] if f['geometry']['type'] == 'Polygon' else f['geometry']['coordinates'][0][0]
                 a = area_m2(ring)
