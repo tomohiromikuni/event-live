@@ -19,14 +19,19 @@ const OVERPASS = process.env.OSM_OVERPASS_URL ? [process.env.OSM_OVERPASS_URL] :
 ];
 const UA = `EVENOW-bot/1.0 (+${process.env.NEXT_PUBLIC_SITE_URL || 'https://www.evenow.jp'}/about)`;
 
-export const RADIUS_M = 700;       // 会場の中心からこの範囲（トイレ）
+/**
+ * 探す範囲と件数（運営者の判断・2026-11：数は多いほうが役に立つ。見づらさは一覧の「ほかの○か所」と地図のまとめた丸で解決）。
+ * 特別なイベント（警察の交通規制のお知らせに載っている・管理画面で「特別」にしたもの）は、会場が広く人も多いので大きく広げる。
+ */
+export const LIMITS = {
+  normal: { toilet: 1000, parking: 1500, wide: 1500, maxToilet: 20, maxParking: 20, maxShop: 8, ring: 30 },
+  special: { toilet: 2000, parking: 3000, wide: 3000, maxToilet: 50, maxParking: 50, maxShop: 20, ring: 60 },
+} as const;
+export const RADIUS_M = LIMITS.normal.toilet;       // 会場の中心からこの範囲（トイレ）
 /** 駐車場は車で来る人向けなので少し広く */
-export const PARKING_RADIUS_M = 1000;
+export const PARKING_RADIUS_M = LIMITS.normal.parking;
 /** 700m以内に1つも無い種類（トイレ・駐車場）だけ、ここまで広げて近い順に探す */
 export const WIDE_M = 1500;
-const MAX = { toilet: 8, parking: 10 };
-/** コンビニ・駅のトイレは公衆トイレとは別に、近い順にこの数まで（公衆トイレを押し出さない） */
-const MAX_SHOP_TOILET = 4;
 
 type Geo = [number, number];
 
@@ -155,12 +160,13 @@ async function fromTiles(center: Geo, ring?: Geo[], radius = WIDE_M): Promise<Os
 }
 
 /** 会場の周りの常設トイレ・駐車場を OSM から取る（距離の近い順・種類ごとに上限あり） */
-export async function fetchFacilities(center: Geo, o: { patient?: boolean; ring?: Geo[] } = {}): Promise<Facility[]> {
+export async function fetchFacilities(center: Geo, o: { patient?: boolean; ring?: Geo[]; special?: boolean } = {}): Promise<Facility[]> {
+  const L = o.special ? LIMITS.special : LIMITS.normal;
   const [lat, lng] = center;
   // 1回の検索で済ませ、サーバーの負担を軽くする（混んでいても通りやすくするため）
-  const query = `[out:json][timeout:20];(nwr(around:${WIDE_M},${lat},${lng})[amenity~"^(toilets|parking)$"];nwr(around:${RADIUS_M},${lat},${lng})[shop=convenience];nwr(around:${RADIUS_M},${lat},${lng})[railway=station][toilets=yes];);out center tags;`;
+  const query = `[out:json][timeout:25];(nwr(around:${L.wide},${lat},${lng})[amenity~"^(toilets|parking)$"];nwr(around:${L.toilet},${lat},${lng})[shop=convenience];nwr(around:${L.toilet},${lat},${lng})[railway=station][toilets=yes];);out center tags;`;
   // まず自前の抽出データ（月1回作り直す・osm-data ブランチ）から読む。読めなかったときだけ公開の Overpass サーバーに問い合わせる
-  let els: OsmEl[] | null = await fromTiles(center, o.ring).catch(() => null);
+  let els: OsmEl[] | null = await fromTiles(center, o.ring, L.wide).catch(() => null);
   const errs: string[] = [];
   // 最初のサーバーは少し長めに待つ（公開サーバーは混んでいると10秒以上かかることがあるため）。やり直し専用の実行（patient）では長めに待つ
   for (const [i, url] of (els ? [] : OVERPASS).entries()) {
@@ -223,10 +229,10 @@ export async function fetchFacilities(center: Geo, o: { patient?: boolean; ring?
   const isShop = (f: Facility) => /^(コンビニ|駅)のトイレ/.test(f.note);
   const pick = (cat: 'toilet' | 'parking', shopOnly = false) => {
     const all = out.filter((f) => f.cat === cat && (cat !== 'toilet' || isShop(f) === shopOnly)).sort((a, b) => a.dist - b.dist);
-    if (shopOnly) return all.filter((f) => f.dist <= RADIUS_M).slice(0, MAX_SHOP_TOILET);
-    if (o.ring?.length) return spread(all, 12);
-    const near = all.filter((f) => f.dist <= (cat === 'parking' ? PARKING_RADIUS_M : RADIUS_M));
-    return (near.length ? near : all).slice(0, MAX[cat]);
+    if (shopOnly) return all.filter((f) => f.dist <= L.toilet).slice(0, L.maxShop);
+    if (o.ring?.length) return spread(all, L.ring);
+    const near = all.filter((f) => f.dist <= (cat === 'parking' ? L.parking : L.toilet));
+    return (near.length ? near : all).slice(0, cat === 'parking' ? L.maxParking : L.maxToilet);
   };
   return [...pick('toilet'), ...pick('toilet', true), ...pick('parking')];
 }
@@ -285,8 +291,8 @@ export type OsmImportResult = { ok: boolean; message: string; added?: number };
  * 位置の無い「トイレ」「駐車場（周辺）」の項目は、まだ投稿が無ければ外す（実際の場所に置き換わるため）。
  */
 export async function importOsmFacilities(tq: Q, eventId: number, o: { patient?: boolean } = {}): Promise<OsmImportResult> {
-  const ev = (await tq<{ id: number; prefecture: string; city: string; venue_name: string; address: string; lat: number; lng: number; map_mode: string }>(
-    'SELECT id, prefecture, city, venue_name, address, lat, lng, map_mode FROM events WHERE id = $1', [eventId]))[0];
+  const ev = (await tq<{ id: number; prefecture: string; city: string; venue_name: string; address: string; lat: number; lng: number; map_mode: string; special: number }>(
+    'SELECT id, prefecture, city, venue_name, address, lat, lng, map_mode, (police = 1 OR special = 1)::int AS special FROM events WHERE id = $1', [eventId]))[0];
   if (!ev) return { ok: false, message: 'イベントが見つかりません' };
   if (ev.map_mode === 'canvas') {
     const [{ n }] = await tq<{ n: number }>('SELECT COUNT(*)::int AS n FROM spots WHERE event_id = $1 AND generic = 0', [eventId]);
@@ -302,13 +308,13 @@ export async function importOsmFacilities(tq: Q, eventId: number, o: { patient?:
   const venue = (await tq<{ coords: string }>("SELECT coords FROM map_shapes WHERE event_id = $1 AND style = 'venue' LIMIT 1", [eventId]))[0];
   const ring = venue ? (JSON.parse(venue.coords) as Geo[]) : undefined;
   let found: Facility[];
-  try { found = await fetchFacilities(center, { ...o, ring }); } catch (e) {
+  try { found = await fetchFacilities(center, { ...o, ring, special: !!ev.special }); } catch (e) {
     // つながらなかった：1時間ごとのやり直し（/api/cron/osm-retry）の対象にする
     await tq('UPDATE events SET osm_pending = 1 WHERE id = $1', [eventId]);
     throw e;
   }
   await tq('UPDATE events SET osm_pending = 0 WHERE id = $1', [eventId]);
-  if (found.length === 0) return { ok: true, added: 0, message: `会場の周り（${WIDE_M / 1000}km以内）に、OpenStreetMap に登録されたトイレ・駐車場はありませんでした` };
+  if (found.length === 0) return { ok: true, added: 0, message: `会場の周り（${(ev.special ? LIMITS.special.wide : LIMITS.normal.wide) / 1000}km以内）に、OpenStreetMap に登録されたトイレ・駐車場はありませんでした` };
 
   const cats = new Map((await tq<{ id: number; slug: string }>("SELECT id, slug FROM spot_categories WHERE slug IN ('toilet', 'parking')")).map((c) => [c.slug, c.id]));
   const have = new Set((await tq<{ ext_id: string }>("SELECT ext_id FROM spots WHERE event_id = $1 AND source = 'osm'", [eventId])).map((r) => r.ext_id));

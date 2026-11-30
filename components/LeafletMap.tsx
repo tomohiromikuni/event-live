@@ -276,11 +276,39 @@ export default function LeafletMap(props: Props) {
     }
   }
 
+  /**
+   * ピンが多い地図（施設が多い大きなイベント）では、画面の上で近いピンを「まとめた丸（件数）」にする。押すと拡大して分かれる。
+   * 拡大しきったとき・ピンを動かせる編集用の地図・選んでいる施設は、まとめない。
+   */
+  const CLUSTER_MIN = 16, CELL_PX = 52, NO_CLUSTER_ZOOM = 17;
   function renderMarkers() {
-    const lib = libRef.current, layer = markerLayer.current;
+    const lib = libRef.current, layer = markerLayer.current, map = mapRef.current;
     if (!lib || !layer) return;
     layer.clearLayers();
-    for (const m of cbRef.current.markers) {
+    const all = cbRef.current.markers;
+    const f = cbRef.current.focus;
+    const clustering = !!map && !!cbRef.current.geo && all.length >= CLUSTER_MIN && !all.some((m) => m.draggable) && map.getZoom() < NO_CLUSTER_ZOOM;
+    let singles = all;
+    if (clustering && map) {
+      const z = map.getZoom();
+      const cells = new Map<string, MapMarker[]>();
+      singles = [];
+      for (const m of all) {
+        if (f && Math.abs(m.lat - f.lat) < 1e-7 && Math.abs(m.lng - f.lng) < 1e-7) { singles.push(m); continue; }
+        const p = map.project([m.lat, m.lng], z);
+        const k = `${Math.floor(p.x / CELL_PX)}_${Math.floor(p.y / CELL_PX)}`;
+        (cells.get(k) ?? cells.set(k, []).get(k)!).push(m);
+      }
+      for (const group of cells.values()) {
+        if (group.length === 1) { singles.push(group[0]); continue; }
+        const lat = group.reduce((a, m) => a + m.lat, 0) / group.length, lng = group.reduce((a, m) => a + m.lng, 0) / group.length;
+        const icon = lib.divIcon({ className: 'mk-wrap', html: `<span class="mk-cluster">${group.length}</span>`, iconSize: [38, 38], iconAnchor: [19, 19] });
+        const c = lib.marker([lat, lng], { icon, title: `${group.length}か所`, keyboard: false });
+        c.on('click', () => map.fitBounds(lib.latLngBounds(group.map((m) => [m.lat, m.lng] as [number, number])), { padding: [48, 48], maxZoom: Math.min(18, z + 3) }));
+        c.addTo(layer);
+      }
+    }
+    for (const m of singles) {
       const icon = lib.divIcon({ className: 'mk-wrap', html: m.html, iconSize: [36, 36], iconAnchor: [18, 18] });
       const marker = lib.marker([m.lat, m.lng], { icon, title: m.title, draggable: !!m.draggable, keyboard: false, riseOnHover: true });
       marker.on('click', () => cbRef.current.onMarkerClick?.(m.id));
@@ -291,6 +319,14 @@ export default function LeafletMap(props: Props) {
       marker.addTo(layer);
     }
   }
+  // 拡大・縮小したら、まとめ方を作り直す（ピンが多い地図だけ）
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const re = () => { if (cbRef.current.geo && cbRef.current.markers.length >= CLUSTER_MIN) renderMarkers(); };
+    map.on('zoomend', re);
+    return () => { map.off('zoomend', re); };
+  }); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(renderShapes, [props.shapes]);
   useEffect(() => { renderMarkers(); mapRef.current?.fire('zoomend'); }, [props.markers]); // eslint-disable-line react-hooks/exhaustive-deps

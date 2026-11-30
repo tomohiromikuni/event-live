@@ -110,7 +110,7 @@ async function checkStep(): Promise<string> {
       'SELECT id, name, start_date, end_date, traffic_info FROM events WHERE prefecture = $1 AND end_date >= $2', [row.pref, today]);
     const ev = evs.find((e) => sameName(e.name, it.name) && overlap(e.start_date, e.end_date, it.start_date, it.end_date));
     if (ev) {
-      await q(`UPDATE events SET police = 1, traffic_info = CASE WHEN traffic_info = '' AND $1 <> '' THEN $1 ELSE traffic_info END WHERE id = $2`,
+      await q(`UPDATE events SET automap_at = CASE WHEN police = 0 THEN 0 ELSE automap_at END, police = 1, traffic_info = CASE WHEN traffic_info = '' AND $1 <> '' THEN $1 ELSE traffic_info END WHERE id = $2`,
         [it.traffic ? `（${row.pref}警察のお知らせ）${it.traffic}`.slice(0, 200) : '', ev.id]);
       await q('UPDATE police_events SET event_id = $1 WHERE id = $2', [ev.id, ins[0].id]);
       matchedEvents++;
@@ -141,7 +141,7 @@ async function rematchStep(): Promise<number> {
     if (!byPref.has(r.pref)) byPref.set(r.pref, await q('SELECT id, name, start_date, end_date FROM events WHERE prefecture = $1 AND end_date >= $2', [r.pref, today]));
     const ev = byPref.get(r.pref)!.find((e) => sameName(e.name, r.name) && overlap(e.start_date, e.end_date, r.start_date, r.end_date));
     if (!ev) continue;
-    await q(`UPDATE events SET police = 1, traffic_info = CASE WHEN traffic_info = '' AND $1 <> '' THEN $1 ELSE traffic_info END WHERE id = $2`,
+    await q(`UPDATE events SET automap_at = CASE WHEN police = 0 THEN 0 ELSE automap_at END, police = 1, traffic_info = CASE WHEN traffic_info = '' AND $1 <> '' THEN $1 ELSE traffic_info END WHERE id = $2`,
       [r.traffic ? `（${r.pref}警察のお知らせ）${r.traffic}`.slice(0, 200) : '', ev.id]);
     await q('UPDATE police_events SET event_id = $1 WHERE id = $2', [ev.id, r.id]);
     n++;
