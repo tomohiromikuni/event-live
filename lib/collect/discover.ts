@@ -140,12 +140,25 @@ export function searchParams(t: Target): Anthropic.MessageCreateParamsNonStreami
       content: `${t.pref}で ${t.from}〜${t.to} の間に開催される（今日すでに開催中のものも含む）「${t.theme}」を探し、それぞれの**公式サイト**のページを見つけてください。
 - 公式サイト＝主催者・実行委員会・自治体・観光協会のページ。まとめサイト・ポータル・ブログ・SNS・ニュースは使わない。
 - 今年（${t.from.slice(0, 4)}年）以降の開催情報が載っているページだけ。過去の開催報告は除く。
-- **有名で来場者の多いイベントから順に**（例：全国的に知られた花火大会・祭り、来場者数の多いもの、観光の目玉になっているもの）。
+- **大きなイベントだけ・大きい順に**：目安は来場者がおおむね1万人以上、または県外からも人が集まる有名なもの（全国的に知られた花火大会・祭り・初詣の寺社、観光の目玉になっているもの）。それより小さいものは挙げない。
 - **小さな地域の行事は挙げない**（町内会・自治会・公民館・学校・保育園の行事、地区の小さなお祭りなど、駐車場やトイレが混むほど人が集まらないもの）。
 - 最大${t.max ?? 8}件。見つからなければ「なし」とだけ答える。
-最後に、有名な順に1行に1件ずつ「URL<タブ>イベント名」の形で書いてください（説明は不要）。`,
+最後に、大きい順に1行に1件ずつ「URL<タブ>イベント名<タブ>規模」の形で書いてください。規模は「大」（全国・地方で有名・来場者数万人以上）か「中」（県内で有名・1万人前後）のどちらか（説明は不要）。`,
     }],
   } as Anthropic.MessageCreateParamsNonStreaming;
+}
+
+/**
+ * AI の答えから、URL と規模（「大」か）を順番どおりに取り出す。規模の書かれていないものは「中」扱い。
+ * 大きいイベントを先に取得するために使う（運営者の判断・2026-11：大きいものを優先）。
+ */
+export function parseRanked(content: Anthropic.ContentBlock[]): { url: string; big: boolean }[] {
+  const text = content.map((b) => (b.type === 'text' ? b.text : '')).join('\n');
+  const lines = text.split('\n');
+  return parseUrls(content).map((url) => {
+    const line = lines.find((l) => l.includes(url)) ?? '';
+    return { url, big: /(\t|\s|｜|\|)大\s*$/.test(line.trim()) || /規模[:：]\s*大/.test(line) };
+  });
 }
 
 /** AI の答え（本文）から公式ページの URL だけを取り出す（除外ドメインは捨てる） */

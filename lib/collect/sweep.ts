@@ -4,7 +4,7 @@ import { one, q } from '../db';
 import { addDays, todayJST } from '../dates';
 import { extractorReady } from './extract';
 import { getSetting, setSetting } from './run';
-import { addLog, addSpend, costYen, discoverSettings, monthSpend, parseUrls, queuePage, searchParams, SEARCH_DAYS, METRO, themeGroupsFor, type Target } from './discover';
+import { addLog, addSpend, costYen, discoverSettings, monthSpend, parseRanked, queuePage, searchParams, SEARCH_DAYS, METRO, themeGroupsFor, type Target } from './discover';
 
 /**
  * まとめ探し（月2回）：対象の都道府県 × その地域・季節のテーマのグループ（`themeGroupsFor`・12月なら3つ＝約140通り）を、Message Batches API でまとめて検索する。
@@ -72,10 +72,10 @@ export async function collectSweepResults(): Promise<string | null> {
     usage.output += msg.usage.output_tokens;
     usage.searches += (msg.usage as { server_tool_use?: { web_search_requests?: number } }).server_tool_use?.web_search_requests ?? 0;
     const [pref, theme] = targets[Number(r.custom_id.slice(1))] ?? ['', ''];
-    // AI は有名な順に挙げる → その順位を覚えて、全国の「1番目」から先に取得する
-    for (const [rank, url] of parseUrls(msg.content).entries()) {
+    // AI は大きい順に挙げる → 「大」は順位のまま、「中」は100を足して、全国の「大」をすべて取得してから「中」へ
+    for (const [rank, { url, big }] of parseRanked(msg.content).entries()) {
       const ins = await q(`INSERT INTO sweep_queue (url, pref, theme, status, found_at, rank) VALUES ($1, $2, $3, 'new', $4, $5) ON CONFLICT (url) DO NOTHING RETURNING url`,
-        [url, pref, theme, Date.now(), rank]);
+        [url, pref, theme, Date.now(), rank + (big ? 0 : 100)]);
       found += ins.length;
     }
   }
@@ -89,7 +89,9 @@ export async function collectSweepResults(): Promise<string | null> {
 
 /** 一覧の URL を少しずつ取得して「AI整理待ち」へ。残りがあれば false */
 export async function drainSweepQueue(): Promise<{ done: boolean; queued: number }> {
-  const rows = await q<{ url: string }>(`SELECT url FROM sweep_queue WHERE status = 'new' ORDER BY rank, found_at LIMIT $1`, [DRAIN_PER_CALL]);
+  // 大きい順（rank）→ 同じなら大都市圏から
+  const rows = await q<{ url: string }>(`SELECT url FROM sweep_queue WHERE status = 'new'
+    ORDER BY rank, (pref IN (${METRO.map((_, i) => `$${i + 2}`).join(', ')})) DESC, found_at LIMIT $1`, [DRAIN_PER_CALL, ...METRO]);
   let queued = 0;
   for (const r of rows) {
     const res = await queuePage(r.url).catch(() => 'blocked' as const);
