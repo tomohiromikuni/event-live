@@ -6,7 +6,8 @@ import { collectModel, extractorReady } from './extract';
 import { addSpend, costYen, discoverSettings, monthSpend } from './discover';
 import { cleanInfoText } from '../infoText';
 import { addDays, todayJST } from '../dates';
-import { tempIntervalHours } from '../tempSchedule';
+import { tempDue } from '../tempSchedule';
+import { createHash } from 'node:crypto';
 
 /**
  * 公式情報の補完：カードの「公式情報」（駐車場・シャトルバス・交通規制・トイレ）が空のとき、
@@ -89,20 +90,23 @@ export async function gatherOfficialTexts(urls: string[]): Promise<{ texts: stri
 let client: Anthropic | null = null;
 
 export async function enrichOfficialInfo(eventId: number): Promise<string> {
-  const ev = await one<Info & { name: string; official_url: string; source_url: string; enrich_at: number; start_date: string }>(
-    'SELECT name, official_url, source_url, enrich_at, start_date, parking_info, shuttle_info, traffic_info, toilet_info, city, address FROM events WHERE id = $1', [eventId]);
+  const ev = await one<Info & { name: string; official_url: string; source_url: string; enrich_at: number; start_date: string; enrich_hash: string }>(
+    'SELECT name, official_url, source_url, enrich_at, enrich_hash, start_date, parking_info, shuttle_info, traffic_info, toilet_info, city, address FROM events WHERE id = $1', [eventId]);
   if (!ev) return '';
   const empty = FIELDS.filter((f) => !ev[f]?.trim());
   if (!empty.length) return '';
-  // 交通規制・臨時駐車場の案内は直前に出ることが多いので、1週間前からは毎日・前日と当日は12時間ごとに読み直す（それ以外は30日に1回）
-  const interval = ev.start_date <= addDays(todayJST(), 7) ? tempIntervalHours(ev.start_date, todayJST()) * 3600_000 : 30 * 86400_000;
-  if (Date.now() - ev.enrich_at < interval - 1800_000) return '';
+  // 読むのは「集めたとき」と「開催の前日」（交通規制・臨時駐車場の案内は直前に出ることが多い）。それ以外は30日に1回まで
+  if (!tempDue(ev.start_date, Number(ev.enrich_at), todayJST()) && Date.now() - ev.enrich_at < 30 * 86400_000) return '';
   if (!extractorReady()) return '';
   const { budgetYen } = await discoverSettings();
   if ((await monthSpend()) + 3 > budgetYen) return '公式情報の補完：今月の上限金額に達したため見送りました';
   await q('UPDATE events SET enrich_at = $1 WHERE id = $2', [Date.now(), eventId]);
 
   const { texts, pages } = await gatherOfficialTexts([ev.official_url, ev.source_url]);
+  // 中身の指紋が前と同じなら AI に読ませない（費用0円）
+  const hash = createHash('sha256').update(texts.join('\n')).digest('hex').slice(0, 32);
+  if (texts.length && hash === ev.enrich_hash) return '';
+  if (texts.length) await q('UPDATE events SET enrich_hash = $1 WHERE id = $2', [hash, eventId]);
   const seen = { size: pages };
   if (!texts.length) return '公式情報の補完：公式ページを読めませんでした';
 

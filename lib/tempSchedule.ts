@@ -1,15 +1,17 @@
 import { addDays } from './dates';
 
 /**
- * 公式の臨時駐車場・交通規制などを調べ直す間隔（時間）。イベナウは当日に使うサービスなので、開催が近いほどこまめに
- * （運営者の判断・2026-11：案内は直前に出る・変わることが多い）。
- * 前日・当日・開催中＝12時間ごと／1週間前から＝毎日／2週間前から＝2日ごと／それより前＝7日ごと（Web検索は21日ごと）
+ * 公式の臨時駐車場・交通規制などを調べるタイミング（運営者の判断・2026-11）：
+ * 「集めたとき（まだ一度も調べていない）」と「開催の前日（その日まだ調べていない）」の2回だけ。
+ * 中身が前と同じなら AI には読ませない（ページの指紋＝ハッシュで判定）ので、前日の調べ直しも変わっていなければ0円。
  */
-export function tempIntervalHours(start: string, today: string, search = false): number {
-  if (start <= addDays(today, 1)) return 12;
-  if (start <= addDays(today, 7)) return 24;
-  if (start <= addDays(today, 14)) return 48;
-  return search ? 21 * 24 : 7 * 24;
+const dayStartMs = (day: string) => Date.parse(`${day}T00:00:00+09:00`);
+
+/** 調べる番か（lastAt＝前に調べた時刻。0＝まだ） */
+export function tempDue(start: string, lastAt: number, today: string): boolean {
+  if (!lastAt) return true;
+  return isFinalWindow(start, today) && lastAt < dayStartMs(today);
 }
-/** 前日・当日・開催中か（すでに臨時の情報があっても、追加・変更を探す） */
-export const isFinalWindow = (start: string, today: string) => start <= addDays(today, 1);
+
+/** 開催の前日か（すでに臨時の情報があっても、追加・変更を探す日） */
+export const isFinalWindow = (start: string, today: string) => start === addDays(today, 1);

@@ -8,7 +8,7 @@ import { todayJST } from './dates';
 import { enrichOfficialInfo } from './collect/enrich';
 import { importVenueArea } from './venueArea';
 import { importTempFacilities, relocateTempItems, searchTempFacilities, TEMP_SEARCH_DAYS } from './tempFacilities';
-import { isFinalWindow, tempIntervalHours } from './tempSchedule';
+import { isFinalWindow, tempDue } from './tempSchedule';
 import { addDays } from './dates';
 
 /**
@@ -100,15 +100,14 @@ export async function retryOsmPending(limit = 2): Promise<{ id: number; name: st
  */
 export async function searchTempPending(): Promise<{ id: number; name: string; message: string } | null> {
   const today = todayJST();
-  // 公式の臨時駐車場はいちばん大事な情報：①前日・当日・開催中 ②まだ一度も調べていないもの ③開催が近い順。
-  // 調べ直す間隔は開催が近いほど短い（tempIntervalHours）。前日・当日は、すでに臨時の情報があっても追加・変更を探す
+  // 公式の臨時駐車場はいちばん大事な情報：①前日のもの ②まだ一度も調べていないもの ③開催が近い順。
+  // 調べるのは「集めたとき」と「前日」だけ（tempDue）。前日は、すでに臨時の情報があっても追加・変更を探す
   const rows = await q<{ id: number; name: string; start_date: string; temp_search_at: number; has_temp: boolean }>(`SELECT e.id, e.name, e.start_date, e.temp_search_at,
       EXISTS (SELECT 1 FROM spots s WHERE s.event_id = e.id AND s.source = 'official_temp') AS has_temp
     FROM events e WHERE e.end_date >= $1 AND e.start_date <= $2 AND e.is_sample = 0
     ORDER BY (e.start_date <= $3) DESC, e.police DESC, (e.temp_search_at = 0) DESC, e.start_date, e.temp_search_at LIMIT 300`,
     [today, addDays(today, TEMP_SEARCH_DAYS), addDays(today, 1)]);
-  const e = rows.filter((r) => (!r.has_temp || isFinalWindow(r.start_date, today))
-    && Date.now() - Number(r.temp_search_at) >= tempIntervalHours(r.start_date, today, true) * 3600_000 - 1800_000);
+  const e = rows.filter((r) => (!r.has_temp || isFinalWindow(r.start_date, today)) && tempDue(r.start_date, Number(r.temp_search_at), today));
   if (!e[0]) return null;
   let message = await searchTempFacilities(e[0].id).catch((err) => `失敗：${err instanceof Error ? err.message : err}`);
   if (/追加しました/.test(message)) {
@@ -120,15 +119,15 @@ export async function searchTempPending(): Promise<{ id: number; name: string; m
 }
 
 /**
- * 直前の読み直し（運営者の判断・2026-11：イベナウは当日に使うサービス。臨時駐車場・交通規制の案内は直前に出る・変わる）。
- * 開催1週間前から開催中までのイベントを、公式サイト・PDF（臨時駐車場・仮設トイレ・乗り場）と案内文（駐車場・交通規制など）について
- * 1週間前から毎日・前日と当日は12時間ごとに読み直す。1回1件、開催が近いものから。
+ * 前日の読み直し（運営者の判断・2026-11：調べ直しは前日だけ）。開催前日のイベントの公式サイト・PDF（臨時駐車場・仮設トイレ・乗り場）と
+ * 案内文（駐車場・交通規制など）を1回だけ読み直す。中身が前と同じなら AI には読ませない（0円）。
  */
 export async function refreshFinalPending(): Promise<{ id: number; name: string; message: string } | null> {
   const today = todayJST();
+  // 前日のイベントだけ（その日まだ読み直していないもの）
   const rows = await q<{ id: number; name: string; start_date: string; temp_at: number }>(`SELECT id, name, start_date, temp_at FROM events
-    WHERE end_date >= $1 AND start_date <= $2 AND is_sample = 0 ORDER BY start_date, temp_at LIMIT 300`, [today, addDays(today, 7)]);
-  const e = rows.find((r) => Date.now() - Number(r.temp_at) >= tempIntervalHours(r.start_date, today) * 3600_000 - 1800_000);
+    WHERE start_date = $1 AND is_sample = 0 ORDER BY police DESC, temp_at LIMIT 300`, [addDays(today, 1)]);
+  const e = rows.find((r) => tempDue(r.start_date, Number(r.temp_at), today));
   if (!e) return null;
   const msgs: string[] = [];
   try { const m = await enrichOfficialInfo(e.id); if (m) msgs.push(m); } catch (err) { msgs.push(`案内文の読み直しに失敗：${err instanceof Error ? err.message : err}`); }

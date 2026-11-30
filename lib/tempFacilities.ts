@@ -5,7 +5,8 @@ import { distanceM, findFacilityByName } from './osm';
 import { todayJST, addDays } from './dates';
 import { gatherOfficialTexts } from './collect/enrich';
 import { fetchBinary } from './collect/web';
-import { isFinalWindow, tempIntervalHours } from './tempSchedule';
+import { isFinalWindow, tempDue } from './tempSchedule';
+import { createHash } from 'node:crypto';
 import { getSetting, setSetting } from './collect/run';
 import { collectModel, extractorReady } from './collect/extract';
 import { addSpend, BLOCKED_DOMAINS, costYen, discoverSettings, monthSpend, parseUrls } from './collect/discover';
@@ -116,24 +117,27 @@ export async function relocateTempItems(eventId: number): Promise<number> {
 }
 
 export async function importTempFacilities(eventId: number): Promise<string> {
-  const ev = await one<{ name: string; official_url: string; source_url: string; start_date: string; temp_at: number }>(
-    'SELECT name, official_url, source_url, start_date, temp_at FROM events WHERE id = $1', [eventId]);
+  const ev = await one<{ name: string; official_url: string; source_url: string; start_date: string; temp_at: number; temp_hash: string }>(
+    'SELECT name, official_url, source_url, start_date, temp_at, temp_hash FROM events WHERE id = $1', [eventId]);
   if (!ev || !extractorReady()) return '';
-  if (Date.now() - ev.temp_at < tempIntervalHours(ev.start_date, todayJST()) * 3600_000 - 1800_000) return '';
+  // 調べるのは「集めたとき」と「開催の前日」だけ
+  if (!tempDue(ev.start_date, Number(ev.temp_at), todayJST())) return '';
   const { budgetYen } = await discoverSettings();
   if ((await monthSpend()) + 8 > budgetYen) return '';
   await q('UPDATE events SET temp_at = $1 WHERE id = $2', [Date.now(), eventId]);
-  const items = await readTempItems(ev.name, [ev.official_url, ev.source_url]);
+  const { items, hash, same } = await readTempItems(ev.name, [ev.official_url, ev.source_url], [], ev.temp_hash);
+  if (hash) await q('UPDATE events SET temp_hash = $1 WHERE id = $2', [hash, eventId]);
+  if (same) return '公式サイトの臨時・仮設の案内：前と同じ内容（読み直しはしていません）';
   if (!items.length) return '';
   const r = await saveTempItems(q, eventId, items, '公式サイト');
   return r.added ? `公式サイトから 仮設トイレ・臨時駐車場など ${r.added}件 を追加しました（地図に${r.onMap}件・一覧のみ${r.added - r.onMap}件）` : '';
 }
 
 /** ページ（とそこにリンクされたPDF）を robots.txt を守って読み、仮設トイレ・臨時駐車場・乗り場を抜き出す（保存はしない） */
-async function readTempItems(name: string, urls: string[], directPdfs: string[] = []): Promise<TempItem[]> {
+async function readTempItems(name: string, urls: string[], directPdfs: string[] = [], prevHash = ''): Promise<{ items: TempItem[]; hash: string; same: boolean }> {
   const got0 = urls.length ? await gatherOfficialTexts(urls) : { texts: [] as string[], pdfs: [] as string[] };
   const texts = got0.texts, pdfs = [...directPdfs, ...got0.pdfs];
-  if (!texts.length && !directPdfs.length) return [];
+  if (!texts.length && !directPdfs.length) return { items: [], hash: '', same: false };
   // 公式サイトにリンクされたアクセス・会場案内などのPDF（最大2つ・各4MBまで）も一緒に読む。メモリ上で読むだけで保存しない
   const docs: { type: 'document'; source: { type: 'base64'; media_type: 'application/pdf'; data: string } }[] = [];
   for (const u of pdfs.slice(0, 3)) {
@@ -141,6 +145,12 @@ async function readTempItems(name: string, urls: string[], directPdfs: string[] 
     const f = await fetchBinary(u, 4_000_000).catch(() => null);
     if (f && f.data.length > 5 && f.data.toString('ascii', 0, 5) === '%PDF-') docs.push({ type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: f.data.toString('base64') } });
   }
+  // 中身の指紋（ページの文章＋PDF）。前と同じなら AI に読ませない（費用0円）
+  const h = createHash('sha256');
+  for (const t of texts) h.update(t);
+  for (const d of docs) h.update(d.source.data);
+  const hash = h.digest('hex').slice(0, 32);
+  if (prevHash && hash === prevHash) return { items: [], hash, same: true };
   client ??= new Anthropic();
   const res = await client.beta.messages.create({
     model: collectModel(), max_tokens: 2000,
@@ -150,9 +160,9 @@ async function readTempItems(name: string, urls: string[], directPdfs: string[] 
   } as Anthropic.Beta.Messages.MessageCreateParamsNonStreaming);
   const input = res.usage.input_tokens + (res.usage.cache_read_input_tokens ?? 0) + (res.usage.cache_creation_input_tokens ?? 0);
   await addSpend(costYen({ searches: 0, input, output: res.usage.output_tokens }));
-  if (res.stop_reason === 'refusal') return [];
+  if (res.stop_reason === 'refusal') return { items: [], hash, same: false };
   const got = JSON.parse(res.content.map((b) => (b.type === 'text' ? b.text : '')).join('')) as { items?: TempItem[] };
-  return (got.items ?? []).filter((x) => x && x.name?.trim());
+  return { items: (got.items ?? []).filter((x) => x && x.name?.trim()), hash, same: false };
 }
 
 /**
@@ -171,7 +181,7 @@ export async function searchTempFacilities(eventId: number): Promise<string> {
   if (!ev || !extractorReady()) return '';
   const today = todayJST();
   if (ev.end_date < today || ev.start_date > addDays(today, TEMP_SEARCH_DAYS)) return '';
-  if (Date.now() - ev.temp_search_at < tempIntervalHours(ev.start_date, today, true) * 3600_000 - 1800_000) return '';
+  if (!tempDue(ev.start_date, Number(ev.temp_search_at), today)) return '';
   const final = isFinalWindow(ev.start_date, today);
   const [{ n }] = await q<{ n: number }>('SELECT COUNT(*)::int AS n FROM spots WHERE event_id = $1 AND source = $2', [eventId, TEMP_SOURCE]);
   if (n > 0 && !final) return ''; // 前日・当日は、すでにあっても追加・変更を探す
@@ -211,7 +221,7 @@ export async function searchTempFacilities(eventId: number): Promise<string> {
   // PDF へのリンクそのものが答えのときは、ページとしてではなく PDF として読む
   const pages = urls.filter((u) => !/\.pdf(\?|$)/i.test(u));
   const before = await monthSpend();
-  const items = await readTempItems(ev.name, pages, urls.filter((u) => /\.pdf(\?|$)/i.test(u)));
+  const { items } = await readTempItems(ev.name, pages, urls.filter((u) => /\.pdf(\?|$)/i.test(u)));
   spent += Math.max(0, (await monthSpend()) - before);
   await setSetting(subKey, String((Number(await getSetting(subKey, '0')) || 0) + spent));
   if (!items.length) return '';
