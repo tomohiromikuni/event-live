@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { cronAuthorized } from '@/lib/cron';
 import { runSnsCron } from '@/lib/sns/auto';
+import { notifySnsDrafts } from '@/lib/sns/notify';
 import { autoMapPending, retryOsmPending, searchTempPending } from '@/lib/automap';
 import { translatePending } from '@/lib/translate';
 import { pingIndexNow } from '@/lib/indexnow';
@@ -31,10 +32,11 @@ export async function POST(req: Request) {
       const t = Number(await getSetting(`tick_last_${j.key}`, '0')) || 0;
       last[j.key] = t ? new Date(t + 9 * 3600_000).toISOString().slice(0, 16).replace('T', ' ') : 'まだ';
     }
-    return NextResponse.json({ ok: true, last });
+    return NextResponse.json({ ok: true, last, mail: !!(process.env.RESEND_API_KEY && process.env.CONTACT_EMAIL) });
   }
   const out: Record<string, unknown> = {};
   try { out.sns = await runSnsCron(); } catch (e) { out.sns = { error: e instanceof Error ? e.message : String(e) }; }
+  try { const m = await notifySnsDrafts(); if (m) out.snsMail = m; } catch { /* 知らせは無くてもよい */ }
   const now = Date.now();
   // 間隔を過ぎている処理のうち、いちばん待っているもの
   let pick: (typeof JOBS)[number] | null = null, overdue = 0;
