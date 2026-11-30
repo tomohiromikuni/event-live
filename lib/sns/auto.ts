@@ -4,6 +4,7 @@ import { buildDrafts, saveDrafts } from './compose';
 import { tryPost } from './post';
 import { snsSettings } from './settings';
 import { xReady } from './x';
+import { todayJST } from '../dates';
 
 /** 日本時間の「時」 */
 const hourJST = () => new Date(Date.now() + 9 * 3600_000).getUTCHours();
@@ -22,6 +23,11 @@ function inWindow(kind: string, h: number) {
  */
 export async function runSnsCron() {
   const s = await snsSettings();
+  // 古くなった下書きは片づける（前日・当日の案内は作った日のうち、現地の投稿は1時間、中止・延期は7日で取り消し）
+  const now = Date.now(), dayStart = Date.parse(`${todayJST()}T00:00:00+09:00`);
+  await q(`UPDATE sns_posts SET status = 'canceled', updated_at = $1 WHERE status = 'draft' AND (
+      (kind IN ('pre', 'today') AND created_at < $2) OR (kind = 'live' AND created_at < $3) OR (kind = 'status' AND created_at < $4))`,
+    [now, dayStart, now - 3600_000, now - 7 * 86400_000]).catch(() => {});
   const created = await saveDrafts(await buildDrafts(s));
   if (!s.autoPost) return { created, posted: 0, note: '自動投稿はOFF（下書きまで）' };
   if (!xReady()) return { created, posted: 0, note: 'X の認証情報が未設定' };

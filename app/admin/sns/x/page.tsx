@@ -37,12 +37,12 @@ export default async function SnsXPage() {
       </div>
       <p className="muted small">
         下書きは15分ごとに自動で作られます（「いまの状況から下書きを作る」でも作れます）。<strong>自動投稿は下の設定でONにしたときだけ</strong>行います（初期はOFF）。投稿文は決まった型で作り、実際のデータ以外は入りません。
-        URL付きの投稿は X API の利用料金が1件 約$0.20 かかります。
+        URL付きの投稿は X API の利用料金が1件 約$0.20 かかります。<strong>ふだんは「X で投稿する（0円）」</strong>を使ってください（X の投稿画面が開くので、ポストを押すだけ。料金はかかりません）。
       </p>
       {!ready && (
         <div className="cand-match">
-          X の認証情報が未設定のため、投稿はできません（下書きの作成・確認はできます）。X Developer Portal でアプリ（権限：Read and Write）を作り、
-          Vercel の環境変数に <code>X_API_KEY</code>・<code>X_API_SECRET</code>・<code>X_ACCESS_TOKEN</code>・<code>X_ACCESS_SECRET</code> を設定して再デプロイしてください。
+          X API（有料）の認証情報は未設定です（自動投稿はできません）。下書きの「<strong>X で投稿する（0円）</strong>」から、料金なしで投稿できます。
+          有料の自動投稿を使う場合だけ、Vercel の環境変数に <code>X_API_KEY</code>・<code>X_API_SECRET</code>・<code>X_ACCESS_TOKEN</code>・<code>X_ACCESS_SECRET</code> を設定して再デプロイしてください。
         </div>
       )}
 

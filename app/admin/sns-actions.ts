@@ -48,6 +48,15 @@ export async function cancelDraft(id: number) {
   revalidatePath('/admin/sns/x');
 }
 
+/** X のアプリ（投稿画面）から自分で投稿したものを「投稿済み」にする（API を使わない・0円） */
+export async function markPostedManually(id: number): Promise<string | null> {
+  await requireAdmin();
+  const now = Date.now();
+  await q("UPDATE sns_posts SET status = 'posted', posted_at = $1, updated_at = $1, error = '' WHERE id = $2 AND status IN ('draft', 'failed')", [now, id]);
+  revalidatePath('/admin/sns/x');
+  return null;
+}
+
 /** 投稿する（手動）。投稿の直前に、内容がいまも正しいか・上限を超えないかを確かめる */
 export async function postDraft(id: number): Promise<string | null> {
   await requireAdmin();
