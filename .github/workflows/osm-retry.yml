@@ -43,5 +43,11 @@ jobs:
             echo "$res" | grep -q '"done":true' && break
             sleep 3
           done
+          # まだ地図を作っていないイベント（開催中から）に会場マップを作って公開する（1時間に最大3件。毎朝の分だけでは追いつかないため）
+          for i in 1 2 3; do
+            res=$(curl -sS -X POST -H "Authorization: Bearer $CRON_SECRET" --max-time 90 "$SITE/api/cron/automap" || echo '{}')
+            echo "automap $i: $(echo "$res" | cut -c1-300)"
+            echo "$res" | grep -q '"done":true' && break
+          done
           # 新しく公開・更新したイベントを検索エンジン（IndexNow）に知らせる（鍵が未設定なら何もしない）
           echo "indexnow: $(curl -sS -X POST -H "Authorization: Bearer $CRON_SECRET" --max-time 30 "$SITE/api/cron/indexnow" || echo '{}')"
