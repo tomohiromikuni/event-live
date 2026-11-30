@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { eventI18n, translatedLangs, type EventEn } from '@/lib/translate';
 import { fmtRangeL, LANG_META, lp, makeT, makeTx, prefName, type Lang } from '@/lib/i18n';
@@ -18,6 +19,7 @@ import MapThumb from '@/components/MapThumb';
 import ThemeThumb from '@/components/ThemeThumb';
 import { themeFor } from '@/lib/themes';
 import { crowdSummary } from '@/lib/summary';
+import { MIN_VENUE_SPOTS, venuePath } from '@/lib/venues';
 import { pinStats, pinVisible } from '@/lib/pins';
 import ViewBeacon from '@/components/ViewBeacon';
 import { eventTag, hashtagsFor, type TagContext } from '@/lib/hashtags';
@@ -222,6 +224,8 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
 
   // 「概要」タブの中身（開催概要）
   const summary = crowdSummary(e, spots, categories);
+  // 会場ページがある会場か（常設の施設が3件以上）
+  const venueOk = !isEn && !!raw?.venue_name && spots.filter((s) => s.source === 'osm' && !s.generic).length >= MIN_VENUE_SPOTS;
   const overview = (
     <>
         <h2 className="info-h">{t('開催概要')}</h2>
@@ -353,6 +357,7 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
           {summary.parking.length > 0 && <><h3>🅿️ 駐車場</h3>{summary.parking.map((x) => <p key={x}>{x}</p>)}</>}
           {summary.toilet.length > 0 && <><h3>🚻 トイレ</h3>{summary.toilet.map((x) => <p key={x}>{x}</p>)}</>}
           <p className="muted small">地図の施設は OpenStreetMap・公式の案内などからの情報で、イベント当日に使えるとは限りません。いまの混み具合は、上の地図と一覧で来場者の投稿を確認してください。</p>
+          {venueOk && <p><Link className="home-more" href={venuePath(raw!.prefecture, raw!.venue_name)}>{raw!.venue_name}の駐車場・トイレ（会場のページ）→</Link></p>}
         </section>
       )}
 

@@ -3,6 +3,7 @@ import { q } from '@/lib/db';
 import { siteUrl } from '@/lib/site';
 import { todayJST } from '@/lib/dates';
 import { FOREIGN, lp } from '@/lib/i18n';
+import { venueList, venuePath } from '@/lib/venues';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,6 +19,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     'SELECT slug, updated_at FROM events WHERE published = 1 AND is_sample = 0 AND (end_date >= $1 OR recurring = 1) ORDER BY updated_at DESC LIMIT 45000', [todayJST()]);
   const translated = await q<{ slug: string; lang: string; updated_at: number }>(`SELECT e.slug, t.lang, e.updated_at FROM events e JOIN event_i18n t ON t.event_id = e.id
     WHERE e.published = 1 AND e.is_sample = 0 AND e.end_date >= $1`, [todayJST()]).catch(() => []);
+  const venues = await venueList();
   return [
     { url: `${base}/`, changeFrequency: 'hourly', priority: 1 },
     { url: `${base}/search`, changeFrequency: 'daily', priority: 0.6 },
@@ -26,6 +28,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${base}/privacy`, changeFrequency: 'yearly', priority: 0.1 },
     { url: `${base}/sponsor`, changeFrequency: 'monthly', priority: 0.2 },
     ...events.map((e) => ({ url: `${base}/events/${e.slug}`, lastModified: new Date(e.updated_at), changeFrequency: 'hourly' as const, priority: 0.8 })),
+    // 会場ページ（会場名＋駐車場・トイレ）
+    ...venues.map((v) => ({ url: `${base}${venuePath(v.pref, v.venue)}`, changeFrequency: 'weekly' as const, priority: 0.6 })),
     // 外国語版（英語・中国語・韓国語。イベントは訳のあるものだけ）
     ...FOREIGN.flatMap((l) => [
       { url: `${base}${lp(l)}`, changeFrequency: 'hourly' as const, priority: 0.7 },
