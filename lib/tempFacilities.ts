@@ -5,8 +5,9 @@ import { distanceM, findFacilityByName } from './osm';
 import { todayJST, addDays } from './dates';
 import { gatherOfficialTexts } from './collect/enrich';
 import { fetchBinary } from './collect/web';
+import { getSetting, setSetting } from './collect/run';
 import { collectModel, extractorReady } from './collect/extract';
-import { addSpend, costYen, discoverSettings, monthSpend } from './collect/discover';
+import { addSpend, BLOCKED_DOMAINS, costYen, discoverSettings, monthSpend, parseUrls } from './collect/discover';
 
 /**
  * 公式の「仮設トイレ・臨時駐車場・シャトルバス乗り場」（イベナウのいちばん価値のある情報）。
@@ -122,8 +123,17 @@ export async function importTempFacilities(eventId: number): Promise<string> {
   const { budgetYen } = await discoverSettings();
   if ((await monthSpend()) + 8 > budgetYen) return '';
   await q('UPDATE events SET temp_at = $1 WHERE id = $2', [Date.now(), eventId]);
-  const { texts, pdfs } = await gatherOfficialTexts([ev.official_url, ev.source_url]);
-  if (!texts.length) return '';
+  const items = await readTempItems(ev.name, [ev.official_url, ev.source_url]);
+  if (!items.length) return '';
+  const r = await saveTempItems(q, eventId, items, '公式サイト');
+  return r.added ? `公式サイトから 仮設トイレ・臨時駐車場など ${r.added}件 を追加しました（地図に${r.onMap}件・一覧のみ${r.added - r.onMap}件）` : '';
+}
+
+/** ページ（とそこにリンクされたPDF）を robots.txt を守って読み、仮設トイレ・臨時駐車場・乗り場を抜き出す（保存はしない） */
+async function readTempItems(name: string, urls: string[], directPdfs: string[] = []): Promise<TempItem[]> {
+  const got0 = urls.length ? await gatherOfficialTexts(urls) : { texts: [] as string[], pdfs: [] as string[] };
+  const texts = got0.texts, pdfs = [...directPdfs, ...got0.pdfs];
+  if (!texts.length && !directPdfs.length) return [];
   // 公式サイトにリンクされたアクセス・会場案内などのPDF（最大2つ・各4MBまで）も一緒に読む。メモリ上で読むだけで保存しない
   const docs: { type: 'document'; source: { type: 'base64'; media_type: 'application/pdf'; data: string } }[] = [];
   for (const u of pdfs.slice(0, 3)) {
@@ -135,15 +145,73 @@ export async function importTempFacilities(eventId: number): Promise<string> {
   const res = await client.beta.messages.create({
     model: collectModel(), max_tokens: 2000,
     system: [{ type: 'text', text: SYSTEM, cache_control: { type: 'ephemeral' } }],
-    messages: [{ role: 'user', content: [...docs, { type: 'text', text: `イベント名：${ev.name}${docs.length ? `\n（上のPDF${docs.length}つは公式サイトにリンクされていた案内です。同じ基準で読んでください）` : ''}\n\n${texts.join('\n\n').slice(0, 20_000)}` }] }],
+    messages: [{ role: 'user', content: [...docs, { type: 'text', text: `イベント名：${name}${docs.length ? `\n（上のPDF${docs.length}つは公式サイトにリンクされていた案内です。同じ基準で読んでください）` : ''}\n\n${texts.join('\n\n').slice(0, 20_000)}` }] }],
     output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA as unknown as Record<string, unknown> } },
   } as Anthropic.Beta.Messages.MessageCreateParamsNonStreaming);
   const input = res.usage.input_tokens + (res.usage.cache_read_input_tokens ?? 0) + (res.usage.cache_creation_input_tokens ?? 0);
   await addSpend(costYen({ searches: 0, input, output: res.usage.output_tokens }));
-  if (res.stop_reason === 'refusal') return '';
+  if (res.stop_reason === 'refusal') return [];
   const got = JSON.parse(res.content.map((b) => (b.type === 'text' ? b.text : '')).join('')) as { items?: TempItem[] };
-  const items = (got.items ?? []).filter((x) => x && x.name?.trim());
+  return (got.items ?? []).filter((x) => x && x.name?.trim());
+}
+
+/**
+ * 公式サイトに臨時・仮設の案内が見つからないとき：AI の Web 検索で、主催者・自治体・観光協会・交通事業者のページを探して読む。
+ * 検索で使うのは URL だけで、中身はイベナウが robots.txt を守って取得し、上と同じ基準で読む（まとめ・ポータル・SNS は除外）。
+ * 開催2週間前から・まだ臨時の情報が1件も無いイベントだけ・同じイベントは7日に1回まで。費用は1件約3〜5円（月の上限金額の中）。
+ */
+/** 臨時・仮設の Web 検索だけの月の上限（円）。全体の上限金額の内側 */
+export const TEMP_SEARCH_BUDGET_YEN = 300;
+
+export async function searchTempFacilities(eventId: number): Promise<string> {
+  const ev = await one<{ name: string; prefecture: string; city: string; start_date: string; end_date: string; official_url: string; source_url: string; temp_search_at: number }>(
+    'SELECT name, prefecture, city, start_date, end_date, official_url, source_url, temp_search_at FROM events WHERE id = $1', [eventId]);
+  if (!ev || !extractorReady()) return '';
+  const today = todayJST();
+  if (ev.end_date < today || ev.start_date > addDays(today, 14)) return '';
+  if (Date.now() - ev.temp_search_at < 7 * 86400_000 - 3600_000) return '';
+  const [{ n }] = await q<{ n: number }>('SELECT COUNT(*)::int AS n FROM spots WHERE event_id = $1 AND source = $2', [eventId, TEMP_SOURCE]);
+  if (n > 0) return '';
+  const { budgetYen } = await discoverSettings();
+  if ((await monthSpend()) + 10 > budgetYen) return '';
+  // この機能だけの月の上限（自動収集の分を食いつぶさないように）
+  const subKey = `temp_search_spend_${today.slice(0, 7)}`;
+  if ((Number(await getSetting(subKey, '0')) || 0) + 10 > TEMP_SEARCH_BUDGET_YEN) return '';
+  await q('UPDATE events SET temp_search_at = $1 WHERE id = $2', [Date.now(), eventId]);
+  client ??= new Anthropic();
+  const year = ev.start_date.slice(0, 4);
+  const params = {
+    model: collectModel(), max_tokens: 1500,
+    tools: [{ type: 'web_search_20250305', name: 'web_search', max_uses: 2, blocked_domains: BLOCKED_DOMAINS, user_location: { type: 'approximate', country: 'JP', timezone: 'Asia/Tokyo' } }],
+    messages: [{ role: 'user', content: `「${ev.name}」（${ev.prefecture}${ev.city}・${year}年${ev.start_date.slice(5).replace('-', '月')}日〜）の、臨時駐車場・仮設トイレ・シャトルバス乗り場・交通規制の案内が載っているページを探してください。
+- 使ってよいのは、主催者・実行委員会・自治体（市役所・町役場・県）・観光協会・警察・バスや鉄道会社のページだけ。まとめサイト・ポータル・ブログ・SNS・ニュースは使わない。
+- ${year}年の開催の案内だけ（過去の年のものは除く）。PDFでもよい。
+- 最大3件。見つからなければ「なし」とだけ答える。
+最後に1行に1件ずつ URL だけを書いてください（説明は不要）。` }],
+  } as Anthropic.MessageCreateParamsNonStreaming;
+  const messages = [...params.messages];
+  const usage = { input: 0, output: 0, searches: 0 };
+  let res: Anthropic.Message | null = null;
+  for (let i = 0; i < 2; i++) {
+    res = await client.messages.create({ ...params, messages });
+    usage.input += res.usage.input_tokens + (res.usage.cache_read_input_tokens ?? 0);
+    usage.output += res.usage.output_tokens;
+    usage.searches += (res.usage as { server_tool_use?: { web_search_requests?: number } }).server_tool_use?.web_search_requests ?? 0;
+    if (res.stop_reason !== 'pause_turn') break;
+    messages.push({ role: 'assistant', content: res.content });
+  }
+  await addSpend(costYen(usage));
+  let spent = costYen(usage);
+  const known = new Set([ev.official_url, ev.source_url].filter(Boolean));
+  const urls = (res ? parseUrls(res.content) : []).filter((u) => !known.has(u)).slice(0, 3);
+  if (!urls.length) { await setSetting(subKey, String((Number(await getSetting(subKey, '0')) || 0) + spent)); return ''; }
+  // PDF へのリンクそのものが答えのときは、ページとしてではなく PDF として読む
+  const pages = urls.filter((u) => !/\.pdf(\?|$)/i.test(u));
+  const before = await monthSpend();
+  const items = await readTempItems(ev.name, pages, urls.filter((u) => /\.pdf(\?|$)/i.test(u)));
+  spent += Math.max(0, (await monthSpend()) - before);
+  await setSetting(subKey, String((Number(await getSetting(subKey, '0')) || 0) + spent));
   if (!items.length) return '';
-  const r = await saveTempItems(q, eventId, items, '公式サイト');
-  return r.added ? `公式サイトから 仮設トイレ・臨時駐車場など ${r.added}件 を追加しました（地図に${r.onMap}件・一覧のみ${r.added - r.onMap}件）` : '';
+  const r = await saveTempItems(q, eventId, items, '自治体・主催者のページ');
+  return r.added ? `Web検索で見つけた公式・自治体のページから 仮設トイレ・臨時駐車場など ${r.added}件 を追加しました（地図に${r.onMap}件・一覧のみ${r.added - r.onMap}件）` : '';
 }

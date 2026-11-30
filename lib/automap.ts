@@ -7,7 +7,7 @@ import { settleAutoPublish } from './collect/publish';
 import { todayJST } from './dates';
 import { enrichOfficialInfo } from './collect/enrich';
 import { importVenueArea } from './venueArea';
-import { importTempFacilities, relocateTempItems } from './tempFacilities';
+import { importTempFacilities, relocateTempItems, searchTempFacilities } from './tempFacilities';
 import { addDays } from './dates';
 
 /**
@@ -90,4 +90,24 @@ export async function retryOsmPending(limit = 2): Promise<{ id: number; name: st
     out.push({ ...e, message });
   }
   return out;
+}
+
+/**
+ * 臨時・仮設の Web 検索（1時間ごと・1回1件）：開催2週間前から開催中までの公開中のイベントで、臨時の情報がまだ0件のもの。
+ * 地図の自動作成（60秒の制限）とは分けて動かす。見つかれば地図に入り、載せられる情報の判定もやり直す。
+ */
+export async function searchTempPending(): Promise<{ id: number; name: string; message: string } | null> {
+  const today = todayJST();
+  const e = await q<{ id: number; name: string }>(`SELECT e.id, e.name FROM events e
+    WHERE e.end_date >= $1 AND e.start_date <= $2 AND e.is_sample = 0 AND e.temp_search_at < $3
+      AND NOT EXISTS (SELECT 1 FROM spots s WHERE s.event_id = e.id AND s.source = 'official_temp')
+    ORDER BY e.published DESC, e.start_date, e.temp_search_at LIMIT 1`, [today, addDays(today, 14), Date.now() - 7 * 86400_000 + 3600_000]);
+  if (!e[0]) return null;
+  let message = await searchTempFacilities(e[0].id).catch((err) => `失敗：${err instanceof Error ? err.message : err}`);
+  if (/追加しました/.test(message)) {
+    await relocateTempItems(e[0].id).catch(() => 0);
+    const settled = await settleAutoPublish(e[0].id).catch(() => null);
+    if (settled === 'published') message += ' ／ 載せられる情報があるため公開しました';
+  }
+  return { ...e[0], message: message || '見つかりませんでした' };
 }

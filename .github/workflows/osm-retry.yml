@@ -49,5 +49,11 @@ jobs:
             echo "automap $i: $(echo "$res" | cut -c1-300)"
             echo "$res" | grep -q '"done":true' && break
           done
+          # 臨時駐車場・仮設トイレの案内を、自治体・主催者などのページから探す（開催2週間前から・まだ0件のイベント・1時間に2件まで）
+          for i in 1 2; do
+            res=$(curl -sS -X POST -H "Authorization: Bearer $CRON_SECRET" --max-time 90 "$SITE/api/cron/temp-search" || echo '{}')
+            echo "temp-search $i: $(echo "$res" | cut -c1-300)"
+            echo "$res" | grep -q '"done":true' && break
+          done
           # 新しく公開・更新したイベントを検索エンジン（IndexNow）に知らせる（鍵が未設定なら何もしない）
           echo "indexnow: $(curl -sS -X POST -H "Authorization: Bearer $CRON_SECRET" --max-time 30 "$SITE/api/cron/indexnow" || echo '{}')"
