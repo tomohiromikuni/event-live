@@ -24,6 +24,15 @@ const JOBS: { key: string; everyMin: number; run: () => Promise<unknown> }[] = [
 
 export async function POST(req: Request) {
   if (!cronAuthorized(req)) return NextResponse.json({ ok: false, error: 'unauthorized' }, { status: 401 });
+  // ?status=1：動かさずに、各処理を最後に動かした時刻（日本時間）だけを返す（点検用）
+  if (new URL(req.url).searchParams.get('status')) {
+    const last: Record<string, string> = {};
+    for (const j of JOBS) {
+      const t = Number(await getSetting(`tick_last_${j.key}`, '0')) || 0;
+      last[j.key] = t ? new Date(t + 9 * 3600_000).toISOString().slice(0, 16).replace('T', ' ') : 'まだ';
+    }
+    return NextResponse.json({ ok: true, last });
+  }
   const out: Record<string, unknown> = {};
   try { out.sns = await runSnsCron(); } catch (e) { out.sns = { error: e instanceof Error ? e.message : String(e) }; }
   const now = Date.now();

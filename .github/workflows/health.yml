@@ -45,3 +45,4 @@ jobs:
         run: |
           if [ -z "$CRON_SECRET" ]; then echo "CRON_SECRET 未設定"; exit 1; fi
           curl -sS -m 60 -X POST -H "Authorization: Bearer $CRON_SECRET" "$SITE/api/cron/sns"; echo
+          echo "tick（外部の15分ごとの定期実行）の最後の実行:"; curl -sS -m 30 -H "Authorization: Bearer $CRON_SECRET" "$SITE/api/cron/tick?status=1"; echo
