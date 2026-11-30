@@ -1,5 +1,6 @@
 import { ImageResponse } from 'next/og';
-import { getEventBySlug, redirectedSlug } from '@/lib/queries';
+import { getEventBySlug, latestSpotStatuses, redirectedSlug } from '@/lib/queries';
+import { levelColor, relTime } from '@/lib/freshness';
 import { fmtRange } from '@/lib/dates';
 import { iconSvg } from '@/lib/icons';
 import { UNOFFICIAL } from '@/lib/site';
@@ -7,6 +8,7 @@ import { UNOFFICIAL } from '@/lib/site';
 /**
  * イベントごとの SNS 共有画像（1200×630）。
  * イベント名・日付・会場を、トップの OGP 画像と同じテーマAのデザインで描く。
+ * 現地の新しい投稿（30分以内・多数決）があるときだけ「いまの状況」を最大2件のせる（実際の投稿だけ・推測しない）。
  * 日本語フォントは Google Fonts から必要な文字だけ取得する。取得できない場合は共通画像に切り替える。
  */
 export const dynamic = 'force-dynamic';
@@ -49,15 +51,22 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
   const cta = '会場の混雑・待ち時間を、来場者がリアルタイムで共有';
   const note = UNOFFICIAL ? '非公式・主催者とは無関係の情報共有サービス' : '';
   const brand = 'EVENOW イベナウ サンプル';
+  // いまの状況（現地の投稿）。古い投稿・投稿なしのときは出さない
+  const now = Date.now();
+  const live = e.status === 'canceled' ? [] : ((await latestSpotStatuses([e.id], 2).catch(() => ({} as Awaited<ReturnType<typeof latestSpotStatuses>>)))[e.id] ?? []).map((s) => ({
+    icon: s.cat_slug === 'parking' ? '駐車場' : s.cat_slug === 'toilet' ? 'トイレ' : s.cat_slug === 'shuttle' ? 'バス' : '',
+    spot: s.spot_name.replace(/（会場から[^）]*）$/, '').slice(0, 16), label: s.label, color: levelColor(s.level), ago: relTime(Number(s.created_at), now),
+  }));
+  const liveHead = '現地の投稿・いまの状況';
 
   const [bold, regular] = await Promise.all([
     loadFont(name + status + e.genre_name + brand + cta, 900),
-    loadFont(date + place + note + '日時場所', 700),
+    loadFont(date + place + note + '日時場所' + liveHead + live.map((l) => l.icon + l.spot + l.label + l.ago).join(''), 700),
   ]);
   if (!bold || !regular) return Response.redirect(fallback, 302);
 
   // 1行あたり約 990px。名前の長さで文字サイズを決め、最大2行に収める
-  const nameSize = name.length <= 14 ? 70 : name.length <= 17 ? 58 : name.length <= 34 ? 50 : 42;
+  const nameSize = (name.length <= 14 ? 70 : name.length <= 17 ? 58 : name.length <= 34 ? 50 : 42) - (live.length ? 8 : 0);
   const genreIcon = iconSvg('genre', e.genre_slug, 30, 2.4)?.replace('currentColor', '#ffffff');
   const mark = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 110 104"><path d="${BUBBLE}" fill="${INK}" transform="translate(5 5)"/><path d="${BUBBLE}" fill="${YELLOW}" stroke="${INK}" stroke-width="6" stroke-linejoin="round"/><circle cx="40" cy="43" r="11" fill="${PINK}" stroke="${INK}" stroke-width="5"/><path d="M62 30a18 18 0 0 1 0 26M76 22a30 30 0 0 1 0 42" fill="none" stroke="${INK}" stroke-width="6" stroke-linecap="round"/></svg>`;
   const pin = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="${MUTED}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/></svg>`;
@@ -94,8 +103,20 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
           <div style={{ display: 'flex', flexGrow: 1, alignItems: 'center', fontSize: nameSize, fontWeight: 900, lineHeight: 1.25, margin: '10px 0', overflow: 'hidden' }}>{name}</div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 28, fontWeight: 700, color: MUTED }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}><img src={svgData(cal)} width={30} height={30} alt="" />{date}</div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}><img src={svgData(pin)} width={30} height={30} alt="" />{place}</div>
+            {live.length ? null : <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}><img src={svgData(pin)} width={30} height={30} alt="" />{place}</div>}
           </div>
+          {live.length ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 10, paddingTop: 10, borderTop: `3px dashed ${INK}` }}>
+              <div style={{ display: 'flex', fontSize: 22, fontWeight: 700, color: PINK }}>{liveHead}</div>
+              {live.map((l, i) => (
+                <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: 28, fontWeight: 700 }}>
+                  <div style={{ display: 'flex' }}>{l.spot.startsWith(l.icon) ? l.spot : `${l.icon}・${l.spot}`}</div>
+                  <div style={{ display: 'flex', color: '#fff', background: l.color, padding: '2px 14px', borderRadius: 12 }}>{l.label}</div>
+                  <div style={{ display: 'flex', fontSize: 22, color: MUTED }}>{l.ago}</div>
+                </div>
+              ))}
+            </div>
+          ) : null}
         </div>
 
         {/* 下部 */}
@@ -112,7 +133,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
         { name: 'Rounded', data: bold, weight: 900, style: 'normal' },
         { name: 'Rounded', data: regular, weight: 700, style: 'normal' },
       ],
-      headers: { 'Cache-Control': 'public, max-age=600, s-maxage=3600, stale-while-revalidate=86400' },
+      headers: { 'Cache-Control': live.length ? 'public, max-age=300, s-maxage=600' : 'public, max-age=600, s-maxage=3600, stale-while-revalidate=86400' },
     },
   );
 }

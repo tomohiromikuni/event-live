@@ -6,7 +6,7 @@ import type { Metadata } from 'next';
 import KindIcon from '@/components/Icon';
 import EventLive from '@/components/EventLive';
 import { StatusBadges } from '@/components/EventCard';
-import { eventCategories, eventShapes, eventSpots, getEventBySlug, listGenres, recentReports, redirectedSlug, searchEvents } from '@/lib/queries';
+import { eventCategories, eventShapes, eventSpots, getEventBySlug, latestSpotStatuses, listGenres, recentReports, redirectedSlug, searchEvents } from '@/lib/queries';
 import { fmtRange, isEnded, isOngoing } from '@/lib/dates';
 import EndedEvent from '@/components/EndedEvent';
 import { eventDescription, eventTitle } from '@/lib/seo';
@@ -64,12 +64,15 @@ export async function eventMetadata(slug: string, lang: Lang): Promise<Metadata>
   // タイトルの末尾には「｜EVENOW【非公式】」が自動で付く（app/layout.tsx）
   const title = eventTitle(e);
   const description = eventDescription(e);
+  // 現地の新しい投稿があるときは「いまの状況」入りの共有画像（URLを10分ごとに変えて、X・LINE の古い画像の使い回しを避ける）。無ければ写真か、名前入りの画像
+  const fresh = e.status !== 'canceled' && ((await latestSpotStatuses([e.id], 1).catch(() => ({} as Record<number, never[]>)))[e.id]?.length ?? 0) > 0;
+  const ogImg = fresh ? { url: `/og/${e.slug}?t=${Math.floor(Date.now() / 600_000)}`, width: 1200, height: 630, alt: title } : e.image_url;
   return {
     title, description,
     alternates: { canonical: `/events/${e.slug}`, languages },
     // イベント画像が無い場合は、イベント名・日付・会場入りの共有画像（app/og/[slug]）を使う
-    openGraph: { title, description, type: 'article', url: `/events/${e.slug}`, images: [e.image_url || { url: `/og/${e.slug}`, width: 1200, height: 630, alt: title }] },
-    twitter: { card: 'summary_large_image', title, description, images: [e.image_url || `/og/${e.slug}`] },
+    openGraph: { title, description, type: 'article', url: `/events/${e.slug}`, images: [ogImg || { url: `/og/${e.slug}`, width: 1200, height: 630, alt: title }] },
+    twitter: { card: 'summary_large_image', title, description, images: [ogImg || `/og/${e.slug}`] },
     // サンプル（架空）・非公開のイベントは検索エンジンに登録させない
     robots: e.is_sample || !e.published ? { index: false, follow: false } : undefined,
   };
