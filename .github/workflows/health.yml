@@ -27,7 +27,7 @@ jobs:
           for u in https://www.japan47go.travel/robots.txt https://www.japan47go.travel/ja/event; do
             echo "== $u"; curl -sS -L -m 20 -A 'Mozilla/5.0 (EVENOW check)' "$u" | sed -e 's/<[^>]*>/ /g' | tr -s ' \n' | head -c 3000; echo
           done
-          echo "== opendata"; curl -sS -L -m 20 https://www.japan47go.travel/ja/opendata | grep -oE '"body":"[^"]*(\\.[^"]*)*"' | head -c 6000 | sed -e 's/\\u003c[^\\]*\\u003e/ /g'; echo
+          echo "== opendata"; curl -sS -L -m 20 https://www.japan47go.travel/ja/opendata | python3 -c "import sys,re,html,json; t=sys.stdin.read(); m=re.search(r'\"body\":(\"(?:[^\"\\\\]|\\\\.)*\")', t); b=json.loads(m.group(1)) if m else t; print(re.sub(r'\\s+',' ',html.unescape(re.sub(r'<[^>]+>',' ',b)))[:4000])"
           echo "== about（規約の関係する文）"; curl -sS -L -m 20 https://www.japan47go.travel/ja/about | sed -e 's/<[^>]*>/\n/g' | grep -E '著作|転載|複製|二次|リンク|自動|クロール|スクレイピング|禁止|営利|商用|引用' | sed 's/^[ \t]*//' | awk 'length>5' | head -40
       - name: Check pages
         env:
