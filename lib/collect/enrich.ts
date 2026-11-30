@@ -44,24 +44,44 @@ function infoPages(html: string, base: string, limit = 3): string[] {
   return out.sort((a, b) => b.score - a.score).slice(0, limit).map((o) => o.url);
 }
 
+/**
+ * 公式ページの中の、アクセス・駐車場・会場案内などのPDFへのリンク（臨時駐車場・仮設トイレはPDFにだけ書かれていることが多い）。
+ * リンクの文字かファイル名に手がかりの言葉があるものだけ。別のサイト（市役所・観光協会など）に置かれたPDFも対象（取得時に robots.txt を守る）
+ */
+const PDF_KEY = /(アクセス|交通|駐車|パーキング|トイレ|シャトル|臨時バス|会場|案内|マップ|map|guide|規制|来場|access|parking|traffic|toilet|shuttle)/i;
+function pdfLinks(html: string, base: string): { url: string; score: number }[] {
+  const out: { url: string; score: number }[] = [];
+  for (const m of html.matchAll(/<a\b[^>]*href=["']([^"'#]+\.pdf(?:\?[^"'#]*)?)["'][^>]*>([\s\S]*?)<\/a>/gi)) {
+    let url: string;
+    try { url = new URL(m[1], base).toString(); } catch { continue; }
+    const text = m[2].replace(/<[^>]+>/g, '').trim();
+    const score = (PDF_KEY.test(text) ? 2 : 0) + (PDF_KEY.test(decodeURIComponent(new URL(url).pathname).replace(/.*\//, '')) ? 1 : 0) + (/(駐車|トイレ|シャトル|規制|parking|toilet|shuttle)/i.test(text) ? 1 : 0);
+    if (score > 0 && !out.some((o) => o.url === url)) out.push({ url, score });
+  }
+  return out;
+}
+
 /** 公式ページ（と情報元）＋その中の「アクセス・駐車場・トイレ・シャトル」などのページの本文（robots.txt を守る・最大5ページ） */
-export async function gatherOfficialTexts(urls: string[]): Promise<{ texts: string[]; pages: number }> {
+export async function gatherOfficialTexts(urls: string[]): Promise<{ texts: string[]; pages: number; pdfs: string[] }> {
   const roots = urls.filter((u, i, a) => u && /^https?:/.test(u) && a.indexOf(u) === i);
   const texts: string[] = [];
   const seen = new Set<string>();
+  const pdfs: { url: string; score: number }[] = [];
   for (const root of roots) {
     const html = await fetchHtml(root).catch(() => null);
     if (!html) continue;
     seen.add(root);
+    pdfs.push(...pdfLinks(html, root));
     texts.push(`【${root}】\n${htmlToPage(root, html).text.slice(0, 6000)}`);
     for (const sub of infoPages(html, root)) {
       if (seen.has(sub) || seen.size >= 5) continue;
       seen.add(sub);
       const h = await fetchHtml(sub).catch(() => null);
-      if (h) texts.push(`【${sub}】\n${htmlToPage(sub, h).text.slice(0, 6000)}`);
+      if (h) { texts.push(`【${sub}】\n${htmlToPage(sub, h).text.slice(0, 6000)}`); pdfs.push(...pdfLinks(h, sub)); }
     }
   }
-  return { texts, pages: seen.size };
+  const pdfUrls = [...new Map(pdfs.sort((a, b) => b.score - a.score).map((p) => [p.url, p])).keys()];
+  return { texts, pages: seen.size, pdfs: pdfUrls };
 }
 
 let client: Anthropic | null = null;

@@ -4,6 +4,7 @@ import { one, q, type Q } from './db';
 import { distanceM, findFacilityByName } from './osm';
 import { todayJST, addDays } from './dates';
 import { gatherOfficialTexts } from './collect/enrich';
+import { fetchBinary } from './collect/web';
 import { collectModel, extractorReady } from './collect/extract';
 import { addSpend, costYen, discoverSettings, monthSpend } from './collect/discover';
 
@@ -119,15 +120,22 @@ export async function importTempFacilities(eventId: number): Promise<string> {
   const soon = ev.start_date <= addDays(todayJST(), 14);
   if (Date.now() - ev.temp_at < (soon ? 2 : 7) * 86400_000 - 3600_000) return '';
   const { budgetYen } = await discoverSettings();
-  if ((await monthSpend()) + 3 > budgetYen) return '';
+  if ((await monthSpend()) + 8 > budgetYen) return '';
   await q('UPDATE events SET temp_at = $1 WHERE id = $2', [Date.now(), eventId]);
-  const { texts } = await gatherOfficialTexts([ev.official_url, ev.source_url]);
+  const { texts, pdfs } = await gatherOfficialTexts([ev.official_url, ev.source_url]);
   if (!texts.length) return '';
+  // 公式サイトにリンクされたアクセス・会場案内などのPDF（最大2つ・各4MBまで）も一緒に読む。メモリ上で読むだけで保存しない
+  const docs: { type: 'document'; source: { type: 'base64'; media_type: 'application/pdf'; data: string } }[] = [];
+  for (const u of pdfs.slice(0, 3)) {
+    if (docs.length >= 2) break;
+    const f = await fetchBinary(u, 4_000_000).catch(() => null);
+    if (f && f.data.length > 5 && f.data.toString('ascii', 0, 5) === '%PDF-') docs.push({ type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: f.data.toString('base64') } });
+  }
   client ??= new Anthropic();
   const res = await client.beta.messages.create({
     model: collectModel(), max_tokens: 2000,
     system: [{ type: 'text', text: SYSTEM, cache_control: { type: 'ephemeral' } }],
-    messages: [{ role: 'user', content: `イベント名：${ev.name}\n\n${texts.join('\n\n').slice(0, 20_000)}` }],
+    messages: [{ role: 'user', content: [...docs, { type: 'text', text: `イベント名：${ev.name}${docs.length ? `\n（上のPDF${docs.length}つは公式サイトにリンクされていた案内です。同じ基準で読んでください）` : ''}\n\n${texts.join('\n\n').slice(0, 20_000)}` }] }],
     output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA as unknown as Record<string, unknown> } },
   } as Anthropic.Beta.Messages.MessageCreateParamsNonStreaming);
   const input = res.usage.input_tokens + (res.usage.cache_read_input_tokens ?? 0) + (res.usage.cache_creation_input_tokens ?? 0);
