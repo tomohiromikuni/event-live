@@ -13,7 +13,6 @@ import { eventDescription, eventTitle } from '@/lib/seo';
 import { INFO_FIELDS } from '@/lib/prefectures';
 import type { EventCard } from '@/lib/types';
 import { siteUrl } from '@/lib/site';
-import { googleCalendarUrl } from '@/lib/calendar';
 import ShareBlock from '@/components/ShareBlock';
 import { FavButton } from '@/components/Favorites';
 import MapThumb from '@/components/MapThumb';
@@ -344,17 +343,6 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
         <ShareBlock eventId={e.id} tag={talkTag} url={shareUrl(base, eventPath, 'copy')}
           xText={composePost(shareLines, shareUrl(base, eventPath, 'x'), tags)}
           lineText={composePost(shareLines, shareUrl(base, eventPath, 'line'), tags, 1000)} lang={lang} />
-      )}
-
-      {/* カレンダーに追加（まだ始まっていないイベント・日本語版）：当日にこのページへすぐ戻ってこられるように */}
-      {!isEn && !e.is_sample && e.published && e.status !== 'canceled' && e.start_date > todayJST() && (
-        <section className="cal-add">
-          <p><strong>📅 当日、すぐ見返せるように</strong><span>予定に入れておくと、当日にこのページ（駐車場・トイレの今）をすぐ開けます。</span></p>
-          <div className="cal-btns">
-            <a className="btn light" href={googleCalendarUrl(e, base)} target="_blank" rel="noopener noreferrer">Googleカレンダー</a>
-            <a className="btn light" href={`/ics/${e.slug}`}>iPhone・その他</a>
-          </div>
-        </section>
       )}
 
       {isEn && (

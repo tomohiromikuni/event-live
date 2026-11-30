@@ -4,10 +4,10 @@ import { one, q } from '../db';
 import { addDays, todayJST } from '../dates';
 import { extractorReady } from './extract';
 import { getSetting, setSetting } from './run';
-import { addLog, addSpend, costYen, discoverSettings, monthSpend, parseUrls, queuePage, searchParams, seasonThemes, type Target } from './discover';
+import { addLog, addSpend, costYen, discoverSettings, monthSpend, parseUrls, queuePage, searchParams, SEARCH_DAYS, themesFor, type Target } from './discover';
 
 /**
- * まとめ探し（月1回）：対象の都道府県 × 季節のテーマ（例 47 × 2 = 94通り）を、Message Batches API でまとめて検索する。
+ * まとめ探し（月2回）：対象の都道府県ごとに、その地域・季節のテーマ（`themesFor`）をまとめて（47通り）を、Message Batches API でまとめて検索する。
  * - バッチは AI の利用料が半額（Web検索の料金は同じ）。結果は最大24時間以内に返る → 次の定期実行で受け取る。
  * - 受け取った公式ページの URL は一覧（sweep_queue）に入れ、定期実行のたびに少しずつ取得して「AI整理待ち」へ（実行時間の上限に収めるため）。
  * - 月の上限金額（管理画面で設定）を超えそうなら送らない。
@@ -17,16 +17,20 @@ const EST_YEN_PER_REQUEST = 5; // 1件あたりの見積もり（検索3回＋AI
 
 let client: Anthropic | null = null;
 
+/** まとめ探しの回の印（例：2026-11-b＝11月の後半） */
+export const sweepKey = (d = todayJST()) => `${d.slice(0, 7)}-${Number(d.slice(8, 10)) <= 15 ? 'a' : 'b'}`;
+
 async function plan(): Promise<Target[]> {
-  const today = todayJST(), to = addDays(today, 60);
-  const themes = seasonThemes(Number(addDays(today, 30).slice(5, 7)));
+  // 都道府県ごとに1回（その地域・季節のテーマをまとめて探す＝47通り）。期間は今日から6週間
+  const today = todayJST(), to = addDays(today, SEARCH_DAYS);
   const { prefs } = await discoverSettings();
-  return prefs.flatMap((pref) => themes.map((theme) => ({ pref, theme, from: today, to })));
+  return prefs.map((pref) => ({ pref, theme: themesFor(pref, today).join('・'), from: today, to }));
 }
 
 /** 今月のまとめ探しを送る（送っていなければ）。上限金額を超えそうなら送らない */
 export async function submitMonthlySweep(force = false): Promise<string | null> {
-  const month = todayJST().slice(0, 7);
+  // 月2回（1〜15日・16日〜月末）。季節の移り変わりに遅れないように
+  const month = sweepKey();
   if (!force && (await getSetting('sweep_month', '')) === month) return null;
   if ((await getSetting('sweep_batch', '')) !== '') return null; // 前のバッチの受け取り待ち
   const targets = await plan();

@@ -2,7 +2,7 @@ import 'server-only';
 import Anthropic from '@anthropic-ai/sdk';
 import { one, q } from '../db';
 import { addDays, todayJST } from '../dates';
-import { PREFECTURES } from '../prefectures';
+import { PREFECTURES, REGIONS } from '../prefectures';
 import { fetchPage } from './web';
 import { collectModel, extractorReady } from './extract';
 import { getSetting, setSetting } from './run';
@@ -27,13 +27,45 @@ export const BLOCKED_DOMAINS = [
   'x.com', 'twitter.com', 'instagram.com', 'facebook.com', 'tiktok.com', 'youtube.com', 'wikipedia.org', 'yahoo.co.jp', 'google.com',
 ];
 
-/** 季節（1〜2か月先の月）ごとのテーマ */
-export function seasonThemes(month: number): string[] {
-  if (month >= 3 && month <= 5) return ['桜まつり', '春祭り'];
-  if (month >= 6 && month <= 8) return ['花火大会', '夏祭り'];
-  if (month >= 9 && month <= 11) return ['秋祭り', '花火大会'];
-  return ['イルミネーション', '冬祭り'];
+/**
+ * 探すテーマの年間カレンダー（運営者の判断・2026-11）：「駐車場・トイレで困るほど混む行事」を、月 × 地域で決める。
+ * 紅葉・桜・雪は地域で時期がずれる（紅葉は北から南へ、桜は南から北へ）。
+ * 地域：north＝北海道・東北／east＝関東・中部／west＝近畿・中国・四国／south＝九州・沖縄
+ */
+type Area = 'north' | 'east' | 'west' | 'south';
+const AREA_OF: Record<string, Area> = {};
+for (const r of REGIONS) for (const p of r.prefs) AREA_OF[p] = r.name.startsWith('北海道') ? 'north' : r.name === '関東' || r.name === '中部' ? 'east' : r.name === '九州・沖縄' ? 'south' : 'west';
+const ALL = (t: string[]): Record<Area, string[]> => ({ north: t, east: t, west: t, south: t });
+const CALENDAR: Record<number, Record<Area, string[]>> = {
+  1: { ...ALL(['初詣（有名な寺社）', 'どんど焼き', '冬の花火']), north: ['雪まつり', '氷まつり', '初詣（有名な寺社）'] },
+  2: { ...ALL(['梅まつり', '冬の花火', 'イルミネーション']), north: ['雪まつり', '氷まつり'], south: ['梅まつり', '桜まつり（早咲き）'] },
+  3: { ...ALL(['桜まつり', '梅まつり']), north: ['梅まつり', '春祭り'] },
+  4: { ...ALL(['桜まつり', '春祭り']), north: ['桜まつり', '春祭り'] },
+  5: { ...ALL(['藤まつり', 'バラまつり', '春祭り']), north: ['桜まつり', '春祭り'] },
+  6: ALL(['あじさいまつり', 'ほたる祭り', '夏祭り']),
+  7: ALL(['花火大会', '夏祭り', '七夕まつり']),
+  8: ALL(['花火大会', '夏祭り', '盆踊り']),
+  9: ALL(['秋祭り', '花火大会']),
+  10: { ...ALL(['秋祭り', 'ハロウィン', '花火大会']), north: ['紅葉まつり', '秋祭り'], east: ['紅葉まつり', '秋祭り', 'ハロウィン'] },
+  11: { ...ALL(['紅葉まつり', '紅葉ライトアップ', 'イルミネーション', '秋祭り']), north: ['イルミネーション', '冬のまつり'] },
+  12: { ...ALL(['イルミネーション', '初詣（有名な寺社）', 'カウントダウン', 'クリスマスマーケット']), north: ['イルミネーション', '初詣（有名な寺社）', '雪まつり', 'カウントダウン'], south: ['紅葉ライトアップ', 'イルミネーション', '初詣（有名な寺社）', 'カウントダウン'] },
+};
+/** 都道府県と日付から探すテーマ（今月＋来月の分。6週間先までを探すため）。最大6つ */
+export function themesFor(pref: string, date: string): string[] {
+  const area = AREA_OF[pref] ?? 'east';
+  const m = Number(date.slice(5, 7)), next = (m % 12) + 1;
+  const late = Number(date.slice(8, 10)) > 15; // 月の後半は来月のテーマも
+  // 今月の上位3つ＋（月の後半は）来月の上位3つ。沖縄は紅葉・雪が無いので外す
+  const list = late ? [...CALENDAR[m][area].slice(0, 3), ...CALENDAR[next][area].slice(0, 3)] : CALENDAR[m][area];
+  return [...new Set(list)].filter((t) => pref !== '沖縄県' || !/紅葉|雪|氷/.test(t)).slice(0, 6);
 }
+/** 管理画面の表示用：その月の全国のテーマ（地域の分をまとめたもの） */
+export function seasonThemes(month: number): string[] {
+  const c = CALENDAR[month] ?? CALENDAR[1];
+  return [...new Set([...c.east, ...c.west, ...c.north, ...c.south])];
+}
+/** 探す期間：今日から6週間（いま開催中・もうすぐ始まるものを先に） */
+export const SEARCH_DAYS = 42;
 
 export async function discoverSettings() {
   const prefs = (await getSetting('discover_prefs', '')).split(/[,、\s]+/).filter((p) => PREFECTURES.includes(p));
@@ -46,10 +78,9 @@ export async function discoverSettings() {
 
 /** 次に探す「都道府県 × テーマ」と期間（今日から60日先まで） */
 export async function nextTarget() {
-  const today = todayJST(), to = addDays(today, 60);
-  const themes = seasonThemes(Number(addDays(today, 30).slice(5, 7)));
+  const today = todayJST(), to = addDays(today, SEARCH_DAYS);
   const { prefs } = await discoverSettings();
-  const plan = prefs.flatMap((p) => themes.map((t) => ({ pref: p, theme: t })));
+  const plan = prefs.map((p) => ({ pref: p, theme: themesFor(p, today).join('・') }));
   const cursor = Number(await getSetting('discover_cursor', '0')) || 0;
   return { ...plan[cursor % plan.length], from: today, to, index: cursor % plan.length, total: plan.length, cursor };
 }
@@ -79,7 +110,7 @@ export function searchParams(t: Target): Anthropic.MessageCreateParamsNonStreami
     }],
     messages: [{
       role: 'user',
-      content: `${t.pref}で ${t.from}〜${t.to} の間に開催予定の「${t.theme}」を探し、それぞれの**公式サイト**のページを見つけてください。
+      content: `${t.pref}で ${t.from}〜${t.to} の間に開催される（今日すでに開催中のものも含む）「${t.theme}」を探し、それぞれの**公式サイト**のページを見つけてください。
 - 公式サイト＝主催者・実行委員会・自治体・観光協会のページ。まとめサイト・ポータル・ブログ・SNS・ニュースは使わない。
 - 今年（${t.from.slice(0, 4)}年）以降の開催情報が載っているページだけ。過去の開催報告は除く。
 - **有名で来場者の多いイベントから順に**（例：全国的に知られた花火大会・祭り、来場者数の多いもの、観光の目玉になっているもの）。小さな地域行事は後回し。

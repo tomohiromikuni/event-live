@@ -3,7 +3,7 @@ import { one, q } from '@/lib/db';
 import { getSetting } from '@/lib/collect/run';
 import { collectModel } from '@/lib/collect/extract';
 import { runCollectNow, runDiscoverNow, runSweepNow, saveDiscoverSettings, setAutoPublish, setCollectEnabled } from '../collect-actions';
-import { sweepStatus } from '@/lib/collect/sweep';
+import { sweepStatus, sweepKey } from '@/lib/collect/sweep';
 import { discoverSettings, nextTarget, seasonThemes } from '@/lib/collect/discover';
 import { PREFECTURES } from '@/lib/prefectures';
 import { autoMapBatch } from '../actions';
@@ -57,13 +57,13 @@ export default async function CollectPage({ searchParams }: { searchParams: Prom
         <div className="small" style={{ margin: '0 0 8px', padding: '8px 10px', background: '#f6f3ff', borderRadius: 10 }}>
           <strong>まとめ探し（月1回・自動）</strong>：対象の都道府県 × 季節のテーマを全部まとめて検索します（{ds.prefs.length * 2}通り・見積もり約{ds.prefs.length * 2 * 5}円）。
           毎月はじめの定期実行で送り、翌日までに結果を受け取って読み込みます。<br />
-          今月：{sw.month === new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 7) ? (sw.pending ? '送信済み・結果待ち' : '済み') : '未送信（次の定期実行で送ります）'}
+          今回（月2回・{sweepKey().endsWith('a') ? '前半' : '後半'}）：{sw.month === sweepKey() ? (sw.pending ? '送信済み・結果待ち' : '済み') : '未送信（次の定期実行で送ります）'}
           ・取得待ち {sw.new}件・読み込み済み {sw.queued}件
           ・<strong>今月の使用額 約{Math.round(sw.spend)}円 ／ 上限 {ds.budgetYen}円</strong>
           <form action={runSweepNow} style={{ marginTop: 6 }}><button className="btn sm ghost">まとめ探しを今すぐ送る</button></form>
         </div>
         <p className="muted small" style={{ marginTop: 0 }}>
-          毎日の自動収集の前に、季節に合わせて「都道府県 × テーマ」（いまの季節は {seasonThemes(new Date(Date.parse(next.from) + 30 * 86400_000).getUTCMonth() + 1).join('・')}）でAIがWeb検索し、
+          毎日の自動収集の前に、季節に合わせて「都道府県 × テーマ」（今月の全国のテーマ：{seasonThemes(Number(next.from.slice(5, 7))).join('・')}。地域ごとに時期をずらし、今日から6週間に開催されるものを探します）でAIがWeb検索し、
           イベントの<strong>公式サイト</strong>（主催者・自治体・観光協会）を見つけて読み込みます。まとめサイト・ポータル・SNSは使いません。
           見つかったイベントは「収集した候補」に入ります（確認して承認）。費用の目安：1回 約5円（検索3回＋AI）。上限を超えそうなときは自動で止まります。
         </p>
