@@ -54,12 +54,10 @@ jobs:
               print(s[:2500])
           PY
           fi
-      - name: How to get all events
+      - name: Event sitemap
         run: |
           UA='EVENOW-bot/1.0 (+https://www.evenow.jp/about)'
-          echo "== sitemap index"; curl -sS -L -m 30 -A "$UA" https://www.japan47go.travel/server-sitemap-index.xml | grep -oE '<loc>[^<]+</loc>' | head -20
-          echo "== sitemap"; curl -sS -L -m 30 -A "$UA" https://www.japan47go.travel/sitemap.xml | grep -oE '<loc>[^<]+</loc>' | head -10
-          first=$(curl -sS -L -m 30 -A "$UA" https://www.japan47go.travel/server-sitemap-index.xml | grep -oE '<loc>[^<]+</loc>' | sed -E 's#</?loc>##g' | grep -iE 'event|detail' | head -1)
-          echo "== first event sitemap: $first"; [ -n "$first" ] && curl -sS -L -m 30 -A "$UA" "$first" | grep -oE '<(loc|lastmod)>[^<]+' | head -6
-          echo "== api endpoints in js"; for js in $(grep -oE '/_next/static/[^"]+\.js' list.html | sort -u | head -40); do curl -sS -m 20 "https://www.japan47go.travel$js" | grep -oE 'https?://[a-zA-Z0-9.-]*kuroco[a-zA-Z0-9./_-]*|/rcms-api/[0-9]+/[a-zA-Z0-9_/-]+' ; done | sort | uniq -c | sort -rn | head -20
-
+          curl -sS -L -m 30 -A "$UA" https://www.japan47go.travel/server-sitemap-index.xml -o idx.xml
+          echo "event sitemaps (ja):"; grep -oE '<loc>[^<]+</loc>' idx.xml | sed -E 's#</?loc>##g; s#&amp;#\&#g' | grep 'contentType=event' | grep 'lang=ja' | tee ev.txt | head -5; echo "pages: $(wc -l < ev.txt)"
+          total=0; while read -r u; do n=$(curl -sS -L -m 30 -A "$UA" "$u" | grep -o '<loc>' | wc -l); total=$((total+n)); sleep 1; done < ev.txt; echo "event urls (ja): $total"
+          u=$(head -1 ev.txt); curl -sS -L -m 30 -A "$UA" "$u" | grep -oE '<(loc|lastmod)>[^<]+' | head -6
