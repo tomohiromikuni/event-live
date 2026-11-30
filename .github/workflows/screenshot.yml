@@ -27,7 +27,7 @@ jobs:
           const { chromium, devices } = require('playwright');
           (async () => {
             const b = await chromium.launch();
-            const p = await (await b.newContext({ ...devices['iPhone 13'] })).newPage();
+            const p = await (await b.newContext({ ...devices['iPhone 13'], userAgent: devices['iPhone 13'].userAgent + ' EvenowCheck' })).newPage(); // 確認用は閲覧数に数えない
             let i = 0;
             for (const path of process.env.PATHS.split(/\s+/).filter(Boolean)) {
               await p.goto('https://www.evenow.jp' + path, { waitUntil: 'networkidle', timeout: 60000 });

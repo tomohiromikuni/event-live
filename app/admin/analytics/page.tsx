@@ -1,5 +1,8 @@
 import Link from 'next/link';
 import { q } from '@/lib/db';
+import { cookies } from 'next/headers';
+import { toggleStaffDevice } from '../actions';
+import { STAFF_COOKIE } from '@/lib/staff';
 import { addDays, todayJST } from '@/lib/dates';
 
 export const dynamic = 'force-dynamic';
@@ -57,14 +60,21 @@ export default async function Analytics({ searchParams }: { searchParams: Promis
     <div><div className="muted small">{label}</div><div style={{ fontSize: 26, fontWeight: 800 }}>{value.toLocaleString()}</div>{sub && <div className="muted small">{sub}</div>}</div>
   );
 
+  const staff = (await cookies()).get(STAFF_COOKIE)?.value === '1';
   return (
     <>
       <div className="section-head">
         <h1 className="admin-title" style={{ margin: 0 }}>アナリティクス（直近{period.days}日）</h1>
         <span className="small">{PERIODS.map((x) => <Link key={x.key} href={`/admin/analytics?p=${x.key}`} style={{ marginLeft: 10, fontWeight: x.key === period.key ? 800 : 400 }}>{x.label}</Link>)}</span>
       </div>
+      <form action={toggleStaffDevice} className="small" style={{ margin: '0 0 8px', padding: '8px 12px', borderRadius: 10, background: staff ? '#f0fdf4' : '#fffbeb', border: '1px solid #e2e8f0' }}>
+        <input type="hidden" name="on" value={staff ? '0' : '1'} />
+        {staff ? '✅ この端末の閲覧は数えていません（運営者の端末）。' : '⚠️ この端末の閲覧は数えられています。'}
+        <button className="linklike" style={{ marginLeft: 8 }}>{staff ? '数えるように戻す' : 'この端末の閲覧を数えない'}</button>
+        <span className="muted">（スマホなど、ふだん見る端末ごとに一度押してください。管理画面にログインした端末は自動で数えません）</span>
+      </form>
       <p className="muted small" style={{ marginTop: 0 }}>
-        EVENOW が自分で記録している数字です（検索ロボット・管理者の閲覧は数えません）。Google 検索での表示回数・クリック数は
+        EVENOW が自分で記録している数字です（検索ロボット・運営者の端末・確認用の自動テストの閲覧は数えません）。Google 検索での表示回数・クリック数は
         <a href="https://search.google.com/search-console" target="_blank" rel="noopener noreferrer" style={{ textDecoration: 'underline' }}>Google Search Console</a> で確認できます。
       </p>
 

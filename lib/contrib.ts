@@ -1,4 +1,5 @@
 import 'server-only';
+import { isStaffOrBot } from './staff';
 import { cookies, headers } from 'next/headers';
 import { q } from './db';
 import { EXPIRE_MIN, FRESH_MIN } from './freshness';
@@ -21,7 +22,7 @@ export async function currentClientId(): Promise<string | null> {
 /** 閲覧の記録。イベントページの表示時と、現地の状況の自動更新時に呼ぶ（検索ロボットは除外） */
 export async function recordViews(eventId: number) {
   const ua = (await headers()).get('user-agent') ?? '';
-  if (!ua || /bot|crawler|spider|slurp|preview|facebookexternalhit|headless/i.test(ua)) return;
+  if (!ua || (await isStaffOrBot())) return; // ロボット・運営者・確認用の閲覧は数えない
   const cid = await currentClientId();
   const viewer = cid ?? `ip:${await ipHash()}`;
   const now = Date.now();

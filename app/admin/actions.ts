@@ -6,6 +6,7 @@ import { revalidatePath } from 'next/cache';
 import { timingSafeEqual } from 'node:crypto';
 import { mapFingerprint, one, q, touchIfMapChanged, tx, type Param } from '@/lib/db';
 import { adminPassword, endSession, requireAdmin, startSession } from '@/lib/admin';
+import { markStaffDevice } from '@/lib/staff';
 import { PREFECTURES } from '@/lib/prefectures';
 import { seedSamples } from '@/lib/seed';
 import type { ReportOption } from '@/lib/types';
@@ -25,6 +26,7 @@ export async function login(_prev: string | null, f: FormData): Promise<string |
   const b = Buffer.from(pw);
   if (a.length !== b.length || !timingSafeEqual(a, b)) return 'パスワードが違います';
   await startSession();
+  await markStaffDevice(); // この端末の閲覧は数えない（運営者の閲覧）
   redirect('/admin');
 }
 
@@ -339,4 +341,12 @@ export async function autoMapBatch() {
   const r = await autoMapPending(1);
   revalidatePath('/', 'layout');
   redirect(`/admin/collect?automap=${encodeURIComponent(r.length ? r.map((x) => `${x.name}：${x.message}`).join('\n') : '地図の無い開催前・開催中のイベントはありません')}`);
+}
+
+/** この端末の閲覧を数える／数えない（管理画面から切り替え） */
+export async function toggleStaffDevice(f: FormData) {
+  await requireAdmin();
+  await markStaffDevice(f.get('on') === '1');
+  revalidatePath('/admin');
+  redirect('/admin/analytics');
 }

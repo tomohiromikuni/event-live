@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { headers } from 'next/headers';
 import { q, tx } from '@/lib/db';
 import { todayJST, addDays } from '@/lib/dates';
-import { isAdmin } from '@/lib/admin';
+import { isStaffOrBot } from '@/lib/staff';
 import { ipHash } from '@/lib/posting';
 import { currentClientId } from '@/lib/contrib';
 
@@ -17,7 +17,7 @@ export async function POST(req: Request) {
   const b = (await req.json().catch(() => null)) as { eventId?: unknown } | null;
   if (!b || !Number.isInteger(b.eventId)) return NextResponse.json({ ok: false }, { status: 400 });
   const ua = (await headers()).get('user-agent') ?? '';
-  if (!ua || BOT_RE.test(ua) || (await isAdmin())) return NextResponse.json({ ok: true, counted: false });
+  if (!ua || BOT_RE.test(ua) || (await isStaffOrBot())) return NextResponse.json({ ok: true, counted: false });
 
   const eventId = b.eventId as number;
   const day = todayJST();

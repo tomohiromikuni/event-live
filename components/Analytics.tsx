@@ -15,7 +15,8 @@ const PROD_HOST = 'www.evenow.jp';
 
 export default function Analytics() {
   const [on, setOn] = useState(false);
-  useEffect(() => { setOn(location.hostname === PROD_HOST); }, []);
+  // 運営者・確認用の端末（evenow_staff の印）は計測しない
+  useEffect(() => { setOn(location.hostname === PROD_HOST && !/(^|;\s*)evenow_staff=1/.test(document.cookie) && !/EvenowCheck/.test(navigator.userAgent)); }, []);
   if (!on) return null;
   return (
     <>
