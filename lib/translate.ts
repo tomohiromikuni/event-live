@@ -6,7 +6,7 @@ import { collectModel, extractorReady } from './collect/extract';
 import { addSpend, costYen, discoverSettings, monthSpend } from './collect/discover';
 import { FOREIGN, trAuto, type Lang } from './i18n';
 import * as OpenCC from 'opencc-js';
-import { todayJST } from './dates';
+import { addDays, todayJST } from './dates';
 
 /**
  * イベントの中身（名前・公式情報・施設名）を英語・中国語（簡体字）・韓国語・ベトナム語にする（外国語版のため）。
@@ -96,6 +96,9 @@ export async function translateEvent(eventId: number, lang: (typeof AI_LANGS)[nu
 }
 
 /** 訳がまだ無い・古い公開中のイベントを訳す（定期実行・1回 limit 件。言語ごとに数える） */
+/** 翻訳する目安：直近2週間の閲覧数（運営者の閲覧は数えない） */
+export const TRANSLATE_MIN_VIEWS = 5;
+
 export async function translatePending(limit = 3): Promise<{ id: number; name: string; lang: string }[]> {
   const done: { id: number; name: string; lang: string }[] = [];
   for (const lang of AI_LANGS) {
@@ -104,7 +107,9 @@ export async function translatePending(limit = 3): Promise<{ id: number; name: s
       LEFT JOIN event_i18n t ON t.event_id = e.id AND t.lang = $3
       WHERE e.published = 1 AND e.is_sample = 0 AND e.end_date >= $2
         AND (t.event_id IS NULL OR t.updated_at < e.updated_at)
-      ORDER BY e.start_date LIMIT $1`, [limit - done.length, todayJST(), lang]);
+        -- 翻訳するのは、大きいと確定したイベント（警察の交通規制・管理画面の「特別」）か、実際に見られているもの（直近2週間で${TRANSLATE_MIN_VIEWS}回以上）だけ（運営者の判断・2026-11：費用を減らす）
+        AND (e.police = 1 OR e.special = 1 OR COALESCE((SELECT SUM(v.views) FROM event_views v WHERE v.event_id = e.id AND v.day >= $4), 0) >= ${TRANSLATE_MIN_VIEWS})
+      ORDER BY (e.police = 1 OR e.special = 1) DESC, e.start_date LIMIT $1`, [limit - done.length, todayJST(), lang, addDays(todayJST(), -14)]);
     for (const e of evs) if (await translateEvent(e.id, lang).catch(() => false)) done.push({ ...e, lang });
   }
   return done;
