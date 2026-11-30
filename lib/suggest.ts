@@ -1,4 +1,5 @@
 import 'server-only';
+import { nearOrder } from './queries';
 import { q } from './db';
 import { todayJST, isOngoing } from './dates';
 import { prefEn, prefName, type Lang } from './i18n';
@@ -32,11 +33,11 @@ export async function suggestEvents(input: string, limit = 8, lang: Lang = 'ja')
         (SELECT json_object_agg(t.lang, t.data)::text FROM event_i18n t WHERE t.event_id = e.id) AS tr
       FROM events e JOIN genres g ON g.id = e.genre_id
       WHERE e.published = 1 AND e.is_sample = 0 AND e.end_date >= $1 AND e.status <> 'canceled'
-      ORDER BY e.start_date LIMIT 1000`, [todayJST()]);
+      ORDER BY ${nearOrder()} LIMIT 1000`, [todayJST()]);
     cache = { at: Date.now(), rows };
   }
   const words = input.trim().split(/\s+/).map(normKana).filter(Boolean).slice(0, 4);
-  const scored = cache.rows.map((r) => {
+  const scored = cache.rows.map((r, idx) => {
     // どの言語の名前・地名でも探せる（訳した名前をすべて含める）
     const all = trOf(r);
     const mine = all[lang] ?? {};
@@ -46,9 +47,11 @@ export async function suggestEvents(input: string, limit = 8, lang: Lang = 'ja')
     if (words.some((w) => !hay.includes(w))) return null;
     const ongoing = isOngoing(r.start_date, r.end_date);
     const prefix = words.length > 0 && name.startsWith(words[0]);
-    return { r, ongoing, score: (ongoing ? 0 : 2) + (prefix ? 0 : 1) };
-  }).filter((x): x is { r: Row; ongoing: boolean; score: number } => !!x);
-  scored.sort((a, b) => a.score - b.score || a.r.start_date.localeCompare(b.r.start_date));
+    // 開催中でも、何か月も続く長期開催のものは優先しない（直近のイベントを先に）。同じ点数なら直近の順（SQL の並び）
+    const long = (Date.parse(r.end_date) - Date.parse(r.start_date)) / 86400_000 > 30;
+    return { r, ongoing, idx, score: (ongoing && !long ? 0 : 2) + (prefix ? 0 : 1) };
+  }).filter((x): x is { r: Row; ongoing: boolean; idx: number; score: number } => !!x);
+  scored.sort((a, b) => a.score - b.score || a.idx - b.idx);
   return scored.slice(0, limit).map(({ r, ongoing }) => {
     const en = lang !== 'ja' ? trOf(r)[lang] ?? null : null;
     return en ? { slug: r.slug, name: en.name ?? r.name, place: [en.city ?? prefName(r.prefecture, lang), en.venue_name].filter(Boolean).join(' · '), start: r.start_date, end: r.end_date, ongoing, genre: r.genre_slug } : {

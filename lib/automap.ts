@@ -53,7 +53,8 @@ export async function autoMapPending(limit = 1): Promise<{ id: number; name: str
       AND (e.map_mode = 'simple' OR (e.map_mode = 'geo' AND NOT EXISTS (
         SELECT 1 FROM spots s WHERE s.event_id = e.id AND s.generic = 0 AND s.source = '')))
     -- まだ地図を作っていない（＝まだ公開できていない）イベントを先に、その中でも開催中→開催が近い順（運営者の判断：いまやっているイベントを優先）
-    ORDER BY (e.automap_at = 0) DESC, (e.start_date <= $6) DESC, e.published, e.start_date LIMIT $3`, [todayJST(), weekAgo, limit, addDays(todayJST(), 14), Date.now() - 2 * 86400_000, todayJST()]);
+    -- 2か月より先のイベントは後回し（直近のイベントを優先）
+    ORDER BY (e.automap_at = 0 AND e.start_date <= $7) DESC, (e.start_date <= $6) DESC, (e.start_date <= $7) DESC, e.published, e.start_date LIMIT $3`, [todayJST(), weekAgo, limit, addDays(todayJST(), 14), Date.now() - 2 * 86400_000, todayJST(), addDays(todayJST(), 60)]);
   const out = [];
   for (const e of evs) {
     await q('UPDATE events SET automap_at = $1 WHERE id = $2', [Date.now(), e.id]); // 失敗しても毎回同じイベントで止まらないよう、先に記録

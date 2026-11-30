@@ -1118,3 +1118,5 @@ details.tc-off[open] > summary { margin-bottom: 4px; }
 .cal-add p span { font-size: 13px; color: var(--muted); }
 .cal-btns { display: flex; gap: 8px; flex-wrap: wrap; }
 .cal-btns .btn { flex: 1 1 140px; text-align: center; font-size: 14px; padding: 8px 10px; }
+.more-later { text-align: center; margin: 14px 0; font-weight: 700; }
+.more-later a { text-decoration: underline; }

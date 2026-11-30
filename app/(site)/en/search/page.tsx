@@ -20,7 +20,7 @@ export default async function SearchForeign({ searchParams }: { searchParams: Pr
   const qs = sp.q?.slice(0, 100) ?? '';
   const results = qs.trim()
     ? await eventsBySlugs((await suggestEvents(qs, 50, lang)).map((x) => x.slug))
-    : await searchEvents({ limit: 100 });
+    : await searchEvents({ when: 'near', limit: 100 });
   // 1ページ10件（縦に長くならないように）
   const PER = 10, pages = Math.max(1, Math.ceil(results.length / PER)), cur = Math.min(Math.max(1, Math.floor(Number(sp.page)) || 1), pages);
   const list = await applyLang(results.slice((cur - 1) * PER, cur * PER), lang);

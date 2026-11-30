@@ -1,7 +1,7 @@
 import 'server-only';
 import { consensus } from './consensus';
 import { one, q, type Param } from './db';
-import { todayJST, weekendRange } from './dates';
+import { addDays, todayJST, weekendRange } from './dates';
 import { FEED_HOURS, FRESH_MIN } from './freshness';
 import type { MapShape } from './shapes';
 import type { Category, EventCard, EventRow, Genre, Report, ReportOption, Spot, SpotStatus } from './types';
@@ -12,6 +12,19 @@ const CARD_SELECT = `SELECT e.*, g.name AS genre_name, g.icon AS genre_icon, g.s
 export function listGenres(): Promise<Genre[]> {
   return q<Genre>('SELECT * FROM genres ORDER BY sort, id');
 }
+
+/**
+ * 直近のイベントを先に出す並び順（運営者の判断・2026-11）：開催中（期間が30日以内の短いもの）→ 開催が近い順。
+ * 何か月も続く長期開催のもの（通年の展示・長いイルミネーションなど）は「30日先に始まる」扱いにして、直近のイベントの後ろに回す。
+ * 日付はサーバーで作った YYYY-MM-DD をそのまま SQL に書く（利用者の入力は入らない）。
+ */
+export function nearOrder() {
+  const t = todayJST(), t30 = addDays(t, 30);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(t) || !/^\d{4}-\d{2}-\d{2}$/.test(t30)) return 'e.start_date';
+  return `CASE WHEN e.start_date <= '${t}' THEN (CASE WHEN e.end_date::date - e.start_date::date > 30 THEN '${t30}' ELSE '${t}' END) ELSE e.start_date END, e.start_date`;
+}
+/** 一覧の初期表示に出す範囲（これより先のイベントは「もっと先のイベント」にまとめる） */
+export const NEAR_DAYS = 90;
 
 export type SearchParams = { q?: string; genre?: string; pref?: string; when?: string; date?: string; limit?: number; includePast?: boolean };
 
@@ -35,6 +48,8 @@ export function searchEvents(p: SearchParams): Promise<EventCard[]> {
   if (range) where.push(`e.start_date <= ${arg(range[1])} AND e.end_date >= ${arg(range[0])}`);
   if (!p.includePast) where.push(`e.end_date >= ${arg(today)}`); // 終わったイベントは出さない（日付を指定したときも）
   if (p.when === 'upcoming') where.push(`e.start_date > ${arg(today)}`);
+  if (p.when === 'near') where.push(`e.start_date <= ${arg(addDays(today, NEAR_DAYS))}`);
+  if (p.when === 'later') where.push(`e.start_date > ${arg(addDays(today, NEAR_DAYS))}`);
   if (p.q) {
     // 将来的には全文検索（pg_trgm / 外部検索エンジン）に置き換える
     for (const word of p.q.trim().split(/\s+/).slice(0, 5)) {
@@ -45,7 +60,7 @@ export function searchEvents(p: SearchParams): Promise<EventCard[]> {
   if (p.genre) where.push(`g.slug = ${arg(p.genre)}`);
   if (p.pref) where.push(`e.prefecture = ${arg(p.pref)}`);
   return q<EventCard>(`${CARD_SELECT} WHERE ${where.join(' AND ')}
-    ORDER BY e.status = 'canceled', e.start_date, e.id LIMIT ${arg(p.limit ?? 50)}`, args);
+    ORDER BY e.status = 'canceled', ${nearOrder()}, e.id LIMIT ${arg(p.limit ?? 50)}`, args);
 }
 
 /** URL用IDの並び順のまま、イベントのカードを取る（英語版の検索結果など） */

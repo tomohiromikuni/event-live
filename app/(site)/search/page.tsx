@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import { ItemList } from '@/components/EventCard';
-import { listGenres, searchEvents } from '@/lib/queries';
+import { listGenres, NEAR_DAYS, searchEvents } from '@/lib/queries';
 import SearchBeacon from '@/components/SearchBeacon';
 import SearchSuggest from '@/components/SearchSuggest';
 import Pager from '@/components/Pager';
@@ -13,14 +13,17 @@ export const metadata: Metadata = { title: 'イベントを探す', robots: { in
 type SP = { q?: string; genre?: string; pref?: string; when?: string; date?: string; page?: string };
 /** 1ページに出す件数（縦に長くならないように） */
 const PER_PAGE = 10;
-const WHEN_LABEL: Record<string, string> = { today: '今日', weekend: '今週末', upcoming: '今後' };
+const WHEN_LABEL: Record<string, string> = { today: '今日', weekend: '今週末', upcoming: '今後', later: `${NEAR_DAYS}日より先` };
 
 export default async function SearchPage({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
   const params: SP = { q: sp.q?.slice(0, 100), genre: sp.genre, pref: sp.pref, when: sp.date ? undefined : sp.when, date: sp.date };
   const page = Math.max(1, Math.floor(Number(sp.page)) || 1);
   if (params.date && !/^\d{4}-\d{2}-\d{2}$/.test(params.date)) params.date = undefined;
-  const [genres, results] = await Promise.all([listGenres(), searchEvents({ ...params, limit: 300 })]);
+  // 条件なし（「すべて見る」）は直近（90日以内）だけを出し、それより先は件数とリンクにまとめる
+  const plain = !params.q && !params.genre && !params.pref && !params.when && !params.date;
+  const [genres, results, later] = await Promise.all([listGenres(), searchEvents({ ...params, when: plain ? 'near' : params.when, limit: 300 }),
+    plain ? searchEvents({ when: 'later', limit: 300 }).then((r) => r.length) : Promise.resolve(0)]);
   const genre = genres.find((g) => g.slug === params.genre);
   const pages = Math.max(1, Math.ceil(results.length / PER_PAGE));
   const cur = Math.min(page, pages);
@@ -41,10 +44,11 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
       </form>
 
       <div className="section-head result-head">
-        <h2>{conds.length ? conds.join('・') : '開催予定のイベント'}<span className="count-badge">{results.length}件</span></h2>
+        <h2>{conds.length ? conds.join('・') : `開催中・${NEAR_DAYS}日以内のイベント`}<span className="count-badge">{results.length}件</span></h2>
         {conds.length > 0 && <Link href="/search">条件をクリア</Link>}
       </div>
-      {results.length > 0 ? <><ItemList events={shown} empty="" /><Pager page={cur} pages={pages} href={pageHref} /></> : (
+      {results.length > 0 ? <><ItemList events={shown} empty="" /><Pager page={cur} pages={pages} href={pageHref} />
+        {later > 0 && <p className="more-later"><Link href="/search?when=later">もっと先のイベント（{later}件）→</Link></p>}</> : (
         <div className="empty">
           {params.q ? <>「{params.q}」に一致するイベントは、まだ掲載していません。</> : '条件に一致するイベントは見つかりませんでした。'}
           <br /><span className="small">掲載してほしいイベントがあれば <Link href="/contact" style={{ textDecoration: 'underline' }}>お問い合わせ</Link> からお知らせください。</span>
