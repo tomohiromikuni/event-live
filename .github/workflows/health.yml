@@ -21,6 +21,13 @@ jobs:
           echo "NS: $(dig +short NS evenow.jp @8.8.8.8 | tr '\n' ' ')"
           ns=$(dig +short NS evenow.jp @8.8.8.8 | head -1); [ -n "$ns" ] && echo "authoritative($ns) www: $(dig +short @$ns www.evenow.jp | tr '\n' ' ') apex: $(dig +short @$ns evenow.jp | tr '\n' ' ')"
           echo "local resolver www: $(dig +short www.evenow.jp | tr '\n' ' ')"
+      - name: Portal check（イベントのまとめサイトの規約・robots の確認）
+        continue-on-error: true
+        run: |
+          for u in https://www.japan47go.travel/robots.txt https://www.japan47go.travel/ja/event; do
+            echo "== $u"; curl -sS -L -m 20 -A 'Mozilla/5.0 (EVENOW check)' "$u" | sed -e 's/<[^>]*>/ /g' | tr -s ' \n' | head -c 3000; echo
+          done
+          echo "== terms links"; curl -sS -L -m 20 https://www.japan47go.travel/ja/event | grep -oiE 'href="[^"]*(terms|policy|kiyaku|rule|about|privacy)[^"]*"' | sort -u | head -20
       - name: Check pages
         env:
           SITE: https://www.evenow.jp
