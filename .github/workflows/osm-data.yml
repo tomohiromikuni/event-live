@@ -21,9 +21,9 @@ jobs:
           # Geofabrik につながらないときは、フランスの OpenStreetMap 協会のミラーから取る
           A='EVENOW-osm-data/1.0 (+https://www.evenow.jp/about)'
           # 遅すぎる（1分間 500KB/秒 未満）ときは打ち切って次へ（ふだんは1〜2分で終わる）
-          get() { curl -sSfL --connect-timeout 30 --speed-limit 500000 --speed-time 60 --max-time 900 -A "$A" -o japan.osm.pbf "$1"; }
+          # 2026-11：Geofabrik が遅く（15分で2GBほど）時間切れになったため、1回ずつ長めに待ち、だめならミラーへ
+          get() { curl -sSfL --connect-timeout 30 --speed-limit 300000 --speed-time 120 --max-time 1500 -A "$A" -o japan.osm.pbf "$1"; }
           get https://download.geofabrik.de/asia/japan-latest.osm.pbf \
-            || { sleep 30; get https://download.geofabrik.de/asia/japan-latest.osm.pbf; } \
             || get https://download.openstreetmap.fr/extracts/asia/japan-latest.osm.pbf
           ls -lh japan.osm.pbf
       - name: Extract toilets and parking
