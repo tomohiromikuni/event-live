@@ -3,7 +3,7 @@ import { cronAuthorized } from '@/lib/cron';
 import { runSnsCron } from '@/lib/sns/auto';
 import { collectStep, discoverStep, healthStep } from '@/lib/collect/cronSteps';
 import { notifySnsDrafts } from '@/lib/sns/notify';
-import { autoMapPending, retryOsmPending, searchTempPending } from '@/lib/automap';
+import { autoMapPending, refreshFinalPending, retryOsmPending, searchTempPending } from '@/lib/automap';
 import { translatePending } from '@/lib/translate';
 import { pingIndexNow } from '@/lib/indexnow';
 import { getSetting, setSetting } from '@/lib/collect/run';
@@ -24,6 +24,7 @@ const JOBS: { key: string; everyMin: number; run: () => Promise<unknown> }[] = [
   { key: 'collect', everyMin: 30, run: () => collectStep() },
   { key: 'health', everyMin: 24 * 60, run: () => healthStep() },
   { key: 'temp_search', everyMin: 15, run: () => searchTempPending() }, // 公式の臨時駐車場（いちばん大事）は多めに
+  { key: 'temp_final', everyMin: 15, run: () => refreshFinalPending() }, // 直前（1週間前〜当日）の公式サイト・PDFの読み直し
   { key: 'translate', everyMin: 30, run: () => translatePending(3) },
   { key: 'osm_retry', everyMin: 60, run: () => retryOsmPending(1) },
   { key: 'indexnow', everyMin: 60, run: () => pingIndexNow() },

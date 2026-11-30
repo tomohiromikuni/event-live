@@ -5,6 +5,7 @@ import { distanceM, findFacilityByName } from './osm';
 import { todayJST, addDays } from './dates';
 import { gatherOfficialTexts } from './collect/enrich';
 import { fetchBinary } from './collect/web';
+import { isFinalWindow, tempIntervalHours } from './tempSchedule';
 import { getSetting, setSetting } from './collect/run';
 import { collectModel, extractorReady } from './collect/extract';
 import { addSpend, BLOCKED_DOMAINS, costYen, discoverSettings, monthSpend, parseUrls } from './collect/discover';
@@ -118,8 +119,7 @@ export async function importTempFacilities(eventId: number): Promise<string> {
   const ev = await one<{ name: string; official_url: string; source_url: string; start_date: string; temp_at: number }>(
     'SELECT name, official_url, source_url, start_date, temp_at FROM events WHERE id = $1', [eventId]);
   if (!ev || !extractorReady()) return '';
-  const soon = ev.start_date <= addDays(todayJST(), 14);
-  if (Date.now() - ev.temp_at < (soon ? 2 : 7) * 86400_000 - 3600_000) return '';
+  if (Date.now() - ev.temp_at < tempIntervalHours(ev.start_date, todayJST()) * 3600_000 - 1800_000) return '';
   const { budgetYen } = await discoverSettings();
   if ((await monthSpend()) + 8 > budgetYen) return '';
   await q('UPDATE events SET temp_at = $1 WHERE id = $2', [Date.now(), eventId]);
@@ -161,10 +161,9 @@ async function readTempItems(name: string, urls: string[], directPdfs: string[] 
  * 開催2週間前から・まだ臨時の情報が1件も無いイベントだけ・同じイベントは7日に1回まで。費用は1件約3〜5円（月の上限金額の中）。
  */
 /** 臨時・仮設の Web 検索だけの月の上限（円）。全体の上限金額の内側 */
-export const TEMP_SEARCH_BUDGET_YEN = 800;
-/** 臨時駐車場などを Web 検索で探す範囲：開催60日以内（集めたらすぐ調べる・運営者の判断 2026-11）。探し直しは、開催2週間前からは7日ごと・それより前は21日ごと */
+export const TEMP_SEARCH_BUDGET_YEN = 1500;
+/** 臨時駐車場などを Web 検索で探す範囲：開催60日以内（集めたらすぐ調べる・運営者の判断 2026-11） */
 export const TEMP_SEARCH_DAYS = 60;
-export const tempRecheckDays = (start: string, today: string) => (start <= addDays(today, 14) ? 7 : 21);
 
 export async function searchTempFacilities(eventId: number): Promise<string> {
   const ev = await one<{ name: string; prefecture: string; city: string; start_date: string; end_date: string; official_url: string; source_url: string; temp_search_at: number }>(
@@ -172,9 +171,10 @@ export async function searchTempFacilities(eventId: number): Promise<string> {
   if (!ev || !extractorReady()) return '';
   const today = todayJST();
   if (ev.end_date < today || ev.start_date > addDays(today, TEMP_SEARCH_DAYS)) return '';
-  if (Date.now() - ev.temp_search_at < tempRecheckDays(ev.start_date, today) * 86400_000 - 3600_000) return '';
+  if (Date.now() - ev.temp_search_at < tempIntervalHours(ev.start_date, today, true) * 3600_000 - 1800_000) return '';
+  const final = isFinalWindow(ev.start_date, today);
   const [{ n }] = await q<{ n: number }>('SELECT COUNT(*)::int AS n FROM spots WHERE event_id = $1 AND source = $2', [eventId, TEMP_SOURCE]);
-  if (n > 0) return '';
+  if (n > 0 && !final) return ''; // 前日・当日は、すでにあっても追加・変更を探す
   const { budgetYen } = await discoverSettings();
   if ((await monthSpend()) + 10 > budgetYen) return '';
   // この機能だけの月の上限（自動収集の分を食いつぶさないように）
@@ -185,7 +185,7 @@ export async function searchTempFacilities(eventId: number): Promise<string> {
   const year = ev.start_date.slice(0, 4);
   const params = {
     model: collectModel(), max_tokens: 1500,
-    tools: [{ type: 'web_search_20250305', name: 'web_search', max_uses: 2, blocked_domains: BLOCKED_DOMAINS, user_location: { type: 'approximate', country: 'JP', timezone: 'Asia/Tokyo' } }],
+    tools: [{ type: 'web_search_20250305', name: 'web_search', max_uses: final ? 3 : 2, blocked_domains: BLOCKED_DOMAINS, user_location: { type: 'approximate', country: 'JP', timezone: 'Asia/Tokyo' } }],
     messages: [{ role: 'user', content: `「${ev.name}」（${ev.prefecture}${ev.city}・${year}年${ev.start_date.slice(5).replace('-', '月')}日〜）の、臨時駐車場・仮設トイレ・シャトルバス乗り場・交通規制の案内が載っているページを探してください。
 - 使ってよいのは、主催者・実行委員会・自治体（市役所・町役場・県）・観光協会・警察・バスや鉄道会社のページだけ。まとめサイト・ポータル・ブログ・SNS・ニュースは使わない。
 - ${year}年の開催の案内だけ（過去の年のものは除く）。PDFでもよい。

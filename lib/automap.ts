@@ -8,6 +8,7 @@ import { todayJST } from './dates';
 import { enrichOfficialInfo } from './collect/enrich';
 import { importVenueArea } from './venueArea';
 import { importTempFacilities, relocateTempItems, searchTempFacilities, TEMP_SEARCH_DAYS } from './tempFacilities';
+import { isFinalWindow, tempIntervalHours } from './tempSchedule';
 import { addDays } from './dates';
 
 /**
@@ -99,14 +100,15 @@ export async function retryOsmPending(limit = 2): Promise<{ id: number; name: st
  */
 export async function searchTempPending(): Promise<{ id: number; name: string; message: string } | null> {
   const today = todayJST();
-  // 公式の臨時駐車場はいちばん大事な情報：集めたイベント（開催60日以内）は、まだ一度も調べていないものを最優先に、次に開催が近い順。
-  // 探し直しは開催2週間前からは7日ごと、それより前は21日ごと
-  const e = await q<{ id: number; name: string }>(`SELECT e.id, e.name FROM events e
-    WHERE e.end_date >= $1 AND e.start_date <= $2 AND e.is_sample = 0
-      AND (e.temp_search_at = 0 OR e.temp_search_at < $3 OR (e.start_date <= $5 AND e.temp_search_at < $4))
-      AND NOT EXISTS (SELECT 1 FROM spots s WHERE s.event_id = e.id AND s.source = 'official_temp')
-    ORDER BY (e.temp_search_at = 0) DESC, e.start_date, e.temp_search_at LIMIT 1`,
-    [today, addDays(today, TEMP_SEARCH_DAYS), Date.now() - 21 * 86400_000 + 3600_000, Date.now() - 7 * 86400_000 + 3600_000, addDays(today, 14)]);
+  // 公式の臨時駐車場はいちばん大事な情報：①前日・当日・開催中 ②まだ一度も調べていないもの ③開催が近い順。
+  // 調べ直す間隔は開催が近いほど短い（tempIntervalHours）。前日・当日は、すでに臨時の情報があっても追加・変更を探す
+  const rows = await q<{ id: number; name: string; start_date: string; temp_search_at: number; has_temp: boolean }>(`SELECT e.id, e.name, e.start_date, e.temp_search_at,
+      EXISTS (SELECT 1 FROM spots s WHERE s.event_id = e.id AND s.source = 'official_temp') AS has_temp
+    FROM events e WHERE e.end_date >= $1 AND e.start_date <= $2 AND e.is_sample = 0
+    ORDER BY (e.start_date <= $3) DESC, (e.temp_search_at = 0) DESC, e.start_date, e.temp_search_at LIMIT 300`,
+    [today, addDays(today, TEMP_SEARCH_DAYS), addDays(today, 1)]);
+  const e = rows.filter((r) => (!r.has_temp || isFinalWindow(r.start_date, today))
+    && Date.now() - Number(r.temp_search_at) >= tempIntervalHours(r.start_date, today, true) * 3600_000 - 1800_000);
   if (!e[0]) return null;
   let message = await searchTempFacilities(e[0].id).catch((err) => `失敗：${err instanceof Error ? err.message : err}`);
   if (/追加しました/.test(message)) {
@@ -115,4 +117,26 @@ export async function searchTempPending(): Promise<{ id: number; name: string; m
     if (settled === 'published') message += ' ／ 載せられる情報があるため公開しました';
   }
   return { ...e[0], message: message || '見つかりませんでした' };
+}
+
+/**
+ * 直前の読み直し（運営者の判断・2026-11：イベナウは当日に使うサービス。臨時駐車場・交通規制の案内は直前に出る・変わる）。
+ * 開催1週間前から開催中までのイベントを、公式サイト・PDF（臨時駐車場・仮設トイレ・乗り場）と案内文（駐車場・交通規制など）について
+ * 1週間前から毎日・前日と当日は12時間ごとに読み直す。1回1件、開催が近いものから。
+ */
+export async function refreshFinalPending(): Promise<{ id: number; name: string; message: string } | null> {
+  const today = todayJST();
+  const rows = await q<{ id: number; name: string; start_date: string; temp_at: number }>(`SELECT id, name, start_date, temp_at FROM events
+    WHERE end_date >= $1 AND start_date <= $2 AND is_sample = 0 ORDER BY start_date, temp_at LIMIT 300`, [today, addDays(today, 7)]);
+  const e = rows.find((r) => Date.now() - Number(r.temp_at) >= tempIntervalHours(r.start_date, today) * 3600_000 - 1800_000);
+  if (!e) return null;
+  const msgs: string[] = [];
+  try { const m = await enrichOfficialInfo(e.id); if (m) msgs.push(m); } catch (err) { msgs.push(`案内文の読み直しに失敗：${err instanceof Error ? err.message : err}`); }
+  try { const m = await importTempFacilities(e.id); if (m) msgs.push(m); } catch (err) { msgs.push(`臨時・仮設の読み直しに失敗：${err instanceof Error ? err.message : err}`); }
+  // 読めなかったときも、同じイベントで止まり続けないよう時刻を進める
+  await q('UPDATE events SET temp_at = GREATEST(temp_at, $1) WHERE id = $2', [Date.now(), e.id]);
+  try { const n = await relocateTempItems(e.id); if (n) msgs.push(`公式の案内 ${n}件 の位置を合わせました`); } catch { /* 一覧のまま */ }
+  const settled = await settleAutoPublish(e.id).catch(() => null);
+  if (settled === 'published') msgs.push('載せられる情報があるため公開しました');
+  return { id: e.id, name: e.name, message: msgs.join(' ／ ') || '新しい案内はありませんでした' };
 }

@@ -5,6 +5,8 @@ import { fetchHtml, htmlToPage } from './web';
 import { collectModel, extractorReady } from './extract';
 import { addSpend, costYen, discoverSettings, monthSpend } from './discover';
 import { cleanInfoText } from '../infoText';
+import { addDays, todayJST } from '../dates';
+import { tempIntervalHours } from '../tempSchedule';
 
 /**
  * 公式情報の補完：カードの「公式情報」（駐車場・シャトルバス・交通規制・トイレ）が空のとき、
@@ -87,12 +89,14 @@ export async function gatherOfficialTexts(urls: string[]): Promise<{ texts: stri
 let client: Anthropic | null = null;
 
 export async function enrichOfficialInfo(eventId: number): Promise<string> {
-  const ev = await one<Info & { name: string; official_url: string; source_url: string; enrich_at: number }>(
-    'SELECT name, official_url, source_url, enrich_at, parking_info, shuttle_info, traffic_info, toilet_info, city, address FROM events WHERE id = $1', [eventId]);
+  const ev = await one<Info & { name: string; official_url: string; source_url: string; enrich_at: number; start_date: string }>(
+    'SELECT name, official_url, source_url, enrich_at, start_date, parking_info, shuttle_info, traffic_info, toilet_info, city, address FROM events WHERE id = $1', [eventId]);
   if (!ev) return '';
   const empty = FIELDS.filter((f) => !ev[f]?.trim());
   if (!empty.length) return '';
-  if (Date.now() - ev.enrich_at < 30 * 86400_000) return '';
+  // 交通規制・臨時駐車場の案内は直前に出ることが多いので、1週間前からは毎日・前日と当日は12時間ごとに読み直す（それ以外は30日に1回）
+  const interval = ev.start_date <= addDays(todayJST(), 7) ? tempIntervalHours(ev.start_date, todayJST()) * 3600_000 : 30 * 86400_000;
+  if (Date.now() - ev.enrich_at < interval - 1800_000) return '';
   if (!extractorReady()) return '';
   const { budgetYen } = await discoverSettings();
   if ((await monthSpend()) + 3 > budgetYen) return '公式情報の補完：今月の上限金額に達したため見送りました';
