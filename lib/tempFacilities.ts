@@ -161,15 +161,18 @@ async function readTempItems(name: string, urls: string[], directPdfs: string[] 
  * 開催2週間前から・まだ臨時の情報が1件も無いイベントだけ・同じイベントは7日に1回まで。費用は1件約3〜5円（月の上限金額の中）。
  */
 /** 臨時・仮設の Web 検索だけの月の上限（円）。全体の上限金額の内側 */
-export const TEMP_SEARCH_BUDGET_YEN = 300;
+export const TEMP_SEARCH_BUDGET_YEN = 800;
+/** 臨時駐車場などを Web 検索で探す範囲：開催60日以内（集めたらすぐ調べる・運営者の判断 2026-11）。探し直しは、開催2週間前からは7日ごと・それより前は21日ごと */
+export const TEMP_SEARCH_DAYS = 60;
+export const tempRecheckDays = (start: string, today: string) => (start <= addDays(today, 14) ? 7 : 21);
 
 export async function searchTempFacilities(eventId: number): Promise<string> {
   const ev = await one<{ name: string; prefecture: string; city: string; start_date: string; end_date: string; official_url: string; source_url: string; temp_search_at: number }>(
     'SELECT name, prefecture, city, start_date, end_date, official_url, source_url, temp_search_at FROM events WHERE id = $1', [eventId]);
   if (!ev || !extractorReady()) return '';
   const today = todayJST();
-  if (ev.end_date < today || ev.start_date > addDays(today, 14)) return '';
-  if (Date.now() - ev.temp_search_at < 7 * 86400_000 - 3600_000) return '';
+  if (ev.end_date < today || ev.start_date > addDays(today, TEMP_SEARCH_DAYS)) return '';
+  if (Date.now() - ev.temp_search_at < tempRecheckDays(ev.start_date, today) * 86400_000 - 3600_000) return '';
   const [{ n }] = await q<{ n: number }>('SELECT COUNT(*)::int AS n FROM spots WHERE event_id = $1 AND source = $2', [eventId, TEMP_SOURCE]);
   if (n > 0) return '';
   const { budgetYen } = await discoverSettings();

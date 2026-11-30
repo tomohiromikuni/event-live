@@ -7,7 +7,7 @@ import { settleAutoPublish } from './collect/publish';
 import { todayJST } from './dates';
 import { enrichOfficialInfo } from './collect/enrich';
 import { importVenueArea } from './venueArea';
-import { importTempFacilities, relocateTempItems, searchTempFacilities } from './tempFacilities';
+import { importTempFacilities, relocateTempItems, searchTempFacilities, TEMP_SEARCH_DAYS } from './tempFacilities';
 import { addDays } from './dates';
 
 /**
@@ -99,10 +99,14 @@ export async function retryOsmPending(limit = 2): Promise<{ id: number; name: st
  */
 export async function searchTempPending(): Promise<{ id: number; name: string; message: string } | null> {
   const today = todayJST();
+  // 公式の臨時駐車場はいちばん大事な情報：集めたイベント（開催60日以内）は、まだ一度も調べていないものを最優先に、次に開催が近い順。
+  // 探し直しは開催2週間前からは7日ごと、それより前は21日ごと
   const e = await q<{ id: number; name: string }>(`SELECT e.id, e.name FROM events e
-    WHERE e.end_date >= $1 AND e.start_date <= $2 AND e.is_sample = 0 AND e.temp_search_at < $3
+    WHERE e.end_date >= $1 AND e.start_date <= $2 AND e.is_sample = 0
+      AND (e.temp_search_at = 0 OR e.temp_search_at < $3 OR (e.start_date <= $5 AND e.temp_search_at < $4))
       AND NOT EXISTS (SELECT 1 FROM spots s WHERE s.event_id = e.id AND s.source = 'official_temp')
-    ORDER BY e.published DESC, e.start_date, e.temp_search_at LIMIT 1`, [today, addDays(today, 14), Date.now() - 7 * 86400_000 + 3600_000]);
+    ORDER BY (e.temp_search_at = 0) DESC, e.start_date, e.temp_search_at LIMIT 1`,
+    [today, addDays(today, TEMP_SEARCH_DAYS), Date.now() - 21 * 86400_000 + 3600_000, Date.now() - 7 * 86400_000 + 3600_000, addDays(today, 14)]);
   if (!e[0]) return null;
   let message = await searchTempFacilities(e[0].id).catch((err) => `失敗：${err instanceof Error ? err.message : err}`);
   if (/追加しました/.test(message)) {

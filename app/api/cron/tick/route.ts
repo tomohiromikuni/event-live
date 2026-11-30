@@ -23,7 +23,7 @@ const JOBS: { key: string; everyMin: number; run: () => Promise<unknown> }[] = [
   { key: 'discover', everyMin: 30, run: () => discoverStep() },
   { key: 'collect', everyMin: 30, run: () => collectStep() },
   { key: 'health', everyMin: 24 * 60, run: () => healthStep() },
-  { key: 'temp_search', everyMin: 30, run: () => searchTempPending() },
+  { key: 'temp_search', everyMin: 15, run: () => searchTempPending() }, // 公式の臨時駐車場（いちばん大事）は多めに
   { key: 'translate', everyMin: 30, run: () => translatePending(3) },
   { key: 'osm_retry', everyMin: 60, run: () => retryOsmPending(1) },
   { key: 'indexnow', everyMin: 60, run: () => pingIndexNow() },
