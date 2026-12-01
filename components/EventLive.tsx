@@ -209,7 +209,8 @@ export default function EventLive(p: Props) {
   // 屋台：場所の案内だけ（混雑の投稿は受け付けない＝運営者の判断）。屋台の地点・エリア・公式情報のどれかがあるときだけタブを出す
   const foodSpots = visibleSpots.filter((s) => !s.generic && catById.get(s.category_id)?.slug === 'food');
   const foodAreas = p.shapes.filter((sh) => sh.kind === 'area' && sh.style === 'food');
-  const hasFood = foodSpots.length > 0 || foodAreas.length > 0 || !!p.official?.food?.trim();
+  // 屋台のタブは出さない（運営者の判断・2026-12：駐車場・トイレ（＋運行があるときだけシャトルバス）に絞る）
+  const hasFood = false && (foodSpots.length > 0 || foodAreas.length > 0 || !!p.official?.food?.trim());
   const tabIds = [...topics.map((t) => t.id as string), ...(hasFood ? ['food'] : [])];
   const [tab, setTab] = useState<string>(topics[0]?.id ?? 'parking');
   const tabsRef = useRef<HTMLDivElement>(null);
@@ -281,7 +282,8 @@ export default function EventLive(p: Props) {
   const latestBySpot = useMemo(() => new Map([...statusBySpot].map(([id, c]) => [id, c.report])), [statusBySpot]);
 
   // 公開マップは簡易表示：施設は決まった種類だけ、エリアは四角に簡略化、線は出さない（lib/shapes.ts）
-  const mapShapes = useMemo(() => simplifyShapes(p.shapes), [p.shapes]);
+  // 屋台・飲食のエリアも地図に出さない（屋台は扱わない）
+  const mapShapes = useMemo(() => simplifyShapes(p.shapes.filter((sh) => sh.style !== 'food')), [p.shapes]);
   const tabCats = (tab === 'food' ? ['food'] : TOPICS.find((t) => t.id === tab)?.cats ?? null) as readonly string[] | null;
   // 凡例：いまのタブの投稿の選択肢（色の意味をそのまま見せる）
   const legendOpts = p.categories.find((c) => tabCats?.includes(c.slug) && c.options.length > 0)?.options ?? [];
