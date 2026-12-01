@@ -139,9 +139,9 @@ async function fromTiles(center: Geo, ring?: Geo[], radius = WIDE_M): Promise<Os
     if (!res.ok) throw new Error(`tiles ${res.status}`);
     return res.json();
   };
-  const meta = (await get('meta.json')) as { tiles: string[]; built?: string } | null;
+  const meta = (await get('meta.json')) as { tiles: string[]; built?: string; count?: number } | null;
   if (!meta?.tiles?.length) return null; // データがまだ無い → Overpass で取る
-  const ver = meta.built ? `?v=${meta.built}` : ''; // 作り直した日を付けて、古いタイルの控え（1日）を使わない
+  const ver = meta.built ? `?v=${meta.built}-${meta.count ?? 0}` : ''; // 作り直した日と件数を付けて、古いタイルの控え（1日）を使わない（同じ日に作り直しても変わる）
   const have = new Set(meta.tiles);
   const [lat, lng] = center;
   // 探す四角：会場の範囲が分かればその外側300mまで、無ければ中心から1.5km
@@ -386,5 +386,6 @@ export async function importOsmFacilities(tq: Q, eventId: number, o: { patient?:
 /** 全国の抽出データを作った日（osm-data の meta.json）。読めなければ空 */
 export async function osmDataBuilt(): Promise<string> {
   const res = await fetch(`${TILES_BASE}/meta.json`, { signal: AbortSignal.timeout(8000), next: { revalidate: 3600 } }).catch(() => null);
-  return res?.ok ? (((await res.json().catch(() => null)) as { built?: string } | null)?.built ?? '') : '';
+  const m = res?.ok ? ((await res.json().catch(() => null)) as { built?: string; count?: number } | null) : null;
+  return m?.built ? `${m.built}-${m.count ?? 0}` : ''; // 同じ日に作り直しても見分けられるよう件数も
 }
