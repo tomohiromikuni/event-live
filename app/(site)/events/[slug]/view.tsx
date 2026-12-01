@@ -360,7 +360,12 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
         </a>
       )}
 
-      {/* 駐車場・トイレのまとめ（日本語版だけ。載っているデータだけで作る文章＝「イベント名＋駐車場／トイレ」で調べた人への答え） */}
+      {/* 開催概要（「みんなに伝える」の下） */}
+      <div className="topic-card info-card page-info" id="info" style={{ scrollMarginTop: 70 }}>
+        {overview}
+      </div>
+
+      {/* 駐車場・トイレのまとめ（開催概要の下・運営者の判断 2026-12。日本語版だけ。載っているデータだけで作る文章＝「イベント名＋駐車場／トイレ」で調べた人への答え） */}
       {!isEn && summary && (
         <section className="topic-card info-card crowd-summary">
           <h2 className="info-h">{e.name}の駐車場・トイレ</h2>
@@ -370,11 +375,6 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
           {venueOk && <p><Link className="home-more" href={venuePath(raw!.prefecture, raw!.venue_name)}>{raw!.venue_name}の駐車場・トイレ（会場のページ）→</Link></p>}
         </section>
       )}
-
-      {/* 開催概要（「みんなに伝える」の下） */}
-      <div className="topic-card info-card page-info" id="info" style={{ scrollMarginTop: 70 }}>
-        {overview}
-      </div>
 
       {/* 注意書き・連絡先（いちばん下に小さく） */}
       <footer className="page-note">

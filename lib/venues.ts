@@ -12,7 +12,7 @@ export const venuePath = (pref: string, venue: string) => `/venues/${encodeURICo
 /** 会場ページを作れる最低限の施設の数 */
 export const MIN_VENUE_SPOTS = 3;
 /** 会場名として使える名前か（「御幸通り、青空公園、PH通り…」のように場所を並べたものや長すぎる名前は、文章・会場ページに使わない） */
-export const goodVenueName = (v: string) => !!v && v.length <= 25 && !/[、,，/／]/.test(v);
+export const goodVenueName = (v: string) => !!v && v.length <= 25 && !/[、,，/／]|ほか|他各所|各所|市内|町内|周辺一帯|一帯|など/.test(v);
 
 export type VenueData = { pref: string; venue: string; city: string; lat: number; lng: number; baseEventId: number; events: EventCard[]; spotCount: number };
 
