@@ -21,10 +21,17 @@ export async function currentClientId(): Promise<string | null> {
 
 /** 閲覧の記録。イベントページの表示時と、現地の状況の自動更新時に呼ぶ（検索ロボットは除外） */
 export async function recordViews(eventId: number) {
+  const v = await viewerOf();
+  if (v) await recordViewsFor(eventId, v);
+}
+/** 閲覧者（Cookie・ヘッダーから。数えない閲覧なら null）。ページを返したあとに書くときは、先にこれを読んでおく */
+export async function viewerOf(): Promise<{ viewer: string; cid: string | null } | null> {
   const ua = (await headers()).get('user-agent') ?? '';
-  if (!ua || (await isStaffOrBot())) return; // ロボット・運営者・確認用の閲覧は数えない
+  if (!ua || (await isStaffOrBot())) return null; // ロボット・運営者・確認用の閲覧は数えない
   const cid = await currentClientId();
-  const viewer = cid ?? `ip:${await ipHash()}`;
+  return { viewer: cid ?? `ip:${await ipHash()}`, cid };
+}
+export async function recordViewsFor(eventId: number, { viewer, cid }: { viewer: string; cid: string | null }) {
   const now = Date.now();
   // その地点の「いまの最新の投稿」として表示されている間だけ数える（次の投稿で入れ替わったら止まる）。
   // 同じ人は1回だけ（slot = 0 で固定。以前の30分ごとの記録は数えるときに人数へまとめる）

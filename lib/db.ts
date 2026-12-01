@@ -644,6 +644,9 @@ const g = globalThis as unknown as { __driver?: Promise<Driver> };
 function driver(): Promise<Driver> {
   g.__driver ??= (async () => {
     const d = await createDriver();
+    // 速い道：スキーマがすでに最新なら、ロックもマイグレーションの確認もしない（起動直後の待ち時間を短く・2026-12）
+    const cur = await d.q<{ version: number }>('SELECT version FROM schema_meta WHERE id = 1').catch(() => []);
+    if (cur[0]?.version === MIGRATIONS.length) return d;
     // 複数インスタンスが同時に起動しても初期化が1回になるようロックを取る
     await d.tx(async (q) => {
       await q('SELECT pg_advisory_xact_lock(727274)');

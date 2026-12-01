@@ -1,3 +1,4 @@
+import { M_PLUS_Rounded_1c } from 'next/font/google';
 import type { Metadata, Viewport } from 'next';
 import 'leaflet/dist/leaflet.css';
 import './globals.css';
@@ -17,17 +18,18 @@ export const metadata: Metadata = {
   // Google Search Console の所有権確認（HTMLタグ方式）。content の値を環境変数に入れる
   ...(process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION ? { verification: { google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION } } : {}),
 };
+// フォントは自分のサイトから配る（Google Fonts へ別に取りに行かない＝表示を止める読み込みを1つ減らす・2026-12）
+const rounded = M_PLUS_Rounded_1c({ weight: ['500', '700', '800', '900'], subsets: ['latin'], display: 'swap', preload: false, variable: '--font-rounded' });
+
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, themeColor: '#fff6e6' };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const lang = await getLang();
   return (
-    <html lang={LANG_META[lang].html}>
+    <html lang={LANG_META[lang].html} className={rounded.variable}>
       <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
-        {/* eslint-disable-next-line @next/next/no-page-custom-font */}
-        <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800;900&display=swap" rel="stylesheet" />
+        {/* 地図の背景（国土地理院）へ先につないでおく（地図の表示を速く） */}
+        <link rel="preconnect" href="https://cyberjapandata.gsi.go.jp" />
       </head>
       <body>
         {children}

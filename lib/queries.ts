@@ -1,4 +1,5 @@
 import 'server-only';
+import { cache } from 'react';
 import { consensus } from './consensus';
 import { one, q, type Param } from './db';
 import { addDays, todayJST, weekendRange } from './dates';
@@ -125,9 +126,8 @@ export async function redirectedSlug(slug: string): Promise<string | null> {
   return r && r.slug !== slug ? r.slug : null;
 }
 
-export function getEventBySlug(slug: string): Promise<EventCard | undefined> {
-  return one<EventCard>(`${CARD_SELECT} WHERE e.slug = $1`, [slug]);
-}
+// 1回の表示の中では使い回す（ページ本体・title などの情報・共有画像で同じイベントを何度も読まない）
+export const getEventBySlug = cache((slug: string): Promise<EventCard | undefined> => one<EventCard>(`${CARD_SELECT} WHERE e.slug = $1`, [slug]));
 
 export function getEventById(id: number): Promise<EventRow | undefined> {
   return Number.isInteger(id) ? one<EventRow>('SELECT * FROM events WHERE id = $1', [id]) : Promise.resolve(undefined);

@@ -40,6 +40,9 @@ export async function POST(req: Request) {
   // ?status=1：動かさずに、各処理を最後に動かした時刻（日本時間）だけを返す（点検用）
   if (new URL(req.url).searchParams.get('status')) {
     const last: Record<string, string> = {};
+    // サーバー（Vercel の関数）とデータベース（Neon）の地域。ずれていると、問い合わせ1回ごとに遠回りになる
+    const dbHost = (() => { try { return new URL(process.env.DATABASE_URL || process.env.POSTGRES_URL || '').hostname; } catch { return ''; } })();
+    const region = { fn: process.env.VERCEL_REGION || '', db: dbHost.match(/\.([a-z]{2}-[a-z]+-\d)\.aws\.neon/)?.[1] || dbHost.split('.').slice(1).join('.') || '' };
     for (const j of [{ key: 'automap' }, ...JOBS]) {
       const t = Number(await getSetting(`tick_last_${j.key}`, '0')) || 0;
       last[j.key] = t ? new Date(t + 9 * 3600_000).toISOString().slice(0, 16).replace('T', ' ') : 'まだ';
@@ -58,7 +61,7 @@ export async function POST(req: Request) {
       FROM events WHERE is_sample = 0 AND end_date >= $1`, [todayJST(), addDays(todayJST(), 90)]);
     const themes = await q<{ theme: string; n: number }>(`SELECT g.name AS theme, COUNT(*)::int AS n FROM events e JOIN genres g ON g.id = e.genre_id
       WHERE e.is_sample = 0 AND e.end_date >= $1 GROUP BY g.name ORDER BY n DESC`, [todayJST()]);
-    return NextResponse.json({ ok: true, last, mail: !!(process.env.RESEND_API_KEY && process.env.CONTACT_EMAIL), stats, themes,
+    return NextResponse.json({ ok: true, region, last, mail: !!(process.env.RESEND_API_KEY && process.env.CONTACT_EMAIL), stats, themes,
       portal: await portalStats().catch(() => null), police: await policeStats().catch(() => null) });
   }
   const out: Record<string, unknown> = {};

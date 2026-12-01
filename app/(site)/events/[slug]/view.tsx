@@ -1,3 +1,4 @@
+import { after } from 'next/server';
 import Link from 'next/link';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { eventI18n, translatedLangs, type EventEn } from '@/lib/translate';
@@ -25,7 +26,7 @@ import ViewBeacon from '@/components/ViewBeacon';
 import { eventTag, hashtagsFor, type TagContext } from '@/lib/hashtags';
 import { composePost, shareUrl } from '@/lib/share';
 import { q } from '@/lib/db';
-import { currentClientId, MIN_VIEWS_TO_SHOW, myViewsInEvent, recordViews } from '@/lib/contrib';
+import { currentClientId, MIN_VIEWS_TO_SHOW, myViewsInEvent, recordViewsFor, viewerOf } from '@/lib/contrib';
 import { todayJST, weekendRange } from '@/lib/dates';
 
 
@@ -34,7 +35,11 @@ export async function eventMetadata(slug: string, lang: Lang): Promise<Metadata>
   const e = await getEventBySlug(slug);
   if (!e) return {};
   // 訳がある言語どうしを hreflang で結ぶ（訳が無い言語のページは検索エンジンに出さない）
-  const has = await translatedLangs(e.id);
+  // 訳のある言語と「いまの投稿があるか」を同時に読む
+  const [has, latest] = await Promise.all([
+    translatedLangs(e.id),
+    lang === 'ja' && !isEnded(e.end_date) && e.status !== 'canceled' ? latestSpotStatuses([e.id], 1).catch(() => ({} as Record<number, never[]>)) : Promise.resolve({} as Record<number, never[]>),
+  ]);
   const languages = has.length ? Object.fromEntries([['ja', `/events/${e.slug}`], ...has.map((l) => [LANG_META[l].hreflang, `${lp(l)}/events/${e.slug}`])]) : undefined;
   if (lang !== 'ja') {
     const tr = await eventI18n(e.id, lang).catch(() => null);
@@ -65,7 +70,7 @@ export async function eventMetadata(slug: string, lang: Lang): Promise<Metadata>
   const title = eventTitle(e);
   const description = eventDescription(e);
   // 現地の新しい投稿があるときは「いまの状況」入りの共有画像（URLを10分ごとに変えて、X・LINE の古い画像の使い回しを避ける）。無ければ写真か、名前入りの画像
-  const fresh = e.status !== 'canceled' && ((await latestSpotStatuses([e.id], 1).catch(() => ({} as Record<number, never[]>)))[e.id]?.length ?? 0) > 0;
+  const fresh = (latest[e.id]?.length ?? 0) > 0;
   const ogImg = fresh ? { url: `/og/${e.slug}?t=${Math.floor(Date.now() / 600_000)}`, width: 1200, height: 630, alt: title } : e.image_url;
   return {
     title, description,
@@ -164,25 +169,29 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
     return <EndedEvent e={e} />;
   }
   const cid = await currentClientId();
-  if (e.published) await recordViews(e.id).catch(() => {}); // 閲覧数の記録（貢献実績用）
-  const [genres, categories, allSpots, reports, shapes, pins] = await Promise.all([
+  // 閲覧数の記録（貢献実績用）は、ページを返したあとに書く（表示を待たせない・2026-12）
+  const viewer = e.published ? await viewerOf().catch(() => null) : null; // Cookie・ヘッダーは先に読む（あとの処理の中では読めないため）
+  if (viewer) after(() => recordViewsFor(e.id, viewer).catch(() => {}));
+  // 読み取りはまとめて同時に（データベースとの往復を減らす）
+  const [genres, categories, allSpots, reports, shapes, pins, myViews, views] = await Promise.all([
     listGenres(), eventCategories(e.id, e.genre_id), eventSpots(e.id), recentReports(e.id, cid), eventShapes(e.id), pinStats(e.id).catch(() => ({})),
+    // 前に投稿した人へ：その投稿が見られた回数（本人にだけ表示・実データのみ・少ないうちは出さない）
+    cid && !e.is_sample ? myViewsInEvent(cid, e.id).catch(() => 0) : Promise.resolve(0),
+    // このページを見た人の数（実データのみ。1人1日1回で数える。少ないうちは出さない）
+    q<{ today: number; total: number }>(`SELECT
+      COALESCE(SUM(visitors) FILTER (WHERE day = $2), 0)::int AS today, COALESCE(SUM(visitors), 0)::int AS total
+    FROM event_views WHERE event_id = $1`, [e.id, todayJST()]).then((r) => r[0]).catch(() => undefined),
   ]);
   // 来場者の報告（ピン）は「見つからない」が多いものを出さない
   const spots = allSpots.filter((s) => s.source !== 'user' || pinVisible((pins as Record<number, { yes: number; no: number; mine: number }>)[s.id]));
   const genre = genres.find((g) => g.id === e.genre_id)!;
-  // 前に投稿した人へ：その投稿が見られた回数（本人にだけ表示・実データのみ・少ないうちは出さない）
-  const myViews = cid && !e.is_sample ? await myViewsInEvent(cid, e.id).catch(() => 0) : 0;
-  // このページを見た人の数（実データのみ。1人1日1回で数える。少ないうちは出さない）
-  const views = await q<{ today: number; total: number }>(`SELECT
-      COALESCE(SUM(visitors) FILTER (WHERE day = $2), 0)::int AS today, COALESCE(SUM(visitors), 0)::int AS total
-    FROM event_views WHERE event_id = $1`, [e.id, todayJST()]).then((r) => r[0]).catch(() => undefined);
   const nowMs = Date.now();
   // 共有リンク（?ref=x など）から来た訪問を記録（SNSからの流入の目安。個人情報は保存しない）
   const { ref } = await searchParams;
   if (ref && /^[a-z_]{1,20}$/.test(ref) && e.published) {
-    await q("INSERT INTO share_events (event_id, action, channel, context, created_at) VALUES ($1, 'visit', $2, $3, $4)",
-      [e.id, ref, ref.endsWith('_live') ? 'live' : 'event', Date.now()]);
+    const at = Date.now();
+    after(() => q("INSERT INTO share_events (event_id, action, channel, context, created_at) VALUES ($1, 'visit', $2, $3, $4)",
+      [e.id, ref, ref.endsWith('_live') ? 'live' : 'event', at]).catch(() => {}));
   }
 
   // SNS共有の文章（イベント名・日程・場所・URL・ハッシュタグ）

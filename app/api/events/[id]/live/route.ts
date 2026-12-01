@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+import { after, NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { recentReports } from '@/lib/queries';
 import { currentClientId, recordViews } from '@/lib/contrib';
@@ -45,7 +45,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
   // 閲覧数の記録は30分に1回（同じ時間枠ならスキップ）
   const slot = `${id}:${Math.floor(Date.now() / SLOT_MS)}`;
   if ((await cookies()).get('evl_vs')?.value !== slot) {
-    await recordViews(id).catch(() => {});
+    after(() => recordViews(id).catch(() => {})); // 返したあとに書く（自動更新を待たせない）
     res.cookies.set('evl_vs', slot, { httpOnly: true, sameSite: 'lax', path: '/', maxAge: 3600 });
   }
   return res;

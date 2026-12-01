@@ -1,4 +1,5 @@
 import 'server-only';
+import { cache } from 'react';
 import { createHash } from 'node:crypto';
 import Anthropic from '@anthropic-ai/sdk';
 import { one, q } from './db';
@@ -38,16 +39,15 @@ const tw = (x: string) => (toTw ??= OpenCC.Converter({ from: 'cn', to: 'twp' }))
 let client: Anthropic | null = null;
 
 /** その言語の訳（無ければ null） */
-export async function eventI18n(eventId: number, lang: Lang): Promise<EventEn | null> {
+export const eventI18n = cache(async (eventId: number, lang: Lang): Promise<EventEn | null> => {
   if (lang === 'ja') return null;
   const r = await one<{ data: string }>('SELECT data FROM event_i18n WHERE event_id = $1 AND lang = $2', [eventId, lang]).catch(() => null);
   return r ? (JSON.parse(r.data) as EventEn) : null;
-}
+});
 export const eventEn = (eventId: number) => eventI18n(eventId, 'en');
 /** 訳がある言語（hreflang・サイトマップ用） */
-export async function translatedLangs(eventId: number): Promise<ForeignLang[]> {
-  return (await q<{ lang: ForeignLang }>('SELECT lang FROM event_i18n WHERE event_id = $1', [eventId]).catch(() => [])).map((x) => x.lang).filter((l) => (FOREIGN as string[]).includes(l));
-}
+export const translatedLangs = cache(async (eventId: number): Promise<ForeignLang[]> =>
+  (await q<{ lang: ForeignLang }>('SELECT lang FROM event_i18n WHERE event_id = $1', [eventId]).catch(() => [])).map((x) => x.lang).filter((l) => (FOREIGN as string[]).includes(l)));
 
 /** 訳す（元の文が前回と同じなら何もしない）。訳したら true。中国語（簡体字）を訳したら繁体字も作る */
 export async function translateEvent(eventId: number, lang: (typeof AI_LANGS)[number] = 'en'): Promise<boolean> {
