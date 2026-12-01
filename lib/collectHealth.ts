@@ -24,7 +24,9 @@ export async function collectProblems(): Promise<string[]> {
   if (!last) out.push('自動収集がまだ一度も動いていません');
   else {
     if (now - Number(last.started_at) > 2 * day) out.push(`自動収集が${Math.floor((now - Number(last.started_at)) / day)}日間動いていません（GitHub の定期実行を確認してください）`);
-    if (last.errors > 0 && last.extracted === 0) out.push(`前回の自動収集でエラーが出て、1件も読み取れませんでした（エラー ${last.errors}件）：${(last.log || '').split('\n').find((l) => /失敗|エラー|error/i.test(l))?.slice(0, 120) ?? ''}`);
+    // Anthropic のクレジット残高が無いときは、原因と直し方をはっきり書く
+    if (/credit balance is too low/i.test(last.log || '')) out.push('Anthropic のクレジット残高が足りないため、AI の処理が止まっています。Anthropic のコンソール（console.anthropic.com）の「Plans & Billing」でクレジットを追加してください');
+    else if (last.errors > 0 && last.extracted === 0) out.push(`前回の自動収集でエラーが出て、1件も読み取れませんでした（エラー ${last.errors}件）：${(last.log || '').split('\n').find((l) => /失敗|エラー|error/i.test(l))?.slice(0, 120) ?? ''}`);
   }
   const recent = await one<{ n: number }>('SELECT COUNT(*)::int AS n FROM crawl_runs WHERE started_at >= $1 AND errors > 0 AND extracted = 0', [now - 3 * day]);
   if ((recent?.n ?? 0) >= 3) out.push('この3日間、エラーで読み取れない実行が続いています');
