@@ -248,7 +248,6 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .leaflet-tooltip.shape-label { background: rgba(255,255,255,.85); border: 0; box-shadow: none; color: #1e293b; font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 6px; white-space: nowrap; }
 .leaflet-tooltip.shape-label::before { display: none; }
 .leaflet-tooltip.shape-label.line { background: rgba(255,255,255,.95); }
-.leaflet-tooltip.shape-label.venue { background: #e11d48; color: #fff; font-size: 14px; font-weight: 900; padding: 3px 10px; border-radius: 999px; border: 2px solid #fff; box-shadow: 0 0 0 2px #1b1530, 0 3px 0 2px #1b1530; }
 
 /* 作図ツール（管理画面） */
 .tool-bar { display: flex; gap: 6px; flex-wrap: wrap; margin: 10px 0; }
@@ -1157,4 +1156,10 @@ details.tc-off[open] > summary { margin-bottom: 4px; }
 .ev-tabs.seg.two .et-name { font-size: 17px; }
 .ev-tabs.seg.two .et-count { font-size: 14px; }
 .ev-tabs.seg.two .et-val { font-size: 11.5px; }
-.labels-hidden .leaflet-tooltip.shape-label.venue { display: block; } /* 会場の札はいつも出す */
+
+/* 会場の旗のピン（案V2・2026-12）：先が会場の範囲の上の端（範囲が無ければ会場の位置）。大きさは控えめにして範囲・ほかのピンを隠さない */
+.venue-pin-wrap { background: none; border: 0; }
+.venue-pin { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
+.venue-pin .vp-head { position: absolute; left: -14px; top: -31px; width: 28px; height: 28px; background: #e11d48; border: 2.5px solid #fff; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); box-shadow: 0 0 0 1.5px #1b1530, 1px 2px 0 1.5px #1b1530; display: flex; align-items: center; justify-content: center; }
+.venue-pin .vp-flag { transform: rotate(45deg); font-size: 13px; line-height: 1; }
+.venue-pin .vp-label { position: absolute; left: 14px; top: -31px; font-size: 11.5px; font-weight: 900; color: #be123c; background: #fff; border: 1.5px solid #e11d48; border-radius: 999px; padding: 0 6px; line-height: 17px; white-space: nowrap; }

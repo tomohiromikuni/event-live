@@ -264,16 +264,33 @@ export default function LeafletMap(props: Props) {
     const lib = libRef.current, layer = shapeLayer.current;
     if (!lib || !layer) return;
     layer.clearLayers();
+    // 小さい会場（差し渡し150m未満）は点線が細切れになって形がくずれるので実線にする
+    const small = (c: [number, number][]) => Math.max(...c.map((x) => x[0])) - Math.min(...c.map((x) => x[0])) < 0.00135 && (Math.max(...c.map((x) => x[1])) - Math.min(...c.map((x) => x[1]))) * Math.cos(c[0][0] * Math.PI / 180) < 0.00135;
     for (const s of cbRef.current.shapes ?? []) {
       if (s.coords.length < 2) continue;
       const st = shapeStyle(s.style);
       const common = { color: st.color, weight: s.kind === 'line' ? 5 : 2, dashArray: st.dashed ? '8 6' : undefined, interactive: false };
       const layerShape = s.kind === 'area'
-        ? lib.polygon(s.coords, s.style === 'venue' ? { ...common, weight: 4, opacity: 0.95, dashArray: '10 6', fillColor: st.color, fillOpacity: 0.16 } : { ...common, fillColor: st.color, fillOpacity: 0.18 })
+        ? lib.polygon(s.coords, s.style === 'venue' ? { ...common, weight: small(s.coords) ? 3 : 4, opacity: 0.95, dashArray: small(s.coords) ? undefined : '10 6', fillColor: st.color, fillOpacity: 0.16 } : { ...common, fillColor: st.color, fillOpacity: 0.18 })
         : lib.polyline(s.coords, { ...common, opacity: 0.85, lineCap: 'round' });
-      // 会場の範囲は目立たせる（運営者の判断・2026-12）：濃いピンクの太い点線＋うすく塗る＋「🚩 会場」の札
-      if (s.label) layerShape.bindTooltip(s.style === 'venue' ? `🚩 ${s.label}` : s.label, { permanent: true, direction: 'center', className: `shape-label ${s.kind}${s.style === 'venue' ? ' venue' : ''}`, opacity: 1 });
+      // 会場の範囲には札を重ねない（範囲が隠れないように）。代わりに範囲の上の端に旗のピンを立てる（案V2）
+      if (s.label && s.style !== 'venue') layerShape.bindTooltip(s.label, { permanent: true, direction: 'center', className: `shape-label ${s.kind}`, opacity: 1 });
       layerShape.addTo(layer);
+    }
+    // 会場の旗のピン（案V2・運営者の判断 2026-12）：しずく形のピンク。範囲があれば、その上の端の真ん中に先を合わせて範囲を隠さない。
+    // 範囲が無い地図では会場の位置に。小さな地図（施設をタップしたとき）には出さない
+    if (cbRef.current.geo && !cbRef.current.still) {
+      const venue = (cbRef.current.shapes ?? []).find((s) => s.kind === 'area' && s.style === 'venue' && s.coords.length > 2);
+      const at: [number, number] | null = venue
+        ? [Math.max(...venue.coords.map((c) => c[0])), (Math.min(...venue.coords.map((c) => c[1])) + Math.max(...venue.coords.map((c) => c[1]))) / 2]
+        : cbRef.current.center ?? null;
+      if (at) {
+        const label = cbRef.current.lang && cbRef.current.lang !== 'ja' ? 'Venue' : '会場';
+        lib.marker(at, {
+          interactive: false, keyboard: false, zIndexOffset: -500,
+          icon: lib.divIcon({ className: 'venue-pin-wrap', html: `<div class="venue-pin"><span class="vp-head"><span class="vp-flag">🚩</span></span><span class="vp-label">${label}</span></div>`, iconSize: [0, 0], iconAnchor: [0, 0] }),
+        }).addTo(layer);
+      }
     }
   }
 
