@@ -19,7 +19,7 @@ import MapThumb from '@/components/MapThumb';
 import ThemeThumb from '@/components/ThemeThumb';
 import { themeFor } from '@/lib/themes';
 import { crowdSummary } from '@/lib/summary';
-import { MIN_VENUE_SPOTS, venuePath } from '@/lib/venues';
+import { goodVenueName, MIN_VENUE_SPOTS, venuePath } from '@/lib/venues';
 import { pinStats, pinVisible } from '@/lib/pins';
 import ViewBeacon from '@/components/ViewBeacon';
 import { eventTag, hashtagsFor, type TagContext } from '@/lib/hashtags';
@@ -230,7 +230,7 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
   const shuttleCat = categories.find((c) => c.slug === 'shuttle');
   const hasShuttle = !!e.shuttle_info?.trim() || (!!shuttleCat && spots.some((s) => s.category_id === shuttleCat.id && s.source !== 'user'));
   // 会場ページがある会場か（常設の施設が3件以上）
-  const venueOk = !isEn && !!raw?.venue_name && spots.filter((s) => s.source === 'osm' && !s.generic).length >= MIN_VENUE_SPOTS;
+  const venueOk = !isEn && goodVenueName(raw?.venue_name ?? '') && spots.filter((s) => s.source === 'osm' && !s.generic).length >= MIN_VENUE_SPOTS;
   const overview = (
     <>
         <h2 className="info-h">{t('開催概要')}</h2>

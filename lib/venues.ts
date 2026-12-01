@@ -11,6 +11,8 @@ import type { EventCard } from './types';
 export const venuePath = (pref: string, venue: string) => `/venues/${encodeURIComponent(pref)}/${encodeURIComponent(venue)}`;
 /** 会場ページを作れる最低限の施設の数 */
 export const MIN_VENUE_SPOTS = 3;
+/** 会場名として使える名前か（「御幸通り、青空公園、PH通り…」のように場所を並べたものや長すぎる名前は、文章・会場ページに使わない） */
+export const goodVenueName = (v: string) => !!v && v.length <= 25 && !/[、,，/／]/.test(v);
 
 export type VenueData = { pref: string; venue: string; city: string; lat: number; lng: number; baseEventId: number; events: EventCard[]; spotCount: number };
 
@@ -30,8 +32,9 @@ export async function venueData(pref: string, venue: string): Promise<VenueData 
 
 /** 会場ページのある会場（サイトマップ・イベントページからのリンク用） */
 export async function venueList(): Promise<{ pref: string; venue: string }[]> {
-  return q<{ pref: string; venue: string }>(`SELECT DISTINCT e.prefecture AS pref, e.venue_name AS venue FROM events e
+  const rows = await q<{ pref: string; venue: string }>(`SELECT DISTINCT e.prefecture AS pref, e.venue_name AS venue FROM events e
     WHERE e.published = 1 AND e.is_sample = 0 AND e.venue_name <> '' AND (e.end_date >= $1 OR e.recurring = 1)
       AND (SELECT COUNT(*) FROM spots s WHERE s.event_id = e.id AND s.generic = 0 AND s.source = 'osm') >= $2
     LIMIT 5000`, [todayJST(), MIN_VENUE_SPOTS]).catch(() => []);
+  return rows.filter((r) => goodVenueName(r.venue));
 }

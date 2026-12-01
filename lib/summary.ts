@@ -1,4 +1,5 @@
 import { distM } from './fromMe';
+import { goodVenueName } from './venues';
 import type { Category, Spot } from './types';
 
 /**
@@ -14,7 +15,8 @@ const plain = (s: Spot) => /^(駐車場|トイレ)$/.test(label(s)); // 名前�
 export function crowdSummary(ev: Ev, spots: Spot[], cats: Category[]): { parking: string[]; toilet: string[] } | null {
   const slug = new Map(cats.map((c) => [c.id, c.slug]));
   const center: [number, number] | null = ev.lat || ev.lng ? [ev.lat, ev.lng] : null;
-  const venue = ev.venue_name || '会場';
+  // 場所を並べた会場名・長い会場名は文の中では「会場」と書く（同じ言葉のくり返しで読みにくくなるため・2026-12）
+  const venue = goodVenueName(ev.venue_name) ? ev.venue_name : '会場';
   const of = (k: string) => spots.filter((s) => slug.get(s.category_id) === k && s.source !== 'user' && !(s.generic && s.source !== 'official_temp'));
   const placed = (s: Spot) => !s.generic && !!(s.lat || s.lng);
   const dist = (s: Spot) => (center && placed(s) ? distM(center, [s.lat, s.lng]) : Infinity);
@@ -31,9 +33,9 @@ export function crowdSummary(ev: Ev, spots: Spot[], cats: Category[]): { parking
       const n = s.note;
       const fee = n.match(/料金：[^・]+/)?.[0]?.replace('料金：', '') ?? (/有料/.test(n) ? '有料' : /無料/.test(n) ? '無料' : '');
       const extra = [fee, n.match(/約\d+台/)?.[0] ?? ''].filter(Boolean).join('・');
-      return `${label(s)}（${venue}から${fmt(dist(s))}${extra ? `・${extra}` : ''}）`;
+      return `${label(s)}（${fmt(dist(s))}${extra ? `・${extra}` : ''}）`;
     };
-    parking.push(`${venue}の周り（地図の範囲）には常設の駐車場が${pkPerm.length}か所あります${named.length ? `。近いところでは${named.map(desc).join('、')}があります` : `。いちばん近いものは${venue}から${fmt(dist(pkPerm[0]))}です`}。`);
+    parking.push(`${venue}の周りには常設の駐車場が${pkPerm.length}か所あります${named.length ? `。${venue}から近いところでは${named.map(desc).join('、')}があります` : `。いちばん近いものは${venue}から${fmt(dist(pkPerm[0]))}です`}。`);
   }
   if (ev.parking_info.trim()) parking.push('駐車場についての公式の案内も、駐車場のタブに載せています。');
   if (ev.traffic_info.trim()) parking.push('交通規制の案内があります（駐車場のタブ）。');
