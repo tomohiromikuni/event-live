@@ -13,9 +13,6 @@ import { composePost, shareUrl } from '@/lib/share';
 import { distM, fromMeText, nameFromMe, type Geo } from '@/lib/fromMe';
 import { PUBLIC_SPOT_CATS, simplifyShapes, type MapShape } from '@/lib/shapes';
 
-/** お店（コンビニ・スーパー・デパート）のトイレのマーク：お店の絵＋右下に小さなトイレの印（案C2） */
-const STORE_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l1.5-5h15L21 9M3 9h18M3 9c0 1.7 1.3 3 3 3s3-1.3 3-3c0 1.7 1.3 3 3 3s3-1.3 3-3c0 1.7 1.3 3 3 3s3-1.3 3-3M5 12v8h14v-8M10 20v-5h4v5"/></svg>'
-  + '<span class="mk-shop-t"><svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="6.5" cy="4.5" r="1.8"/><circle cx="17.5" cy="4.5" r="1.8"/><path d="M4.5 9h4v6.5M4.5 9v6.5M5.5 15.5V21M7.5 15.5V21M17.5 8.5l-3.2 8h6.4zM16.3 16.5V21M18.7 16.5V21M12 3v18"/></svg></span>';
 const LeafletMap = dynamic(() => import('./LeafletMap'), {
   ssr: false,
   loading: () => <div className="map"><div className="map-fallback">…</div></div>,
@@ -289,7 +286,13 @@ export default function EventLive(p: Props) {
   const legendOpts = p.categories.find((c) => tabCats?.includes(c.slug) && c.options.length > 0)?.options ?? [];
   // いま選んでいるタブの公式の臨時・仮設（地図に出せないもの＝位置が未確認は、地図の下で知らせる）
   // コンビニ・スーパー・デパートのトイレ（案C2・運営者の判断 2026-12：お店の絵＋小さなトイレの印・青緑）
-  const isStoreToilet = (s: Spot) => s.source === 'osm' && /^(コンビニ|スーパー|デパート・商業施設)のトイレ/.test(s.note);
+  // お店・駅のトイレ（案D2・運営者の判断 2026-12：トイレの絵のまま、下に「コンビニ」「スーパー」などの青緑の札。投稿が無いときは枠も青緑）
+  const storeTag = (s: Spot) => {
+    if (s.source !== 'osm') return '';
+    const m = s.note.match(/^(コンビニ|スーパー|デパート・商業施設|駅)のトイレ/);
+    return m ? t(m[1] === 'デパート・商業施設' ? '商業施設' : m[1]) : '';
+  };
+  const isStoreToilet = (s: Spot) => !!storeTag(s);
   const tabTemps = visibleSpots.filter((s) => s.source === 'official_temp' && (!tabCats || tabCats.includes(catById.get(s.category_id)?.slug ?? '')));
   const markers: MapMarker[] = useMemo(() => visibleSpots.filter((s) => !s.generic && (PUBLIC_SPOT_CATS.includes(catById.get(s.category_id)?.slug ?? '') || tab === 'food')
     && (!tabCats || tabCats.includes(catById.get(s.category_id)?.slug ?? ''))).map((s) => {
@@ -300,7 +303,7 @@ export default function EventLive(p: Props) {
     const badge = latest && !stale ? `<span class="mk-badge" style="background:${levelColor(latest.level)}">${escapeHtml(lab(latest.label))}</span>` : '';
     return {
       id: s.id, lat: s.lat, lng: s.lng, title: nm(s.name),
-      html: `<div class="mk${isStoreToilet(s) ? ' shop' : ''}${selected === s.id ? ' selected' : ''}${stale ? ' stale' : ''}${s.source === 'guide' ? ' est' : ''}${s.source === 'official_temp' ? ' temp' : ''}${s.source === 'user' ? ` userpin${(pins[s.id]?.yes ?? 1) < 2 ? ' faint' : ''}` : ''}" style="border-color:${border}">${isStoreToilet(s) ? STORE_ICON : iconHtml('category', c.slug, c.icon, 18)}${badge || (originTag(s, c.slug, pins[s.id], t) ? `<span class="mk-tag ${originTag(s, c.slug, pins[s.id], t)!.cls}">${originTag(s, c.slug, pins[s.id], t)!.text}</span>` : '')}</div>`,
+      html: `<div class="mk${selected === s.id ? ' selected' : ''}${stale ? ' stale' : ''}${s.source === 'guide' ? ' est' : ''}${s.source === 'official_temp' ? ' temp' : ''}${s.source === 'user' ? ` userpin${(pins[s.id]?.yes ?? 1) < 2 ? ' faint' : ''}` : ''}" style="border-color:${isStoreToilet(s) && !latest ? '#0d9488' : border}">${iconHtml('category', c.slug, c.icon, 18)}${badge || (isStoreToilet(s) ? `<span class="mk-tag shop">${escapeHtml(storeTag(s))}</span>` : '') || (originTag(s, c.slug, pins[s.id], t) ? `<span class="mk-tag ${originTag(s, c.slug, pins[s.id], t)!.cls}">${originTag(s, c.slug, pins[s.id], t)!.text}</span>` : '')}</div>`,
     };
   }), [visibleSpots, catById, latestBySpot, selected, now, tabCats, tab, pins]);
 
@@ -493,7 +496,7 @@ export default function EventLive(p: Props) {
               <span title={t('情報なし')}><i style={{ background: '#94a3b8' }} />{lang === 'ja' ? 'なし' : t('情報なし')}</span>
               <span title={t('点線＝{n}分以上前', { n: FRESH_MIN })}><i className="stale-i" />{lang === 'ja' ? `${FRESH_MIN}分前〜` : t('{n}分以上前', { n: FRESH_MIN })}</span>
               {visibleSpots.some((s) => s.source === 'guide') && <span><i className="est-i" />{t('破線の枠＝位置は目安')}</span>}
-              {tab === 'toilet' && visibleSpots.some(isStoreToilet) && <span title={t('お店のトイレ')}><i className="shop-i" />{t('お店')}</span>}
+              {tab === 'toilet' && visibleSpots.some((x) => isStoreToilet(x) && !x.generic) && <span title={t('お店・駅のトイレ')}><i className="shop-i" />{t('お店・駅')}</span>}
               {tabTemps.some(placed) && <span title={t('臨時・仮設（公式）')}><i className="temp-i" />{lang === 'ja' ? (tab === 'toilet' ? '仮設' : '臨時') : t('臨時・仮設（公式）')}</span>}
             </div>
             {tabTemps.some((s) => !placed(s)) && (

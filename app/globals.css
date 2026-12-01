@@ -1146,10 +1146,9 @@ details.tc-off[open] > summary { margin-bottom: 4px; }
 .legend .temp-i { background: #ea580c; border-radius: 50%; }
 .temp-unplaced { display: block; margin: 6px 10px 0; padding: 7px 10px; background: #fff7ed; border: 2px solid #ea580c; border-radius: 10px; color: #9a3412; font-size: 12.5px; font-weight: 800; line-height: 1.45; text-decoration: none; }
 
-/* 案C2（2026-12）：お店（コンビニ・スーパー・デパート）のトイレ＝お店の絵＋小さなトイレの印・青緑。混み具合の投稿があれば枠はその色 */
-.mk.shop { color: var(--ink); }
-.mk .mk-shop-t { position: absolute; right: -8px; bottom: -6px; width: 17px; height: 17px; border-radius: 50%; background: #0d9488; border: 1.5px solid var(--ink); display: flex; align-items: center; justify-content: center; }
-.legend .shop-i { background: #0d9488; border: 1.5px solid var(--ink); border-radius: 50%; }
+/* 案D2（2026-12）：お店・駅のトイレ＝トイレの絵のまま、下に青緑の札（コンビニ・スーパー・商業施設・駅） */
+.mk .mk-tag.shop { background: #0d9488; border: 1.5px solid #fff; }
+.legend .shop-i { background: #fff; border: 2.5px solid #0d9488; border-radius: 50%; }
 
 /* タブが2つ（駐車場・トイレだけ）のときは大きく押しやすく（2026-12） */
 .ev-tabs.seg.two .ev-tab { padding: 9px 4px 8px; gap: 3px; }
