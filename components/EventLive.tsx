@@ -437,7 +437,7 @@ export default function EventLive(p: Props) {
           : t('当日は、来場者の「空いてる・混んでる」がここに出ます。いまは地図で駐車場・トイレの場所を確認できます')}</p>
       )}
 
-      <div className="ev-tabs seg" role="tablist" aria-label={t('表示の切り替え')} ref={tabsRef} style={{ ['--n' as string]: tabIds.length }}>
+      <div className={`ev-tabs seg ${tabIds.length === 2 ? 'two' : ''}`} role="tablist" aria-label={t('表示の切り替え')} ref={tabsRef} style={{ ['--n' as string]: tabIds.length }}>
         {topics.map((tp) => {
           const spots = spotsOf(tp.cats);
           const cat = p.categories.find((c) => (tp.cats as readonly string[]).includes(c.slug));
