@@ -32,7 +32,8 @@ export async function locateByName(name: string, ev: { prefecture: string; city:
   if (!center || !(center[0] || center[1])) return null;
   // 「第1駐車場」のような名前だけでは場所が分からないので、施設らしい名前のときだけ探す
   const place = name.replace(/(臨時|仮設|特設|無料|有料|第[0-9０-９一二三四五六七八九十]+)?(駐車場|トイレ|乗り場|乗降場|バス停)$/, '').trim();
-  if (place.length < 2 || !/(学校|小学校|中学校|高校|大学|公園|グラウンド|広場|センター|ホール|会館|体育館|駅|役場|市役所|町役場|運動場|球場|競技場|河川敷|港|神社|寺)/.test(place)) return null;
+  // 施設らしい名前（2026-12：公民館・スタジアム・道の駅・商業施設なども探す）
+  if (place.length < 2 || !/(学校|小学校|中学校|高校|大学|公園|グラウンド|グランド|広場|センター|ホール|会館|公民館|体育館|武道館|駅|役場|役所|庁舎|運動場|球場|競技場|スタジアム|アリーナ|ドーム|河川敷|緑地|港|漁港|海岸|浜|神社|寺|道の駅|図書館|病院|モール|ショッピング|イオン|市場|キャンプ場|スキー場|ホテル|団地|跡地|工場|サービスエリア|パーキングエリア)/.test(place)) return null;
   const query = `${place} ${ev.city || ev.prefecture}`;
   await new Promise((r) => setTimeout(r, 1100)); // Nominatim の利用ルール（1秒に1回まで）
   const res = await fetch(`${NOMINATIM}?format=jsonv2&countrycodes=jp&accept-language=ja&limit=5&q=${encodeURIComponent(query)}`,
@@ -107,12 +108,12 @@ export async function relocateTempItems(eventId: number): Promise<number> {
     WHERE s.event_id = $1 AND s.source = $2 AND s.generic = 1 AND c.slug IN ('toilet', 'parking', 'shuttle')`, [eventId, TEMP_SOURCE]);
   let n = 0, asked = 0;
   for (const r of rows) {
-    // シャトルバス乗り場は駅・公園などの名前から探す（Nominatim の負担を抑えて1回3件まで）
-    const pos = r.slug === 'shuttle'
-      ? (asked++ < 3 ? await locateByName(r.name, ev, [ev.lat, ev.lng]).catch(() => null) : null)
-      : await findFacilityByName([ev.lat, ev.lng], r.name, r.slug as 'toilet' | 'parking').catch(() => null);
+    // ①地図データ（OpenStreetMap の抜き出し）で同じ名前のトイレ・駐車場 ②無ければ施設の名前（学校・公園・駅など）から探す
+    // （Nominatim の負担を抑えて1回3件まで・0円。2026-12：臨時駐車場・仮設トイレも②で探す）
+    const osm = r.slug === 'shuttle' ? null : await findFacilityByName([ev.lat, ev.lng], r.name, r.slug as 'toilet' | 'parking').catch(() => null);
+    const pos = osm ?? (asked < 3 ? (asked++, await locateByName(r.name, ev, [ev.lat, ev.lng]).catch(() => null)) : null);
     if (!pos) continue;
-    await q('UPDATE spots SET lat = $1, lng = $2, generic = 0, note = $3 WHERE id = $4', [pos[0], pos[1], r.note.replace('地図の位置は未確認', r.slug === 'shuttle' ? '位置は名前からの目安' : '位置は地図データの同じ名前の施設'), r.id]);
+    await q('UPDATE spots SET lat = $1, lng = $2, generic = 0, note = $3 WHERE id = $4', [pos[0], pos[1], r.note.replace('地図の位置は未確認', osm ? '位置は地図データの同じ名前の施設' : '位置は名前からの目安'), r.id]);
     n++;
   }
   return n;

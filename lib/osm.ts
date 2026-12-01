@@ -109,7 +109,11 @@ export async function findFacilityByName(center: Geo, name: string, kind: 'toile
   const els = await fromTiles(center, undefined, 3000).catch(() => null);
   if (!els) return null;
   const amen = kind === 'toilet' ? 'toilets' : 'parking';
-  const hits = els.filter((e) => e.tags?.amenity === amen && e.tags?.name && (n(e.tags.name) === want || n(e.tags.name).includes(want) || (want.includes(n(e.tags.name)) && n(e.tags.name).length >= 4)));
+  // 施設の名前の部分（「○○小学校グラウンド」「○○小学校 第2駐車場」→「○○小学校」）でも比べる（2026-12：臨時駐車場を地図にのせる割合を上げる）
+  const core = (s: string) => s.replace(/^(駐車場|パーキング|トイレ|会場)[:：]?/, '').replace(/(第?[0-9０-９一二三四五六七八九十]+)?(駐車場|パーキング|トイレ|お手洗い|グラウンド|グランド|校庭|運動場|広場|前|横|裏)$/g, '').replace(/(第?[0-9０-９一二三四五六七八九十]+)$/, '');
+  const wc = core(want);
+  const same = (o: string) => o === want || o.includes(want) || (want.includes(o) && o.length >= 4) || (wc.length >= 3 && core(o) === wc);
+  const hits = els.filter((e) => e.tags?.amenity === amen && e.tags?.name && same(n(e.tags.name)));
   if (!hits.length) return null;
   hits.sort((a, b) => distanceM(center, [a.lat!, a.lon!]) - distanceM(center, [b.lat!, b.lon!]));
   return [hits[0].lat!, hits[0].lon!];
