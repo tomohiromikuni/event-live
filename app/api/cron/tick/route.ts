@@ -5,7 +5,7 @@ import { collectStep, discoverStep, healthStep } from '@/lib/collect/cronSteps';
 import { portalStep, portalStats } from '@/lib/collect/portal';
 import { policeStep, policeStats } from '@/lib/collect/police';
 import { notifySnsDrafts } from '@/lib/sns/notify';
-import { autoMapPending, refreshFinalPending, retryOsmPending, searchTempPending } from '@/lib/automap';
+import { autoMapPending, refreshFinalPending, refreshOsmStale, retryOsmPending, searchTempPending } from '@/lib/automap';
 import { translatePending } from '@/lib/translate';
 import { pingIndexNow } from '@/lib/indexnow';
 import { getSetting, setSetting } from '@/lib/collect/run';
@@ -71,6 +71,8 @@ export async function POST(req: Request) {
   // 会場マップの自動作成は毎回1件（地図ができないとイベントを公開できないため、いちばん優先）
   await setSetting('tick_last_automap', String(started));
   try { out.automap = await autoMapPending(1); } catch (e) { out.automap = { error: e instanceof Error ? e.message : String(e) }; }
+  // 全国の地図データが新しくなっていれば、開催中のイベントから順にトイレ・駐車場を入れ直す（AI を使わない・0円・20秒まで）
+  try { const r = await refreshOsmStale(Math.max(0, 25_000 - (Date.now() - started))); if (r.length) out.osmRefresh = r; } catch (e) { out.osmRefresh = { error: e instanceof Error ? e.message : String(e) }; }
   const now = Date.now();
   // 時間が残っていれば（60秒の制限の手前まで）、ほかの重い処理を1つ
   if (now - started > 30_000) return NextResponse.json({ ok: true, job: 'automap', ...out });

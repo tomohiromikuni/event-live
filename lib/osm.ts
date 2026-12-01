@@ -139,8 +139,9 @@ async function fromTiles(center: Geo, ring?: Geo[], radius = WIDE_M): Promise<Os
     if (!res.ok) throw new Error(`tiles ${res.status}`);
     return res.json();
   };
-  const meta = (await get('meta.json')) as { tiles: string[] } | null;
+  const meta = (await get('meta.json')) as { tiles: string[]; built?: string } | null;
   if (!meta?.tiles?.length) return null; // データがまだ無い → Overpass で取る
+  const ver = meta.built ? `?v=${meta.built}` : ''; // 作り直した日を付けて、古いタイルの控え（1日）を使わない
   const have = new Set(meta.tiles);
   const [lat, lng] = center;
   // 探す四角：会場の範囲が分かればその外側300mまで、無ければ中心から1.5km
@@ -152,7 +153,7 @@ async function fromTiles(center: Geo, ring?: Geo[], radius = WIDE_M): Promise<Os
   const keys = new Set<string>();
   for (let a = Math.floor(la0 * 10); a <= Math.floor(la1 * 10); a++) for (let b = Math.floor(lo0 * 10); b <= Math.floor(lo1 * 10); b++) keys.add(`${a}_${b}`);
   const rows: TileRow[] = [];
-  for (const k of keys) if (have.has(k)) rows.push(...((await get(`t/${k}.json`)) as TileRow[] ?? []));
+  for (const k of keys) if (have.has(k)) rows.push(...((await get(`t/${k}.json${ver}`)) as TileRow[] ?? []));
   const TYPES: Record<string, string> = { n: 'node', w: 'way', r: 'relation' };
   return rows
     .filter((r) => (ring?.length ? distToRing([r[2], r[3]], ring) <= radius : distanceM(center, [r[2], r[3]]) <= radius))
@@ -380,4 +381,10 @@ export async function importOsmFacilities(tq: Q, eventId: number, o: { patient?:
   if (own.length) for (const c of cats.values()) await tq('INSERT INTO event_categories (event_id, category_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [eventId, c]);
   const nT = found.filter((f) => f.cat === 'toilet').length, nP = found.filter((f) => f.cat === 'parking').length;
   return { ok: true, added, message: `OpenStreetMap から トイレ ${nT}件・駐車場 ${nP}件 を見つけました（新しく追加 ${added}件）` };
+}
+
+/** 全国の抽出データを作った日（osm-data の meta.json）。読めなければ空 */
+export async function osmDataBuilt(): Promise<string> {
+  const res = await fetch(`${TILES_BASE}/meta.json`, { signal: AbortSignal.timeout(8000), next: { revalidate: 3600 } }).catch(() => null);
+  return res?.ok ? (((await res.json().catch(() => null)) as { built?: string } | null)?.built ?? '') : '';
 }

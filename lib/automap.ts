@@ -1,7 +1,7 @@
 import 'server-only';
 import { q, mapFingerprint, touchIfMapChanged } from './db';
 import { fillVenuePhoto } from './venuePhoto';
-import { importOsmFacilities } from './osm';
+import { importOsmFacilities, osmDataBuilt } from './osm';
 import { importGuideMap } from './guidemap';
 import { settleAutoPublish } from './collect/publish';
 import { todayJST } from './dates';
@@ -123,6 +123,30 @@ export async function searchTempPending(): Promise<{ id: number; name: string; m
  * 前日の読み直し（運営者の判断・2026-11：調べ直しは前日だけ）。開催前日のイベントの公式サイト・PDF（臨時駐車場・仮設トイレ・乗り場）と
  * 案内文（駐車場・交通規制など）を1回だけ読み直す。中身が前と同じなら AI には読ませない（0円）。
  */
+/**
+ * 全国の地図データ（月1回・手動でも作り直す）が新しくなったら、そのデータでまだ作っていないイベントのトイレ・駐車場を入れ直す。
+ * AI は使わない（0円）。開催中 → 開催が近い順。1回の定期実行で、時間の許すかぎり数件（運営者の判断・2026-12：いま見られているページから先に）。
+ * 遠い施設を外す・新しい種類（駅・道の駅・公共施設・スーパーなど）を足すのも、ここで反映される。
+ */
+export async function refreshOsmStale(budgetMs = 20_000, max = 8): Promise<{ id: number; name: string; message: string }[]> {
+  const built = await osmDataBuilt();
+  if (!built) return [];
+  const t0 = Date.now(), today = todayJST(), out = [];
+  const evs = await q<{ id: number; name: string }>(`SELECT id, name FROM events
+    WHERE end_date >= $1 AND is_sample = 0 AND map_mode = 'geo' AND (lat <> 0 OR lng <> 0) AND osm_built <> $2
+    ORDER BY (start_date <= $1) DESC, start_date LIMIT $3`, [today, built, max]);
+  for (const e of evs) {
+    if (Date.now() - t0 > budgetMs) break;
+    await q('UPDATE events SET osm_built = $1 WHERE id = $2', [built, e.id]); // 失敗しても同じイベントで止まらないよう先に記録
+    const before = await mapFingerprint(e.id).catch(() => '');
+    const r = await importOsmFacilities(q, e.id).catch((err) => ({ message: err instanceof Error ? err.message : String(err) }));
+    await touchIfMapChanged(e.id, before).catch(() => {});
+    await settleAutoPublish(e.id).catch(() => null);
+    out.push({ id: e.id, name: e.name, message: r.message });
+  }
+  return out;
+}
+
 export async function refreshFinalPending(): Promise<{ id: number; name: string; message: string } | null> {
   const today = todayJST();
   // 前日のイベントだけ（その日まだ読み直していないもの）
