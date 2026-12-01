@@ -169,7 +169,8 @@ export default function EventLive(p: Props) {
     const slug = catById.get(s.category_id)?.slug;
     if (s.source !== 'osm') return '';
     if (slug === 'toilet') return /^コンビニのトイレ/.test(s.note) ? t('コンビニ') : /^駅のトイレ/.test(s.note) ? t('駅のトイレ')
-      : /^スーパーのトイレ/.test(s.note) ? t('スーパー') : /^デパート・商業施設のトイレ/.test(s.note) ? t('商業施設') : t('公共トイレ');
+      : /^スーパーのトイレ/.test(s.note) ? t('スーパー') : /^デパート・商業施設のトイレ/.test(s.note) ? t('商業施設')
+      : /^道の駅・SA\/PAのトイレ/.test(s.note) ? t('道の駅') : /^公共施設のトイレ/.test(s.note) ? t('公共施設') : t('公共トイレ');
     if (slug !== 'parking') return '';
     const txt = `${s.name} ${s.note}`;
     if (/タイムズ|リパーク|パーク24|名鉄協商|NPC|コインパ|パークネット|ナビパーク|エコロパーク|トラストパーク|ザ・パーク|フルーツパーク|ユアー?パーキング|パラカ|日本駐車場開発|コイン|akippa/i.test(txt)) return t('コインパーキング');
@@ -289,8 +290,8 @@ export default function EventLive(p: Props) {
   // お店・駅のトイレ（案D2・運営者の判断 2026-12：トイレの絵のまま、下に「コンビニ」「スーパー」などの青緑の札。投稿が無いときは枠も青緑）
   const storeTag = (s: Spot) => {
     if (s.source !== 'osm') return '';
-    const m = s.note.match(/^(コンビニ|スーパー|デパート・商業施設|駅)のトイレ/);
-    return m ? t(m[1] === 'デパート・商業施設' ? '商業施設' : m[1]) : '';
+    const m = s.note.match(/^(コンビニ|スーパー|デパート・商業施設|駅|道の駅・SA\/PA|公共施設)のトイレ/);
+    return m ? t(m[1] === 'デパート・商業施設' ? '商業施設' : m[1] === '道の駅・SA/PA' ? '道の駅' : m[1]) : '';
   };
   const isStoreToilet = (s: Spot) => !!storeTag(s);
   const tabTemps = visibleSpots.filter((s) => s.source === 'official_temp' && (!tabCats || tabCats.includes(catById.get(s.category_id)?.slug ?? '')));
@@ -496,7 +497,7 @@ export default function EventLive(p: Props) {
               <span title={t('情報なし')}><i style={{ background: '#94a3b8' }} />{lang === 'ja' ? 'なし' : t('情報なし')}</span>
               <span title={t('点線＝{n}分以上前', { n: FRESH_MIN })}><i className="stale-i" />{lang === 'ja' ? `${FRESH_MIN}分前〜` : t('{n}分以上前', { n: FRESH_MIN })}</span>
               {visibleSpots.some((s) => s.source === 'guide') && <span><i className="est-i" />{t('破線の枠＝位置は目安')}</span>}
-              {tab === 'toilet' && visibleSpots.some((x) => isStoreToilet(x) && !x.generic) && <span title={t('お店・駅のトイレ')}><i className="shop-i" />{t('お店・駅')}</span>}
+              {tab === 'toilet' && visibleSpots.some((x) => isStoreToilet(x) && !x.generic) && <span title={t('お店・駅・公共施設のトイレ')}><i className="shop-i" />{t('お店・駅など')}</span>}
               {tabTemps.some(placed) && <span title={t('臨時・仮設（公式）')}><i className="temp-i" />{lang === 'ja' ? (tab === 'toilet' ? '仮設' : '臨時') : t('臨時・仮設（公式）')}</span>}
             </div>
             {tabTemps.some((s) => !placed(s)) && (

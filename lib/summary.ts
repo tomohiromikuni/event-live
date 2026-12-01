@@ -44,7 +44,7 @@ export function crowdSummary(ev: Ev, spots: Spot[], cats: Category[]): { parking
   const toilet: string[] = [];
   const tl = of('toilet');
   const tlTemp = tl.filter((s) => s.source === 'official_temp');
-  const shopT = (s: Spot) => /^(コンビニ|駅|スーパー|デパート・商業施設)のトイレ/.test(s.note);
+  const shopT = (s: Spot) => /^(コンビニ|駅|スーパー|デパート・商業施設|道の駅・SA\/PA|公共施設)のトイレ/.test(s.note);
   const tlAll = near(tl.filter((s) => s.source !== 'official_temp' && placed(s)));
   const tlPerm = tlAll.filter((s) => !shopT(s));
   const conv = tlAll.filter((s) => /^コンビニのトイレ/.test(s.note)).length;
@@ -55,6 +55,8 @@ export function crowdSummary(ev: Ev, spots: Spot[], cats: Category[]): { parking
     toilet.push(`${venue}の周りには公衆トイレなどが${tlPerm.length}か所あり、いちばん近いものは${venue}から${fmt(dist(tlPerm[0]))}です${within500 ? `（500m以内に${within500}か所）` : ''}${wheel ? `。うち${wheel}か所は車いす対応です` : ''}。`);
   }
   const store = tlAll.filter((s) => /^(スーパー|デパート・商業施設)のトイレ/.test(s.note)).length;
+  const fac = tlAll.filter((s) => /^(駅|道の駅・SA\/PA|公共施設)のトイレ/.test(s.note)).length;
+  if (fac) toilet.push(`駅・道の駅・役所などの、だれでも使えるトイレも${fac}か所載せています（駅は改札の中のことがあります）。`);
   const shops = [conv ? `コンビニ${conv}か所` : '', store ? `スーパー・商業施設${store}か所` : ''].filter(Boolean).join('、');
   if (shops) toilet.push(`近くの${shops}も地図に載せています（トイレはお店の判断で使えないことがあります）。`);
   if (ev.toilet_info.trim()) toilet.push('トイレについての公式の案内も、トイレのタブに載せています。');

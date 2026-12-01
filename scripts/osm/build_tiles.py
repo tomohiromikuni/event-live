@@ -48,6 +48,14 @@ def main(out):
                 am, sub = 'toilets', 'c'
             elif p.get('toilets') == 'yes' and (p.get('railway') == 'station' or p.get('public_transport') == 'station'):
                 am, sub = 'toilets', 's'
+            # だれでも使える公共のトイレ（2026-12・運営者の依頼）。名前のあるものだけ
+            #  r＝駅（トイレの記載なし。トイレが無いと書かれた駅は除く）／m＝道の駅・SA・PA（24時間）／g＝役所・公民館・図書館（開館時間内）
+            elif p.get('toilets', '') != 'no' and (p.get('name:ja') or p.get('name')) and (p.get('railway') == 'station' or p.get('public_transport') == 'station'):
+                am, sub = 'toilets', 'r'
+            elif p.get('toilets', '') != 'no' and (p.get('name:ja') or p.get('name')) and p.get('highway') in ('services', 'rest_area'):
+                am, sub = 'toilets', 'm'
+            elif p.get('toilets', '') != 'no' and (p.get('name:ja') or p.get('name')) and p.get('amenity') in ('townhall', 'community_centre', 'library'):
+                am, sub = 'toilets', 'g'
             # スーパー（u）・デパート／ショッピングモール（d）。名前の無いものは場所が分かりにくいので入れない（2026-12）
             elif p.get('shop') in ('supermarket', 'department_store', 'mall') and p.get('toilets', '') != 'no' \
                     and (p.get('name:ja') or p.get('name') or p.get('brand:ja') or p.get('brand')):

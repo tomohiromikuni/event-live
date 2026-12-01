@@ -54,7 +54,7 @@ const EN: Record<string, string> = {
   '施設・会場の範囲の一部：': 'Some places & venue area: ',
   '📍 自分から近い順': '📍 Nearest to you', '🚩 会場から近い順': '🚩 Nearest to the venue',
   '会場から離れているので、会場からの方角で表示しています': 'You are far from the venue, so directions are from the venue.',
-  'いちばん近い': 'Nearest', '公共トイレ': 'Public toilet', 'コンビニ': 'Convenience store', '駅のトイレ': 'Station toilet', 'スーパー': 'Supermarket', '商業施設': 'Shopping center', 'お店・駅のトイレ': 'Store / station toilet', 'お店・駅': 'Store / station', '駅': 'Station', 'コインパーキング': 'Coin parking', '公共駐車場': 'Public parking', 'あなたのすぐ近く': 'Right near you', 'あなたから約{d}': '~{d} from you', '会場のすぐ近く': 'Right by the venue', '会場から約{d}': '~{d} from the venue', '（青い点があなた）': ' (blue dot = you)',
+  'いちばん近い': 'Nearest', '公共トイレ': 'Public toilet', 'コンビニ': 'Convenience store', '駅のトイレ': 'Station toilet', 'スーパー': 'Supermarket', '商業施設': 'Shopping center', 'お店・駅・公共施設のトイレ': 'Store / station / public facility toilet', 'お店・駅など': 'Stores, stations, etc.', '道の駅': 'Roadside station', '公共施設': 'Public facility', '駅': 'Station', 'コインパーキング': 'Coin parking', '公共駐車場': 'Public parking', 'あなたのすぐ近く': 'Right near you', 'あなたから約{d}': '~{d} from you', '会場のすぐ近く': 'Right by the venue', '会場から約{d}': '~{d} from the venue', '（青い点があなた）': ' (blue dot = you)',
   '📍 自分の位置を地図に表示する': '📍 Show my location', '📍 現在地の表示をやめる': '📍 Hide my location', '位置は画面に出すだけで、送信・保存しません': 'Your location stays on your phone and is never sent or saved',
   'いまの場所は会場から': 'You are ', '。地図は会場付近のままです': ' from the venue. The map stays on the venue.',
   '行きたい駐車場などの地点をタップ →「📍 この場所に行く」で、そこまでの道順が出ます': 'Tap a parking lot or other place → “📍 Go here” for directions',
@@ -202,6 +202,14 @@ const SHOP_NOTE: Partial<Record<Lang, [string, string, string]>> = {
   ko: ['편의점 화장실(가게 사정으로 이용할 수 없을 수 있음)', '역 화장실(개찰구 안일 수 있음)', '편의점'],
   vi: ['Nhà vệ sinh cửa hàng tiện lợi (cửa hàng có thể không cho dùng)', 'Nhà vệ sinh nhà ga (có thể ở trong cửa soát vé)', 'Cửa hàng tiện lợi'],
 };
+/** 駅（記載なし）・道の駅・公共施設のトイレの説明 */
+const FAC_NOTE: Partial<Record<Lang, [string, string, string]>> = {
+  en: ['Station toilet (may be inside the ticket gates; some stations have none)', 'Roadside station / service area toilet (24 hours)', 'Public facility toilet (opening hours only)'],
+  zh: ['车站厕所（可能在检票口内；部分车站没有）', '道之驿・服务区厕所（24小时）', '公共设施厕所（开放时间内）'],
+  'zh-tw': ['車站廁所（可能在剪票口內；部分車站沒有）', '道之驛・服務區廁所（24小時）', '公共設施廁所（開放時間內）'],
+  ko: ['역 화장실(개찰구 안일 수 있음, 없는 역도 있음)', '미치노에키・휴게소 화장실(24시간)', '공공시설 화장실(개관 시간 내)'],
+  vi: ['Nhà vệ sinh nhà ga (có thể ở trong cửa soát vé; một số ga không có)', 'Nhà vệ sinh trạm dừng chân / trạm dịch vụ (24 giờ)', 'Nhà vệ sinh cơ sở công cộng (trong giờ mở cửa)'],
+};
 /** スーパー・デパートのトイレの説明（[スーパー, デパート・商業施設]） */
 const STORE_NOTE: Partial<Record<Lang, [string, string]>> = {
   en: ['Supermarket toilet (opening hours only; the shop may not allow use)', 'Department store / mall toilet (opening hours only)'],
@@ -224,6 +232,8 @@ export function trAuto(text: string, lang: Lang): string {
     .replace(/^(大|中|小)規模$/, (_, z) => a.size[z]).replace(/^約(\d+)台$/, (_, n) => ({ en: `~${n} cars`, zh: `约${n}辆`, 'zh-tw': `約${n}輛`, ko: `약 ${n}대`, vi: `~${n} xe` } as Record<string, string>)[lang] ?? `~${n}`);
   const shop = SHOP_NOTE[lang as Exclude<Lang, 'ja'>];
   const store = STORE_NOTE[lang as Exclude<Lang, 'ja'>];
+  const fac = FAC_NOTE[lang as Exclude<Lang, 'ja'>];
+  if (fac) s = s.replace('駅のトイレ（改札の中のことがあります・無い駅もあります）', fac[0]).replace('道の駅・SA/PAのトイレ（24時間）', fac[1]).replace('公共施設のトイレ（開館時間内）', fac[2]);
   if (store) s = s.replace('スーパーのトイレ（営業時間内・お店の判断で使えないことがあります）', store[0]).replace('デパート・商業施設のトイレ（営業時間内）', store[1]);
   if (shop) s = s.replace('コンビニのトイレ（お店の判断で使えないことがあります）', shop[0]).replace('駅のトイレ（改札の中のことがあります）', shop[1]).replace(/^コンビニ（(.+)）$/, (_, x) => a.paren(shop[2], x));
   for (const [r, w] of a.words) s = s.replace(r, w);

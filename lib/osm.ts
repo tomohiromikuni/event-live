@@ -29,14 +29,14 @@ const UA = `EVENOW-bot/1.0 (+${process.env.NEXT_PUBLIC_SITE_URL || 'https://www.
  * - toilet：公共トイレ ／ shop：コンビニ・駅 ／ store：スーパー・デパート ／ parking：駐車場
  */
 export const LIMITS = {
-  normal: { toilet: 600, shop: 400, store: 500, parking: 1000, wide: 1000, maxToilet: 15, maxParking: 15, maxShop: 6, maxStore: 4, ring: 20 },
-  special: { toilet: 1000, shop: 600, store: 800, parking: 1500, wide: 1500, maxToilet: 30, maxParking: 30, maxShop: 12, maxStore: 8, ring: 40 },
+  normal: { toilet: 600, shop: 400, store: 500, parking: 1000, wide: 1000, maxToilet: 15, maxParking: 15, maxShop: 6, maxStore: 4, maxFac: 6, ring: 20 },
+  special: { toilet: 1000, shop: 600, store: 800, parking: 1500, wide: 1500, maxToilet: 30, maxParking: 30, maxShop: 12, maxStore: 8, maxFac: 12, ring: 40 },
 } as const;
 /** 種類ごとの「ここまで」の距離（m）。取り込み・作り直し・古いデータの掃除で同じ基準を使う */
 export function capOf(cat: string, note: string, special: boolean): number {
   const L = special ? LIMITS.special : LIMITS.normal;
   if (cat === 'parking') return L.parking;
-  if (/^(コンビニ|駅)のトイレ/.test(note)) return L.shop;
+  if (/^コンビニのトイレ/.test(note)) return L.shop;
   if (/^(スーパー|デパート・商業施設)のトイレ/.test(note)) return L.store;
   return L.toilet;
 }
@@ -171,6 +171,9 @@ async function fromTiles(center: Geo, ring?: Geo[], radius = WIDE_M): Promise<Os
       if (ex.c) tags.changing_table = 'yes';
       if (ex.x) tags.unisex = 'yes';
       if (ex.v === 'c') { tags.shop = 'convenience'; tags.amenity = ''; }
+      if (ex.v === 'r') { tags.railway = 'station'; tags.amenity = ''; }
+      if (ex.v === 'm') { tags.highway = 'rest_area'; tags.amenity = ''; }
+      if (ex.v === 'g') { tags.amenity = 'townhall'; }
       if (ex.v === 'u' || ex.v === 'd') { tags.shop = ex.v === 'u' ? 'supermarket' : 'department_store'; tags.amenity = ''; }
       if (ex.v === 's') { tags.railway = 'station'; tags.toilets = 'yes'; tags.amenity = ''; }
       return { type: TYPES[k[1]] ?? 'node', id, lat: la, lon: lo, tags };
@@ -182,7 +185,7 @@ export async function fetchFacilities(center: Geo, o: { patient?: boolean; ring?
   const L = o.special ? LIMITS.special : LIMITS.normal;
   const [lat, lng] = center;
   // 1回の検索で済ませ、サーバーの負担を軽くする（混んでいても通りやすくするため）
-  const query = `[out:json][timeout:25];(nwr(around:${L.wide},${lat},${lng})[amenity~"^(toilets|parking)$"];nwr(around:${L.toilet},${lat},${lng})[shop~"^(convenience|supermarket|department_store|mall)$"];nwr(around:${L.toilet},${lat},${lng})[railway=station][toilets=yes];);out center tags;`;
+  const query = `[out:json][timeout:25];(nwr(around:${L.wide},${lat},${lng})[amenity~"^(toilets|parking)$"];nwr(around:${L.toilet},${lat},${lng})[shop~"^(convenience|supermarket|department_store|mall)$"];nwr(around:${L.toilet},${lat},${lng})[railway=station][name];nwr(around:${L.toilet},${lat},${lng})[highway~"^(services|rest_area)$"][name];nwr(around:${L.toilet},${lat},${lng})[amenity~"^(townhall|community_centre|library)$"][name];);out center tags;`;
   // まず自前の抽出データ（月1回作り直す・osm-data ブランチ）から読む。読めなかったときだけ公開の Overpass サーバーに問い合わせる
   let els: OsmEl[] | null = await fromTiles(center, o.ring, L.wide).catch(() => null);
   const errs: string[] = [];
@@ -212,6 +215,10 @@ export async function fetchFacilities(center: Geo, o: { patient?: boolean; ring?
     // コンビニ（トイレが無いと書かれていないもの）・トイレありの駅もトイレとして扱う（説明に種類を書く）
     const shop = t.amenity !== 'toilets' && t.amenity !== 'parking' && t.shop === 'convenience' && t.toilets !== 'no' ? 'c'
       : t.amenity !== 'toilets' && t.amenity !== 'parking' && t.toilets === 'yes' && (t.railway === 'station' || t.public_transport === 'station') ? 's'
+      // だれでも使える公共のトイレ（2026-12・運営者の依頼）：駅（トイレの記載なし）・道の駅／SA・PA・役所／公民館／図書館。名前のあるものだけ
+      : t.toilets !== 'no' && (t['name:ja'] || t.name) && (t.railway === 'station' || t.public_transport === 'station') ? 'r'
+      : t.toilets !== 'no' && (t['name:ja'] || t.name) && ['services', 'rest_area'].includes(t.highway ?? '') ? 'm'
+      : t.toilets !== 'no' && (t['name:ja'] || t.name) && ['townhall', 'community_centre', 'library'].includes(t.amenity ?? '') ? 'g'
       // スーパー（u）・デパート／ショッピングモール（d）（2026-12・運営者の依頼）。名前の無いものは場所が分かりにくいので入れない
       : t.amenity !== 'toilets' && t.amenity !== 'parking' && t.toilets !== 'no' && (t['name:ja'] || t.name || t['brand:ja'] || t.brand)
         && ['supermarket', 'department_store', 'mall'].includes(t.shop ?? '') ? (t.shop === 'supermarket' ? 'u' : 'd') : '';
@@ -232,7 +239,8 @@ export async function fetchFacilities(center: Geo, o: { patient?: boolean; ring?
       name ? where : '',
     ] : [
       shop === 'c' ? 'コンビニのトイレ（お店の判断で使えないことがあります）' : shop === 's' ? '駅のトイレ（改札の中のことがあります）'
-        : shop === 'u' ? 'スーパーのトイレ（営業時間内・お店の判断で使えないことがあります）' : shop === 'd' ? 'デパート・商業施設のトイレ（営業時間内）' : '',
+        : shop === 'u' ? 'スーパーのトイレ（営業時間内・お店の判断で使えないことがあります）' : shop === 'd' ? 'デパート・商業施設のトイレ（営業時間内）'
+        : shop === 'r' ? '駅のトイレ（改札の中のことがあります・無い駅もあります）' : shop === 'm' ? '道の駅・SA/PAのトイレ（24時間）' : shop === 'g' ? '公共施設のトイレ（開館時間内）' : '',
       t.wheelchair === 'yes' ? '車いす対応' : '',
       t.changing_table === 'yes' ? 'おむつ替え台' : '',
       t.unisex === 'yes' ? '男女共用' : '',
@@ -245,17 +253,25 @@ export async function fetchFacilities(center: Geo, o: { patient?: boolean; ring?
       note: notes.filter(Boolean).join('・').slice(0, 100),
     });
   }
+  // 同じ名前で200m以内のもの（駅が駅舎・ホームなどで二重に登録されているなど）は1つにまとめる
+  out.sort((a, b) => a.dist - b.dist);
+  for (let i = out.length - 1; i >= 0; i--) {
+    const f = out[i];
+    if (/（会場から/.test(f.name)) continue;
+    if (out.some((g, j) => j < i && g.cat === f.cat && g.name === f.name && distanceM([g.lat, g.lng], [f.lat, f.lng]) < 200)) out.splice(i, 1);
+  }
   // 種類ごとに、決まった距離（capOf）の内側だけを近い順で上限まで。外側に広げて埋めることはしない（遠い施設は役に立たないため）
   // 会場の範囲が分かるときは、範囲のふちからの距離で選び、広い会場では端から端までばらけるように選ぶ
   // トイレは3つに分けて上限：公共トイレ／コンビニ・駅／スーパー・デパート（お店どうしで枠を取り合わないように）
-  const kindOfT = (f: Facility) => (/^(コンビニ|駅)のトイレ/.test(f.note) ? 'shop' : /^(スーパー|デパート・商業施設)のトイレ/.test(f.note) ? 'store' : 'pub');
-  const pick = (cat: 'toilet' | 'parking', kind: 'pub' | 'shop' | 'store' = 'pub') => {
+  const kindOfT = (f: Facility) => (/^コンビニのトイレ/.test(f.note) ? 'shop' : /^(スーパー|デパート・商業施設)のトイレ/.test(f.note) ? 'store'
+    : /^(駅|道の駅・SA\/PA|公共施設)のトイレ/.test(f.note) ? 'fac' : 'pub');
+  const pick = (cat: 'toilet' | 'parking', kind: 'pub' | 'shop' | 'store' | 'fac' = 'pub') => {
     const all = out.filter((f) => f.cat === cat && (cat !== 'toilet' || kindOfT(f) === kind) && f.dist <= capOf(cat, f.note, !!o.special)).sort((a, b) => a.dist - b.dist);
-    const max = cat === 'parking' ? L.maxParking : kind === 'shop' ? L.maxShop : kind === 'store' ? L.maxStore : L.maxToilet;
+    const max = cat === 'parking' ? L.maxParking : kind === 'shop' ? L.maxShop : kind === 'store' ? L.maxStore : kind === 'fac' ? L.maxFac : L.maxToilet;
     if (o.ring?.length && kind === 'pub') return spread(all, Math.min(max, L.ring));
     return all.slice(0, max);
   };
-  return [...pick('toilet'), ...pick('toilet', 'shop'), ...pick('toilet', 'store'), ...pick('parking')];
+  return [...pick('toilet'), ...pick('toilet', 'fac'), ...pick('toilet', 'shop'), ...pick('toilet', 'store'), ...pick('parking')];
 }
 
 /**
