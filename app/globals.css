@@ -1144,3 +1144,8 @@ details.tc-off[open] > summary { margin-bottom: 4px; }
 /* 位置が未確認の臨時・仮設を地図の下で知らせる（2026-12） */
 .legend .temp-i { background: #ea580c; border-radius: 50%; }
 .temp-unplaced { display: block; margin: 6px 10px 0; padding: 7px 10px; background: #fff7ed; border: 2px solid #ea580c; border-radius: 10px; color: #9a3412; font-size: 12.5px; font-weight: 800; line-height: 1.45; text-decoration: none; }
+
+/* 案C2（2026-12）：お店（コンビニ・スーパー・デパート）のトイレ＝お店の絵＋小さなトイレの印・青緑。混み具合の投稿があれば枠はその色 */
+.mk.shop { color: var(--ink); }
+.mk .mk-shop-t { position: absolute; right: -8px; bottom: -6px; width: 17px; height: 17px; border-radius: 50%; background: #0d9488; border: 1.5px solid var(--ink); display: flex; align-items: center; justify-content: center; }
+.legend .shop-i { background: #0d9488; border: 1.5px solid var(--ink); border-radius: 50%; }

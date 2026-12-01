@@ -24,8 +24,8 @@ const UA = `EVENOW-bot/1.0 (+${process.env.NEXT_PUBLIC_SITE_URL || 'https://www.
  * 特別なイベント（警察の交通規制のお知らせに載っている・管理画面で「特別」にしたもの）は、会場が広く人も多いので大きく広げる。
  */
 export const LIMITS = {
-  normal: { toilet: 1000, parking: 1500, wide: 1500, maxToilet: 20, maxParking: 20, maxShop: 8, ring: 30 },
-  special: { toilet: 2000, parking: 3000, wide: 3000, maxToilet: 50, maxParking: 50, maxShop: 20, ring: 60 },
+  normal: { toilet: 1000, parking: 1500, wide: 1500, maxToilet: 20, maxParking: 20, maxShop: 8, maxStore: 6, ring: 30 },
+  special: { toilet: 2000, parking: 3000, wide: 3000, maxToilet: 50, maxParking: 50, maxShop: 20, maxStore: 15, ring: 60 },
 } as const;
 export const RADIUS_M = LIMITS.normal.toilet;       // 会場の中心からこの範囲（トイレ）
 /** 駐車場は車で来る人向けなので少し広く */
@@ -158,6 +158,7 @@ async function fromTiles(center: Geo, ring?: Geo[], radius = WIDE_M): Promise<Os
       if (ex.c) tags.changing_table = 'yes';
       if (ex.x) tags.unisex = 'yes';
       if (ex.v === 'c') { tags.shop = 'convenience'; tags.amenity = ''; }
+      if (ex.v === 'u' || ex.v === 'd') { tags.shop = ex.v === 'u' ? 'supermarket' : 'department_store'; tags.amenity = ''; }
       if (ex.v === 's') { tags.railway = 'station'; tags.toilets = 'yes'; tags.amenity = ''; }
       return { type: TYPES[k[1]] ?? 'node', id, lat: la, lon: lo, tags };
     });
@@ -168,7 +169,7 @@ export async function fetchFacilities(center: Geo, o: { patient?: boolean; ring?
   const L = o.special ? LIMITS.special : LIMITS.normal;
   const [lat, lng] = center;
   // 1回の検索で済ませ、サーバーの負担を軽くする（混んでいても通りやすくするため）
-  const query = `[out:json][timeout:25];(nwr(around:${L.wide},${lat},${lng})[amenity~"^(toilets|parking)$"];nwr(around:${L.toilet},${lat},${lng})[shop=convenience];nwr(around:${L.toilet},${lat},${lng})[railway=station][toilets=yes];);out center tags;`;
+  const query = `[out:json][timeout:25];(nwr(around:${L.wide},${lat},${lng})[amenity~"^(toilets|parking)$"];nwr(around:${L.toilet},${lat},${lng})[shop~"^(convenience|supermarket|department_store|mall)$"];nwr(around:${L.toilet},${lat},${lng})[railway=station][toilets=yes];);out center tags;`;
   // まず自前の抽出データ（月1回作り直す・osm-data ブランチ）から読む。読めなかったときだけ公開の Overpass サーバーに問い合わせる
   let els: OsmEl[] | null = await fromTiles(center, o.ring, L.wide).catch(() => null);
   const errs: string[] = [];
@@ -197,7 +198,10 @@ export async function fetchFacilities(center: Geo, o: { patient?: boolean; ring?
     if (!p) continue;
     // コンビニ（トイレが無いと書かれていないもの）・トイレありの駅もトイレとして扱う（説明に種類を書く）
     const shop = t.amenity !== 'toilets' && t.amenity !== 'parking' && t.shop === 'convenience' && t.toilets !== 'no' ? 'c'
-      : t.amenity !== 'toilets' && t.amenity !== 'parking' && t.toilets === 'yes' && (t.railway === 'station' || t.public_transport === 'station') ? 's' : '';
+      : t.amenity !== 'toilets' && t.amenity !== 'parking' && t.toilets === 'yes' && (t.railway === 'station' || t.public_transport === 'station') ? 's'
+      // スーパー（u）・デパート／ショッピングモール（d）（2026-12・運営者の依頼）。名前の無いものは場所が分かりにくいので入れない
+      : t.amenity !== 'toilets' && t.amenity !== 'parking' && t.toilets !== 'no' && (t['name:ja'] || t.name || t['brand:ja'] || t.brand)
+        && ['supermarket', 'department_store', 'mall'].includes(t.shop ?? '') ? (t.shop === 'supermarket' ? 'u' : 'd') : '';
     const cat = t.amenity === 'toilets' || shop ? 'toilet' : t.amenity === 'parking' ? 'parking' : null;
     if (!cat) continue;
     // 一般の人が使えないもの（関係者用・店の客専用など）は除く
@@ -205,7 +209,7 @@ export async function fetchFacilities(center: Geo, o: { patient?: boolean; ring?
     if (cat === 'parking' && ['street_side', 'lane'].includes(t.parking ?? '')) continue;
     const dist = distanceM(center, p);
     const where = `会場から${direction(center, p)}へ${roundDist(dist)}`;
-    const name = (t['name:ja'] || t.name || (shop === 'c' ? t['brand:ja'] || t.brand : '') || '').trim();
+    const name = (t['name:ja'] || t.name || (['c', 'u', 'd'].includes(shop) ? t['brand:ja'] || t.brand : '') || '').trim();
     const notes = cat === 'parking' ? [
       { 'multi-storey': '立体', underground: '地下', surface: '平面' }[t.parking ?? ''] ?? '',
       t.fee === 'yes' && !chargeText(t['charge:ja'] || t.charge) ? '有料' : t.fee === 'no' ? '無料' : '',
@@ -214,7 +218,8 @@ export async function fetchFacilities(center: Geo, o: { patient?: boolean; ring?
       (t.operator ?? '').slice(0, 20),
       name ? where : '',
     ] : [
-      shop === 'c' ? 'コンビニのトイレ（お店の判断で使えないことがあります）' : shop === 's' ? '駅のトイレ（改札の中のことがあります）' : '',
+      shop === 'c' ? 'コンビニのトイレ（お店の判断で使えないことがあります）' : shop === 's' ? '駅のトイレ（改札の中のことがあります）'
+        : shop === 'u' ? 'スーパーのトイレ（営業時間内・お店の判断で使えないことがあります）' : shop === 'd' ? 'デパート・商業施設のトイレ（営業時間内）' : '',
       t.wheelchair === 'yes' ? '車いす対応' : '',
       t.changing_table === 'yes' ? 'おむつ替え台' : '',
       t.unisex === 'yes' ? '男女共用' : '',
@@ -230,15 +235,16 @@ export async function fetchFacilities(center: Geo, o: { patient?: boolean; ring?
   // 種類ごとに近い順で上限まで
   // 700m以内にあればその中から。1つも無い種類だけ、1.5km以内の近いものを出す（無い場所を推測で埋めない）
   // 会場の範囲が分かるときは、範囲の周りから最大12か所を、端から端までばらけるように選ぶ
-  const isShop = (f: Facility) => /^(コンビニ|駅)のトイレ/.test(f.note);
-  const pick = (cat: 'toilet' | 'parking', shopOnly = false) => {
-    const all = out.filter((f) => f.cat === cat && (cat !== 'toilet' || isShop(f) === shopOnly)).sort((a, b) => a.dist - b.dist);
-    if (shopOnly) return all.filter((f) => f.dist <= L.toilet).slice(0, L.maxShop);
+  // トイレは3つに分けて上限：公共トイレ／コンビニ・駅／スーパー・デパート（お店どうしで枠を取り合わないように）
+  const kindOfT = (f: Facility) => (/^(コンビニ|駅)のトイレ/.test(f.note) ? 'shop' : /^(スーパー|デパート・商業施設)のトイレ/.test(f.note) ? 'store' : 'pub');
+  const pick = (cat: 'toilet' | 'parking', kind: 'pub' | 'shop' | 'store' = 'pub') => {
+    const all = out.filter((f) => f.cat === cat && (cat !== 'toilet' || kindOfT(f) === kind)).sort((a, b) => a.dist - b.dist);
+    if (kind !== 'pub') return all.filter((f) => f.dist <= L.toilet).slice(0, kind === 'shop' ? L.maxShop : L.maxStore);
     if (o.ring?.length) return spread(all, L.ring);
     const near = all.filter((f) => f.dist <= (cat === 'parking' ? L.parking : L.toilet));
     return (near.length ? near : all).slice(0, cat === 'parking' ? L.maxParking : L.maxToilet);
   };
-  return [...pick('toilet'), ...pick('toilet', true), ...pick('parking')];
+  return [...pick('toilet'), ...pick('toilet', 'shop'), ...pick('toilet', 'store'), ...pick('parking')];
 }
 
 /**

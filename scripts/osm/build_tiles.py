@@ -48,6 +48,10 @@ def main(out):
                 am, sub = 'toilets', 'c'
             elif p.get('toilets') == 'yes' and (p.get('railway') == 'station' or p.get('public_transport') == 'station'):
                 am, sub = 'toilets', 's'
+            # スーパー（u）・デパート／ショッピングモール（d）。名前の無いものは場所が分かりにくいので入れない（2026-12）
+            elif p.get('shop') in ('supermarket', 'department_store', 'mall') and p.get('toilets', '') != 'no' \
+                    and (p.get('name:ja') or p.get('name') or p.get('brand:ja') or p.get('brand')):
+                am, sub = 'toilets', 'u' if p.get('shop') == 'supermarket' else 'd'
             else:
                 continue
         if p.get('access', '') in EXCLUDE_ACCESS:
@@ -66,7 +70,7 @@ def main(out):
         if not (20 <= lat <= 46 and 122 <= lng <= 154):
             continue
         name = (p.get('name:ja') or p.get('name') or '').strip()
-        if sub == 'c' and not name:
+        if sub in ('c', 'u', 'd') and not name:
             name = (p.get('brand:ja') or p.get('brand') or '').strip()
         name = name[:60]
         cap = p.get('capacity', '')
