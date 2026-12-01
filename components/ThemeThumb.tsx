@@ -9,18 +9,13 @@ export default function ThemeThumb({ theme, mapLink, lang = 'ja' }: { theme: The
     <>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={`/themes/${theme.key}.webp`} alt="" width={1200} height={480} fetchPriority="high" />
-      <span className="tt-note">{en ? tx('Image only') : '写真はイメージです'}</span>
       {mapLink && <span className="mt-open">{en ? tx('🗺️ Venue map') : '🗺️ 会場マップを見る'}</span>}
     </>
   );
   return (
     <figure className="event-thumb theme-thumb">
       {mapLink ? <a href="#map" aria-label={en ? tx('Venue map') : '会場マップを見る'}>{body}</a> : body}
-      {theme.credit && (
-        <figcaption className="tt-credit">
-          {en ? tx('Photo: ') : '写真：'}<a href={theme.credit.page} target="_blank" rel="noopener noreferrer">{theme.credit.artist}</a>／{theme.credit.license}
-        </figcaption>
-      )}
+      {/* 写真の出典（作者・ライセンス）は写真の上に重ねず、ページのいちばん下に書く（運営者の判断・2026-12） */}
     </figure>
   );
 }

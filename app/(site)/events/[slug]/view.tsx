@@ -315,13 +315,6 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
             <figure className="event-thumb theme-thumb venue-photo">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={e.image_url} alt={isEn ? '' : `${e.venue_name || e.name}の写真`} fetchPriority="high" />
-              <span className="tt-note">{isEn ? tx('Photo of the venue (not on the event day)') : '会場の写真（イベント当日ではありません）'}</span>
-              {e.image_credit && (
-                <figcaption className="tt-credit">
-                  {isEn ? tx('Photo: ') : '写真：'}{(e as { image_page?: string }).image_page
-                    ? <a href={(e as { image_page?: string }).image_page} target="_blank" rel="noopener noreferrer">{e.image_credit}</a> : e.image_credit}
-                </figcaption>
-              )}
             </figure>
           ) : theme ? (
             <ThemeThumb theme={theme} mapLink={false} lang={lang} />
@@ -387,6 +380,13 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
 
       {/* 注意書き・連絡先（いちばん下に小さく） */}
       <footer className="page-note">
+        {/* 上部の写真の出典（ライセンスで作者の表示が必要なため。写真の上には重ねない・運営者の判断 2026-12） */}
+        {e.image_url && e.image_credit ? (
+          <p className="photo-credit">{isEn ? tx('Top photo: venue (not on the event day) · ') : '上部の写真：会場の写真（イベント当日ではありません）・'}{(e as { image_page?: string }).image_page
+            ? <a href={(e as { image_page?: string }).image_page} target="_blank" rel="noopener noreferrer">{e.image_credit}</a> : e.image_credit}</p>
+        ) : !e.image_url && theme?.credit ? (
+          <p className="photo-credit">{isEn ? tx('Top photo is for illustration only · ') : '上部の写真はイメージです・'}<a href={theme.credit.page} target="_blank" rel="noopener noreferrer">{theme.credit.artist}</a>／{theme.credit.license}</p>
+        ) : null}
         <p>
           <a href={`/contact?event=${encodeURIComponent(e.slug)}`} rel="nofollow">{t('訂正・お問い合わせ')}</a>
           {'　・　'}<a href={`/contact?type=removal&event=${encodeURIComponent(e.slug)}`} rel="nofollow">{t('掲載停止の申請')}</a>
