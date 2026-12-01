@@ -19,6 +19,8 @@ jobs:
           echo "== resolvers"; cat /etc/resolv.conf | grep -v '^#' || true
           for r in 8.8.8.8 1.1.1.1 9.9.9.9 208.67.222.222; do echo "@$r www: $(dig +short @$r www.evenow.jp A | tr '\n' ' ')  apex: $(dig +short @$r evenow.jp A | tr '\n' ' ')"; done
           echo "NS: $(dig +short NS evenow.jp @8.8.8.8 | tr '\n' ' ')"
+          echo ".jp registry NS: $(dig +short NS evenow.jp @a.dns.jp | tr '\n' ' ') $(dig NS evenow.jp @a.dns.jp +noall +authority | awk '{print $5}' | tr '\n' ' ')"
+          echo "dnsv apex A: $(dig +short A evenow.jp @01.dnsv.jp | tr '\n' ' ')  www: $(dig +short www.evenow.jp @01.dnsv.jp | tr '\n' ' ')"
           ns=$(dig +short NS evenow.jp @8.8.8.8 | head -1); [ -n "$ns" ] && echo "authoritative($ns) www: $(dig +short @$ns www.evenow.jp | tr '\n' ' ') apex: $(dig +short @$ns evenow.jp | tr '\n' ' ')"
           echo "local resolver www: $(dig +short www.evenow.jp | tr '\n' ' ')"
       - name: Check pages
