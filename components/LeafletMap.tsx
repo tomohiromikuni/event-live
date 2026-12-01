@@ -269,9 +269,10 @@ export default function LeafletMap(props: Props) {
       const st = shapeStyle(s.style);
       const common = { color: st.color, weight: s.kind === 'line' ? 5 : 2, dashArray: st.dashed ? '8 6' : undefined, interactive: false };
       const layerShape = s.kind === 'area'
-        ? lib.polygon(s.coords, s.style === 'venue' ? { ...common, weight: 2, opacity: 0.55, fillColor: st.color, fillOpacity: 0.06 } : { ...common, fillColor: st.color, fillOpacity: 0.18 })
+        ? lib.polygon(s.coords, s.style === 'venue' ? { ...common, weight: 4, opacity: 0.95, dashArray: '10 6', fillColor: st.color, fillOpacity: 0.16 } : { ...common, fillColor: st.color, fillOpacity: 0.18 })
         : lib.polyline(s.coords, { ...common, opacity: 0.85, lineCap: 'round' });
-      if (s.label) layerShape.bindTooltip(s.label, { permanent: true, direction: 'center', className: `shape-label ${s.kind}`, opacity: 1 });
+      // 会場の範囲は目立たせる（運営者の判断・2026-12）：濃いピンクの太い点線＋うすく塗る＋「🚩 会場」の札
+      if (s.label) layerShape.bindTooltip(s.style === 'venue' ? `🚩 ${s.label}` : s.label, { permanent: true, direction: 'center', className: `shape-label ${s.kind}${s.style === 'venue' ? ' venue' : ''}`, opacity: 1 });
       layerShape.addTo(layer);
     }
   }
