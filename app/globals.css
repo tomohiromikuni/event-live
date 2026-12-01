@@ -1166,3 +1166,6 @@ details.tc-off[open] > summary { margin-bottom: 4px; }
 
 .page-note .photo-credit { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
 .page-note .photo-credit a { color: inherit; }
+
+/* 会場の位置があいまいなとき（案②・2026-12）：ぼかした円の真ん中に「会場のあたり」 */
+.venue-vague { position: absolute; left: 0; top: 0; transform: translate(-50%, -50%); font-size: 12px; font-weight: 900; color: #be123c; background: rgba(255,255,255,.88); border-radius: 999px; padding: 1px 8px; white-space: nowrap; pointer-events: none; }

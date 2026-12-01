@@ -28,6 +28,8 @@ type Props = {
   /** かんたん表示（会場マップなし。項目の一覧だけで状況を共有） */
   simple?: boolean;
   center?: [number, number];
+  /** 会場の位置の確かさ（sure＝旗と範囲／vague＝ぼかした円「会場のあたり」／none＝印も距離も出さない） */
+  venueLevel?: 'sure' | 'vague' | 'none';
   categories: Category[];
   spots: Spot[];
   shapes: MapShape[];
@@ -149,6 +151,9 @@ export default function EventLive(p: Props) {
   const fromMe = (s: Spot) => (me && placed(s) && !/（会場から[^）]*）/.test(s.name) ? trAuto(fromMeText(me, [s.lat, s.lng]), lang) : '');
   // 現在地が無いときは会場（地図の中心）から近い順
   const venueAt: Geo | null = p.geo && p.center && (p.center[0] || p.center[1]) ? p.center : null;
+  // 会場の位置の確かさ（運営者の判断・2026-12）：あいまいなら「会場付近から」、不明なら会場からの距離も並べ替えも使わない
+  const level = p.venueLevel ?? 'sure';
+  const distBase: Geo | null = level === 'none' ? null : venueAt;
   // 現地（開催中・会場から1km以内）にいる人には、最初にトイレのタブを開く（来る前は駐車場、現地ではトイレを探す人が多いため）
   useEffect(() => {
     if (!me || !venueAt || !p.postable || tabChosen.current || tab !== topics[0]?.id) return;
@@ -182,7 +187,7 @@ export default function EventLive(p: Props) {
     const k = kindOf(s);
     if (k) out.push({ text: k, kind: true });
     if (placed(s) && me) { const d = distM(me, [s.lat, s.lng]); out.push({ text: d < 60 ? t('あなたのすぐ近く') : t('あなたから約{d}', { d: fmtD(d) }), dist: true }); }
-    else if (placed(s) && venueAt) { const d = distM(venueAt, [s.lat, s.lng]); out.push({ text: d < 100 ? t('会場のすぐ近く') : t('会場から約{d}', { d: fmtD(d) }), dist: true }); }
+    else if (placed(s) && distBase) { const d = distM(distBase, [s.lat, s.lng]); out.push({ text: level === 'vague' ? (d < 150 ? t('会場付近') : t('会場付近から約{d}', { d: fmtD(d) })) : d < 100 ? t('会場のすぐ近く') : t('会場から約{d}', { d: fmtD(d) }), dist: true }); }
     // 「・」で区切る（かっこの中の「・」では切らない）
     const parts: string[] = []; let cur = '', depth = 0;
     for (const ch of s.note) { if ('（('.includes(ch)) depth++; if ('）)'.includes(ch)) depth = Math.max(0, depth - 1); if (ch === '・' && !depth) { parts.push(cur.trim()); cur = ''; } else cur += ch; }
@@ -199,7 +204,7 @@ export default function EventLive(p: Props) {
     if (!cs.length && !none) return null;
     return <span className={`spot-chips ${className}`}>{cs.map((c) => <span key={c.text} className={`spot-chip ${c.dist ? 'dist' : ''} ${c.kind ? 'kind' : ''}`}>{c.text}</span>)}{none && <span className="spot-none">{t('投稿なし')}</span>}</span>;
   };
-  const distOf = (s: Spot) => (!placed(s) ? Infinity : me ? distM(me, [s.lat, s.lng]) : venueAt ? distM(venueAt, [s.lat, s.lng]) : Infinity);
+  const distOf = (s: Spot) => (!placed(s) ? Infinity : me ? distM(me, [s.lat, s.lng]) : distBase ? distM(distBase, [s.lat, s.lng]) : Infinity);
 
   // タブ：駐車場・（シャトルバス）・トイレ・地図・概要。最初は駐車場（検索でいちばん探される）。#toilet などで開くタブを指定できる
   const spotsOf = useCallback((cats: readonly string[]) => visibleSpots.filter((s) => cats.includes(catById.get(s.category_id)?.slug ?? '') && catById.get(s.category_id)!.options.length > 0), [visibleSpots, catById]);
@@ -489,7 +494,7 @@ export default function EventLive(p: Props) {
             {/* 地図を大きく（全画面）／元に戻す */}
             <button type="button" className="map-full-btn" onClick={() => setMapFull((v) => { if (!v) window.dispatchEvent(new Event('evenow:map-full')); return !v; })}
               aria-label={t(mapFull ? '地図を閉じる' : '地図を大きく見る')}>{mapFull ? `✕ ${t('閉じる')}` : `⤢ ${t('大きく')}`}</button>
-            <LeafletMap canvas={p.canvas} geo={p.geo} center={p.center} markers={markers} shapes={mapShapes} lockUntilTap
+            <LeafletMap canvas={p.canvas} geo={p.geo} center={p.center} venueLevel={level} markers={markers} shapes={level === 'sure' ? mapShapes : mapShapes.filter((sh) => sh.style !== 'venue')} lockUntilTap
               onMarkerClick={setSelected} focus={sel && !sel.generic ? { lat: sel.lat, lng: sel.lng } : null} locate={p.geo} lang={lang} />
             <div className="legend">
               {/* 色の意味は、いま選んでいるタブの投稿の選択肢そのもの（駐車場なら 空きあり／残りわずか／満車）。1行に収めるため短い言い方 */}
@@ -541,7 +546,7 @@ export default function EventLive(p: Props) {
         const cat = p.categories.find((c) => (tp.cats as readonly string[]).includes(c.slug));
         // 並び：投稿がある場所（新しい順）→ 投稿がない場所（登録順）。多いときは3か所まで出して残りは畳む
         // 現在地があれば、自分から近い順（位置が分からないものは最後）
-        const all = me || venueAt ? [...spots].sort((a, b) => distOf(a) - distOf(b) || a.sort - b.sort)
+        const all = me || distBase ? [...spots].sort((a, b) => distOf(a) - distOf(b) || a.sort - b.sort)
           : [...spots].sort((a, b) => (latestBySpot.get(b.id)?.created_at ?? 0) - (latestBySpot.get(a.id)?.created_at ?? 0) || a.sort - b.sort);
         // 案T3（運営者の判断・2026-11）：公式の臨時・仮設を一番上にまとめて全部出し、その下に「ふだんの〜」（近い順・多ければ畳む）
         const temps = all.filter((s) => s.source === 'official_temp');
@@ -583,9 +588,9 @@ export default function EventLive(p: Props) {
               const level = n >= 9 ? '多め' : n >= 4 ? 'ふつう' : '少なめ';
               return <div className={`tc-amount ${level === '少なめ' ? 'few' : ''}`}>{t('会場まわりのトイレ：')}<strong>{t(level)}</strong>{t('（地図上で{n}か所）', { n })}</div>;
             })()}
-            {spots.length > 1 && (me || venueAt) && spots.some(placed) && (
+            {spots.length > 1 && (me || distBase) && spots.some(placed) && (
               <div className="near-bar">
-                {me ? <span className="near-on">{t('📍 自分から近い順')}</span> : <span className="near-on venue">{t('🚩 会場から近い順')}</span>}
+                {me ? <span className="near-on">{t('📍 自分から近い順')}</span> : <span className="near-on venue">{t(level === 'vague' ? '🚩 会場付近から近い順' : '🚩 会場から近い順')}</span>}
                 {!me && meFar && <span className="muted small">{t('会場から離れているので、会場からの方角で表示しています')}</span>}
               </div>
             )}
@@ -595,7 +600,7 @@ export default function EventLive(p: Props) {
                   <>
                     <div className="tc-sec temp">🟧 {t(tempTitle)} {t('{n}か所', { n: temps.length })}<small>{t('イベント当日だけ')}</small></div>
                     {temps.map((s) => row(s, true))}
-                    {sorted.length > 0 && <div className="tc-sec">{t(usualTitle)} {t('{n}か所', { n: sorted.length })}{(me || venueAt) && <small>{t('（近い順）')}</small>}</div>}
+                    {sorted.length > 0 && <div className="tc-sec">{t(usualTitle)} {t('{n}か所', { n: sorted.length })}{(me || distBase) && <small>{t('（近い順）')}</small>}</div>}
                   </>
                 )}
                 {shown.map((s) => row(s))}

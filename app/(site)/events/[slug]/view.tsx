@@ -239,6 +239,10 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
   const shuttleCat = categories.find((c) => c.slug === 'shuttle');
   const hasShuttle = !!e.shuttle_info?.trim() || (!!shuttleCat && spots.some((s) => s.category_id === shuttleCat.id && s.source !== 'user'));
   // 会場ページがある会場か（常設の施設が3件以上）
+  // 会場の位置の確かさ（運営者の判断・2026-12）：
+  //  sure＝会場の範囲（公園などの外形）があり、会場名が1か所の名前 ／ vague＝場所を並べた会場名・範囲が無く住所や会場名から推した位置 ／ none＝会場名も住所も無い（市町村の位置だけ）
+  const venueLevel: 'sure' | 'vague' | 'none' = shapes.some((sh) => sh.style === 'venue') && goodVenueName(raw?.venue_name ?? '') ? 'sure'
+    : (raw?.venue_name || raw?.address) ? 'vague' : 'none';
   const venueOk = !isEn && goodVenueName(raw?.venue_name ?? '') && spots.filter((s) => s.source === 'osm' && !s.generic).length >= MIN_VENUE_SPOTS;
   const overview = (
     <>
@@ -342,7 +346,7 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
         </a>
       )}
       {/* 検索エンジン向けの見出し（画面には出さない。すぐ下の「いまの混雑」が同じ役目） */}
-      <EventLive eventId={e.id} eventSlug={e.slug} eventName={e.name} canvas={{ w: e.map_w, h: e.map_h }} geo={e.map_mode === 'geo'} simple={e.map_mode === 'simple'} center={e.lat || e.lng ? [e.lat, e.lng] : undefined} categories={categories} spots={spots} shapes={shapes}
+      <EventLive eventId={e.id} eventSlug={e.slug} eventName={e.name} canvas={{ w: e.map_w, h: e.map_h }} geo={e.map_mode === 'geo'} simple={e.map_mode === 'simple'} center={e.lat || e.lng ? [e.lat, e.lng] : undefined} venueLevel={venueLevel} categories={categories} spots={spots} shapes={shapes}
         initialReports={reports} serverNow={nowMs} postable={postable} postBlockedReason={blocked}
         official={{ parking: e.parking_info, shuttle: e.shuttle_info, traffic: e.traffic_info, toilet: e.toilet_info, food: e.food_info }}
         share={!e.is_sample && e.published ? { eventName: e.name, base, path: eventPath, tags: liveTags } : undefined}

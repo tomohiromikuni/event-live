@@ -32,6 +32,8 @@ type Props = {
   me?: [number, number] | null;
   /** 動かせない地図（小さな見本。押すと大きくする側で扱う） */
   still?: boolean;
+  /** 会場の印：sure＝旗のピン／vague＝ぼかした円「会場のあたり」／none＝出さない */
+  venueLevel?: 'sure' | 'vague' | 'none';
   /** 最初は動かさない（指1本でページをスクロールできる）。地図をタップすると動かせるようになる */
   lockUntilTap?: boolean;
 };
@@ -279,7 +281,17 @@ export default function LeafletMap(props: Props) {
     }
     // 会場の旗のピン（案V2・運営者の判断 2026-12）：しずく形のピンク。範囲があれば、その上の端の真ん中に先を合わせて範囲を隠さない。
     // 範囲が無い地図では会場の位置に。小さな地図（施設をタップしたとき）には出さない
-    if (cbRef.current.geo && !cbRef.current.still) {
+    const vl = cbRef.current.venueLevel ?? 'sure';
+    // あいまい：1点に決めつけず、ぼかしたピンクの円（半径300mくらい）＋「会場のあたり」（運営者の判断・2026-12）
+    if (cbRef.current.geo && !cbRef.current.still && vl === 'vague' && cbRef.current.center) {
+      const c = cbRef.current.center;
+      // 細かく重ねて、ふちに向かってなめらかに薄くする（境目の線が見えないように）
+      for (let i = 1; i <= 10; i++) lib.circle(c, { radius: 340 - i * 30, stroke: false, fillColor: '#e11d48', fillOpacity: 0.028, interactive: false }).addTo(layer);
+      const label = cbRef.current.lang && cbRef.current.lang !== 'ja' ? 'Around the venue' : '会場のあたり';
+      lib.marker(c, { interactive: false, keyboard: false, zIndexOffset: -500,
+        icon: lib.divIcon({ className: 'venue-pin-wrap', html: `<div class="venue-vague">${label}</div>`, iconSize: [0, 0], iconAnchor: [0, 0] }) }).addTo(layer);
+    }
+    if (cbRef.current.geo && !cbRef.current.still && vl === 'sure') {
       const venue = (cbRef.current.shapes ?? []).find((s) => s.kind === 'area' && s.style === 'venue' && s.coords.length > 2);
       const at: [number, number] | null = venue
         ? [Math.max(...venue.coords.map((c) => c[0])), (Math.min(...venue.coords.map((c) => c[1])) + Math.max(...venue.coords.map((c) => c[1]))) / 2]
