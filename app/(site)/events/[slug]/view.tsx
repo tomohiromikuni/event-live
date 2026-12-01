@@ -1,3 +1,4 @@
+import { dedupeSpots } from '@/lib/dedupe';
 import { after } from 'next/server';
 import Link from 'next/link';
 import { notFound, permanentRedirect } from 'next/navigation';
@@ -183,7 +184,8 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
     FROM event_views WHERE event_id = $1`, [e.id, todayJST()]).then((r) => r[0]).catch(() => undefined),
   ]);
   // 来場者の報告（ピン）は「見つからない」が多いものを出さない
-  const spots = allSpots.filter((s) => s.source !== 'user' || pinVisible((pins as Record<number, { yes: number; no: number; mine: number }>)[s.id]));
+  // 同じ場所に重なった施設（臨時と常設など）は1つだけ。公式の臨時・仮設（前日の読み直しほど優先）＞ガイドマップ＞常設（投稿があるものは残す）
+  const spots = dedupeSpots(allSpots.filter((s) => s.source !== 'user' || pinVisible((pins as Record<number, { yes: number; no: number; mine: number }>)[s.id])), new Set(reports.map((r) => r.spot_id)));
   const genre = genres.find((g) => g.id === e.genre_id)!;
   const nowMs = Date.now();
   // 共有リンク（?ref=x など）から来た訪問を記録（SNSからの流入の目安。個人情報は保存しない）
