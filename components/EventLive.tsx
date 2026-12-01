@@ -520,11 +520,27 @@ export default function EventLive(p: Props) {
         const cat = p.categories.find((c) => (tp.cats as readonly string[]).includes(c.slug));
         // 並び：投稿がある場所（新しい順）→ 投稿がない場所（登録順）。多いときは3か所まで出して残りは畳む
         // 現在地があれば、自分から近い順（位置が分からないものは最後）
-        const sorted = me || venueAt ? [...spots].sort((a, b) => distOf(a) - distOf(b) || a.sort - b.sort)
+        const all = me || venueAt ? [...spots].sort((a, b) => distOf(a) - distOf(b) || a.sort - b.sort)
           : [...spots].sort((a, b) => (latestBySpot.get(b.id)?.created_at ?? 0) - (latestBySpot.get(a.id)?.created_at ?? 0) || a.sort - b.sort);
+        // 案T3（運営者の判断・2026-11）：公式の臨時・仮設を一番上にまとめて全部出し、その下に「ふだんの〜」（近い順・多ければ畳む）
+        const temps = all.filter((s) => s.source === 'official_temp');
+        const sorted = all.filter((s) => s.source !== 'official_temp');
         const nearestId = me && sorted[0] && placed(sorted[0]) ? sorted[0].id : null;
         const open = expanded.has(tp.id) || sorted.length <= 4;
         const shown = open ? sorted : sorted.slice(0, 3);
+        const tempTitle = tp.id === 'toilet' ? '仮設トイレ（公式の案内）' : tp.id === 'shuttle' ? 'シャトルバス乗り場（公式の案内）' : '臨時駐車場（公式の案内）';
+        const usualTitle = tp.id === 'toilet' ? 'ふだんのトイレ' : tp.id === 'shuttle' ? 'そのほかの乗り場' : 'ふだんの駐車場';
+        const row = (s: Spot, temp = false) => {
+          const latest = latestBySpot.get(s.id);
+          return (
+            <button key={s.id} id={`spot-${s.id}`} className={`tc-row spot-item ${temp ? 'temp-row' : ''} ${highlight === s.id ? 'highlight' : ''}`} onClick={() => setSelected(s.id)}>
+              <span className="tc-name"><span className="spot-name">{!temp && (() => { const tg = originTag(s, catById.get(s.category_id)?.slug, pins[s.id], t); return tg ? <span className={`origin-tag ${tg.cls}`}>{tg.text}</span> : null; })()}{nearestId === s.id && <span className="origin-tag nearest">{t('いちばん近い')}</span>}{nameParts(s).title}</span>
+                {latest && <span className="tc-sub">{when(s, latest)}{latest.mine && <span className="mine-tag">{t('あなたの投稿')}</span>}</span>}
+                <Chips s={s} none={!latest} /></span>
+              {latest && pill(latest)}<span className="tc-arrow" aria-hidden>›</span>
+            </button>
+          );
+        };
         const single = spots.length === 1 ? spots[0] : undefined;
         const singleLatest = single ? latestBySpot.get(single.id) : undefined;
         return (
@@ -554,18 +570,14 @@ export default function EventLive(p: Props) {
             )}
             {spots.length > 1 && (
               <div className="tc-rows">
-                {shown.map((s) => {
-                  const latest = latestBySpot.get(s.id);
-                  return (
-                    <button key={s.id} id={`spot-${s.id}`} className={`tc-row spot-item ${highlight === s.id ? 'highlight' : ''}`} onClick={() => setSelected(s.id)}>
-                      <span className="tc-name"><span className="spot-name">{(() => { const tg = originTag(s, catById.get(s.category_id)?.slug, pins[s.id], t); return tg ? <span className={`origin-tag ${tg.cls}`}>{tg.text}</span> : null; })()}{nearestId === s.id && <span className="origin-tag nearest">{t('いちばん近い')}</span>}{nameParts(s).title}</span>
-                        {/* 投稿があれば時間の行、無ければ「投稿なし」はチップと同じ行に（2段に収める） */}
-                        {latest && <span className="tc-sub">{when(s, latest)}{latest.mine && <span className="mine-tag">{t('あなたの投稿')}</span>}</span>}
-                        <Chips s={s} none={!latest} /></span>
-                      {latest && pill(latest)}<span className="tc-arrow" aria-hidden>›</span>
-                    </button>
-                  );
-                })}
+                {temps.length > 0 && (
+                  <>
+                    <div className="tc-sec temp">🟧 {t(tempTitle)} {t('{n}か所', { n: temps.length })}<small>{t('イベント当日だけ')}</small></div>
+                    {temps.map((s) => row(s, true))}
+                    {sorted.length > 0 && <div className="tc-sec">{t(usualTitle)} {t('{n}か所', { n: sorted.length })}{(me || venueAt) && <small>{t('（近い順）')}</small>}</div>}
+                  </>
+                )}
+                {shown.map((s) => row(s))}
                 {!open && <button className="tc-more" onClick={() => setExpanded((x) => new Set(x).add(tp.id))}>{t('ほかの{n}か所を表示', { n: sorted.length - 3 })} ▾</button>}
                 {/* 開いたあとも閉じられるように（閉じたらカードの先頭へ戻す） */}
                 {open && sorted.length > 4 && (
