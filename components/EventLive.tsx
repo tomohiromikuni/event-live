@@ -281,6 +281,8 @@ export default function EventLive(p: Props) {
   const tabCats = (tab === 'food' ? ['food'] : TOPICS.find((t) => t.id === tab)?.cats ?? null) as readonly string[] | null;
   // 凡例：いまのタブの投稿の選択肢（色の意味をそのまま見せる）
   const legendOpts = p.categories.find((c) => tabCats?.includes(c.slug) && c.options.length > 0)?.options ?? [];
+  // いま選んでいるタブの公式の臨時・仮設（地図に出せないもの＝位置が未確認は、地図の下で知らせる）
+  const tabTemps = visibleSpots.filter((s) => s.source === 'official_temp' && (!tabCats || tabCats.includes(catById.get(s.category_id)?.slug ?? '')));
   const markers: MapMarker[] = useMemo(() => visibleSpots.filter((s) => !s.generic && (PUBLIC_SPOT_CATS.includes(catById.get(s.category_id)?.slug ?? '') || tab === 'food')
     && (!tabCats || tabCats.includes(catById.get(s.category_id)?.slug ?? ''))).map((s) => {
     const c = catById.get(s.category_id)!;
@@ -483,7 +485,13 @@ export default function EventLive(p: Props) {
               <span title={t('情報なし')}><i style={{ background: '#94a3b8' }} />{lang === 'ja' ? 'なし' : t('情報なし')}</span>
               <span title={t('点線＝{n}分以上前', { n: FRESH_MIN })}><i className="stale-i" />{lang === 'ja' ? `${FRESH_MIN}分前〜` : t('{n}分以上前', { n: FRESH_MIN })}</span>
               {visibleSpots.some((s) => s.source === 'guide') && <span><i className="est-i" />{t('破線の枠＝位置は目安')}</span>}
+              {tabTemps.some(placed) && <span title={t('臨時・仮設（公式）')}><i className="temp-i" />{lang === 'ja' ? (tab === 'toilet' ? '仮設' : '臨時') : t('臨時・仮設（公式）')}</span>}
             </div>
+            {tabTemps.some((s) => !placed(s)) && (
+              <a className="temp-unplaced" href={`#topic-${tab}`} onClick={(e) => { e.preventDefault(); document.getElementById(`topic-${tab}`)?.scrollIntoView({ behavior: 'smooth' }); }}>
+                🟧 {t(tab === 'toilet' ? '仮設トイレ {n}か所は地図の位置が未確認です。下の一覧で確認してください' : tab === 'shuttle' ? 'シャトルバス乗り場 {n}か所は地図の位置が未確認です。下の一覧で確認してください' : '臨時駐車場 {n}か所は地図の位置が未確認です。下の一覧で確認してください', { n: tabTemps.filter((s) => !placed(s)).length })} ›
+              </a>
+            )}
             {(visibleSpots.some((s) => s.source === 'osm') || p.shapes.some((sh) => sh.style === 'venue')) && (
               <div className="legend-credit">{t('施設・会場の範囲の一部：')}<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a></div>
             )}

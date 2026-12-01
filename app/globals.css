@@ -1140,3 +1140,7 @@ details.tc-off[open] > summary { margin-bottom: 4px; }
 .tc-row.temp-row { background: #fff7ed; }
 .mk.temp { background: #ea580c; color: #fff; border-color: #fff !important; }
 .mk.temp svg, .mk.temp img { filter: brightness(0) invert(1); }
+
+/* 位置が未確認の臨時・仮設を地図の下で知らせる（2026-12） */
+.legend .temp-i { background: #ea580c; border-radius: 50%; }
+.temp-unplaced { display: block; margin: 6px 10px 0; padding: 7px 10px; background: #fff7ed; border: 2px solid #ea580c; border-radius: 10px; color: #9a3412; font-size: 12.5px; font-weight: 800; line-height: 1.45; text-decoration: none; }
