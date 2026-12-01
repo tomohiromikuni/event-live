@@ -1,4 +1,5 @@
 import 'server-only';
+import { createHash } from 'node:crypto';
 import Anthropic from '@anthropic-ai/sdk';
 import type { Q } from './db';
 import { fetchBinary, fetchHtml } from './collect/web';
@@ -6,6 +7,8 @@ import { collectModel, extractorReady } from './collect/extract';
 import { distanceM, geocode } from './osm';
 import { saveTempItems, type TempItem } from './tempFacilities';
 import { addSpend, costYen, discoverSettings, monthSpend } from './collect/discover';
+import { tempDue } from './tempSchedule';
+import { todayJST } from './dates';
 
 /**
  * 会場マップの自動作成（第2段階）：公式サイトのガイドマップから、仮設トイレ・臨時駐車場・シャトルバス乗り場などを「目安」として追加する。
@@ -28,15 +31,17 @@ type Cat = 'toilet' | 'parking' | 'shuttle' | 'food' | 'first_aid' | 'gate';
 type Pt = { x: number; y: number };
 export type GuideRead = {
   is_venue_map: boolean;
+  year_shown: number | null;
   facilities: (Pt & { category: Cat; label: string })[];
   landmarks: (Pt & { name: string })[];
 };
 
 const pct = { type: 'number' }; // 0〜100（範囲はコード側で確認）
 const SCHEMA = {
-  type: 'object', additionalProperties: false, required: ['is_venue_map', 'facilities', 'landmarks'],
+  type: 'object', additionalProperties: false, required: ['is_venue_map', 'year_shown', 'facilities', 'landmarks'],
   properties: {
     is_venue_map: { type: 'boolean' },
+    year_shown: { anyOf: [{ type: 'integer' }, { type: 'null' }] },
     facilities: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['category', 'label', 'x', 'y'],
       properties: { category: { type: 'string', enum: ['toilet', 'parking', 'shuttle', 'food', 'first_aid', 'gate'] }, label: { type: 'string' }, x: pct, y: pct } } },
     landmarks: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['name', 'x', 'y'],
@@ -46,6 +51,7 @@ const SCHEMA = {
 
 const SYSTEM = `あなたはイベントの会場案内図（ガイドマップ）から、施設の位置を読み取る担当です。JSONで返します。
 - is_venue_map: 会場や周辺の位置関係を示す地図・案内図なら true。ポスター・写真・ロゴ・時刻表など地図でなければ false（その場合は配列を空に）。
+- year_shown: 図に書かれている開催の年（西暦。「令和n年」は 2018+n、「第○回」だけなら null）。年が書かれていなければ null。推測しない。
 - facilities: 図に描かれている施設のうち、トイレ(toilet)・駐車場(parking)・シャトルバス乗り場(shuttle)・飲食/屋台エリア(food)・救護所(first_aid)・入口/ゲート(gate)。
   x, y は画像の左上を (0,0)、右下を (100,100) としたときの、その施設のアイコンや表示の中心（%）。label は図に書かれた名前を短く（無ければ種類名）。
 - landmarks: 図に名前が書かれていて、一般の地図でも同じ名前で見つかる実在の場所（駅・橋・交差点・学校・公園・神社・公共施設・大きな建物など）。
@@ -245,9 +251,22 @@ export type GuideGiven = { upload?: { name: string; type: string; data: Buffer }
 
 export async function importGuideMap(tq: Q, eventId: number, given?: GuideGiven): Promise<GuideResult> {
   if (!extractorReady()) return { ok: false, message: 'ANTHROPIC_API_KEY が未設定のため、ガイドマップの読み取りはできません' };
-  const ev = (await tq<{ name: string; prefecture: string; city: string; venue_name: string; address: string; lat: number; lng: number; map_mode: string; official_url: string; source_url: string }>(
-    'SELECT name, prefecture, city, venue_name, address, lat, lng, map_mode, official_url, source_url FROM events WHERE id = $1', [eventId]))[0];
+  const ev = (await tq<{ name: string; prefecture: string; city: string; venue_name: string; address: string; lat: number; lng: number; map_mode: string; official_url: string; source_url: string; start_date: string; end_date: string; guide_at: number; guide_hash: string }>(
+    'SELECT name, prefecture, city, venue_name, address, lat, lng, map_mode, official_url, source_url, start_date, end_date, guide_at, guide_hash FROM events WHERE id = $1', [eventId]))[0];
   if (!ev) return { ok: false, message: 'イベントが見つかりません' };
+  // 自動で探すのは「集めたとき」と「開催の前日」の2回だけ（運営者の判断・2026-12。ガイドマップは直前に出ることが多い）。管理画面・来場者から渡されたときはいつでも
+  if (!given) {
+    if (!tempDue(ev.start_date, Number(ev.guide_at), todayJST())) return { ok: true, added: 0, message: '' };
+    await tq('UPDATE events SET guide_at = $1 WHERE id = $2', [Date.now(), eventId]);
+  }
+  // 開催の年（年をまたぐイベントは両方）。図やファイル名にほかの年が書かれていたら、前年などの古い地図として使わない
+  const years = new Set([Number(ev.start_date.slice(0, 4)), Number(ev.end_date.slice(0, 4))]);
+  const otherYear = (u: string) => {
+    // ファイル名の部分だけで見る（WordPress の /uploads/2026/12/ のような、アップロードした月のフォルダは開催の年とずれるため）
+    let d = u.split('?')[0].split('/').pop() ?? ''; try { d = decodeURIComponent(d); } catch { /* そのまま */ }
+    const ys = [...d.matchAll(/(?<!\d)(20[12]\d)(?!\d)/g)].map((m) => Number(m[1])).concat([...d.matchAll(/令和(\d{1,2})/g)].map((m) => 2018 + Number(m[1])));
+    return ys.length > 0 && !ys.some((y) => years.has(y));
+  };
   if (ev.map_mode === 'canvas') {
     const [{ n }] = await tq<{ n: number }>('SELECT COUNT(*)::int AS n FROM spots WHERE event_id = $1 AND generic = 0', [eventId]);
     if (n > 0) return { ok: false, message: '見取り図で描いたマップがあるため、自動の推定は行いません' };
@@ -317,13 +336,19 @@ export async function importGuideMap(tq: Q, eventId: number, given?: GuideGiven)
       if (qi >= queue.length) break;
     }
     const url = queue[qi] === 'upload:' ? `upload:${given?.upload?.name ?? ''}` : queue[qi];
+    if (!given && otherYear(url)) { reasons.push('ファイル名にほかの年が書かれた地図（前年など）なので使いませんでした'); continue; }
     if (Date.now() - started > TIME_BUDGET_MS) { reasons.push('時間内に処理しきれなかったため、残りの画像は次の機会に回しました'); break; }
     const img = queue[qi] === 'upload:' && given?.upload ? { type: given.upload.type, data: given.upload.data } : await fetchBinary(url).catch(() => null);
     const size = img && (isPdf(img.data) ? pdfSize(img.data) : imageSize(img.data));
     if (!img || !size) { reasons.push('画像を読み込めませんでした'); continue; }
+    // 前に読んだのと同じ地図（中身の指紋が同じ）なら、AI には読ませない（0円）
+    const hash = createHash('sha1').update(img.data).digest('hex').slice(0, 16);
+    if (!given && hash === ev.guide_hash) { reasons.push('前に読んだのと同じガイドマップでした（読み直していません）'); continue; }
     let read: GuideRead;
     try { read = await readGuideMap(img); } catch (e) { reasons.push(e instanceof Error ? e.message : String(e)); continue; }
     if (!read.is_venue_map || !read.facilities.length) { reasons.push('地図ではない・施設が読み取れない画像でした'); continue; }
+    // 図に書かれた年が開催の年とちがう（前年の地図など）なら使わない
+    if (read.year_shown && !years.has(read.year_shown)) { reasons.push(`${read.year_shown}年の地図だったので使いませんでした（前年など）`); continue; }
     // 目印の実際の位置を調べる（最大8つ）
     const pairs: { name: string; px: number; py: number; lat: number; lng: number }[] = [];
     for (const lm of read.landmarks.slice(0, 6)) {
@@ -340,6 +365,9 @@ export async function importGuideMap(tq: Q, eventId: number, given?: GuideGiven)
     if (fit.rms > MAX_RMS_M || Math.max(...fit.err) > MAX_ONE_M || fit.metersPerPx < 0.02 || fit.metersPerPx > 50) {
       reasons.push(`位置合わせの誤差が大きいため使いませんでした（約${Math.round(fit.rms)}m）`); unplaced.push(...read.facilities); continue;
     }
+    // 新しいガイドマップを読めたので、前のガイドマップから置いた施設（来場者の投稿が無いもの）は入れ替える
+    await tq(`DELETE FROM spots s WHERE s.event_id = $1 AND s.source = 'guide' AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.spot_id = s.id)`, [eventId]);
+    await tq('UPDATE events SET guide_hash = $1 WHERE id = $2', [hash, eventId]);
     // 施設を置く（会場から2km以上離れる・同じ種類の既存の施設とほぼ同じ場所なら置かない）
     const cats = new Map((await tq<{ id: number; slug: string }>('SELECT id, slug FROM spot_categories')).map((c) => [c.slug, c.id]));
     const existing = await tq<{ category_id: number; lat: number; lng: number }>('SELECT category_id, lat, lng FROM spots WHERE event_id = $1 AND generic = 0', [eventId]);

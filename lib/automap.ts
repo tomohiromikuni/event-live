@@ -133,6 +133,8 @@ export async function refreshFinalPending(): Promise<{ id: number; name: string;
   const msgs: string[] = [];
   try { const m = await enrichOfficialInfo(e.id); if (m) msgs.push(m); } catch (err) { msgs.push(`案内文の読み直しに失敗：${err instanceof Error ? err.message : err}`); }
   try { const m = await importTempFacilities(e.id); if (m) msgs.push(m); } catch (err) { msgs.push(`臨時・仮設の読み直しに失敗：${err instanceof Error ? err.message : err}`); }
+  // ガイドマップも前日に探し直す（今年の地図だけ・前と同じ地図なら読まない＝0円）
+  try { const g = await importGuideMap(q, e.id); if (g.message) msgs.push(g.message); } catch (err) { msgs.push(`ガイドマップの読み直しに失敗：${err instanceof Error ? err.message : err}`); }
   // 読めなかったときも、同じイベントで止まり続けないよう時刻を進める
   await q('UPDATE events SET temp_at = GREATEST(temp_at, $1) WHERE id = $2', [Date.now(), e.id]);
   try { const n = await relocateTempItems(e.id); if (n) msgs.push(`公式の案内 ${n}件 の位置を合わせました`); } catch { /* 一覧のまま */ }
