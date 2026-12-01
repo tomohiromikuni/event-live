@@ -61,7 +61,12 @@ export async function POST(req: Request) {
       FROM events WHERE is_sample = 0 AND end_date >= $1`, [todayJST(), addDays(todayJST(), 90)]);
     const themes = await q<{ theme: string; n: number }>(`SELECT g.name AS theme, COUNT(*)::int AS n FROM events e JOIN genres g ON g.id = e.genre_id
       WHERE e.is_sample = 0 AND e.end_date >= $1 GROUP BY g.name ORDER BY n DESC`, [todayJST()]);
-    return NextResponse.json({ ok: true, region, last, mail: !!(process.env.RESEND_API_KEY && process.env.CONTACT_EMAIL), stats, themes,
+    // 点検用：AIの費用の記録（直近）と、前回の自動収集のエラーの全文
+    const spendLog = (JSON.parse(await getSetting('discover_log', '[]')) as { at: number; message: string }[]).slice(0, 15)
+      .map((l) => `${new Date(l.at + 9 * 3600_000).toISOString().slice(5, 16).replace('T', ' ')} ${l.message}`);
+    const lastRun = await q<{ log: string }>('SELECT log FROM crawl_runs ORDER BY id DESC LIMIT 1').catch(() => []);
+    const lastError = (lastRun[0]?.log ?? '').split('\n').filter((l) => /失敗|エラー|error/i.test(l)).slice(0, 3).map((l) => l.slice(0, 400));
+    return NextResponse.json({ ok: true, region, spendLog, lastError, last, mail: !!(process.env.RESEND_API_KEY && process.env.CONTACT_EMAIL), stats, themes,
       portal: await portalStats().catch(() => null), police: await policeStats().catch(() => null) });
   }
   const out: Record<string, unknown> = {};
