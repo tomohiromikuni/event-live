@@ -2,6 +2,7 @@ import 'server-only';
 import path from 'node:path';
 import { mkdirSync } from 'node:fs';
 import { migrateCoarseOptions, migrateShuttle, seed } from './seed';
+import { pruneFarSpots } from './prune';
 import { cleanInfoText } from './infoText';
 import { enableSimpleMode } from './simple';
 import { convertEventToCanvas } from './canvas';
@@ -596,7 +597,7 @@ const V51 = `ALTER TABLE events ADD COLUMN IF NOT EXISTS special INTEGER NOT NUL
 // 毎日の追加分（AIの Web 検索）を0回に（運営者の判断・2026-11：費用は大きいイベントの情報を厚くするほうへ）
 const V52 = `UPDATE app_settings SET value = '0' WHERE key = 'discover_per_day'`;
 
-const MIGRATIONS: (string | ((q: Q) => Promise<void>))[] = [SCHEMA, V2, V3, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13, V14, migrateShuttle, V16, V17, V18, V19, V20, V21, V22, V23, V24, V25, V26, V27, V28, V29, migrateCoarseOptions, V30, V31, repairAutoData, V32, V33, V34, V35, V36, V37, V38, V39, V40, V41, V42, V43, V44, V45, V46, V47, V48, V49, V50, V51, V52];
+const MIGRATIONS: (string | ((q: Q) => Promise<void>))[] = [SCHEMA, V2, V3, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13, V14, migrateShuttle, V16, V17, V18, V19, V20, V21, V22, V23, V24, V25, V26, V27, V28, V29, migrateCoarseOptions, V30, V31, repairAutoData, V32, V33, V34, V35, V36, V37, V38, V39, V40, V41, V42, V43, V44, V45, V46, V47, V48, V49, V50, V51, V52, pruneFarSpots];
 
 export type Param = string | number | null;
 /** SQL を実行して行を返す（プレースホルダは $1, $2 …） */

@@ -64,6 +64,7 @@ async function fromAreaTiles(center: Geo, venueName: string): Promise<Geo[] | nu
   }
   const containing = rows.filter((r) => inside(center, r[3])).sort((a, b) => a[2] - b[2]);
   if (containing.length) return containing[0][3];
+  // ここから下は名前で見つけたもの（会場の位置を含まない）
   const v = norm(venueName);
   if (v.length >= 2) {
     const named = rows.filter((r) => r[1] && (norm(r[1]).includes(v) || v.includes(norm(r[1]))))
@@ -84,6 +85,7 @@ export async function importVenueArea(tq: Q, eventId: number): Promise<string> {
   const fromTiles = await fromAreaTiles(center, ev.venue_name).catch(() => null);
   if (fromTiles) {
     await tq("INSERT INTO map_shapes (event_id, kind, style, label, coords, sort) VALUES ($1, 'area', 'venue', '会場', $2, -1)", [eventId, JSON.stringify(fromTiles)]);
+    await moveCenterInto(tq, eventId, center, fromTiles);
     return '会場の範囲を地図に囲いました（OpenStreetMap）';
   }
   if (!ev.venue_name || !ev.city) return '';
@@ -98,7 +100,15 @@ export async function importVenueArea(tq: Q, eventId: number): Promise<string> {
     const a = areaM2(ring);
     if (distanceM(center, [Number(h.lat), Number(h.lon)]) > 1500 || a < 300 || a > 3_000_000) continue;
     await tq("INSERT INTO map_shapes (event_id, kind, style, label, coords, sort) VALUES ($1, 'area', 'venue', '会場', $2, -1)", [eventId, JSON.stringify(ring)]);
+    await moveCenterInto(tq, eventId, center, ring);
     return '会場の範囲を地図に囲いました（OpenStreetMap）';
   }
   return '';
+}
+
+/** 会場の位置が範囲の外なら、範囲の真ん中へ直す（地図の中心・「会場から約○m」・施設を探す基準がずれないように） */
+async function moveCenterInto(tq: Q, eventId: number, center: Geo, ring: Geo[]) {
+  if (inside(center, ring)) return;
+  const c: Geo = [+(ring.reduce((s, p) => s + p[0], 0) / ring.length).toFixed(6), +(ring.reduce((s, p) => s + p[1], 0) / ring.length).toFixed(6)];
+  await tq('UPDATE events SET lat = $1, lng = $2 WHERE id = $3', [c[0], c[1], eventId]);
 }

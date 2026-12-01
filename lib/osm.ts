@@ -23,14 +23,27 @@ const UA = `EVENOW-bot/1.0 (+${process.env.NEXT_PUBLIC_SITE_URL || 'https://www.
  * 探す範囲と件数（運営者の判断・2026-11：数は多いほうが役に立つ。見づらさは一覧の「ほかの○か所」と地図のまとめた丸で解決）。
  * 特別なイベント（警察の交通規制のお知らせに載っている・管理画面で「特別」にしたもの）は、会場が広く人も多いので大きく広げる。
  */
+/**
+ * 出す範囲（運営者の判断・2026-12：会場から離れたトイレ・駐車場に価値はない。遠いものは出さず、近いものだけを確実に）。
+ * 距離は会場の範囲（公園などの外形）があればその「ふち」から、無ければ会場の位置から。範囲の外に1つも無くても、遠くまで広げて埋めない。
+ * - toilet：公共トイレ ／ shop：コンビニ・駅 ／ store：スーパー・デパート ／ parking：駐車場
+ */
 export const LIMITS = {
-  normal: { toilet: 1000, parking: 1500, wide: 1500, maxToilet: 20, maxParking: 20, maxShop: 8, maxStore: 6, ring: 30 },
-  special: { toilet: 2000, parking: 3000, wide: 3000, maxToilet: 50, maxParking: 50, maxShop: 20, maxStore: 15, ring: 60 },
+  normal: { toilet: 600, shop: 400, store: 500, parking: 1000, wide: 1000, maxToilet: 15, maxParking: 15, maxShop: 6, maxStore: 4, ring: 20 },
+  special: { toilet: 1000, shop: 600, store: 800, parking: 1500, wide: 1500, maxToilet: 30, maxParking: 30, maxShop: 12, maxStore: 8, ring: 40 },
 } as const;
+/** 種類ごとの「ここまで」の距離（m）。取り込み・作り直し・古いデータの掃除で同じ基準を使う */
+export function capOf(cat: string, note: string, special: boolean): number {
+  const L = special ? LIMITS.special : LIMITS.normal;
+  if (cat === 'parking') return L.parking;
+  if (/^(コンビニ|駅)のトイレ/.test(note)) return L.shop;
+  if (/^(スーパー|デパート・商業施設)のトイレ/.test(note)) return L.store;
+  return L.toilet;
+}
 export const RADIUS_M = LIMITS.normal.toilet;       // 会場の中心からこの範囲（トイレ）
 /** 駐車場は車で来る人向けなので少し広く */
 export const PARKING_RADIUS_M = LIMITS.normal.parking;
-/** 700m以内に1つも無い種類（トイレ・駐車場）だけ、ここまで広げて近い順に探す */
+/** 探すいちばん外側（会場の位置から） */
 export const WIDE_M = 1500;
 
 type Geo = [number, number];
@@ -132,7 +145,7 @@ async function fromTiles(center: Geo, ring?: Geo[], radius = WIDE_M): Promise<Os
   const [lat, lng] = center;
   // 探す四角：会場の範囲が分かればその外側300mまで、無ければ中心から1.5km
   const pts: Geo[] = ring?.length ? ring : [center];
-  const m = ring?.length ? RING_MARGIN_M : radius;
+  const m = radius; // 範囲があるときも、範囲のふちから radius まで（駐車場は少し離れていても使うため。種類ごとの距離は pick で絞る）
   const dLat = m / 111_000, dLng = m / (111_000 * Math.cos(lat * Math.PI / 180));
   const la0 = Math.min(...pts.map((p) => p[0])) - dLat, la1 = Math.max(...pts.map((p) => p[0])) + dLat;
   const lo0 = Math.min(...pts.map((p) => p[1])) - dLng, lo1 = Math.max(...pts.map((p) => p[1])) + dLng;
@@ -142,7 +155,7 @@ async function fromTiles(center: Geo, ring?: Geo[], radius = WIDE_M): Promise<Os
   for (const k of keys) if (have.has(k)) rows.push(...((await get(`t/${k}.json`)) as TileRow[] ?? []));
   const TYPES: Record<string, string> = { n: 'node', w: 'way', r: 'relation' };
   return rows
-    .filter((r) => (ring?.length ? distToRing([r[2], r[3]], ring) <= RING_MARGIN_M : distanceM(center, [r[2], r[3]]) <= radius))
+    .filter((r) => (ring?.length ? distToRing([r[2], r[3]], ring) <= radius : distanceM(center, [r[2], r[3]]) <= radius))
     .map(([k, id, la, lo, name = '', fee = '', capacity = '', wheelchair = '', x = {}]) => {
       const ex = (x || {}) as TileExtra;
       const tags: Record<string, string> = { amenity: k[0] === 't' ? 'toilets' : 'parking' };
@@ -232,17 +245,15 @@ export async function fetchFacilities(center: Geo, o: { patient?: boolean; ring?
       note: notes.filter(Boolean).join('・').slice(0, 100),
     });
   }
-  // 種類ごとに近い順で上限まで
-  // 700m以内にあればその中から。1つも無い種類だけ、1.5km以内の近いものを出す（無い場所を推測で埋めない）
-  // 会場の範囲が分かるときは、範囲の周りから最大12か所を、端から端までばらけるように選ぶ
+  // 種類ごとに、決まった距離（capOf）の内側だけを近い順で上限まで。外側に広げて埋めることはしない（遠い施設は役に立たないため）
+  // 会場の範囲が分かるときは、範囲のふちからの距離で選び、広い会場では端から端までばらけるように選ぶ
   // トイレは3つに分けて上限：公共トイレ／コンビニ・駅／スーパー・デパート（お店どうしで枠を取り合わないように）
   const kindOfT = (f: Facility) => (/^(コンビニ|駅)のトイレ/.test(f.note) ? 'shop' : /^(スーパー|デパート・商業施設)のトイレ/.test(f.note) ? 'store' : 'pub');
   const pick = (cat: 'toilet' | 'parking', kind: 'pub' | 'shop' | 'store' = 'pub') => {
-    const all = out.filter((f) => f.cat === cat && (cat !== 'toilet' || kindOfT(f) === kind)).sort((a, b) => a.dist - b.dist);
-    if (kind !== 'pub') return all.filter((f) => f.dist <= L.toilet).slice(0, kind === 'shop' ? L.maxShop : L.maxStore);
-    if (o.ring?.length) return spread(all, L.ring);
-    const near = all.filter((f) => f.dist <= (cat === 'parking' ? L.parking : L.toilet));
-    return (near.length ? near : all).slice(0, cat === 'parking' ? L.maxParking : L.maxToilet);
+    const all = out.filter((f) => f.cat === cat && (cat !== 'toilet' || kindOfT(f) === kind) && f.dist <= capOf(cat, f.note, !!o.special)).sort((a, b) => a.dist - b.dist);
+    const max = cat === 'parking' ? L.maxParking : kind === 'shop' ? L.maxShop : kind === 'store' ? L.maxStore : L.maxToilet;
+    if (o.ring?.length && kind === 'pub') return spread(all, Math.min(max, L.ring));
+    return all.slice(0, max);
   };
   return [...pick('toilet'), ...pick('toilet', 'shop'), ...pick('toilet', 'store'), ...pick('parking')];
 }
@@ -324,6 +335,11 @@ export async function importOsmFacilities(tq: Q, eventId: number, o: { patient?:
     throw e;
   }
   await tq('UPDATE events SET osm_pending = 0 WHERE id = $1', [eventId]);
+  // 今回の基準に入らなかった前の施設（会場の位置が直る前に拾ったもの・前の広い範囲で拾ったもの）は外す。来場者の投稿があるものは残す
+  const keep = new Set(found.map((f) => f.extId));
+  const old = await tq<{ id: number; ext_id: string }>(`SELECT s.id, s.ext_id FROM spots s WHERE s.event_id = $1 AND s.source = 'osm'
+    AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.spot_id = s.id)`, [eventId]);
+  for (const s of old) if (!keep.has(s.ext_id)) await tq('DELETE FROM spots WHERE id = $1', [s.id]);
   if (found.length === 0) return { ok: true, added: 0, message: `会場の周り（${(ev.special ? LIMITS.special.wide : LIMITS.normal.wide) / 1000}km以内）に、OpenStreetMap に登録されたトイレ・駐車場はありませんでした` };
 
   const cats = new Map((await tq<{ id: number; slug: string }>("SELECT id, slug FROM spot_categories WHERE slug IN ('toilet', 'parking')")).map((c) => [c.slug, c.id]));
