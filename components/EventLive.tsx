@@ -27,6 +27,8 @@ type Props = {
   geo?: boolean;
   /** かんたん表示（会場マップなし。項目の一覧だけで状況を共有） */
   simple?: boolean;
+  /** 公式のガイドマップから、もう地図を取れている（その案内は出さない） */
+  hasGuideMap?: boolean;
   center?: [number, number];
   /** 会場の位置の確かさ（sure＝旗と範囲／vague＝ぼかした円「会場のあたり」／none＝印も距離も出さない） */
   venueLevel?: 'sure' | 'vague' | 'none';
@@ -423,7 +425,7 @@ export default function EventLive(p: Props) {
   };
 
   // 公式のガイドマップ（会場図）を知っている人に、写真・画像やURLを送ってもらう（日本語版だけ。画像はその場で読み取るだけで保存しない）
-  const guideAsk = lang === 'ja' && p.eventSlug && !p.share?.eventName?.startsWith('【サンプル】') ? (
+  const guideAsk = lang === 'ja' && p.eventSlug && !p.hasGuideMap && !p.share?.eventName?.startsWith('【サンプル】') ? (
     <a className="guide-ask" href={`/contact?${new URLSearchParams({ topic: 'ガイドマップ（会場図）を送る', event: p.eventSlug, guide: '1' })}`}>
       <span aria-hidden>🗺️</span><span>公式のガイドマップ（会場図）を知っていたら教えてください<small>写真・画像やURLを送ってもらえると、仮設トイレ・臨時駐車場を地図に反映します</small></span><span aria-hidden>›</span>
     </a>
