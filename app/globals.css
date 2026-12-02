@@ -1189,6 +1189,12 @@ details.tc-off[open] > summary { margin-bottom: 4px; }
 .nb-how .nb-catch { display: inline-block; margin-bottom: 2px; font-size: 14px; font-weight: 900; color: var(--ink); }
 
 /* 来場者の投稿を促す帯（案A・2026-12）：ピンク。メインは太字、サブは小さめ */
-.nb-band { margin: 10px 2px 0; background: #e11d48; color: #fff; border: 2.5px solid var(--ink); border-radius: 14px; padding: 10px 14px; box-shadow: 0 3px 0 var(--ink); }
-.nb-band b { display: block; font-size: 16px; font-weight: 900; line-height: 1.35; text-wrap: balance; }
-.nb-band span { display: block; margin-top: 4px; font-size: 12.5px; font-weight: 700; line-height: 1.5; opacity: .97; }
+.nb-band { margin: 10px 2px 0; background: #fff8d6; color: var(--ink); border: 2.5px solid var(--ink); border-radius: 16px; padding: 12px 14px; display: flex; gap: 12px; align-items: center; box-shadow: 0 3px 0 var(--ink); }
+.nb-band .nb-ic { flex: none; width: 44px; height: 44px; border-radius: 50%; background: #ffd23f; border: 2.5px solid var(--ink); display: flex; align-items: center; justify-content: center; font-size: 22px; }
+.nb-band .nb-txt { min-width: 0; }
+.nb-band .nb-l1 { display: block; font-size: 13.5px; font-weight: 800; }
+.nb-band .nb-l2 { display: block; font-size: 18px; font-weight: 900; line-height: 1.3; color: #c2410c; }
+/* サブ：日本語は語の途中で折り返さず、「、」の後（<wbr>）だけで改行する。広い画面では1行 */
+.nb-band .nb-sub { display: block; margin-top: 4px; font-size: 12px; font-weight: 700; color: var(--muted); line-height: 1.5; word-break: keep-all; overflow-wrap: anywhere; }
+/* とても狭い画面（iPhone SE など）：「。」だけが次の行に落ちないよう、少しだけ小さく */
+@media (max-width: 380px) { .nb-band { gap: 10px; padding: 11px 12px; } .nb-band .nb-ic { width: 38px; height: 38px; font-size: 19px; } .nb-band .nb-l2 { font-size: 15.5px; } .nb-band .nb-sub { font-size: 11.5px; } }
