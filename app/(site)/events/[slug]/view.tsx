@@ -325,7 +325,7 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
           ) : theme ? (
             <ThemeThumb theme={theme} mapLink={false} lang={lang} />
           ) : e.map_mode === 'geo' && (e.lat || e.lng) ? (
-            <MapThumb center={[e.lat, e.lng]} spots={spots} categories={categories} genre={genre} />
+            <MapThumb center={[e.lat, e.lng]} spots={spots} categories={categories} genre={genre} hideGenre />
           ) : (
             <div className="event-thumb" style={{ background: genre.color }} aria-hidden>
               <span className="thumb-dot a" /><span className="thumb-dot b" />

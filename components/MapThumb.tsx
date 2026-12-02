@@ -18,8 +18,8 @@ function px(lat: number, lng: number, z: number): [number, number] {
   return [((lng + 180) / 360) * n, (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n];
 }
 
-export default function MapThumb({ center, spots, categories, genre }: {
-  center: [number, number]; spots: Spot[]; categories: Category[]; genre: { name: string; slug: string; icon: string };
+export default function MapThumb({ center, spots, categories, genre, hideGenre = false }: {
+  center: [number, number]; spots: Spot[]; categories: Category[]; genre: { name: string; slug: string; icon: string }; hideGenre?: boolean;
 }) {
   const cat = new Map(categories.map((c) => [c.id, c]));
   const pts = spots.filter((s) => !s.generic && PUBLIC_SPOT_CATS.includes(cat.get(s.category_id)?.slug ?? ''));
@@ -52,7 +52,7 @@ export default function MapThumb({ center, spots, categories, genre }: {
           })}
         </div>
       </div>
-      <span className="thumb-genre"><KindIcon kind="genre" slug={genre.slug} emoji={genre.icon} size={14} strokeWidth={2.4} /> {genre.name}</span>
+      {!hideGenre && <span className="thumb-genre"><KindIcon kind="genre" slug={genre.slug} emoji={genre.icon} size={14} strokeWidth={2.4} /> {genre.name}</span>}
       <span className="mt-open">🗺️ 会場マップを見る</span>
       <span className="mt-credit">国土地理院</span>
     </a>
