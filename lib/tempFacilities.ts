@@ -1,7 +1,7 @@
 import 'server-only';
 import Anthropic from '@anthropic-ai/sdk';
 import { one, q, type Q } from './db';
-import { distanceM, findFacilityByName } from './osm';
+import { distanceM, findFacilityByName, findStopByName } from './osm';
 import { todayJST, addDays } from './dates';
 import { gatherOfficialTexts } from './collect/enrich';
 import { fetchBinary } from './collect/web';
@@ -63,6 +63,7 @@ export async function saveTempItems(tq: Q, eventId: number, items: TempItem[], f
     if (have.has(ext)) continue;
     have.add(ext);
     const pos = (it.kind !== 'shuttle' && center ? await findFacilityByName(center, name, it.kind).catch(() => null) : null)
+      ?? (it.kind === 'shuttle' && center ? await findStopByName(center, name).catch(() => null) : null)
       ?? await locateByName(name, ev, center).catch(() => null);
     // シャトルバスは運行の間隔・時間・料金・行き先まで残す（長め）。ほかは短く
     const note = [`${KIND_LABEL[it.kind]}（公式・${from}）`, it.note.trim().slice(0, it.kind === 'shuttle' ? 110 : 60), pos ? '位置は名前からの目安' : '地図の位置は未確認'].filter(Boolean).join('・');
@@ -106,14 +107,21 @@ export async function relocateTempItems(eventId: number): Promise<number> {
   if (!ev || !(ev.lat || ev.lng)) return 0;
   const rows = await q<{ id: number; name: string; note: string; slug: string }>(`SELECT s.id, s.name, s.note, c.slug FROM spots s JOIN spot_categories c ON c.id = s.category_id
     WHERE s.event_id = $1 AND s.source = $2 AND s.generic = 1 AND c.slug IN ('toilet', 'parking', 'shuttle')`, [eventId, TEMP_SOURCE]);
+  // 位置の分かっている公式の臨時駐車場（乗り場と同じ名前なら、そこに置く）
+  const lots = await q<{ name: string; lat: number; lng: number }>(`SELECT s.name, s.lat, s.lng FROM spots s JOIN spot_categories c ON c.id = s.category_id
+    WHERE s.event_id = $1 AND s.source = $2 AND s.generic = 0 AND c.slug = 'parking'`, [eventId, TEMP_SOURCE]);
   let n = 0, asked = 0;
   for (const r of rows) {
     // ①地図データ（OpenStreetMap の抜き出し）で同じ名前のトイレ・駐車場 ②無ければ施設の名前（学校・公園・駅など）から探す
     // （Nominatim の負担を抑えて1回3件まで・0円。2026-12：臨時駐車場・仮設トイレも②で探す）
+    // シャトルバスの乗り場：①同じ名前の臨時駐車場（駐車場から出るシャトルが多い）②地図データの駅・バス停（運営者の依頼・2026-12・0円）
+    const lot = r.slug === 'shuttle' ? sameNameLot(r.name, lots) : null;
+    const stop = r.slug === 'shuttle' && !lot ? await findStopByName([ev.lat, ev.lng], r.name).catch(() => null) : null;
     const osm = r.slug === 'shuttle' ? null : await findFacilityByName([ev.lat, ev.lng], r.name, r.slug as 'toilet' | 'parking').catch(() => null);
-    const pos = osm ?? (asked < 3 ? (asked++, await locateByName(r.name, ev, [ev.lat, ev.lng]).catch(() => null)) : null);
+    const pos = lot ?? stop ?? osm ?? (asked < 3 ? (asked++, await locateByName(r.name, ev, [ev.lat, ev.lng]).catch(() => null)) : null);
     if (!pos) continue;
-    await q('UPDATE spots SET lat = $1, lng = $2, generic = 0, note = $3 WHERE id = $4', [pos[0], pos[1], r.note.replace('地図の位置は未確認', osm ? '位置は地図データの同じ名前の施設' : '位置は名前からの目安'), r.id]);
+    const how = lot ? '位置は同じ名前の臨時駐車場' : stop ? '位置は駅・バス停の名前からの目安' : osm ? '位置は地図データの同じ名前の施設' : '位置は名前からの目安';
+    await q('UPDATE spots SET lat = $1, lng = $2, generic = 0, note = $3 WHERE id = $4', [pos[0], pos[1], r.note.replace('地図の位置は未確認', how), r.id]);
     n++;
   }
   return n;
@@ -238,4 +246,14 @@ export async function searchTempFacilities(eventId: number): Promise<string> {
   if (!items.length) return '';
   const r = await saveTempItems(q, eventId, items, '自治体・主催者のページ');
   return r.added ? `Web検索で見つけた公式・自治体のページから 仮設トイレ・臨時駐車場など ${r.added}件 を追加しました（地図に${r.onMap}件・一覧のみ${r.added - r.onMap}件）` : '';
+}
+
+/** 乗り場の名前と同じ名前の臨時駐車場（「○○臨時駐車場（シャトルバス乗り場）」と「○○臨時駐車場」など） */
+function sameNameLot(name: string, lots: { name: string; lat: number; lng: number }[]): [number, number] | null {
+  const core = (s: string) => s.normalize('NFKC').replace(/[\s・()（）「」]/g, '')
+    .replace(/(シャトルバス|シャトル|臨時バス|バス)?(乗り場|のりば|乗車場|乗降場|発着場)/g, '').replace(/(臨時|特設|無料|第?[0-9０-９一二三四五六七八九十]+)?駐車場/g, '').replace(/^(臨時|特設|無料)/, '');
+  const w = core(name);
+  if (w.length < 3) return null;
+  const hit = lots.find((l) => { const c = core(l.name); return c.length >= 3 && (c === w || c.includes(w) || w.includes(c)); });
+  return hit ? [hit.lat, hit.lng] : null;
 }

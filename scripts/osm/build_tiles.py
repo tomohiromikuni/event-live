@@ -40,6 +40,15 @@ def main(out):
             continue
         f = json.loads(line)
         p = f.get('properties') or {}
+        # 駅・バス停（名前のあるもの）は、シャトルバスの乗り場の位置合わせ用に別の行（種類 b）で入れる（トイレ・駐車場としては使わない）
+        sname = (p.get('name:ja') or p.get('name') or '').strip()
+        if sname and (p.get('highway') == 'bus_stop' or p.get('railway') == 'station' or p.get('public_transport') == 'station'):
+            styp, soid = p.get('@type', 'node'), p.get('@id')
+            sc = center(f['geometry']) if soid is not None else None
+            if sc and ('stop/' + str(soid)) not in seen and 20 <= sc[0] <= 46 and 122 <= sc[1] <= 154:
+                seen.add('stop/' + str(soid))
+                tiles.setdefault(f'{int(sc[0] * 10 // 1)}_{int(sc[1] * 10 // 1)}', []).append(
+                    ['b' + styp[0], int(soid), round(sc[0], 6), round(sc[1], 6), sname[:60], '', '', '', {'v': 'B' if p.get('highway') == 'bus_stop' else 'S'}])
         am = p.get('amenity')
         # コンビニ（トイレが無いと書かれていないもの）と、トイレありと書かれた駅も、トイレとして入れる（種類を v に記録）
         sub = ''

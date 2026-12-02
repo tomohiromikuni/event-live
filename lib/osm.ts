@@ -161,7 +161,8 @@ async function fromTiles(center: Geo, ring?: Geo[], radius = WIDE_M): Promise<Os
     .filter((r) => (ring?.length ? distToRing([r[2], r[3]], ring) <= radius : distanceM(center, [r[2], r[3]]) <= radius))
     .map(([k, id, la, lo, name = '', fee = '', capacity = '', wheelchair = '', x = {}]) => {
       const ex = (x || {}) as TileExtra;
-      const tags: Record<string, string> = { amenity: k[0] === 't' ? 'toilets' : 'parking' };
+      const tags: Record<string, string> = { amenity: k[0] === 't' ? 'toilets' : k[0] === 'p' ? 'parking' : '' };
+      if (k[0] === 'b') { tags['x:stop'] = ex.v === 'S' ? 'station' : 'bus_stop'; } // 駅・バス停（乗り場の位置合わせ用）
       if (name) tags.name = name;
       if (fee) tags.fee = fee;
       if (capacity) tags.capacity = capacity;
@@ -213,6 +214,7 @@ export async function fetchFacilities(center: Geo, o: { patient?: boolean; ring?
   const out: Facility[] = [];
   for (const el of els) {
     const t = el.tags ?? {};
+    if (t['x:stop']) continue; // 駅・バス停の行（乗り場の位置合わせ用）はトイレ・駐車場にしない
     const p: Geo | null = el.lat != null ? [el.lat, el.lon!] : el.center ? [el.center.lat, el.center.lon] : null;
     if (!p) continue;
     // コンビニ（トイレが無いと書かれていないもの）・トイレありの駅もトイレとして扱う（説明に種類を書く）
@@ -390,4 +392,27 @@ export async function osmDataBuilt(): Promise<string> {
   const res = await fetch(`${TILES_BASE}/meta.json`, { signal: AbortSignal.timeout(8000), next: { revalidate: 3600 } }).catch(() => null);
   const m = res?.ok ? ((await res.json().catch(() => null)) as { built?: string; count?: number } | null) : null;
   return m?.built ? `${m.built}-${m.count ?? 0}` : ''; // 同じ日に作り直しても見分けられるよう件数も
+}
+
+/**
+ * シャトルバスの乗り場を、地図データの駅・バス停の名前から探す（会場から3km以内・0円）。
+ * 「○○駅東口」→ ○○駅、「○○駅前バス停」→ バス停「○○駅前」。見つからなければ null（推測で置かない）。
+ */
+export async function findStopByName(center: Geo, name: string): Promise<Geo | null> {
+  const n = (s: string) => s.normalize('NFKC').replace(/[\s・()（）「」]/g, '').toLowerCase();
+  const els = await fromTiles(center, undefined, 3000).catch(() => null);
+  if (!els) return null;
+  const stops = els.filter((e) => e.tags?.['x:stop'] && e.tags?.name);
+  const near = (list: OsmEl[]) => list.sort((a, b) => distanceM(center, [a.lat!, a.lon!]) - distanceM(center, [b.lat!, b.lon!]))[0];
+  const want = n(name).replace(/(臨時|無料)?(シャトルバス|シャトル|臨時バス|バス)?(乗り場|のりば|乗車場|乗降場|発着場|停留所|バス停)/g, '').replace(/^(臨時|無料|シャトルバス|シャトル)+/, '').replace(/^jr/, '');
+  // ①バス停の名前がそのまま入っている（「○○駅前」「○○入口」など）
+  const bus = stops.filter((e) => e.tags!['x:stop'] === 'bus_stop' && n(e.tags!.name).length >= 3 && (want === n(e.tags!.name) || want.includes(n(e.tags!.name))));
+  if (bus.length) { const b = near(bus); return [b.lat!, b.lon!]; }
+  // ②「○○駅」が入っている → その駅（東口・西口などの細かい場所は分からないので目安）
+  const m = want.match(/^(.+?)駅/);
+  if (m && m[1].length >= 2) {
+    const st = stops.filter((e) => e.tags!['x:stop'] === 'station' && n(e.tags!.name).replace(/駅$/, '') === m[1]);
+    if (st.length) { const s = near(st); return [s.lat!, s.lon!]; }
+  }
+  return null;
 }

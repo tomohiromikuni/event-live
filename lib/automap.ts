@@ -140,6 +140,7 @@ export async function refreshOsmStale(budgetMs = 20_000, max = 8): Promise<{ id:
     await q('UPDATE events SET osm_built = $1 WHERE id = $2', [built, e.id]); // 失敗しても同じイベントで止まらないよう先に記録
     const before = await mapFingerprint(e.id).catch(() => '');
     const r = await importOsmFacilities(q, e.id).catch((err) => ({ message: err instanceof Error ? err.message : String(err) }));
+    await relocateTempItems(e.id).catch(() => 0); // 新しいデータ（駅・バス停など）で、位置の分からない乗り場・臨時駐車場を探し直す
     await touchIfMapChanged(e.id, before).catch(() => {});
     await settleAutoPublish(e.id).catch(() => null);
     out.push({ id: e.id, name: e.name, message: r.message });

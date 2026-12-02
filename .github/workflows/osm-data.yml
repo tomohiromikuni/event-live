@@ -28,7 +28,7 @@ jobs:
           ls -lh japan.osm.pbf
       - name: Extract toilets and parking
         run: |
-          osmium tags-filter japan.osm.pbf nwr/amenity=toilets,parking nwr/shop=convenience,supermarket,department_store,mall nwr/toilets=yes nwr/railway=station nwr/public_transport=station nwr/highway=services,rest_area nwr/amenity=townhall,community_centre,library -o f.osm.pbf --overwrite
+          osmium tags-filter japan.osm.pbf nwr/amenity=toilets,parking nwr/shop=convenience,supermarket,department_store,mall nwr/toilets=yes nwr/railway=station nwr/public_transport=station nwr/highway=bus_stop nwr/highway=services,rest_area nwr/amenity=townhall,community_centre,library -o f.osm.pbf --overwrite
           # 会場になりやすい場所の外形（会場の範囲を薄く囲うため）
           osmium tags-filter japan.osm.pbf wr/leisure=park,garden,stadium,common,recreation_ground,sports_centre wr/place=square wr/landuse=recreation_ground wr/tourism=theme_park,zoo wr/amenity=events_venue,exhibition_centre -o v.osm.pbf --overwrite
           rm japan.osm.pbf
