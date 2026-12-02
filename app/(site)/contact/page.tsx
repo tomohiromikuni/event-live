@@ -28,6 +28,12 @@ export default async function ContactPage({ searchParams }: { searchParams: Prom
         <Link className={`chip ${kind === 'contact' ? 'active' : ''}`} href={href('contact')} replace>お問い合わせ・訂正</Link>
         <Link className={`chip ${kind === 'removal' ? 'active' : ''}`} href={href('removal')} replace>掲載停止の申請</Link>
       </nav>
+      {kind === 'contact' && (
+        <p className="muted small" style={{ margin: '0 0 12px' }}>
+          地域のお店・企業との協賛や掲載のご相談は、下の入力欄で「スポンサー・協賛のご相談」を選んでください。
+          募集の内容は<Link href="/sponsor">協賛・掲載パートナー募集のページ</Link>をご覧ください（構想の段階で、料金などは未定です）。
+        </p>
+      )}
       {kind === 'removal' ? (
         <p className="muted small">
           このイベントの掲載（イベント情報・会場マップ・現地の投稿）の停止を申請できます。内容を確認のうえ、速やかに対応します。
