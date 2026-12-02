@@ -87,6 +87,8 @@ export const ZHT: Record<string, string> = {
  "Stores, stations, etc.": "店鋪・車站等",
  "Roadside station": "道之驛",
  "Public facility": "公共設施",
+ "みんなの投稿で、イベントがもっとスムーズに。": "大家的投稿，讓活動更順暢。",
+ "Better together: visitor posts make the event smoother.": "大家的投稿，讓活動更順暢。",
  "Station": "車站",
  "Public parking": "公共停車場",
  "Nearest": "最近",

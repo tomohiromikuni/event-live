@@ -90,6 +90,7 @@ export const MORE: Record<'vi', Record<string, string>> = {
     "Stores, stations, etc.": "Cửa hàng, ga, v.v.",
     "Roadside station": "Trạm dừng chân",
     "Public facility": "Cơ sở công cộng",
+    "Better together: visitor posts make the event smoother.": "Cùng nhau: bài đăng của mọi người giúp sự kiện suôn sẻ hơn.",
     "Station": "Nhà ga",
     "Public parking": "Bãi đỗ xe công cộng",
     "Nearest": "Gần nhất",
