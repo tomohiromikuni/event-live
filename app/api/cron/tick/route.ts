@@ -46,6 +46,8 @@ export async function POST(req: Request) {
     for (const j of [{ key: 'automap' }, ...JOBS]) {
       const t = Number(await getSetting(`tick_last_${j.key}`, '0')) || 0;
       last[j.key] = t ? new Date(t + 9 * 3600_000).toISOString().slice(0, 16).replace('T', ' ') : 'まだ';
+      const m = await getSetting(`tick_msg_${j.key}`, '');
+      if (m) last[`${j.key}_result`] = m;
     }
     // 終わっていないイベントの内訳（公開・非公開の理由の目安）
     const [stats] = await q<Record<string, number>>(`SELECT
@@ -81,17 +83,24 @@ export async function POST(req: Request) {
   const now = Date.now();
   // 時間が残っていれば（60秒の制限の手前まで）、ほかの重い処理を1つ
   if (now - started > 30_000) return NextResponse.json({ ok: true, job: 'automap', ...out });
-  // 間隔を過ぎている処理のうち、いちばん待っているもの
-  let pick: (typeof JOBS)[number] | null = null, overdue = 0;
-  for (const j of JOBS) {
-    const last = Number(await getSetting(`tick_last_${j.key}`, '0')) || 0;
-    const late = now - last - j.everyMin * 60_000;
-    if (late >= 0 && late >= overdue) { pick = j; overdue = late; }
-  }
-  if (pick) {
-    await setSetting(`tick_last_${pick.key}`, String(now)); // 失敗しても同じ処理で止まり続けないよう、先に記録
+  // 間隔を過ぎている処理のうち、いちばん待っているものから。時間が残っていれば（開始から30秒まで）続けて最大3つ（2026-12：1つずつだと自動収集が数時間に1回になるため）
+  const done: string[] = [];
+  for (let n = 0; n < 3 && Date.now() - started < 30_000; n++) {
+    const t = Date.now();
+    let pick: (typeof JOBS)[number] | null = null, overdue = 0;
+    for (const j of JOBS) {
+      if (done.includes(j.key)) continue;
+      const last = Number(await getSetting(`tick_last_${j.key}`, '0')) || 0;
+      const late = t - last - j.everyMin * 60_000;
+      if (late >= 0 && late >= overdue) { pick = j; overdue = late; }
+    }
+    if (!pick) break;
+    done.push(pick.key);
+    await setSetting(`tick_last_${pick.key}`, String(t)); // 失敗しても同じ処理で止まり続けないよう、先に記録
     try { out[pick.key] = await pick.run(); } catch (e) { out[pick.key] = { error: e instanceof Error ? e.message : String(e) }; }
+    // 点検用に、最後の結果を短く残す
+    await setSetting(`tick_msg_${pick.key}`, JSON.stringify(out[pick.key] ?? null).slice(0, 300)).catch(() => {});
   }
-  return NextResponse.json({ ok: true, job: pick?.key ?? null, ...out });
+  return NextResponse.json({ ok: true, job: done.join(',') || null, ...out });
 }
 export const GET = POST;
