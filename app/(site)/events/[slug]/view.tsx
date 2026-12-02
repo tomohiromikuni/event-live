@@ -286,7 +286,7 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
   );
 
   return (
-    <div className="container">
+    <div className="container event-page">
       {e.published ? <ViewBeacon eventId={e.id} /> : null}
       {!e.is_sample && (
         <script type="application/ld+json"

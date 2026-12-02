@@ -1169,3 +1169,14 @@ details.tc-off[open] > summary { margin-bottom: 4px; }
 
 /* 会場の位置があいまいなとき（案②・2026-12）：ぼかした円の真ん中に「会場のあたり」 */
 .venue-vague { position: absolute; left: 0; top: 0; transform: translate(-50%, -50%); font-size: 12px; font-weight: 900; color: #be123c; background: rgba(255,255,255,.88); border-radius: 999px; padding: 1px 8px; white-space: nowrap; pointer-events: none; }
+
+/* PC のイベントページ（2026-12・運営者の判断：全体のバランスを整える）
+   1列で読むページなので幅を読みやすい 980px にそろえ、開催概要・まとめなどの枠もすべて同じ幅に。地図は大きめに */
+@media (min-width: 960px) {
+  .container.event-page { max-width: 980px; }
+  .event-page #info { max-width: none; }
+  .event-page .map-card.map-top .live-map .map { height: 62vh; min-height: 420px; max-height: 600px; }
+  .event-page .hero-ov h1 { font-size: 30px; }
+  .event-page .ev-tabs.seg .et-name { font-size: 16px; }
+  .event-page .topic-card, .event-page .info-card { font-size: 15px; }
+}
