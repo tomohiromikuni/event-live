@@ -27,8 +27,6 @@ type Props = {
   geo?: boolean;
   /** かんたん表示（会場マップなし。項目の一覧だけで状況を共有） */
   simple?: boolean;
-  /** 公式のガイドマップから、もう地図を取れている（その案内は出さない） */
-  hasGuideMap?: boolean;
   center?: [number, number];
   /** 会場の位置の確かさ（sure＝旗と範囲／vague＝ぼかした円「会場のあたり」／none＝印も距離も出さない） */
   venueLevel?: 'sure' | 'vague' | 'none';
@@ -424,12 +422,6 @@ export default function EventLive(p: Props) {
     return <><strong className="ago">{rel(latest.created_at, now)}</strong>・{consensusNote(c, lang, lab)}</>;
   };
 
-  // 公式のガイドマップ（会場図）を知っている人に、写真・画像やURLを送ってもらう（日本語版だけ。画像はその場で読み取るだけで保存しない）
-  const guideAsk = lang === 'ja' && p.eventSlug && !p.hasGuideMap && !p.share?.eventName?.startsWith('【サンプル】') ? (
-    <a className="guide-ask" href={`/contact?${new URLSearchParams({ topic: 'ガイドマップ（会場図）を送る', event: p.eventSlug, guide: '1' })}`}>
-      <span aria-hidden>🗺️</span><span>公式のガイドマップ（会場図）を知っていたら教えてください<small>写真・画像やURLを送ってもらえると、仮設トイレ・臨時駐車場を地図に反映します</small></span><span aria-hidden>›</span>
-    </a>
-  ) : null;
   return (
     <section id="live" className="live-cards" style={{ scrollMarginTop: 70 }}>
       {/* タブの上は1行だけ：「いまの混雑」と、最終更新（または投稿の受付について） */}
@@ -547,7 +539,6 @@ export default function EventLive(p: Props) {
               )}
                 </div>
               )}
-          {guideAsk}
         </div>
       )}
 
@@ -655,7 +646,6 @@ export default function EventLive(p: Props) {
         );
       })}
 
-      {p.simple && guideAsk}
 
       {hasFood && (
         <div className={`topic-card colored ${tab === 'food' ? '' : 'tab-off'}`} role="tabpanel" id="topic-food" style={{ ['--c' as string]: '#ea580c', scrollMarginTop: 70 }}>

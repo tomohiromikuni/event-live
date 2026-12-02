@@ -303,7 +303,6 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
         {/* いちばん上：このページで何が分かるか（案A2・運営者の判断 2026-11）。検索から来た人が一瞬で「何のサービスか」「何のイベントか」を分かるように */}
         <div className="hero-band">
           <h2>{t(hasShuttle ? '駐車場・バス・トイレの「今」がわかる' : '駐車場・トイレの「今」がわかる')}</h2>
-          <span>{t('来場者の投稿 ＋ 公式の臨時・仮設の案内')}</span>
         </div>
         <div className="hero-media">
           {/* お気に入り（この端末だけ・写真の右上） */}
@@ -348,12 +347,18 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
         </a>
       )}
       {/* 検索エンジン向けの見出し（画面には出さない。すぐ下の「いまの混雑」が同じ役目） */}
-      <EventLive hasGuideMap={spots.some((s) => s.source === 'guide')} eventId={e.id} eventSlug={e.slug} eventName={e.name} canvas={{ w: e.map_w, h: e.map_h }} geo={e.map_mode === 'geo'} simple={e.map_mode === 'simple'} center={e.lat || e.lng ? [e.lat, e.lng] : undefined} venueLevel={venueLevel} categories={categories} spots={spots} shapes={shapes}
+      <EventLive eventId={e.id} eventSlug={e.slug} eventName={e.name} canvas={{ w: e.map_w, h: e.map_h }} geo={e.map_mode === 'geo'} simple={e.map_mode === 'simple'} center={e.lat || e.lng ? [e.lat, e.lng] : undefined} venueLevel={venueLevel} categories={categories} spots={spots} shapes={shapes}
         initialReports={reports} serverNow={nowMs} postable={postable} postBlockedReason={blocked}
         official={{ parking: e.parking_info, shuttle: e.shuttle_info, traffic: e.traffic_info, toilet: e.toilet_info, food: e.food_info }}
         share={!e.is_sample && e.published ? { eventName: e.name, base, path: eventPath, tags: liveTags } : undefined}
         pins={pins} lang={lang} spotNames={en?.spots} />
 
+      {/* 公式のガイドマップを知っている人向けの案内（ほとんどの人は使わないので、みんなに伝えるの上に小さく）。地図がもう取れているときは出さない */}
+      {lang === 'ja' && !e.is_sample && e.published && !spots.some((s) => s.source === 'guide') && (
+        <a className="guide-ask" href={`/contact?${new URLSearchParams({ topic: 'ガイドマップ（会場図）を送る', event: e.slug, guide: '1' })}`}>
+          <span aria-hidden>🗺️</span><span>公式のガイドマップ（会場図）を知っていたら教えてください<small>写真・画像やURLを送ってもらえると、仮設トイレ・臨時駐車場を地図に反映します</small></span><span aria-hidden>›</span>
+        </a>
+      )}
       {!e.is_sample && e.published && (
         <ShareBlock eventId={e.id} tag={talkTag} url={shareUrl(base, eventPath, 'copy')}
           xText={composePost(shareLines, shareUrl(base, eventPath, 'x'), tags)}
