@@ -93,6 +93,7 @@ export const DICT: Record<string, [zh: string, ko: string]> = {
   "Stores, stations, etc.": ["店铺・车站等", "가게・역 등"],
   "Roadside station": ["道之驿", "미치노에키"],
   "Public facility": ["公共设施", "공공시설"],
+  "Better together: visitor posts make the event smoother.": ["大家的投稿，让活动更顺畅。", "모두의 게시로 행사가 더 원활해져요."],
   "Station": ["车站", "역"],
   "Public parking": ["公共停车场", "공영 주차장"],
   "Nearest": ["最近", "가장 가까움"],
