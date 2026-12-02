@@ -350,3 +350,18 @@ export async function toggleStaffDevice(f: FormData) {
   revalidatePath('/admin');
   redirect('/admin/analytics');
 }
+
+/** Google への登録のお願い（Search Console の URL検査）を済みにする（30日間は候補に出さない） */
+export async function markIndexRequested(f: FormData) {
+  await requireAdmin();
+  const slug = String(f.get('slug') ?? '').slice(0, 100);
+  if (!slug) return;
+  const { getSetting, setSetting } = await import('@/lib/collect/run');
+  const done = JSON.parse(await getSetting('gsc_requested', '{}')) as Record<string, string>;
+  done[slug] = new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
+  // 古いもの（60日より前）は消して小さく保つ
+  const cut = new Date(Date.now() + 9 * 3600_000 - 60 * 86400_000).toISOString().slice(0, 10);
+  for (const [k, d] of Object.entries(done)) if (d < cut) delete done[k];
+  await setSetting('gsc_requested', JSON.stringify(done));
+  revalidatePath('/admin');
+}

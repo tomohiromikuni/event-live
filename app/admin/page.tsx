@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { q } from '@/lib/db';
 import { addDays, fmtRange, isEnded, todayJST } from '@/lib/dates';
 import { pendingCounts } from '@/lib/admin-data';
+import IndexRequests from './IndexRequests';
 
 type Row = { id: number; slug: string; name: string; start_date: string; end_date: string; prefecture: string; status: string;
   is_sample: number; published: number; auto_published: number; genre: string; spots: number; flags: number;
@@ -70,6 +71,7 @@ export default async function AdminEvents({ searchParams }: { searchParams: Prom
           {todo.map((t, i) => <span key={t.label}>{i > 0 && <span className="sep">／</span>}<Link href={t.href}>{t.label}</Link></span>)}
         </div>
       )}
+      <IndexRequests />
       <div className="admin-head">
         <h1>イベント <span className="muted">{rows.length}件</span></h1>
         <form>

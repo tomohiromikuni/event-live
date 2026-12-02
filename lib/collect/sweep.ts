@@ -56,6 +56,44 @@ export async function submitMonthlySweep(force = false): Promise<string | null> 
   return m;
 }
 
+/**
+ * 年末年始の先回り（運営者の判断・2026-12：初詣・カウントダウンは「○○ 駐車場」「○○ 初詣 混雑」の検索がいちばん多い時期）。
+ * 毎年12月15日以降に1回だけ、参拝者の多い全国の寺社と大都市圏のカウントダウンを名指しで探す（約40通り・約200円）。
+ * 見つけた公式ページは、ふつうのまとめ探しより先に読み取る。
+ */
+const NEW_YEAR_SPOTS: [string, string][] = [
+  ['北海道', '北海道神宮'], ['宮城県', '大崎八幡宮'], ['宮城県', '鹽竈神社'], ['茨城県', '笠間稲荷神社'], ['茨城県', '鹿島神宮'], ['栃木県', '日光東照宮'],
+  ['埼玉県', '武蔵一宮 氷川神社（大宮）'], ['千葉県', '成田山新勝寺'], ['千葉県', '香取神宮'], ['東京都', '明治神宮'], ['東京都', '浅草寺'], ['東京都', '西新井大師'],
+  ['東京都', '高尾山薬王院'], ['東京都', '神田明神'], ['神奈川県', '川崎大師'], ['神奈川県', '鶴岡八幡宮'], ['神奈川県', '寒川神社'], ['神奈川県', '箱根神社'],
+  ['長野県', '善光寺'], ['愛知県', '熱田神宮'], ['愛知県', '豊川稲荷'], ['愛知県', '大須観音'], ['三重県', '伊勢神宮'], ['京都府', '伏見稲荷大社'],
+  ['京都府', '八坂神社'], ['京都府', '平安神宮'], ['大阪府', '住吉大社'], ['大阪府', '大阪天満宮'], ['兵庫県', '生田神社'], ['兵庫県', '西宮神社'],
+  ['奈良県', '春日大社'], ['島根県', '出雲大社'], ['広島県', '厳島神社'], ['福岡県', '太宰府天満宮'], ['福岡県', '宮地嶽神社'], ['福岡県', '筥崎宮'],
+  ['大分県', '宇佐神宮'], ['熊本県', '加藤神社'], ['鹿児島県', '霧島神宮'], ['沖縄県', '波上宮'],
+];
+export async function submitNewYearSweep(): Promise<string | null> {
+  const today = todayJST(), year = today.slice(0, 4);
+  if (today.slice(5) < '12-15') return null;
+  if ((await getSetting('sweep_newyear', '')) === year) return null;
+  if ((await getSetting('sweep_batch', '')) !== '') return null; // ほかのまとめ探しの受け取り待ち
+  const to = `${Number(year) + 1}-01-15`;
+  const targets: Target[] = [
+    ...NEW_YEAR_SPOTS.map(([pref, name]) => ({ pref, theme: `${name}の初詣（交通規制・臨時駐車場・参拝の案内）`, from: today, to, max: 2 })),
+    ...METRO.map((pref) => ({ pref, theme: '大きなカウントダウン・年越しイベント', from: today, to, max: 4 })),
+  ];
+  const { budgetYen } = await discoverSettings();
+  const est = targets.length * EST_YEN_PER_REQUEST;
+  if ((await monthSpend()) + est > budgetYen) { await setSetting('sweep_newyear', year); const m = `年末年始の先回りを送りませんでした：見積もり約${est}円が今月の上限（${budgetYen}円）を超えるため`; await addLog(m); return m; }
+  client ??= new Anthropic();
+  const batch = await client.messages.batches.create({ requests: targets.map((t, i) => ({ custom_id: `s${i}`, params: searchParams(t) })) });
+  await setSetting('sweep_newyear', year);
+  await setSetting('sweep_batch', batch.id);
+  await setSetting('sweep_bonus', '-1000'); // 見つけたものは、ふつうのまとめ探しより先に読み取る
+  await setSetting('sweep_targets', JSON.stringify(targets.map((t) => [t.pref, t.theme])));
+  const m = `年末年始（初詣・カウントダウン）の先回りを送りました（${targets.length}通り・見積もり約${est}円・結果は24時間以内）`;
+  await addLog(m);
+  return m;
+}
+
 /** 送ったまとめ探しが終わっていれば受け取り、見つけた URL を一覧に入れる */
 export async function collectSweepResults(): Promise<string | null> {
   const id = await getSetting('sweep_batch', '');
@@ -64,6 +102,7 @@ export async function collectSweepResults(): Promise<string | null> {
   const b = await client.messages.batches.retrieve(id);
   if (b.processing_status !== 'ended') return `まとめ探しの結果待ち（処理中 ${b.request_counts.processing}件）`;
   const targets = JSON.parse(await getSetting('sweep_targets', '[]')) as [string, string][];
+  const bonus = Number(await getSetting('sweep_bonus', '0')) || 0; // 年末年始の先回りは先に読み取る
   const usage = { searches: 0, input: 0, output: 0 };
   let found = 0, failed = 0;
   for await (const r of await client.messages.batches.results(id)) {
@@ -76,13 +115,14 @@ export async function collectSweepResults(): Promise<string | null> {
     // AI は大きい順に挙げる → 「大」は順位のまま、「中」は100を足して、全国の「大」をすべて取得してから「中」へ
     for (const [rank, { url, big }] of parseRanked(msg.content).entries()) {
       const ins = await q(`INSERT INTO sweep_queue (url, pref, theme, status, found_at, rank) VALUES ($1, $2, $3, 'new', $4, $5) ON CONFLICT (url) DO NOTHING RETURNING url`,
-        [url, pref, theme, Date.now(), rank + (big ? 0 : 100)]);
+        [url, pref, theme, Date.now(), rank + (big ? 0 : 100) + bonus]);
       found += ins.length;
     }
   }
   const yen = costYen(usage, true);
   await addSpend(yen);
   await setSetting('sweep_batch', '');
+  await setSetting('sweep_bonus', '0');
   const m = `まとめ探しの結果：公式ページ ${found}件を発見${failed ? `（失敗 ${failed}件）` : ''}・検索${usage.searches}回・約${Math.round(yen)}円`;
   await addLog(m);
   return m;
@@ -106,7 +146,7 @@ export async function drainSweepQueue(): Promise<{ done: boolean; queued: number
 /** 定期実行の1回分：①今月分を送る ②終わっていれば受け取る ③一覧を少しずつ取得。まだ作業があれば done:false */
 export async function runSweepStep() {
   if (!extractorReady()) return { done: true, message: 'ANTHROPIC_API_KEY が未設定' };
-  const msgs = [await submitMonthlySweep(), await collectSweepResults()].filter(Boolean) as string[];
+  const msgs = [await submitMonthlySweep(), await submitNewYearSweep(), await collectSweepResults()].filter(Boolean) as string[];
   const d = await drainSweepQueue();
   if (d.queued) msgs.push(`公式ページ ${d.queued}件をAI整理待ちへ`);
   return { done: d.done, message: msgs.join(' ／ ') || '作業なし' };
