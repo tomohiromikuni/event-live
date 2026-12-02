@@ -175,7 +175,7 @@ export default function EventLive(p: Props) {
     if (s.source !== 'osm') return '';
     if (slug === 'toilet') return /^コンビニのトイレ/.test(s.note) ? t('コンビニ') : /^駅のトイレ/.test(s.note) ? t('駅のトイレ')
       : /^スーパーのトイレ/.test(s.note) ? t('スーパー') : /^デパート・商業施設のトイレ/.test(s.note) ? t('商業施設')
-      : /^道の駅・SA\/PAのトイレ/.test(s.note) ? t('道の駅') : /^公共施設のトイレ/.test(s.note) ? t('公共施設') : t('公共トイレ');
+      : /^道の駅・SA\/PAのトイレ/.test(s.note) ? t('道の駅') : /^公共施設のトイレ/.test(s.note) ? t('公共施設') : /^パチンコ店のトイレ/.test(s.note) ? t('パチンコ店') : t('公共トイレ');
     if (slug !== 'parking') return '';
     const txt = `${s.name} ${s.note}`;
     if (/タイムズ|リパーク|パーク24|名鉄協商|NPC|コインパ|パークネット|ナビパーク|エコロパーク|トラストパーク|ザ・パーク|フルーツパーク|ユアー?パーキング|パラカ|日本駐車場開発|コイン|akippa/i.test(txt)) return t('コインパーキング');
@@ -295,7 +295,7 @@ export default function EventLive(p: Props) {
   // お店・駅のトイレ（案D2・運営者の判断 2026-12：トイレの絵のまま、下に「コンビニ」「スーパー」などの青緑の札。投稿が無いときは枠も青緑）
   const storeTag = (s: Spot) => {
     if (s.source !== 'osm') return '';
-    const m = s.note.match(/^(コンビニ|スーパー|デパート・商業施設|駅|道の駅・SA\/PA|公共施設)のトイレ/);
+    const m = s.note.match(/^(コンビニ|スーパー|デパート・商業施設|駅|道の駅・SA\/PA|公共施設|パチンコ店)のトイレ/);
     return m ? t(m[1] === 'デパート・商業施設' ? '商業施設' : m[1] === '道の駅・SA/PA' ? '道の駅' : m[1]) : '';
   };
   const isStoreToilet = (s: Spot) => !!storeTag(s);

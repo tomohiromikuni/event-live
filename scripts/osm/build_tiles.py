@@ -56,6 +56,11 @@ def main(out):
                 am, sub = 'toilets', 'm'
             elif p.get('toilets', '') != 'no' and (p.get('name:ja') or p.get('name')) and p.get('amenity') in ('townhall', 'community_centre', 'library'):
                 am, sub = 'toilets', 'g'
+            # p＝パチンコ店（運営者の依頼・2026-12：トイレはだれでも使えることが多い。18歳未満は入れない）
+            elif p.get('toilets', '') != 'no' and (p.get('name:ja') or p.get('name') or p.get('brand')) and (
+                    (p.get('amenity') == 'gambling' and p.get('gambling', 'pachinko') in ('pachinko', 'slot_machines', 'pachislot'))
+                    or p.get('leisure') == 'adult_gaming_centre'):
+                am, sub = 'toilets', 'p'
             # スーパー（u）・デパート／ショッピングモール（d）。名前の無いものは場所が分かりにくいので入れない（2026-12）
             elif p.get('shop') in ('supermarket', 'department_store', 'mall') and p.get('toilets', '') != 'no' \
                     and (p.get('name:ja') or p.get('name') or p.get('brand:ja') or p.get('brand')):
@@ -78,7 +83,7 @@ def main(out):
         if not (20 <= lat <= 46 and 122 <= lng <= 154):
             continue
         name = (p.get('name:ja') or p.get('name') or '').strip()
-        if sub in ('c', 'u', 'd') and not name:
+        if sub in ('c', 'u', 'd', 'p') and not name:
             name = (p.get('brand:ja') or p.get('brand') or '').strip()
         name = name[:60]
         cap = p.get('capacity', '')
