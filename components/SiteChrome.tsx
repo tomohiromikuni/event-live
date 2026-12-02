@@ -32,7 +32,7 @@ export async function SiteHeader() {
     <header className="site-header">
       <div className="container header-inner">
         <Link href={en ? lp(lang) : '/'} className="logo">
-          <BubbleMark size={34} />{SITE_NAME}{!en && <span className="logo-kana">{SITE_NAME_KANA}</span>}
+          <BubbleMark size={34} />{en ? SITE_NAME : SITE_NAME_KANA}
           {UNOFFICIAL && <span className="unofficial-tag">{en ? tx('Unofficial') : '非公式'}</span>}
         </Link>
         <div className="header-actions">
