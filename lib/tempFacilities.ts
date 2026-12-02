@@ -35,7 +35,10 @@ export async function locateByName(name: string, ev: { prefecture: string; city:
   const place = name.replace(/[（(][^）)]*[）)]/g, '').replace(/\bP\d+\b/gi, '')
     .replace(/(臨時|仮設|特設|無料|有料|第[0-9０-９一二三四五六七八九十]+)?(駐車場|トイレ|乗り場|乗降場|バス停)$/, '').trim();
   // 施設らしい名前（2026-12：公民館・スタジアム・道の駅・商業施設なども探す）
-  if (place.length < 2 || !/(学校|小学校|中学校|高校|大学|公園|グラウンド|グランド|広場|センター|ホール|会館|公民館|体育館|武道館|駅|役場|役所|庁舎|運動場|球場|競技場|スタジアム|アリーナ|ドーム|河川敷|緑地|港|漁港|海岸|浜|神社|寺|道の駅|図書館|病院|モール|ショッピング|イオン|市場|キャンプ場|スキー場|ホテル|団地|跡地|工場|サービスエリア|パーキングエリア)/.test(place)) return null;
+  // 施設の言葉が無くても、名前そのもの（「由志園」「なばなの里」など）に漢字・かなが入っていれば探す（2026-12：固有の名前の施設）。
+  // ただし記号・番号だけ（「P1」「第3」）は探さない。見つかったものは会場から3km以内だけ使う（下で判定）
+  const proper = place.length >= 3 && /[ぁ-んァ-ヶ一-龠]{2,}/.test(place) && !/^(第|臨時|仮設|無料|有料|特設)/.test(place);
+  if (place.length < 2 || (!proper && !/(学校|小学校|中学校|高校|大学|公園|グラウンド|グランド|広場|センター|ホール|会館|公民館|体育館|武道館|駅|役場|役所|庁舎|運動場|球場|競技場|スタジアム|アリーナ|ドーム|河川敷|緑地|港|漁港|海岸|浜|神社|寺|道の駅|図書館|病院|モール|ショッピング|イオン|市場|キャンプ場|スキー場|ホテル|団地|跡地|工場|サービスエリア|パーキングエリア)/.test(place))) return null;
   const query = `${place} ${ev.city || ev.prefecture}`;
   await new Promise((r) => setTimeout(r, 1100)); // Nominatim の利用ルール（1秒に1回まで）
   const res = await fetch(`${NOMINATIM}?format=jsonv2&countrycodes=jp&accept-language=ja&limit=5&q=${encodeURIComponent(query)}`,
