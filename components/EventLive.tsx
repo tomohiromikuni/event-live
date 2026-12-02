@@ -298,6 +298,14 @@ export default function EventLive(p: Props) {
   useEffect(() => { try { const v = localStorage.getItem('evenow_toilet_sex'); if (v === 'male' || v === 'female') setToiletSexState(v); } catch { /* 覚えられなくてもよい */ } }, []);
   const setToiletSex = (v: 'female' | 'male') => { setToiletSexState(v); try { localStorage.setItem('evenow_toilet_sex', v); } catch { /* 覚えられなくてもよい */ } };
   const sexOk = (s: Spot) => (toiletSex === 'female' ? !/男性用のみ/.test(s.note) : !/女性用のみ/.test(s.note));
+  // 男女それぞれの「いまの混雑」（切り替えのボタンに小さく出す）。そのトイレだけで計算する。古い投稿・投稿なしは「投稿なし」
+  const sexStatus = (sex: 'female' | 'male') => {
+    const list = spotsOf(['toilet']).filter((s) => (sex === 'female' ? !/男性用のみ/.test(s.note) : !/女性用のみ/.test(s.note)));
+    const best = list.map((s) => latestBySpot.get(s.id)).filter((r): r is Report => !!r && freshness(r.created_at, now) !== 'stale').sort((a, b) => b.created_at - a.created_at)[0];
+    return best
+      ? <small className="sx-st"><i style={{ background: levelColor(best.level) }} />{lab(best.label).split(/[・（(]/)[0]} <b>{rel(best.created_at, now)}</b></small>
+      : <small className="sx-st none">{t('投稿なし')}</small>;
+  };
   // 凡例：いまのタブの投稿の選択肢（色の意味をそのまま見せる）
   const legendOpts = p.categories.find((c) => tabCats?.includes(c.slug) && c.options.length > 0)?.options ?? [];
   // いま選んでいるタブの公式の臨時・仮設（地図に出せないもの＝位置が未確認は、地図の下で知らせる）
@@ -467,7 +475,8 @@ export default function EventLive(p: Props) {
 
       <div className={`ev-tabs seg ${tabIds.length === 2 ? 'two' : ''}`} role="tablist" aria-label={t('表示の切り替え')} ref={tabsRef} style={{ ['--n' as string]: tabIds.length }}>
         {topics.map((tp) => {
-          const spots = spotsOf(tp.cats);
+          // トイレのタブは、いま選んでいる女性用・男性用の施設だけで数えて状況を出す（男女の混雑を分けて出す・2026-12）
+          const spots = spotsOf(tp.cats).filter((s) => tp.id !== 'toilet' || sexOk(s));
           const cat = p.categories.find((c) => (tp.cats as readonly string[]).includes(c.slug));
           // 最新の状況（複数か所なら一番新しく投稿があった場所）
           const best = spots.map((s) => latestBySpot.get(s.id)).filter(Boolean).sort((a, b) => b!.created_at - a!.created_at)[0];
@@ -508,8 +517,8 @@ export default function EventLive(p: Props) {
 
       {tab === 'toilet' && (
         <div className="sex-seg" role="group" aria-label={t('トイレの種類')}>
-          <button type="button" className={toiletSex === 'female' ? 'on' : ''} aria-pressed={toiletSex === 'female'} onClick={() => setToiletSex('female')}>🚺 {t('女性用')}</button>
-          <button type="button" className={toiletSex === 'male' ? 'on' : ''} aria-pressed={toiletSex === 'male'} onClick={() => setToiletSex('male')}>🚹 {t('男性用')}</button>
+          <button type="button" className={toiletSex === 'female' ? 'on' : ''} aria-pressed={toiletSex === 'female'} onClick={() => setToiletSex('female')}>🚺 {t('女性用')}{sexStatus('female')}</button>
+          <button type="button" className={toiletSex === 'male' ? 'on' : ''} aria-pressed={toiletSex === 'male'} onClick={() => setToiletSex('male')}>🚹 {t('男性用')}{sexStatus('male')}</button>
         </div>
       )}
       {/* 地図（タブのすぐ下・選んだ種類だけ）。最初はページのスクロールを妨げないよう固定し、地図をタップすると動かせる */}

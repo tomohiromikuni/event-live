@@ -1226,3 +1226,12 @@ details.tc-off[open] > summary { margin-bottom: 4px; }
 
 /* いまの混雑（最終更新）の行はページのいちばん上（ヘッダーのすぐ下）に出す。上の余白は詰める（2026-12） */
 .now-slot .now-bar { margin: 6px 2px 4px; }
+
+/* 男女の切り替えのボタンに、その側だけの「いまの混雑」を小さく出す（2026-12）。2行にして切れないように */
+.sex-seg button { display: flex; flex-direction: column; align-items: center; gap: 2px; line-height: 1.25; }
+.sex-seg .sx-st { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 800; color: var(--muted); white-space: nowrap; }
+.sex-seg .sx-st i { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--ink); display: inline-block; }
+.sex-seg .sx-st b { font-weight: 900; }
+.sex-seg .sx-st.none { font-weight: 700; color: var(--muted); }
+.sex-seg button.on .sx-st { color: rgba(255,255,255,.95); }
+.sex-seg button.on .sx-st i { border-color: #fff; }
