@@ -1,6 +1,7 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
+import { createPortal } from 'react-dom';
 import KindIcon from '@/components/Icon';
 import { iconHtml } from '@/lib/icons';
 import { clockTime, FRESH_MIN, freshness, levelColor, relTime } from '@/lib/freshness';
@@ -427,12 +428,16 @@ export default function EventLive(p: Props) {
     return <><strong className="ago">{rel(latest.created_at, now)}</strong>・{consensusNote(c, lang, lab)}</>;
   };
 
+  // 「いまの混雑」の行は、ページのいちばん上（ヘッダーの下）の置き場所へ送る（描画はブラウザに着いてから）
+  const [nowSlot, setNowSlot] = useState<HTMLElement | null>(null);
+  useEffect(() => { setNowSlot(document.getElementById('now-slot')); }, []);
+
   return (
     <section id="live" className="live-cards" style={{ scrollMarginTop: 70 }}>
       {/* タブの上は1行だけ：「いまの混雑」と、最終更新（または投稿の受付について） */}
       {/* いちばん目立つ見出し：このページで何が分かるか（「駐車場・トイレの『今』がわかる」）と、最終更新 */}
-      <div className="now-bar">
-        {/* 見出し（「駐車場・トイレの『今』がわかる」）は写真の上の帯（案A2）。ここは最終更新だけ */}
+      {nowSlot && createPortal(<div className="now-bar">
+        {/* 見出し（「駐車場・トイレの『今』がわかる」）は写真の上の帯（案A2）。ここは最終更新だけ。ページのいちばん上（ヘッダーの下）へ送る */}
         {fresh.length > 0 && <span className="nb-title small"><span className="live-dot" />{t('いまの混雑')}</span>}
         {/* 最終更新は時計付きの太字バッジ（新しさがいちばん大事な情報のため）。30分以上前はオレンジ */}
         {p.postable && newest ? (
@@ -443,7 +448,7 @@ export default function EventLive(p: Props) {
           // 投稿の受付外（開催前など）の理由は、下の「当日は〜」の1行にまとめる（同じことを2行で書かない）
           !p.postable && newest ? <span className="nb-sub one-line">{t(p.postBlockedReason)}</span> : null
         )}
-      </div>
+      </div>, nowSlot)}
       {/* 投稿できるとき：淡い黄色の帯（案B・2026-12）で、目的（メイン）と役に立つこと（サブ）を伝える */}
       {p.postable && (
         <div className="nb-band">

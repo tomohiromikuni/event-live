@@ -293,6 +293,8 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
         <script type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify([eventJsonLd(e, `${siteUrl()}${eventPath}`), breadcrumbJsonLd(e, `${siteUrl()}${eventPath}`)]).replace(/</g, '\\u003c') }} />
       )}
+      {/* いまの混雑（最終更新）の行は、ヘッダーのすぐ下（いちばん上）に出す。中身は EventLive が作って、ここへ送る */}
+      <div id="now-slot" className="now-slot" />
       {e.is_sample ? (
         <div className="banner sample"><span className="banner-label">サンプル</span><span>これは動作確認用の<strong>サンプルデータ</strong>です。実在のイベントではありません。</span></div>
       ) : null}

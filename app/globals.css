@@ -1223,3 +1223,6 @@ details.tc-off[open] > summary { margin-bottom: 4px; }
 .ev-tabs.seg .ev-tab .et-val.multi { font-size: 11px; white-space: normal; flex-wrap: wrap; justify-content: center; row-gap: 1px; column-gap: 4px; line-height: 1.25; padding: 2px 5px; overflow: visible; text-align: center; max-width: 100%; }
 .ev-tabs.seg .ev-tab .et-val.multi span { white-space: nowrap; }
 .ev-tabs.seg .ev-tab .et-val.multi b { white-space: nowrap; font-size: 11px; }
+
+/* いまの混雑（最終更新）の行はページのいちばん上（ヘッダーのすぐ下）に出す。上の余白は詰める（2026-12） */
+.now-slot .now-bar { margin: 6px 2px 4px; }
