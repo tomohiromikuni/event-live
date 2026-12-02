@@ -446,7 +446,7 @@ export default function EventLive(p: Props) {
         )}
       </div>
       {!newest && (
-        <p className="nb-how">👥 {p.postable ? t('来場者の「空いてる・混んでる」がここに出ます。現地にいたら、ワンタップで教えてください（登録不要）')
+        <p className="nb-how"><strong className="nb-catch">{t('みんなの投稿で、イベントがもっとスムーズに。')}</strong><br />👥 {p.postable ? t('来場者の「空いてる・混んでる」がここに出ます。現地にいたら、ワンタップで教えてください（登録不要）')
           : t('当日は、来場者の「空いてる・混んでる」がここに出ます。いまは地図で駐車場・トイレの場所を確認できます')}</p>
       )}
 

@@ -1184,3 +1184,5 @@ details.tc-off[open] > summary { margin-bottom: 4px; }
 /* 公式が案内する常設の駐車場など（臨時ではないので、オレンジではなく控えめな青で「公式案内」） */
 .origin-tag.official:not(.temp) { background: #eef2ff; color: #3730a3; border: 1.5px solid #6366f1; }
 .mk .mk-tag.official:not(.temp) { background: #4f46e5; }
+
+.nb-how .nb-catch { display: inline-block; margin-bottom: 2px; font-size: 14px; font-weight: 900; color: var(--ink); }
