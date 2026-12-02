@@ -1238,3 +1238,12 @@ details.tc-off[open] > summary { margin-bottom: 4px; }
 
 /* 写真の左上の「非公式」（控えめに・2026-12）。写真の上の独自掲載の札は出さない */
 .hero-media .nonofficial-corner { position: absolute; top: 8px; left: 8px; z-index: 3; font-size: 10px; font-weight: 800; line-height: 1.4; color: #fff; background: rgba(26, 20, 40, .42); border-radius: 999px; padding: 1px 7px; pointer-events: none; }
+
+/* 「Googleマップで表示」のボタンに波紋を出して目立たせる（2026-12）。動きを控えたい設定の人には出さない */
+.go-round { font-size: 12px; margin: 4px 4px 0; }
+.go-round-i { position: relative; width: 54px; height: 54px; }
+.go-round-i::before, .go-round-i::after { content: ''; position: absolute; inset: -3px; border-radius: 50%; border: 3px solid var(--park, #4f46e5); opacity: 0; pointer-events: none; animation: go-ripple 2.2s ease-out infinite; }
+.go-round-i::after { animation-delay: 1.1s; }
+@keyframes go-ripple { 0% { transform: scale(1); opacity: .65; } 100% { transform: scale(1.6); opacity: 0; } }
+.go-round-l { font-size: 12px; font-weight: 900; }
+@media (prefers-reduced-motion: reduce) { .go-round-i::before, .go-round-i::after { animation: none; opacity: 0; } }
