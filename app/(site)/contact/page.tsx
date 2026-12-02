@@ -24,7 +24,7 @@ export default async function ContactPage({ searchParams }: { searchParams: Prom
   return (
     <div className="container" style={{ maxWidth: 640, paddingTop: 16 }}>
       <h1 className="page-title" style={{ fontSize: 24 }}>{kind === 'removal' ? '掲載停止の申請' : '運営へのお問い合わせ'}</h1>
-      <nav className="chips" aria-label="お問い合わせの種類" style={{ padding: '0 0 10px' }}>
+      <nav className="chips" aria-label="お問い合わせの種類" style={{ padding: '0 0 10px', margin: 0 }}>
         <Link className={`chip ${kind === 'contact' ? 'active' : ''}`} href={href('contact')} replace>お問い合わせ・訂正</Link>
         <Link className={`chip ${kind === 'removal' ? 'active' : ''}`} href={href('removal')} replace>掲載停止の申請</Link>
       </nav>
