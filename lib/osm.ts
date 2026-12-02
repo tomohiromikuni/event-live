@@ -156,6 +156,8 @@ async function fromTiles(center: Geo, ring?: Geo[], radius = WIDE_M): Promise<Os
   for (const k of keys) if (have.has(k)) rows.push(...((await get(`t/${k}.json${ver}`)) as TileRow[] ?? []));
   const TYPES: Record<string, string> = { n: 'node', w: 'way', r: 'relation' };
   return rows
+    // パチンコ店（v: 'p'）は出さない（運営者の判断・2026-12。抽出データに残っていても使わない）
+    .filter((r) => !(r[8] && typeof r[8] === 'object' && (r[8] as TileExtra).v === 'p'))
     .filter((r) => (ring?.length ? distToRing([r[2], r[3]], ring) <= radius : distanceM(center, [r[2], r[3]]) <= radius))
     .map(([k, id, la, lo, name = '', fee = '', capacity = '', wheelchair = '', x = {}]) => {
       const ex = (x || {}) as TileExtra;
