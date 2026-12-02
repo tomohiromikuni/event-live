@@ -1,3 +1,4 @@
+import { isDayOff } from '../holidays';
 import 'server-only';
 import crypto from 'node:crypto';
 import { q } from '../db';
@@ -97,12 +98,14 @@ function liveText(e: Ev, reps: Rep[]) {
 }
 
 /**
- * 1日に作る下書きは3件まで（運営者の判断・2026-11：選ぶのはイベナウ側）。中止・延期は数えない（必ず知らせる）。
+ * 1日に作る下書きは平日2件・土日祝5件まで（運営者の判断・2026-12：選ぶのはイベナウ側）。中止・延期は数えない（必ず知らせる）。
  * 選び方（点数の高い順）：現地の投稿（いちばんの価値）＞ 大型イベント（交通規制・特別・名簿で「大」）＞ 大都市圏 ＞ 臨時駐車場・仮設トイレなど公式の案内がある ＞ 最近よく見られている。
  * 時間帯：当日案内は朝（6〜12時・最大2件。夕方の前日案内に1件残す）、前日案内は15〜21時、現地の投稿は8〜23時。
  * 何日も続くイベント（14日以内）は「開催中」として当日案内の候補にする（同じイベントは7日に1回まで）。
  */
-export const DAILY_DRAFTS = 3;
+export const DAILY_DRAFTS = 3; // 互換のため残す（実際の件数は draftsFor）
+/** 1日に作る下書きの数（運営者の判断・2026-12）：平日2件・土日祝と年末年始は5件（イベントに行く人が多い日に厚く） */
+export const draftsFor = (day: string) => (isDayOff(day) ? 5 : 2);
 const METRO_PREFS = ['東京都', '神奈川県', '埼玉県', '千葉県', '大阪府', '京都府', '兵庫県', '愛知県', '福岡県'];
 const hourJST = () => new Date(Date.now() + 9 * 3600_000).getUTCHours();
 
@@ -129,7 +132,8 @@ export async function buildDrafts(opts: { liveMinUsers: number; liveGapMin: numb
   // 今日すでに作った分（取り消したものも数える＝作り直さない）
   const dayStart = Date.parse(`${today}T00:00:00+09:00`);
   const made = await q<{ kind: string }>(`SELECT kind FROM sns_posts WHERE created_at >= $1 AND kind IN ('pre', 'today', 'live')`, [dayStart]);
-  let left = DAILY_DRAFTS - made.length;
+  const limit = draftsFor(today);
+  let left = limit - made.length;
   const madeToday = made.filter((m) => m.kind === 'today').length;
 
   // 中止・延期（数に入れない。終了していないもの。必ず管理者が確認してから投稿）
@@ -161,7 +165,8 @@ export async function buildDrafts(opts: { liveMinUsers: number; liveGapMin: numb
 
   // 当日案内（朝）：今日から始まるもの＋何日も続く開催中のもの（14日以内・同じイベントは7日に1回）。夕方の前日案内に1件残す
   if (left > 0 && h >= 6 && h < 12) {
-    const room = Math.min(left - 1, 2 - madeToday);
+    // 平日は朝に最大1件（夕方の前日案内に1件残す）、土日祝は朝に最大3件
+    const room = Math.min(left - 1, (limit >= 5 ? 3 : 1) - madeToday);
     if (room > 0) {
       const recent = new Set((await q<{ event_id: number }>(`SELECT event_id FROM sns_posts WHERE kind = 'today' AND created_at >= $1`, [Date.now() - 7 * 86400_000])).map((r) => r.event_id));
       const cands = (await q<Ev>(`${EV_SELECT} AND e.status = 'scheduled' AND e.start_date <= $1 AND e.end_date >= $1
