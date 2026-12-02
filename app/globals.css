@@ -1235,3 +1235,6 @@ details.tc-off[open] > summary { margin-bottom: 4px; }
 .sex-seg .sx-st.none { font-weight: 700; color: var(--muted); }
 .sex-seg button.on .sx-st { color: rgba(255,255,255,.95); }
 .sex-seg button.on .sx-st i { border-color: #fff; }
+
+/* 写真の左上の「非公式」（控えめに・2026-12）。写真の上の独自掲載の札は出さない */
+.hero-media .nonofficial-corner { position: absolute; top: 8px; left: 8px; z-index: 3; font-size: 10px; font-weight: 800; line-height: 1.4; color: #fff; background: rgba(26, 20, 40, .42); border-radius: 999px; padding: 1px 7px; pointer-events: none; }

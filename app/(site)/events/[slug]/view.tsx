@@ -317,6 +317,8 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
               {views.total.toLocaleString()}
             </span>
           )}
+          {/* 写真の左上に「非公式」だけを小さく（独自掲載の札は出さない・運営者の依頼 2026-12） */}
+          {lang === 'ja' && <span className="nonofficial-corner">非公式</span>}
           {!e.is_sample && <FavButton lang={lang} ev={{ slug: e.slug, name: e.name, start: e.start_date, end: e.end_date, place: `${fmt(e.start_date, e.end_date)}・${place}` }} />}
           {/* サムネイル：利用許諾済みの写真があればそれ、無ければテーマ写真・会場の地図・ジャンルの色（公式サイトの画像は転載しない） */}
           {e.image_url ? (
@@ -336,7 +338,6 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
           )}
           <div className="hero-ov">
             <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}><StatusBadges e={e} lang={lang} /></div>
-            {lang === 'ja' && <span className="nonofficial-chip">イベナウ独自掲載（非公式）</span>}
             <h1>{e.name}</h1>
             {isEn && en?.name && <div className="hero-ja" lang="ja">{raw!.name}</div>}
             <div className="hero-meta one-line">📅 {shortRange}{place ? ` ・ 📍 ${place}` : ''}</div>
