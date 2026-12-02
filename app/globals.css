@@ -1198,3 +1198,4 @@ details.tc-off[open] > summary { margin-bottom: 4px; }
 .nb-band .nb-sub { display: block; margin-top: 4px; font-size: 12px; font-weight: 700; color: var(--muted); line-height: 1.5; word-break: keep-all; overflow-wrap: anywhere; }
 /* とても狭い画面（iPhone SE など）：「。」だけが次の行に落ちないよう、少しだけ小さく */
 @media (max-width: 380px) { .nb-band { gap: 10px; padding: 11px 12px; } .nb-band .nb-ic { width: 38px; height: 38px; font-size: 19px; } .nb-band .nb-l2 { font-size: 15.5px; } .nb-band .nb-sub { font-size: 11.5px; } }
+.page-info .guide-ask { margin: 14px 0 0; } /* 開催概要の枠の中（いちばん下）に置くとき */
