@@ -404,7 +404,9 @@ export async function findStopByName(center: Geo, name: string): Promise<Geo | n
   if (!els) return null;
   const stops = els.filter((e) => e.tags?.['x:stop'] && e.tags?.name);
   const near = (list: OsmEl[]) => list.sort((a, b) => distanceM(center, [a.lat!, a.lon!]) - distanceM(center, [b.lat!, b.lon!]))[0];
-  const want = n(name).replace(/(臨時|無料)?(シャトルバス|シャトル|臨時バス|バス)?(乗り場|のりば|乗車場|乗降場|発着場|停留所|バス停)/g, '').replace(/^(臨時|無料|シャトルバス|シャトル)+/, '').replace(/^jr/, '');
+  // 鉄道会社の名前（JR・近鉄・関東鉄道など）とかっこ書きは外す（地図データの駅名は「長島」「石岡」のように会社名が無い）
+  const want = n(name.replace(/[（(][^）)]*[）)]/g, '')).replace(/(臨時|無料)?(シャトルバス|シャトル|臨時バス|直通バス|バス)?(乗り場|のりば|乗車場|乗降場|発着場|停留所|バス停)/g, '')
+    .replace(/^(臨時|無料|シャトルバス|シャトル)+/, '').replace(/^(jr|近鉄|名鉄|東急|京急|京王|小田急|西武|東武|阪急|阪神|京阪|南海|西鉄|相鉄|関東鉄道|つくばexpress|つくばエクスプレス|ゆりかもめ|地下鉄|市営地下鉄|東京メトロ|都営)/, '');
   // ①バス停の名前がそのまま入っている（「○○駅前」「○○入口」など）
   const bus = stops.filter((e) => e.tags!['x:stop'] === 'bus_stop' && n(e.tags!.name).length >= 3 && (want === n(e.tags!.name) || want.includes(n(e.tags!.name))));
   if (bus.length) { const b = near(bus); return [b.lat!, b.lon!]; }

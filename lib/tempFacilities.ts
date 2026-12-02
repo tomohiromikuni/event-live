@@ -31,7 +31,9 @@ const norm = (s: string) => s.normalize('NFKC').replace(/[\s・()（）「」]/g
 export async function locateByName(name: string, ev: { prefecture: string; city: string }, center: [number, number] | null): Promise<[number, number] | null> {
   if (!center || !(center[0] || center[1])) return null;
   // 「第1駐車場」のような名前だけでは場所が分からないので、施設らしい名前のときだけ探す
-  const place = name.replace(/(臨時|仮設|特設|無料|有料|第[0-9０-９一二三四五六七八九十]+)?(駐車場|トイレ|乗り場|乗降場|バス停)$/, '').trim();
+  // 「開成小学校(P13)」「P1」などの番号・かっこ書きは外して探す
+  const place = name.replace(/[（(][^）)]*[）)]/g, '').replace(/\bP\d+\b/gi, '')
+    .replace(/(臨時|仮設|特設|無料|有料|第[0-9０-９一二三四五六七八九十]+)?(駐車場|トイレ|乗り場|乗降場|バス停)$/, '').trim();
   // 施設らしい名前（2026-12：公民館・スタジアム・道の駅・商業施設なども探す）
   if (place.length < 2 || !/(学校|小学校|中学校|高校|大学|公園|グラウンド|グランド|広場|センター|ホール|会館|公民館|体育館|武道館|駅|役場|役所|庁舎|運動場|球場|競技場|スタジアム|アリーナ|ドーム|河川敷|緑地|港|漁港|海岸|浜|神社|寺|道の駅|図書館|病院|モール|ショッピング|イオン|市場|キャンプ場|スキー場|ホテル|団地|跡地|工場|サービスエリア|パーキングエリア)/.test(place)) return null;
   const query = `${place} ${ev.city || ev.prefecture}`;
@@ -59,6 +61,7 @@ export async function saveTempItems(tq: Q, eventId: number, items: TempItem[], f
     const catId = cats.get(it.kind);
     const name = it.name.trim().slice(0, 60);
     if (!catId || name.length < 2) continue;
+    if (it.kind === 'parking' && /タクシー/.test(name)) continue; // タクシー乗り場は駐車場ではない
     const ext = `temp:${it.kind}:${norm(name)}`;
     if (have.has(ext)) continue;
     have.add(ext);
@@ -66,7 +69,9 @@ export async function saveTempItems(tq: Q, eventId: number, items: TempItem[], f
       ?? (it.kind === 'shuttle' && center ? await findStopByName(center, name).catch(() => null) : null)
       ?? await locateByName(name, ev, center).catch(() => null);
     // シャトルバスは運行の間隔・時間・料金・行き先まで残す（長め）。ほかは短く
-    const note = [`${KIND_LABEL[it.kind]}（公式・${from}）`, it.note.trim().slice(0, it.kind === 'shuttle' ? 110 : 60), pos ? '位置は名前からの目安' : '地図の位置は未確認'].filter(Boolean).join('・');
+    // 公式が案内する常設の駐車場・トイレは「臨時」と書かない（オレンジの臨時にしない）
+    const label = /常設/.test(it.note) ? ({ toilet: 'トイレ', parking: '駐車場', shuttle: 'シャトルバス乗り場' } as const)[it.kind] : KIND_LABEL[it.kind];
+    const note = [`${label}（公式・${from}）`, it.note.trim().slice(0, it.kind === 'shuttle' ? 110 : 60), pos ? '位置は名前からの目安' : '地図の位置は未確認'].filter(Boolean).join('・');
     await tq(`INSERT INTO spots (event_id, category_id, name, note, lat, lng, sort, generic, source, ext_id) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
       [eventId, catId, name, note.slice(0, it.kind === 'shuttle' ? 200 : 140), pos?.[0] ?? 0, pos?.[1] ?? 0, -50 + i, pos ? 0 : 1, TEMP_SOURCE, ext]);
     added++;
@@ -118,7 +123,7 @@ export async function relocateTempItems(eventId: number): Promise<number> {
     const lot = r.slug === 'shuttle' ? sameNameLot(r.name, lots) : null;
     const stop = r.slug === 'shuttle' && !lot ? await findStopByName([ev.lat, ev.lng], r.name).catch(() => null) : null;
     const osm = r.slug === 'shuttle' ? null : await findFacilityByName([ev.lat, ev.lng], r.name, r.slug as 'toilet' | 'parking').catch(() => null);
-    const pos = lot ?? stop ?? osm ?? (asked < 3 ? (asked++, await locateByName(r.name, ev, [ev.lat, ev.lng]).catch(() => null)) : null);
+    const pos = lot ?? stop ?? osm ?? (asked < 6 ? (asked++, await locateByName(r.name, ev, [ev.lat, ev.lng]).catch(() => null)) : null);
     if (!pos) continue;
     const how = lot ? '位置は同じ名前の臨時駐車場' : stop ? '位置は駅・バス停の名前からの目安' : osm ? '位置は地図データの同じ名前の施設' : '位置は名前からの目安';
     await q('UPDATE spots SET lat = $1, lng = $2, generic = 0, note = $3 WHERE id = $4', [pos[0], pos[1], r.note.replace('地図の位置は未確認', how), r.id]);

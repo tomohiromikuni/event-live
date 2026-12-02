@@ -64,8 +64,12 @@ const TOPICS = [
   { id: 'shuttle', title: 'シャトルバス', cats: ['shuttle'], always: false },
 ] as const;
 
+/** 本当の臨時・仮設か（公式の案内でも「常設」と書かれたもの＝ふだんの駐車場などは、オレンジの臨時にしない・2026-12） */
+const isTemp = (s: Spot) => s.source === 'official_temp' && !/常設/.test(s.note);
+
 /** 公式の臨時・仮設、来場者の報告の目印（常設の施設と見分けるため） */
 function originTag(s: Spot, catSlug: string | undefined, pin?: { yes: number }, t: T = makeT()): { text: string; cls: string } | null {
+  if (s.source === 'official_temp' && !isTemp(s)) return { text: t('公式案内'), cls: 'official' };
   if (s.source === 'official_temp') {
     const txt = s.name + s.note;
     if (/仮設/.test(txt) && catSlug === 'toilet') return { text: t('仮設'), cls: 'temp' };
@@ -299,7 +303,7 @@ export default function EventLive(p: Props) {
     return m ? t(m[1] === 'デパート・商業施設' ? '商業施設' : m[1] === '道の駅・SA/PA' ? '道の駅' : m[1]) : '';
   };
   const isStoreToilet = (s: Spot) => !!storeTag(s);
-  const tabTemps = visibleSpots.filter((s) => s.source === 'official_temp' && (!tabCats || tabCats.includes(catById.get(s.category_id)?.slug ?? '')));
+  const tabTemps = visibleSpots.filter((s) => isTemp(s) && (!tabCats || tabCats.includes(catById.get(s.category_id)?.slug ?? '')));
   const markers: MapMarker[] = useMemo(() => visibleSpots.filter((s) => !s.generic && (PUBLIC_SPOT_CATS.includes(catById.get(s.category_id)?.slug ?? '') || tab === 'food')
     && (!tabCats || tabCats.includes(catById.get(s.category_id)?.slug ?? ''))).map((s) => {
     const c = catById.get(s.category_id)!;
@@ -309,7 +313,7 @@ export default function EventLive(p: Props) {
     const badge = latest && !stale ? `<span class="mk-badge" style="background:${levelColor(latest.level)}">${escapeHtml(lab(latest.label))}</span>` : '';
     return {
       id: s.id, lat: s.lat, lng: s.lng, title: nm(s.name),
-      html: `<div class="mk${selected === s.id ? ' selected' : ''}${stale ? ' stale' : ''}${s.source === 'guide' ? ' est' : ''}${s.source === 'official_temp' ? ' temp' : ''}${s.source === 'user' ? ` userpin${(pins[s.id]?.yes ?? 1) < 2 ? ' faint' : ''}` : ''}" style="border-color:${isStoreToilet(s) && !latest ? '#0d9488' : border}">${iconHtml('category', c.slug, c.icon, 18)}${badge || (isStoreToilet(s) ? `<span class="mk-tag shop">${escapeHtml(storeTag(s))}</span>` : '') || (originTag(s, c.slug, pins[s.id], t) ? `<span class="mk-tag ${originTag(s, c.slug, pins[s.id], t)!.cls}">${originTag(s, c.slug, pins[s.id], t)!.text}</span>` : '')}</div>`,
+      html: `<div class="mk${selected === s.id ? ' selected' : ''}${stale ? ' stale' : ''}${s.source === 'guide' ? ' est' : ''}${isTemp(s) ? ' temp' : ''}${s.source === 'user' ? ` userpin${(pins[s.id]?.yes ?? 1) < 2 ? ' faint' : ''}` : ''}" style="border-color:${isStoreToilet(s) && !latest ? '#0d9488' : border}">${iconHtml('category', c.slug, c.icon, 18)}${badge || (isStoreToilet(s) ? `<span class="mk-tag shop">${escapeHtml(storeTag(s))}</span>` : '') || (originTag(s, c.slug, pins[s.id], t) ? `<span class="mk-tag ${originTag(s, c.slug, pins[s.id], t)!.cls}">${originTag(s, c.slug, pins[s.id], t)!.text}</span>` : '')}</div>`,
     };
   }), [visibleSpots, catById, latestBySpot, selected, now, tabCats, tab, pins]);
 
@@ -463,7 +467,7 @@ export default function EventLive(p: Props) {
               <span className="et-name">{tp.id === 'shuttle' ? t('バス') : t(tp.title)}</span></span>
               {/* 何か所載っているか（臨時・仮設は別に）。ファーストビューで「何が得られるか」が一目で分かるように */}
               {(() => {
-                const temp = spots.filter((s) => s.source === 'official_temp').length;
+                const temp = spots.filter(isTemp).length;
                 if (!spots.length) return <span className="et-count">{t('公式の案内')}</span>;
                 return <span className="et-count">{tp.id === 'shuttle' ? t('乗り場 {n}', { n: spots.length }) : t('{n}か所', { n: spots.length })}
                   {temp && tp.id !== 'shuttle' ? <em>{t(tp.id === 'toilet' ? '（仮設{n}）' : '（臨時{n}）', { n: temp })}</em> : null}</span>;
@@ -549,8 +553,8 @@ export default function EventLive(p: Props) {
         const all = me || distBase ? [...spots].sort((a, b) => distOf(a) - distOf(b) || a.sort - b.sort)
           : [...spots].sort((a, b) => (latestBySpot.get(b.id)?.created_at ?? 0) - (latestBySpot.get(a.id)?.created_at ?? 0) || a.sort - b.sort);
         // 案T3（運営者の判断・2026-11）：公式の臨時・仮設を一番上にまとめて全部出し、その下に「ふだんの〜」（近い順・多ければ畳む）
-        const temps = all.filter((s) => s.source === 'official_temp');
-        const sorted = all.filter((s) => s.source !== 'official_temp');
+        const temps = all.filter(isTemp);
+        const sorted = all.filter((s) => !isTemp(s));
         const nearestId = me && sorted[0] && placed(sorted[0]) ? sorted[0].id : null;
         const open = expanded.has(tp.id) || sorted.length <= 4;
         const shown = open ? sorted : sorted.slice(0, 3);
