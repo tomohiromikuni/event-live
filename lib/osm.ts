@@ -211,6 +211,17 @@ export async function fetchFacilities(center: Geo, o: { patient?: boolean; ring?
   }
   // 原因が分かるよう、サーバーごとの結果を残す（「接続できません」の文言は翌日の再試行の判定にも使う）
   if (!els) throw new Error(`OpenStreetMap からの取得に失敗しました（接続できません：${errs.join('、')}）`);
+  // 駅の中のお店（コンビニ・スーパー・デパート）は、お店のトイレとして出さない（2026-12・運営者の依頼）。
+  // 地図データに「駅の中」の印が無いので、駅の位置から150m以内のお店を駅の中とみなして外す
+  const stations = els.filter((e) => e.tags?.['x:stop'] === 'station' && e.lat != null).map((e) => [e.lat!, e.lon!] as Geo);
+  if (stations.length) {
+    els = els.filter((e) => {
+      const t = e.tags ?? {};
+      const isStore = t.amenity !== 'toilets' && t.shop && ['convenience', 'supermarket', 'department_store', 'mall'].includes(t.shop);
+      if (!isStore || e.lat == null) return true;
+      return !stations.some((st) => distanceM(st, [e.lat!, e.lon!]) <= 150);
+    });
+  }
   const out: Facility[] = [];
   for (const el of els) {
     const t = el.tags ?? {};
