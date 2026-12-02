@@ -31,7 +31,11 @@ export default function OrganizerCard({ url, name }: { url: string; name: string
         )}
       </div>
       <p>公式のガイドマップ（会場図）をお持ちでしたら、ご送付ください。地図に反映し、ページに登録します。</p>
-      <p className="org-note">イベナウは非公式のサービスです。承認や提携は受けていません。ご協力いただける場合、将来的には公認ページへの切り替えも考えています（構想）。</p>
+      <div className="org-note">
+        <p>イベナウは非公式のサービスです。承認や提携は受けていません。運営からの申請があれば、公認ページとして表示することも可能です。</p>
+        <p>お気軽にお問い合わせください。</p>
+        <a className="btn small" href="/contact">お問い合わせ</a>
+      </div>
     </section>
   );
 }
