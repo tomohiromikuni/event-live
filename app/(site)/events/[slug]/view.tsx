@@ -16,6 +16,7 @@ import { INFO_FIELDS } from '@/lib/prefectures';
 import type { EventCard } from '@/lib/types';
 import { siteUrl } from '@/lib/site';
 import ShareBlock from '@/components/ShareBlock';
+import OrganizerCard from '@/components/OrganizerCard';
 import { FavButton } from '@/components/Favorites';
 import MapThumb from '@/components/MapThumb';
 import ThemeThumb from '@/components/ThemeThumb';
@@ -333,6 +334,7 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
           )}
           <div className="hero-ov">
             <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}><StatusBadges e={e} lang={lang} /></div>
+            {lang === 'ja' && <span className="nonofficial-chip">イベナウ独自掲載（非公式）</span>}
             <h1>{e.name}</h1>
             {isEn && en?.name && <div className="hero-ja" lang="ja">{raw!.name}</div>}
             <div className="hero-meta one-line">📅 {shortRange}{place ? ` ・ 📍 ${place}` : ''}</div>
@@ -377,6 +379,10 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
           </a>
         )}
       </div>
+      {/* 主催者・関係者向けの案内（開催概要の下・2026-12）：QRはブラウザで作る。日本語版のみ */}
+      {lang === 'ja' && !e.is_sample && e.published && (
+        <OrganizerCard url={`${base}/events/${e.slug}`} name={e.name} />
+      )}
 
       {/* 駐車場・トイレのまとめ（開催概要の下・運営者の判断 2026-12。日本語版だけ。載っているデータだけで作る文章＝「イベント名＋駐車場／トイレ」で調べた人への答え） */}
       {!isEn && summary && (
