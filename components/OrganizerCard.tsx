@@ -7,7 +7,7 @@ import QRCode from 'qrcode';
  * QRコードはブラウザの中で作る（外部のサービスも、サーバーも使わない）。個人情報は扱わない。
  * 「自由に使ってください」は、チラシ・看板・公式サイトに載せてよいという意味。掲載の承認や提携ではない。
  */
-export default function OrganizerCard({ url, name }: { url: string; name: string }) {
+export default function OrganizerCard({ url, name, slug }: { url: string; name: string; slug: string }) {
   const [src, setSrc] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   async function make() {
@@ -34,7 +34,7 @@ export default function OrganizerCard({ url, name }: { url: string; name: string
       <div className="org-note">
         <p>イベナウは非公式のサービスです。承認や提携は受けていません。運営からの申請があれば、公認ページとして表示することも可能です。</p>
         <p>お気軽にお問い合わせください。</p>
-        <a className="btn small" href="/contact">お問い合わせ</a>
+        <a className="btn small" href={`/contact?${new URLSearchParams({ event: slug, topic: '公認ページのご相談（運営からの申請）' })}`}>公認のご相談（このイベント）</a>
       </div>
     </section>
   );

@@ -119,6 +119,11 @@ def main(out):
                 extra['c'] = 1
             if p.get('unisex') == 'yes':
                 extra['x'] = 1
+            # 男性用・女性用だけのトイレ（2026-12）：female/male の表示が分かるものだけ（f＝女性用のみ／m＝男性用のみ）
+            if p.get('female') == 'yes' and p.get('male') != 'yes':
+                extra['s'] = 'f'
+            elif p.get('male') == 'yes' and p.get('female') != 'yes':
+                extra['s'] = 'm'
         row = [('t' if am == 'toilets' else 'p') + typ[0], int(oid), round(lat, 6), round(lng, 6), name,
                p.get('fee', '') if am == 'parking' else '', cap if am == 'parking' and cap.isdigit() else '',
                p.get('wheelchair', '') if am == 'toilets' else '', extra or '']

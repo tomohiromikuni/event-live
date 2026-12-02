@@ -292,6 +292,11 @@ export default function EventLive(p: Props) {
   // 屋台・飲食のエリアも地図に出さない（屋台は扱わない）
   const mapShapes = useMemo(() => simplifyShapes(p.shapes.filter((sh) => sh.style !== 'food')), [p.shapes]);
   const tabCats = (tab === 'food' ? ['food'] : TOPICS.find((t) => t.id === tab)?.cats ?? null) as readonly string[] | null;
+  // トイレの男女の切り替え（案A・2026-12）：デフォルトは女性用。男女が分からないトイレは両方に出す。投稿は分けない（表示だけ切り替える）
+  const [toiletSex, setToiletSexState] = useState<'female' | 'male'>('female');
+  useEffect(() => { try { const v = localStorage.getItem('evenow_toilet_sex'); if (v === 'male' || v === 'female') setToiletSexState(v); } catch { /* 覚えられなくてもよい */ } }, []);
+  const setToiletSex = (v: 'female' | 'male') => { setToiletSexState(v); try { localStorage.setItem('evenow_toilet_sex', v); } catch { /* 覚えられなくてもよい */ } };
+  const sexOk = (s: Spot) => (toiletSex === 'female' ? !/男性用のみ/.test(s.note) : !/女性用のみ/.test(s.note));
   // 凡例：いまのタブの投稿の選択肢（色の意味をそのまま見せる）
   const legendOpts = p.categories.find((c) => tabCats?.includes(c.slug) && c.options.length > 0)?.options ?? [];
   // いま選んでいるタブの公式の臨時・仮設（地図に出せないもの＝位置が未確認は、地図の下で知らせる）
@@ -305,7 +310,7 @@ export default function EventLive(p: Props) {
   const isStoreToilet = (s: Spot) => !!storeTag(s);
   const tabTemps = visibleSpots.filter((s) => isTemp(s) && (!tabCats || tabCats.includes(catById.get(s.category_id)?.slug ?? '')));
   const markers: MapMarker[] = useMemo(() => visibleSpots.filter((s) => !s.generic && (PUBLIC_SPOT_CATS.includes(catById.get(s.category_id)?.slug ?? '') || tab === 'food')
-    && (!tabCats || tabCats.includes(catById.get(s.category_id)?.slug ?? ''))).map((s) => {
+    && (!tabCats || tabCats.includes(catById.get(s.category_id)?.slug ?? '')) && (tab !== 'toilet' || catById.get(s.category_id)?.slug !== 'toilet' || sexOk(s))).map((s) => {
     const c = catById.get(s.category_id)!;
     const latest = latestBySpot.get(s.id);
     const stale = latest && freshness(latest.created_at, now) === 'stale';
@@ -496,6 +501,12 @@ export default function EventLive(p: Props) {
         )}
       </div>
 
+      {tab === 'toilet' && (
+        <div className="sex-seg" role="group" aria-label={t('トイレの種類')}>
+          <button type="button" className={toiletSex === 'female' ? 'on' : ''} aria-pressed={toiletSex === 'female'} onClick={() => setToiletSex('female')}>🚺 {t('女性用')}</button>
+          <button type="button" className={toiletSex === 'male' ? 'on' : ''} aria-pressed={toiletSex === 'male'} onClick={() => setToiletSex('male')}>🚹 {t('男性用')}</button>
+        </div>
+      )}
       {/* 地図（タブのすぐ下・選んだ種類だけ）。最初はページのスクロールを妨げないよう固定し、地図をタップすると動かせる */}
       {!p.simple && (
         <div className={`topic-card map-card map-top ${mapFull ? 'full' : ''}`} id="map" style={{ scrollMarginTop: 70 }}>
@@ -548,7 +559,7 @@ export default function EventLive(p: Props) {
       )}
 
       {TOPICS.map((tp) => {
-        const spots = visibleSpots.filter((s) => (tp.cats as readonly string[]).includes(catById.get(s.category_id)?.slug ?? '') && catById.get(s.category_id)!.options.length > 0);
+        const spots = visibleSpots.filter((s) => (tp.cats as readonly string[]).includes(catById.get(s.category_id)?.slug ?? '') && catById.get(s.category_id)!.options.length > 0 && (tp.id !== 'toilet' || sexOk(s)));
         const official = p.official?.[tp.id]?.trim() ?? '';
         if (!spots.length && !official && !tp.always) return null;
         const cat = p.categories.find((c) => (tp.cats as readonly string[]).includes(c.slug));

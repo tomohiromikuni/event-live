@@ -89,7 +89,7 @@ const roundDist = (m: number) => (m < 100 ? '100m以内' : `約${Math.round(m / 
  * .github/workflows/osm-data.yml が月1回作り直して osm-data ブランチに置く。© OpenStreetMap contributors（ODbL）
  */
 export const TILES_BASE = process.env.OSM_TILES_URL || 'https://raw.githubusercontent.com/tomohiromikuni/event-live/osm-data';
-type TileExtra = { k?: string; o?: string; a?: number; l?: number; c?: number; x?: number; v?: string; f?: string };
+type TileExtra = { k?: string; o?: string; a?: number; l?: number; c?: number; x?: number; v?: string; f?: string; s?: string };
 type TileRow = [string, number, number, number, string?, string?, string?, string?, TileExtra?];
 
 /** 点から多角形（会場の範囲）までの距離（中なら0）。おおよそ（頂点と辺までの最短） */
@@ -173,6 +173,8 @@ async function fromTiles(center: Geo, ring?: Geo[], radius = WIDE_M): Promise<Os
       if (ex.a) tags['x:area'] = String(ex.a);
       if (ex.l) tags['building:levels'] = String(ex.l);
       if (ex.c) tags.changing_table = 'yes';
+      if (ex.s === 'f') { tags.female = 'yes'; tags.male = 'no'; }
+      if (ex.s === 'm') { tags.male = 'yes'; tags.female = 'no'; }
       if (ex.x) tags.unisex = 'yes';
       if (ex.v === 'c') { tags.shop = 'convenience'; tags.amenity = ''; }
       if (ex.v === 'r') { tags.railway = 'station'; tags.amenity = ''; }
@@ -260,6 +262,7 @@ export async function fetchFacilities(center: Geo, o: { patient?: boolean; ring?
       t.wheelchair === 'yes' ? '車いす対応' : '',
       t.changing_table === 'yes' ? 'おむつ替え台' : '',
       t.unisex === 'yes' ? '男女共用' : '',
+      t.female === 'yes' && t.male !== 'yes' ? '女性用のみ' : t.male === 'yes' && t.female !== 'yes' ? '男性用のみ' : '',
       name ? where : '',
     ];
     const dRing = o.ring?.length ? distToRing(p, o.ring) : dist;

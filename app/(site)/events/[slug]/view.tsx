@@ -381,7 +381,7 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
       </div>
       {/* 主催者・関係者向けの案内（開催概要の下・2026-12）：QRはブラウザで作る。日本語版のみ */}
       {lang === 'ja' && !e.is_sample && e.published && (
-        <OrganizerCard url={`${base}/events/${e.slug}`} name={e.name} />
+        <OrganizerCard url={`${base}/events/${e.slug}`} name={e.name} slug={e.slug} />
       )}
 
       {/* 駐車場・トイレのまとめ（開催概要の下・運営者の判断 2026-12。日本語版だけ。載っているデータだけで作る文章＝「イベント名＋駐車場／トイレ」で調べた人への答え） */}

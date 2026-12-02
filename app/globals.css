@@ -1213,3 +1213,8 @@ details.tc-off[open] > summary { margin-bottom: 4px; }
 /* 長い説明（路線・周辺道路など）は、横にはみ出さず文の途中で折り返す（2026-12） */
 .spot-chips { min-width: 0; }
 .spot-chip { word-break: normal; }
+
+/* トイレの男女の切り替え（案A・2026-12）：大きな2択。いま選んでいる方が濃く見える */
+.sex-seg { display: flex; background: #f1ede4; border: 2.5px solid var(--ink); border-radius: 999px; padding: 3px; gap: 3px; margin: 0 2px 10px; }
+.sex-seg button { flex: 1; font: inherit; font-size: 14px; font-weight: 900; padding: 7px 6px; border: 0; border-radius: 999px; background: transparent; color: var(--ink); cursor: pointer; }
+.sex-seg button.on { background: #e11d48; color: #fff; }
