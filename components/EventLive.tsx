@@ -447,9 +447,15 @@ export default function EventLive(p: Props) {
           !p.postable && newest ? <span className="nb-sub one-line">{t(p.postBlockedReason)}</span> : null
         )}
       </div>
-      {!newest && (
-        <p className="nb-how"><strong className="nb-catch">{t('みんなの投稿で、イベントがもっとスムーズに。')}</strong><br />👥 {p.postable ? t('来場者の「空いてる・混んでる」がここに出ます。現地にいたら、ワンタップで教えてください（登録不要）')
-          : t('当日は、来場者の「空いてる・混んでる」がここに出ます。いまは地図で駐車場・トイレの場所を確認できます')}</p>
+      {/* 投稿できるとき：ピンクの帯で、目的（メイン）と役に立つこと（サブ）を伝える（案A・2026-12） */}
+      {p.postable && (
+        <div className="nb-band">
+          <b>{t('みんなの投稿で、イベントをもっとスムーズに。')}</b>
+          <span>{t('あなたのワンタップが、同じ会場にいる誰かの役に立ちます。')}</span>
+        </div>
+      )}
+      {!newest && !p.postable && (
+        <p className="nb-how">👥 {t('当日は、来場者の「空いてる・混んでる」がここに出ます。いまは地図で駐車場・トイレの場所を確認できます')}</p>
       )}
 
       <div className={`ev-tabs seg ${tabIds.length === 2 ? 'two' : ''}`} role="tablist" aria-label={t('表示の切り替え')} ref={tabsRef} style={{ ['--n' as string]: tabIds.length }}>

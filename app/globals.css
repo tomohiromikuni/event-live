@@ -1187,3 +1187,8 @@ details.tc-off[open] > summary { margin-bottom: 4px; }
 .mk .mk-tag.official:not(.temp) { background: #4f46e5; }
 
 .nb-how .nb-catch { display: inline-block; margin-bottom: 2px; font-size: 14px; font-weight: 900; color: var(--ink); }
+
+/* 来場者の投稿を促す帯（案A・2026-12）：ピンク。メインは太字、サブは小さめ */
+.nb-band { margin: 10px 2px 0; background: #e11d48; color: #fff; border: 2.5px solid var(--ink); border-radius: 14px; padding: 10px 14px; box-shadow: 0 3px 0 var(--ink); }
+.nb-band b { display: block; font-size: 16px; font-weight: 900; line-height: 1.35; text-wrap: balance; }
+.nb-band span { display: block; margin-top: 4px; font-size: 12.5px; font-weight: 700; line-height: 1.5; opacity: .97; }
