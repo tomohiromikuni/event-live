@@ -3,12 +3,14 @@ import { startTransition, useActionState, useState } from 'react';
 import { submitInquiry, type ContactResult } from '@/app/(site)/contact/actions';
 import { CONTACT_TOPICS, RELATIONS, REMOVAL_REASONS } from '@/lib/inquiry';
 
-type Props = { kind: 'removal' | 'contact'; event?: { slug: string; name: string }; topic?: string };
+type Props = { kind: 'removal' | 'contact'; event?: { slug: string; name: string }; topic?: string; onlyGuide?: boolean };
+const GUIDE_TOPIC = 'ガイドマップ（会場図）を送る';
 
-export default function ContactForm({ kind, event, topic }: Props) {
+export default function ContactForm({ kind, event, topic, onlyGuide }: Props) {
   const [res, action, pending] = useActionState<ContactResult | null, FormData>(submitInquiry, null);
   const [reason, setReason] = useState(topic ?? '');
-  const options = kind === 'removal' ? REMOVAL_REASONS : CONTACT_TOPICS;
+  // 詳細ページの「ガイドマップを知っていたら」から来たときは、ガイドマップの1つだけを出す（ほかの項目は出さない）
+  const options = kind === 'removal' ? REMOVAL_REASONS : onlyGuide ? [GUIDE_TOPIC] : CONTACT_TOPICS;
   // ガイドマップ（会場図）：ファイルかURLを送るだけ（関係・内容・メールアドレスは聞かない）
   const guide = kind === 'contact' && reason.startsWith('ガイドマップ');
 
@@ -35,6 +37,9 @@ export default function ContactForm({ kind, event, topic }: Props) {
         </div>
       ) : null}
 
+      {onlyGuide && kind === 'contact' ? (
+        <input type="hidden" name="reason" value={GUIDE_TOPIC} />
+      ) : (
       <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}>
         <legend style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 600, marginBottom: 6 }}>
           {kind === 'removal' ? '掲載停止を希望する理由 *' : 'お問い合わせの種類 *'}
@@ -47,6 +52,7 @@ export default function ContactForm({ kind, event, topic }: Props) {
           ))}
         </div>
       </fieldset>
+      )}
 
       {guide ? (
         <>

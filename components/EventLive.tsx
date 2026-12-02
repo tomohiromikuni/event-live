@@ -424,7 +424,7 @@ export default function EventLive(p: Props) {
 
   // 公式のガイドマップ（会場図）を知っている人に、写真・画像やURLを送ってもらう（日本語版だけ。画像はその場で読み取るだけで保存しない）
   const guideAsk = lang === 'ja' && p.eventSlug && !p.share?.eventName?.startsWith('【サンプル】') ? (
-    <a className="guide-ask" href={`/contact?${new URLSearchParams({ topic: 'ガイドマップ（会場図）を送る', event: p.eventSlug })}`}>
+    <a className="guide-ask" href={`/contact?${new URLSearchParams({ topic: 'ガイドマップ（会場図）を送る', event: p.eventSlug, guide: '1' })}`}>
       <span aria-hidden>🗺️</span><span>公式のガイドマップ（会場図）を知っていたら教えてください<small>写真・画像やURLを送ってもらえると、仮設トイレ・臨時駐車場を地図に反映します</small></span><span aria-hidden>›</span>
     </a>
   ) : null;

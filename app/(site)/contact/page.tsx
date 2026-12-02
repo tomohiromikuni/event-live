@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 export const metadata: Metadata = { title: 'お問い合わせ・掲載停止の申請', robots: { index: false } };
 
-export default async function ContactPage({ searchParams }: { searchParams: Promise<{ type?: string; event?: string; topic?: string }> }) {
+export default async function ContactPage({ searchParams }: { searchParams: Promise<{ type?: string; event?: string; topic?: string; guide?: string }> }) {
   const sp = await searchParams;
   const slug = sp.event?.slice(0, 120);
   const event = slug
@@ -19,6 +19,8 @@ export default async function ContactPage({ searchParams }: { searchParams: Prom
     : undefined;
   // 掲載停止の申請は、イベントが分かっていなくても選べる（その場合はフォームでイベントのページのURLを入れてもらう）
   const kind = sp.type === 'removal' ? 'removal' : 'contact';
+  // 詳細ページの「ガイドマップを知っていたら」から来た（ガイドマップの項目だけ出す）
+  const guideOnly = sp.guide === '1' && kind === 'contact';
   const href = (t: 'contact' | 'removal') => `/contact?${new URLSearchParams({ ...(t === 'removal' ? { type: 'removal' } : {}), ...(event ? { event: event.slug } : {}) })}`;
 
   return (
@@ -28,7 +30,7 @@ export default async function ContactPage({ searchParams }: { searchParams: Prom
         <Link className={`chip ${kind === 'contact' ? 'active' : ''}`} href={href('contact')} replace>お問い合わせ・訂正</Link>
         <Link className={`chip ${kind === 'removal' ? 'active' : ''}`} href={href('removal')} replace>掲載停止の申請</Link>
       </nav>
-      {kind === 'contact' && (
+      {kind === 'contact' && !guideOnly && (
         <p className="muted small" style={{ margin: '0 0 12px' }}>
           地域のお店・企業との協賛や掲載のご相談は、下の入力欄で「スポンサー・協賛のご相談」を選んでください。
           募集の内容は<Link href="/sponsor">協賛・掲載パートナー募集のページ</Link>をご覧ください（構想の段階で、料金などは未定です）。
@@ -44,7 +46,7 @@ export default async function ContactPage({ searchParams }: { searchParams: Prom
           イベントの掲載停止をご希望の場合は、上の<Link href={href('removal')} style={{ textDecoration: 'underline' }}>「掲載停止の申請」</Link>からお手続きください。
         </p>
       )}
-      <div className="panel"><ContactForm key={kind} kind={kind} event={event ?? undefined} topic={kind === 'contact' && (CONTACT_TOPICS as readonly string[]).includes(sp.topic ?? '') ? sp.topic : undefined} /></div>
+      <div className="panel"><ContactForm key={kind} kind={kind} event={event ?? undefined} onlyGuide={guideOnly} topic={kind === 'contact' && (CONTACT_TOPICS as readonly string[]).includes(sp.topic ?? '') ? sp.topic : undefined} /></div>
       <p className="small" style={{ marginTop: 16 }}><Link href="/about" style={{ textDecoration: 'underline' }}>このサイトについて</Link></p>
     </div>
   );
