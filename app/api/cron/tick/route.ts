@@ -70,7 +70,7 @@ export async function POST(req: Request) {
     const lastError = (lastRun[0]?.log ?? '').split('\n').filter((l) => /失敗|エラー|error/i.test(l)).slice(0, 3).map((l) => l.slice(0, 400));
     // 点検用：地図の位置が未確認の公式の臨時・仮設・乗り場（名前を見て、位置探しの改善に使う）
     const unplaced = (await q<{ ev: string; name: string; note: string }>(`SELECT e.name AS ev, s.name, s.note FROM spots s JOIN events e ON e.id = s.event_id
-      WHERE s.source = 'official_temp' AND s.generic = 1 AND e.published = 1 AND e.end_date >= $1 ORDER BY e.start_date LIMIT 40`, [todayJST()]).catch(() => []))
+      WHERE s.source = 'official_temp' AND s.generic = 1 AND e.published = 1 AND e.end_date >= $1 ORDER BY e.start_date LIMIT 300`, [todayJST()]).catch(() => []))
       .map((r) => `${r.ev}｜${r.name}｜${r.note.slice(0, 60)}`);
     return NextResponse.json({ ok: true, region, unplaced, spendLog, lastError, last, mail: !!(process.env.RESEND_API_KEY && process.env.CONTACT_EMAIL), stats, themes,
       portal: await portalStats().catch(() => null), police: await policeStats().catch(() => null) });
