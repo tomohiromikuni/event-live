@@ -28,7 +28,9 @@ export async function collectProblems(): Promise<string[]> {
     if (/credit balance is too low/i.test(last.log || '')) out.push('Anthropic のクレジット残高が足りないため、AI の処理が止まっています。Anthropic のコンソール（console.anthropic.com）の「Plans & Billing」でクレジットを追加してください');
     else if (last.errors > 0 && last.extracted === 0) out.push(`前回の自動収集でエラーが出て、1件も読み取れませんでした（エラー ${last.errors}件）：${(last.log || '').split('\n').find((l) => /失敗|エラー|error/i.test(l))?.slice(0, 120) ?? ''}`);
   }
-  const recent = await one<{ n: number }>('SELECT COUNT(*)::int AS n FROM crawl_runs WHERE started_at >= $1 AND errors > 0 AND extracted = 0', [now - 3 * day]);
+  // 最後にうまく動いた実行より後の失敗だけを数える（直ったあとも古い失敗で警告が残らないように）
+  const recent = await one<{ n: number }>(`SELECT COUNT(*)::int AS n FROM crawl_runs WHERE started_at >= $1 AND errors > 0 AND extracted = 0
+    AND started_at > COALESCE((SELECT MAX(started_at) FROM crawl_runs WHERE errors = 0 OR extracted > 0), 0)`, [now - 3 * day]);
   if ((recent?.n ?? 0) >= 3) out.push('この3日間、エラーで読み取れない実行が続いています');
   return out;
 }
