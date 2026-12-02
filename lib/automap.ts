@@ -7,6 +7,7 @@ import { settleAutoPublish } from './collect/publish';
 import { todayJST } from './dates';
 import { enrichOfficialInfo } from './collect/enrich';
 import { importVenueArea } from './venueArea';
+import { LONG_SQL, yearEndSql, yearEndWindow } from './priority';
 import { BIG_EVENT_SQL, importTempFacilities, relocateTempItems, searchTempFacilities, TEMP_SEARCH_DAYS } from './tempFacilities';
 import { isFinalWindow, tempDue } from './tempSchedule';
 import { addDays } from './dates';
@@ -56,7 +57,9 @@ export async function autoMapPending(limit = 1): Promise<{ id: number; name: str
     -- まだ地図を作っていない（＝まだ公開できていない）イベントを先に、その中でも開催中→開催が近い順（運営者の判断：いまやっているイベントを優先）
     -- 2か月より先のイベントは後回し（直近のイベントを優先）
     -- 大きいイベント（警察の交通規制・特別・名簿で「大」）を先に（運営者の判断・2026-11）
-    ORDER BY (e.automap_at = 0 AND e.start_date <= $7) DESC, ${BIG_EVENT_SQL} DESC, (e.start_date <= $6) DESC, (e.start_date <= $7) DESC, e.published, e.start_date LIMIT $3`, [todayJST(), weekAgo, limit, addDays(todayJST(), 14), Date.now() - 2 * 86400_000, todayJST(), addDays(todayJST(), 60)]);
+    -- 年末年始は必ず厚く（期間が12/20〜1/10に重なるもの）→ 大きいイベント → 期間の長いもの（イルミネーションなど）は後ろへ（2026-12）
+    ORDER BY (e.automap_at = 0 AND e.start_date <= $7) DESC, ${yearEndSql('$8', '$9')} DESC, ${BIG_EVENT_SQL} DESC, ${LONG_SQL} ASC, (e.start_date <= $6) DESC, (e.start_date <= $7) DESC, e.published, e.start_date LIMIT $3`,
+    [todayJST(), weekAgo, limit, addDays(todayJST(), 14), Date.now() - 2 * 86400_000, todayJST(), addDays(todayJST(), 60), yearEndWindow(todayJST())[0], yearEndWindow(todayJST())[1]]);
   const out = [];
   for (const e of evs) {
     await q('UPDATE events SET automap_at = $1 WHERE id = $2', [Date.now(), e.id]); // 失敗しても毎回同じイベントで止まらないよう、先に記録

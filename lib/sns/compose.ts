@@ -1,4 +1,5 @@
 import { isDayOff } from '../holidays';
+import { spanDays, yearEndWindow } from '../priority';
 import 'server-only';
 import crypto from 'node:crypto';
 import { q } from '../db';
@@ -120,10 +121,18 @@ async function scoreEvents(list: Ev[]): Promise<Scored[]> {
     WHERE source = 'official_temp' AND event_id IN (${inList(1)}) GROUP BY event_id`, ids)).map((r) => [r.event_id, r.n]));
   // 大型イベント（警察の交通規制・管理画面の「特別」・まとめサイトの名簿で「大」）を最優先（運営者の判断・2026-11）
   const big = new Set((await q<{ id: number }>(`SELECT e.id FROM events e WHERE e.id IN (${inList(1)}) AND ${BIG_EVENT_SQL}`, ids)).map((r) => r.id));
-  return list.map((e) => ({
-    e,
-    score: (big.has(e.id) ? 200 : 0) + (e.police ? 50 : 0) + (METRO_PREFS.includes(e.prefecture) ? 30 : 0) + Math.min(30, (temp.get(e.id) ?? 0) * 10) + topics(e).length * 5 + Math.min(40, views.get(e.id) ?? 0),
-  })).sort((a, b) => b.score - a.score);
+  // 年末年始は厚く・車で行く人が多いもの（駐車場・シャトルの情報）と期間限定（短いもの）を優先（2026-12）。期間の長いイルミネーションなどは後ろへ
+  const [ye1, ye2] = yearEndWindow(todayJST());
+  return list.map((e) => {
+    const days = spanDays(e.start_date, e.end_date);
+    const yearEnd = e.start_date <= ye2 && e.end_date >= ye1;
+    const car = !!(e.parking_info?.trim() || e.shuttle_info?.trim() || (temp.get(e.id) ?? 0) > 0);
+    return {
+      e,
+      score: (big.has(e.id) ? 200 : 0) + (e.police ? 50 : 0) + (METRO_PREFS.includes(e.prefecture) ? 30 : 0) + Math.min(30, (temp.get(e.id) ?? 0) * 10) + topics(e).length * 5 + Math.min(40, views.get(e.id) ?? 0)
+        + (yearEnd ? 120 : 0) + (car ? 40 : 0) + (days <= 7 ? 40 : days <= 14 ? 15 : 0) - (days > 30 ? 50 : 0),
+    };
+  }).sort((a, b) => b.score - a.score);
 }
 
 export async function buildDrafts(opts: { liveMinUsers: number; liveGapMin: number }): Promise<Draft[]> {
