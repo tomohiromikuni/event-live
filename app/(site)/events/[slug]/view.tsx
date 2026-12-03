@@ -266,7 +266,8 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
             if (has) rows.push({ key, icon: INFO_ICON[key] ?? '・', label: t(def.label), value: fieldValue(e, key, lang) });
             else missing.push(t(def.label));
           }
-          rows.push({ key: 'status', icon: e.status === 'scheduled' ? '✅' : '⚠️', label: t('開催状況'), value: <>{t(e.status === 'canceled' ? '中止' : e.status === 'postponed' ? '延期' : '開催予定')}{e.status_note && `（${e.status_note}）`}</> });
+          // 「開催予定」（通常）の行は出さない（運営者の依頼 2026-12）。中止・延期のときだけ知らせる
+          if (e.status !== 'scheduled') rows.push({ key: 'status', icon: '⚠️', label: t('開催状況'), value: <>{t(e.status === 'canceled' ? '中止' : e.status === 'postponed' ? '延期' : '開催予定')}{e.status_note && `（${e.status_note}）`}</> });
           return (
             <>
               <ul className="info-icons">
