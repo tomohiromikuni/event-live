@@ -465,7 +465,7 @@ export default function EventLive(p: Props) {
             {/* 日本語は「みんなの投稿で」で改行し、2行目を強調。サブは意味の切れ目（、の後）だけで折り返す */}
             {lang === 'ja' ? <><span className="nb-l1">みんなの投稿で</span><b className="nb-l2">イベントをもっとスムーズに。</b></>
               : <b className="nb-l2">{t('みんなの投稿で、イベントをもっとスムーズに。')}</b>}
-            <span className="nb-sub">{lang === 'ja' ? <>あなたのワンタップが、<wbr />同じ会場にいる誰かの役に立ちます。</> : t('あなたのワンタップが、同じ会場にいる誰かの役に立ちます。')}</span>
+            <span className="nb-sub">{lang === 'ja' ? <>あなたのワンタップが、<br />同じ会場にいる誰かの役に立ちます。</> : t('あなたのワンタップが、同じ会場にいる誰かの役に立ちます。')}</span>
           </span>
         </div>
       )}
@@ -761,6 +761,13 @@ export default function EventLive(p: Props) {
                     </div>
                   );
                 })()}
+                {/* 投稿を促す一言（案C・黄色い帯）：「いま見た状況をタップ」の上に目立つように */}
+                {p.postable && (
+                  <div className="sheet-cta">
+                    <span className="sheet-cta-ic" aria-hidden>💬</span>
+                    <span className="sheet-cta-tx">{lang === 'ja' ? <>あなたのワンタップが、<br />同じ会場にいる誰かの役に立ちます。</> : t('あなたのワンタップが、同じ会場にいる誰かの役に立ちます。')}</span>
+                  </div>
+                )}
                 {p.postable && <div className="sheet-now"><span>{t('いま見た状況をタップ')}</span></div>}
                 {p.postable ? (
                   <>
