@@ -459,13 +459,11 @@ export default function EventLive(p: Props) {
       </div>, nowSlot)}
       {/* 投稿できるとき：淡い黄色の帯（案B・2026-12）で、目的（メイン）と役に立つこと（サブ）を伝える */}
       {p.postable && (
-        <div className="nb-band">
+        <div className="nb-band one">
           <span className="nb-ic" aria-hidden>💬</span>
           <span className="nb-txt">
-            {/* 日本語は「みんなの投稿で」で改行し、2行目を強調。サブは意味の切れ目（、の後）だけで折り返す */}
-            {lang === 'ja' ? <b className="nb-l2">イベントをもっとスムーズに。</b>
-              : <b className="nb-l2">{t('みんなの投稿で、イベントをもっとスムーズに。')}</b>}
-            <span className="nb-sub">{lang === 'ja' ? <>あなたのワンタップが、<br />同じ会場にいる誰かの役に立ちます。</> : t('あなたのワンタップが、同じ会場にいる誰かの役に立ちます。')}</span>
+            {/* 一文だけ（「イベントをもっとスムーズに。」は出さない・運営者の依頼 2026-12）。意味の切れ目（、の後）で折り返す */}
+            <span className="nb-sub">{lang === 'ja' ? <>あなたのワンタップが、<br />同じ会場にいる<br className="nb-br-sm" />誰かの役に立ちます。</> : t('あなたのワンタップが、同じ会場にいる誰かの役に立ちます。')}</span>
           </span>
         </div>
       )}

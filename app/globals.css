@@ -1263,3 +1263,10 @@ details.tc-off[open] > summary { margin-bottom: 4px; }
 @media (min-width: 720px) { .hero-band h2 .hb-1 { font-size: 16px; } .hero-band h2 .hb-2 { font-size: 30px; } }
 /* 幅の狭いスマホ（SE など）で「イベントをもっとスムーズに。」の「に。」だけが次の行に落ちないように */
 @media (max-width: 340px) { .nb-band .nb-l2 { font-size: 13.5px; white-space: nowrap; } }
+
+/* 黄色い帯が一文だけのとき（2026-12）：小さな灰色の字ではなく、濃く大きめに */
+.nb-band.one .nb-sub { margin-top: 0; font-size: 15px; font-weight: 900; color: var(--ink); line-height: 1.5; }
+@media (max-width: 380px) { .nb-band.one .nb-sub { font-size: 13.5px; } }
+/* 幅の狭いスマホ（SE など）だけ「同じ会場にいる／誰かの役に立ちます。」で改行（「す。」だけ落ちないように） */
+.nb-br-sm { display: none; }
+@media (max-width: 340px) { .nb-br-sm { display: inline; } }
