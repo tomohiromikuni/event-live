@@ -305,7 +305,10 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
         {/* 上部（案B）：写真の上に、開催状況・イベント名・日程と場所の1行を重ねる。時間・会場の詳しい名前は開催概要へ */}
         {/* いちばん上：このページで何が分かるか（案A2・運営者の判断 2026-11）。検索から来た人が一瞬で「何のサービスか」「何のイベントか」を分かるように */}
         <div className="hero-band">
-          <h2>{t(hasShuttle ? '駐車場・バス・トイレの「今」がわかる' : '駐車場・トイレの「今」がわかる')}</h2>
+          {/* 日本語は2行（案②・運営者の判断 2026-12）：小さく「みんなの投稿で」、大きく「イベントの『今』がわかる」（「今」は黄色の札）。外国語は訳があるので今までの見出し */}
+          {lang === 'ja'
+            ? <h2 className="hb-two"><span className="hb-1">みんなの投稿で</span><span className="hb-2">イベントの「<span className="hb-ima">今</span>」がわかる</span></h2>
+            : <h2>{t(hasShuttle ? '駐車場・バス・トイレの「今」がわかる' : '駐車場・トイレの「今」がわかる')}</h2>}
         </div>
         <div className="hero-media">
           {/* お気に入り（この端末だけ・写真の右上） */}
