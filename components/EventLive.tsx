@@ -439,6 +439,14 @@ export default function EventLive(p: Props) {
   // 「いまの混雑」の行は、ページのいちばん上（ヘッダーの下）の置き場所へ送る（描画はブラウザに着いてから）
   const [nowSlot, setNowSlot] = useState<HTMLElement | null>(null);
   useEffect(() => { setNowSlot(document.getElementById('now-slot')); }, []);
+  // 投稿を促す帯の「ぽよん」（案A・運営者の判断 2026-12）：毎回だとうるさいので、このページで最初にシートを開いたときだけ。
+  // このページで投稿したことがある人には出さない（動きを減らす設定の人には CSS で止める）
+  const ctaShown = useRef(false);
+  const [ctaPop, setCtaPop] = useState(false);
+  useEffect(() => {
+    if (selected == null) return;
+    if (!ctaShown.current && !reports.some((r) => r.mine)) { ctaShown.current = true; setCtaPop(true); } else setCtaPop(false);
+  }, [selected]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <section id="live" className="live-cards" style={{ scrollMarginTop: 70 }}>
@@ -751,7 +759,7 @@ export default function EventLive(p: Props) {
                 })()}
                 {/* 投稿を促す一言（案C・黄色い帯）：「いま見た状況をタップ」の上に目立つように */}
                 {p.postable && (
-                  <div className="sheet-cta">
+                  <div className={`sheet-cta ${ctaPop ? 'pop' : ''}`}>
                     <span className="sheet-cta-ic" aria-hidden>💬</span>
                     <span className="sheet-cta-tx">{lang === 'ja' ? <>あなたのワンタップが、<br />同じ会場にいる誰かの役に立ちます。</> : t('あなたのワンタップが、同じ会場にいる誰かの役に立ちます。')}</span>
                   </div>

@@ -1270,3 +1270,10 @@ details.tc-off[open] > summary { margin-bottom: 4px; }
 /* 幅の狭いスマホ（SE など）だけ「同じ会場にいる／誰かの役に立ちます。」で改行（「す。」だけ落ちないように） */
 .nb-br-sm { display: none; }
 @media (max-width: 340px) { .nb-br-sm { display: inline; } }
+
+/* 投稿を促す帯の「ぽよん」（案A・2026-12）：ページで最初にシートを開いたときだけ1回。帯が弾んで出て、💬が左右に揺れる */
+.sheet-cta.pop { animation: cta-pop .9s ease-out both; transform-origin: 50% 60%; }
+.sheet-cta.pop .sheet-cta-ic { animation: cta-wiggle .7s ease-in-out .75s both; }
+@keyframes cta-pop { 0%, 15% { transform: scale(.9); opacity: .2; } 45% { transform: scale(1.05); opacity: 1; } 70% { transform: scale(.98); } 100% { transform: scale(1); opacity: 1; } }
+@keyframes cta-wiggle { 0% { transform: rotate(0); } 20% { transform: rotate(-16deg); } 40% { transform: rotate(14deg); } 60% { transform: rotate(-10deg); } 80% { transform: rotate(6deg); } 100% { transform: rotate(0); } }
+@media (prefers-reduced-motion: reduce) { .sheet-cta.pop, .sheet-cta.pop .sheet-cta-ic { animation: none; } }
