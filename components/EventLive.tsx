@@ -457,16 +457,6 @@ export default function EventLive(p: Props) {
           !p.postable && newest ? <span className="nb-sub one-line">{t(p.postBlockedReason)}</span> : null
         )}
       </div>, nowSlot)}
-      {/* 投稿できるとき：淡い黄色の帯（案B・2026-12）で、目的（メイン）と役に立つこと（サブ）を伝える */}
-      {p.postable && (
-        <div className="nb-band one">
-          <span className="nb-ic" aria-hidden>💬</span>
-          <span className="nb-txt">
-            {/* 一文だけ（「イベントをもっとスムーズに。」は出さない・運営者の依頼 2026-12）。意味の切れ目（、の後）で折り返す */}
-            <span className="nb-sub">{lang === 'ja' ? <>あなたのワンタップが、<br />同じ会場にいる<br className="nb-br-sm" />誰かの役に立ちます。</> : t('あなたのワンタップが、同じ会場にいる誰かの役に立ちます。')}</span>
-          </span>
-        </div>
-      )}
       {!newest && !p.postable && (
         <p className="nb-how">👥 {t('当日は、来場者の「空いてる・混んでる」がここに出ます。いまは地図で駐車場・トイレの場所を確認できます')}</p>
       )}
