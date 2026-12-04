@@ -134,12 +134,15 @@ async function sizeStep(): Promise<string> {
 
 /** ④ 大・中を公式サイトの読み取りの列へ（警察の交通規制に載っているもの → 大 → 中 の順、同じなら大都市圏・開催が近い順） */
 async function queueStep(): Promise<string> {
-  const rows = await q<{ slug: string; official_url: string; pref: string; size: string; police: number; name: string }>(
-    `SELECT slug, official_url, pref, size, police, name FROM portal_events WHERE status = 'sized' AND official_url <> ''
-     ORDER BY police DESC, (size = '大') DESC, start_date LIMIT 30`);
+  const rows = await q<{ slug: string; official_url: string; pref: string; size: string; police: number; name: string; start_date: string; end_date: string }>(
+    `SELECT slug, official_url, pref, size, police, name, start_date, end_date FROM portal_events WHERE status = 'sized' AND official_url <> ''
+     ORDER BY police DESC, (size = '大') DESC, (NULLIF(end_date, '')::date - NULLIF(start_date, '')::date >= 2) ASC, start_date LIMIT 30`);
   let n = 0;
   for (const r of rows) {
-    const rank = (r.police ? -100 : 0) + (r.size === '大' ? 0 : 100) + (METRO.includes(r.pref) ? 0 : 10);
+    // 期間が3日以上（終了−開始が2日以上）のものは、大型（大・警察の交通規制）以外は後回し（運営者の判断・2026-12）
+    const multiDay = !!r.start_date && !!r.end_date && (Date.parse(r.end_date) - Date.parse(r.start_date)) / 86400_000 >= 2;
+    const later = multiDay && !r.police && r.size !== '大' ? 200 : 0;
+    const rank = (r.police ? -100 : 0) + (r.size === '大' ? 0 : 100) + later + (METRO.includes(r.pref) ? 0 : 10);
     const ins = await q(`INSERT INTO sweep_queue (url, pref, theme, status, found_at, rank) VALUES ($1, $2, $3, 'new', $4, $5)
       ON CONFLICT (url) DO UPDATE SET rank = LEAST(sweep_queue.rank, $5) RETURNING url`, [r.official_url, r.pref, `まとめサイト：${r.name}`.slice(0, 80), Date.now(), rank]);
     await q("UPDATE portal_events SET status = 'queued', updated_at = $1 WHERE slug = $2", [Date.now(), r.slug]);
