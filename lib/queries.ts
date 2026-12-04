@@ -17,12 +17,16 @@ export function listGenres(): Promise<Genre[]> {
 /**
  * 直近のイベントを先に出す並び順（運営者の判断・2026-11）：開催中（期間が30日以内の短いもの）→ 開催が近い順。
  * 何か月も続く長期開催のもの（通年の展示・長いイルミネーションなど）は「30日先に始まる」扱いにして、直近のイベントの後ろに回す。
+ * 運営者の判断・2026-12：期間が3日以上（初日から最終日まで3日以上＝終了日−開始日が2日以上）のものは検索の優先度を下げ、
+ * 1〜2日のイベントをすべて先に出す。そのなかでも期間の短いもの（日数の少ないもの）を先にする。
+ * 並び：①1〜2日のもの→3日以上のもの ②開催中→開催が近い順 ③期間の短い順 ④開始日。
  * 日付はサーバーで作った YYYY-MM-DD をそのまま SQL に書く（利用者の入力は入らない）。
  */
 export function nearOrder() {
   const t = todayJST(), t30 = addDays(t, 30);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(t) || !/^\d{4}-\d{2}-\d{2}$/.test(t30)) return 'e.start_date';
-  return `CASE WHEN e.start_date <= '${t}' THEN (CASE WHEN e.end_date::date - e.start_date::date > 30 THEN '${t30}' ELSE '${t}' END) ELSE e.start_date END, e.start_date`;
+  const span = `(e.end_date::date - e.start_date::date)`; // 0＝1日だけ
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(t) || !/^\d{4}-\d{2}-\d{2}$/.test(t30)) return `(${span} >= 2), e.start_date, ${span}, e.start_date`;
+  return `(${span} >= 2), CASE WHEN e.start_date <= '${t}' THEN (CASE WHEN ${span} > 30 THEN '${t30}' ELSE '${t}' END) ELSE e.start_date END, ${span}, e.start_date`;
 }
 /** 一覧の初期表示に出す範囲（これより先のイベントは「もっと先のイベント」にまとめる） */
 export const NEAR_DAYS = 90;
