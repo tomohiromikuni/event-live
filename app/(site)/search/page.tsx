@@ -1,16 +1,19 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import { ItemList } from '@/components/EventCard';
-import { listGenres, NEAR_DAYS, searchEvents } from '@/lib/queries';
+import { cardFacts, listGenres, NEAR_DAYS, searchEvents } from '@/lib/queries';
 import SearchBeacon from '@/components/SearchBeacon';
 import SearchSuggest from '@/components/SearchSuggest';
 import Pager from '@/components/Pager';
 
 export const dynamic = 'force-dynamic';
 // 検索結果のページは中身が条件で変わる薄いページなので、検索エンジンには登録しない（リンク先のイベントページはたどってもらう）
-export const metadata: Metadata = { title: 'イベントを探す', robots: { index: false, follow: true } };
 
 type SP = { q?: string; genre?: string; pref?: string; when?: string; date?: string; page?: string };
+export async function generateMetadata({ searchParams }: { searchParams: Promise<SP> }): Promise<Metadata> {
+  const q = (await searchParams).q?.trim().slice(0, 40);
+  return { title: q ? `「${q}」の駐車場・トイレ・混雑` : 'イベントを探す', robots: { index: false, follow: true } };
+}
 /** 1ページに出す件数（縦に長くならないように） */
 const PER_PAGE = 10;
 const WHEN_LABEL: Record<string, string> = { today: '今日', weekend: '今週末', upcoming: '今後', later: `${NEAR_DAYS}日より先` };
@@ -28,6 +31,9 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   const pages = Math.max(1, Math.ceil(results.length / PER_PAGE));
   const cur = Math.min(page, pages);
   const shown = results.slice((cur - 1) * PER_PAGE, cur * PER_PAGE);
+  // カードの札（載っている駐車場・トイレの数・臨時／仮設・直近の現地投稿）。表示する分だけ数える
+  const facts = await cardFacts(shown.map((e) => e.id)).catch(() => undefined);
+  const now = Date.now();
   const pageHref = (n: number) => `/search?${new URLSearchParams(Object.entries({ ...params, page: n > 1 ? String(n) : undefined }).filter(([, v]) => v) as [string, string][])}`;
   const conds = [params.q && `「${params.q}」`, genre?.name, params.pref, params.when && WHEN_LABEL[params.when], params.date].filter(Boolean);
 
@@ -47,7 +53,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
         <h2>{conds.length ? conds.join('・') : `開催中・${NEAR_DAYS}日以内のイベント`}<span className="count-badge">{results.length}件</span></h2>
         {conds.length > 0 && <Link href="/search">条件をクリア</Link>}
       </div>
-      {results.length > 0 ? <><ItemList events={shown} empty="" /><Pager page={cur} pages={pages} href={pageHref} />
+      {results.length > 0 ? <><ItemList events={shown} empty="" facts={facts} now={now} /><Pager page={cur} pages={pages} href={pageHref} />
         {later > 0 && <p className="more-later"><Link href="/search?when=later">もっと先のイベント（{later}件）→</Link></p>}</> : (
         <div className="empty">
           {params.q ? <>「{params.q}」に一致するイベントは、まだ掲載していません。</> : '条件に一致するイベントは見つかりませんでした。'}

@@ -1,10 +1,9 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import { EventItem } from '@/components/EventCard';
-import { q } from '@/lib/db';
 import { relTime } from '@/lib/freshness';
 import { FavList } from '@/components/Favorites';
-import { liveEvents, searchEvents } from '@/lib/queries';
+import { cardFacts, liveEvents, searchEvents, type CardFacts } from '@/lib/queries';
 import { SITE_NAME, SITE_NAME_KANA, UNOFFICIAL } from '@/lib/site';
 import SearchSuggest from '@/components/SearchSuggest';
 import KindIcon from '@/components/Icon';
@@ -12,8 +11,9 @@ import type { EventCard as EventCardT } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = {
-  title: { absolute: `${SITE_NAME}（${SITE_NAME_KANA}）｜イベント会場の「今」がわかる。駐車場・トイレ・シャトルバスの混雑${UNOFFICIAL ? '【非公式】' : ''}` },
-  description: '駐車場・トイレ・シャトルバス・周辺道路。イベント当日のリアルな混雑情報を、来場者どうしで共有するサービスです。イベント名や地域で探せます。',
+  // 検索される言葉（イベント＋駐車場・トイレ・混雑）を前に、サービス名はその後（2026-12 見直し）
+  title: { absolute: `${SITE_NAME_KANA}（${SITE_NAME}）｜イベント会場の駐車場・トイレの混雑が「今」わかる${UNOFFICIAL ? '【非公式】' : ''}` },
+  description: '花火大会・お祭り・初詣・イルミネーションなど、全国のイベント会場の駐車場・トイレ・シャトルバスの場所と、来場者が投稿する当日の混雑状況。公式の臨時駐車場・交通規制の案内もまとめて確認できます。登録不要・無料。',
   alternates: { canonical: '/' },
 };
 
@@ -68,11 +68,8 @@ export default async function Home() {
     if (featured.length >= FEATURED_MAX || seen.has(e.id) || e.status === 'canceled') continue;
     seen.add(e.id); featured.push(e);
   }
-  // 各イベントの最新の投稿の時刻（非表示にした投稿は除く。推測はしない）
-  const lastRows = featured.length ? await q<{ event_id: number; last: number }>(
-    `SELECT event_id, MAX(created_at) AS last FROM reports WHERE hidden = 0 AND event_id IN (${featured.map((_, i) => `$${i + 1}`).join(', ')}) GROUP BY event_id`,
-    featured.map((e) => e.id)).catch(() => []) : [];
-  const lastBy = new Map(lastRows.map((r) => [r.event_id, Number(r.last)]));
+  // 各イベントの最新の投稿の時刻（非表示にした投稿は除く。推測はしない）と、載っている駐車場・トイレの数（カードの札）
+  const facts = await cardFacts(featured.map((e) => e.id)).catch(() => new Map<number, CardFacts>());
   const now = Date.now();
   const examples = pickExamples([...featured, ...upcoming]);
 
@@ -115,7 +112,7 @@ export default async function Home() {
           <div className="section-head"><h2>注目のイベント</h2><Link href="/search">すべて見る</Link></div>
           <p className="muted small home-lead">現地から投稿があるイベント、開催中・開催が近いイベントの順に紹介しています。</p>
           <div className="event-list">
-            {featured.map((e) => { const last = lastBy.get(e.id) ?? null; return <EventItem key={e.id} e={e} post={{ last, ago: last ? relTime(last, now) : '' }} />; })}
+            {featured.map((e) => { const f = facts.get(e.id); const last = f?.last ?? null; return <EventItem key={e.id} e={e} post={{ last, ago: last ? relTime(last, now) : '' }} facts={f ? { ...f, last: null } : undefined} now={now} />; })}
           </div>
         </section>
       )}

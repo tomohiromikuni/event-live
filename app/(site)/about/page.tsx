@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { SITE_NAME, UNOFFICIAL } from '@/lib/site';
 
-export const metadata: Metadata = { title: 'このサイトについて' };
+export const metadata: Metadata = { title: 'このサイトについて', description: 'イベナウ！（EVENOW）は、イベント会場の駐車場・トイレ・シャトルバスの混雑を来場者どうしで共有する、主催者とは関係のない非公式の情報サービスです。運営者・情報の出どころ・写真の出典について。' };
 
 import { THEMES } from '@/lib/themes';
 

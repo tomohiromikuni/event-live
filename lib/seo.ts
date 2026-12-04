@@ -11,24 +11,43 @@ export function eventYearName(e: Pick<EventCard, 'name' | 'start_date'>) {
   return /20\d\d/.test(e.name) ? e.name : `${e.name}${e.start_date.slice(0, 4)}`;
 }
 
-export function eventTitle(e: EventCard) {
-  const topics = ['駐車場', ...(e.shuttle_info?.trim() ? ['シャトルバス'] : []), 'トイレ', '交通規制'];
+/** 載っている情報の数（lib/queries.ts の cardFacts と同じ形。ここでは数だけ使う） */
+type Facts = { parking: number; toilet: number; shuttle: number; tempParking: number; tempToilet: number; tempShuttle: number };
+
+/**
+ * タイトル（2026-12 見直し）：検索結果のスマホ表示で切れにくいよう、大事な言葉を前に。
+ * 「臨時駐車場」は公式の臨時駐車場が載っているときだけ（無ければ「駐車場」）。
+ * 交通規制は案内が載っているときだけ入れる（無いのに入れると、探している人を誤解させるため）。
+ */
+export function eventTitle(e: EventCard, f?: Facts) {
+  const hasShuttle = !!e.shuttle_info?.trim() || !!f?.shuttle;
+  const hasTraffic = !!e.traffic_info?.trim();
+  const topics = [f?.tempParking ? '臨時駐車場' : '駐車場', ...(hasShuttle ? ['シャトルバス'] : []), 'トイレ', ...(hasTraffic ? ['交通規制'] : [])];
   return `${eventYearName(e)} ${topics.join('・')}と混雑状況`;
 }
 
-export function eventDescription(e: EventCard) {
+/**
+ * 説明文（2026-12 見直し）：日程・場所 → 載っている数（臨時・仮設は先に）→ 公式の案内の冒頭 → このページでできること。
+ * 数は実際に載っているものだけ（0なら書かない）。全体はスマホの検索結果に収まるよう120字前後。
+ */
+export function eventDescription(e: EventCard, f?: Facts) {
   const clip = (s: string, n: number) => {
     const t = s.replace(/\s+/g, ' ').trim();
     return t.length > n ? `${t.slice(0, n)}…` : t;
   };
-  const place = `${e.prefecture}${e.city}${e.venue_name ? `「${e.venue_name}」` : ''}`;
-  const facts = [
-    e.parking_info && `駐車場：${clip(e.parking_info, 28)}`,
-    e.shuttle_info && `シャトルバス：${clip(e.shuttle_info, 28)}`,
-  ].filter(Boolean).join('／');
+  const venue = e.venue_name && e.venue_name.length <= 25 ? e.venue_name : '';
+  const place = `${e.prefecture}${e.city}${venue ? `・${venue}` : ''}`;
+  const counts = f ? [
+    f.tempParking && `臨時駐車場${f.tempParking}か所`,
+    f.tempToilet && `仮設トイレ${f.tempToilet}か所`,
+    f.parking - f.tempParking > 0 && `周辺の駐車場${f.parking - f.tempParking}か所`,
+    f.toilet - f.tempToilet > 0 && `トイレ${f.toilet - f.tempToilet}か所`,
+  ].filter(Boolean).join('・') : '';
+  const fact = e.parking_info?.trim() ? `駐車場：${clip(e.parking_info, 30)}` : e.shuttle_info?.trim() ? `シャトルバス：${clip(e.shuttle_info, 30)}` : '';
   return [
-    `${fmtRange(e.start_date, e.end_date)}・${place}で開催。`,
-    facts && `${facts}。`,
-    '駐車場・シャトルバス・トイレの混雑や待ち時間を、来場者の投稿でリアルタイムに確認できます。',
+    `${fmtRange(e.start_date, e.end_date)}・${place}。`,
+    counts && `${counts}の場所を地図で確認できます。`,
+    fact && `${fact}。`,
+    '当日は来場者の投稿で、駐車場・トイレの混雑がリアルタイムにわかります。',
   ].filter(Boolean).join('');
 }

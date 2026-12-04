@@ -4,6 +4,8 @@ import KindIcon from '@/components/Icon';
 import { themeFor } from '@/lib/themes';
 import { levelColor } from '@/lib/freshness';
 import type { EventCard as EventCardT, SpotStatus } from '@/lib/types';
+import type { CardFacts } from '@/lib/queries';
+import { relTime } from '@/lib/freshness';
 import { fmtRangeL, lp, makeTx, prefName, type Lang } from '@/lib/i18n';
 
 const GENRE_EN: Record<string, string> = { fireworks: 'Fireworks', festival: 'Festival', music: 'Music', marche: 'Market', food: 'Food', expo: 'Expo', anime_game: 'Anime & games', sports: 'Sports', local: 'Local event', seasonal: 'Seasonal', other: 'Event' };
@@ -76,7 +78,26 @@ export default function EventCard({ e, hero = false, statuses, now = 0 }: { e: E
 
 /** 行型のコンパクトなカード（トップの「今日開催」など） */
 /** post を渡すと「現地投稿あり・最終投稿 ○分前／現地投稿なし」を出す（実際の投稿の時刻だけを使う） */
-export function EventItem({ e, lang = 'ja', post }: { e: EventCardT; lang?: Lang; post?: { last: number | null; ago: string } }) {
+/** 1日以内の投稿だけ「現地投稿」として出す（前の回の古い投稿は出さない） */
+const POST_SHOW_MS = 24 * 3600_000;
+
+/**
+ * 「このページで何が分かるか」の小さな札（日本語版のみ・実データだけ）：
+ * 公式の臨時駐車場・仮設トイレ・シャトル乗り場（オレンジ）、載っている駐車場・トイレの数、直近の現地投稿。
+ */
+function FactChips({ f, now }: { f: CardFacts; now: number }) {
+  const chips: { cls: string; text: string }[] = [];
+  if (f.last && now - f.last < POST_SHOW_MS) chips.push({ cls: 'live', text: `● 現地投稿 ${relTime(f.last, now)}` });
+  if (f.tempParking) chips.push({ cls: 'temp', text: `臨時駐車場 ${f.tempParking}か所` });
+  if (f.tempToilet) chips.push({ cls: 'temp', text: `仮設トイレ ${f.tempToilet}か所` });
+  if (f.tempShuttle || f.shuttle) chips.push({ cls: f.tempShuttle ? 'temp' : '', text: 'シャトルバス' });
+  const base = [f.parking && `駐車場 ${f.parking}か所`, f.toilet && `トイレ ${f.toilet}か所`].filter(Boolean).join('・');
+  if (base) chips.push({ cls: '', text: base });
+  if (!chips.length) return null;
+  return <span className="fact-chips">{chips.map((c, i) => <span key={i} className={`fact-chip ${c.cls}`}>{c.text}</span>)}</span>;
+}
+
+export function EventItem({ e, lang = 'ja', post, facts, now = 0 }: { e: EventCardT; lang?: Lang; post?: { last: number | null; ago: string }; facts?: CardFacts; now?: number }) {
   const en = lang !== 'ja';
   const tx = makeTx(lang);
   return (
@@ -90,15 +111,16 @@ export function EventItem({ e, lang = 'ja', post }: { e: EventCardT; lang?: Lang
         <span className="sub">{en ? `${fmtRangeL(e.start_date, e.end_date, lang)} · ${e.city || prefName(e.prefecture, lang)}` : `${fmtRange(e.start_date, e.end_date)}・${e.prefecture} ${e.city}`}</span>
         {post ? (
           <span className={`sub post-state ${post.last ? 'has' : ''}`}>{post.last ? <>● 現地投稿あり・最終投稿 {post.ago}</> : '現地投稿なし'}</span>
-        ) : e.live_count ? <span className="sub live-count">直近1時間で {e.live_count}件の投稿</span> : null}
+        ) : e.live_count && !facts ? <span className="sub live-count">直近1時間で {e.live_count}件の投稿</span> : null}
+        {facts && !en && <FactChips f={facts} now={now} />}
       </span>
     </Link>
   );
 }
 
-export function ItemList({ events, empty, lang = 'ja' }: { events: EventCardT[]; empty: string; lang?: Lang }) {
+export function ItemList({ events, empty, lang = 'ja', facts, now = 0 }: { events: EventCardT[]; empty: string; lang?: Lang; facts?: Map<number, CardFacts>; now?: number }) {
   if (events.length === 0) return <div className="empty">{empty}</div>;
-  return <div className="event-list">{events.map((e) => <EventItem key={e.id} e={e} lang={lang} />)}</div>;
+  return <div className="event-list">{events.map((e) => <EventItem key={e.id} e={e} lang={lang} facts={facts?.get(e.id)} now={now} />)}</div>;
 }
 
 export function CardList({ events, empty }: { events: EventCardT[]; empty: string }) {

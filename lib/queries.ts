@@ -5,6 +5,7 @@ import { one, q, type Param } from './db';
 import { addDays, todayJST, weekendRange } from './dates';
 import { FEED_HOURS, FRESH_MIN } from './freshness';
 import type { MapShape } from './shapes';
+import { dedupeSpots } from './dedupe';
 import type { Category, EventCard, EventRow, Genre, Report, ReportOption, Spot, SpotStatus } from './types';
 
 const CARD_SELECT = `SELECT e.*, g.name AS genre_name, g.icon AS genre_icon, g.slug AS genre_slug, g.color AS genre_color
@@ -66,6 +67,37 @@ export function searchEvents(p: SearchParams): Promise<EventCard[]> {
   if (p.pref) where.push(`e.prefecture = ${arg(p.pref)}`);
   return q<EventCard>(`${CARD_SELECT} WHERE ${where.join(' AND ')}
     ORDER BY e.status = 'canceled', ${nearOrder()}, e.id LIMIT ${arg(p.limit ?? 50)}`, args);
+}
+
+/** カード・タイトル用の「このページで分かること」：載っている駐車場・トイレの数（臨時・仮設は別に）と最新の投稿の時刻 */
+export type CardFacts = { parking: number; toilet: number; shuttle: number; tempParking: number; tempToilet: number; tempShuttle: number; last: number | null };
+export const EMPTY_FACTS: CardFacts = { parking: 0, toilet: 0, shuttle: 0, tempParking: 0, tempToilet: 0, tempShuttle: 0, last: null };
+export async function cardFacts(eventIds: number[]): Promise<Map<number, CardFacts>> {
+  const out = new Map<number, CardFacts>();
+  const ids = [...new Set(eventIds)].filter((n) => Number.isInteger(n));
+  if (!ids.length) return out;
+  const ph = ids.map((_, i) => `$${i + 1}`).join(', ');
+  // 来場者のピン（未確認のことがある）・かんたん表示の決まった項目（generic。ただし公式の臨時・仮設で位置が未確認のものは数える）は数えない。
+  // 詳細ページと同じく、同じ種類が同じ場所に重なったものは1つに数える（lib/dedupe.ts）
+  const [rows, lasts, reported] = await Promise.all([
+    q<Spot & { cat_slug: string }>(
+      `SELECT s.*, c.slug AS cat_slug FROM spots s JOIN spot_categories c ON c.id = s.category_id
+       WHERE s.event_id IN (${ph}) AND s.source <> 'user' AND (s.generic = 0 OR s.source = 'official_temp') AND c.slug IN ('parking', 'toilet', 'shuttle')`, ids),
+    q<{ event_id: number; last: string }>(`SELECT event_id, MAX(created_at) AS last FROM reports WHERE hidden = 0 AND event_id IN (${ph}) GROUP BY event_id`, ids),
+    q<{ spot_id: number }>(`SELECT DISTINCT spot_id FROM reports WHERE hidden = 0 AND event_id IN (${ph})`, ids),
+  ]);
+  const get = (id: number) => { let f = out.get(id); if (!f) { f = { ...EMPTY_FACTS }; out.set(id, f); } return f; };
+  const rep = new Set(reported.map((r) => r.spot_id));
+  for (const id of ids) {
+    for (const sp of dedupeSpots(rows.filter((r) => r.event_id === id), rep) as (Spot & { cat_slug: string })[]) {
+      const f = get(id);
+      const k = sp.cat_slug as 'parking' | 'toilet' | 'shuttle';
+      f[k] += 1;
+      if (sp.source === 'official_temp' && !/常設/.test(sp.note)) f[k === 'parking' ? 'tempParking' : k === 'toilet' ? 'tempToilet' : 'tempShuttle'] += 1;
+    }
+  }
+  for (const r of lasts) get(r.event_id).last = Number(r.last) || null;
+  return out;
 }
 
 /** URL用IDの並び順のまま、イベントのカードを取る（英語版の検索結果など） */

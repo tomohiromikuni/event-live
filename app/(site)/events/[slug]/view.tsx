@@ -8,7 +8,7 @@ import type { Metadata } from 'next';
 import KindIcon from '@/components/Icon';
 import EventLive from '@/components/EventLive';
 import { StatusBadges } from '@/components/EventCard';
-import { eventCategories, eventShapes, eventSpots, getEventBySlug, latestSpotStatuses, listGenres, recentReports, redirectedSlug, searchEvents } from '@/lib/queries';
+import { cardFacts, eventCategories, eventShapes, eventSpots, getEventBySlug, latestSpotStatuses, listGenres, recentReports, redirectedSlug, searchEvents } from '@/lib/queries';
 import { fmtRange, isEnded, isOngoing } from '@/lib/dates';
 import EndedEvent from '@/components/EndedEvent';
 import { eventDescription, eventTitle } from '@/lib/seo';
@@ -69,8 +69,10 @@ export async function eventMetadata(slug: string, lang: Lang): Promise<Metadata>
     };
   }
   // タイトルの末尾には「｜EVENOW【非公式】」が自動で付く（app/layout.tsx）
-  const title = eventTitle(e);
-  const description = eventDescription(e);
+  // 載っている駐車場・トイレの数（タイトル・説明文に実際の数だけ入れる）
+  const facts = (await cardFacts([e.id]).catch(() => null))?.get(e.id);
+  const title = eventTitle(e, facts);
+  const description = eventDescription(e, facts);
   // 現地の新しい投稿があるときは「いまの状況」入りの共有画像（URLを10分ごとに変えて、X・LINE の古い画像の使い回しを避ける）。無ければ写真か、名前入りの画像
   const fresh = (latest[e.id]?.length ?? 0) > 0;
   const ogImg = fresh ? { url: `/og/${e.slug}?t=${Math.floor(Date.now() / 600_000)}`, width: 1200, height: 630, alt: title } : e.image_url;

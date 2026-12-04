@@ -53,6 +53,14 @@ type Props = {
 };
 
 const POLL_MS = 20_000;
+/** 電波が弱くて送れなかった投稿を端末に置いておく（電波が戻ったら送る）。10分を過ぎたものは「いまの状況」ではないので送らない */
+const OUTBOX = 'evenow_outbox';
+const OUTBOX_MAX_MS = 10 * 60_000;
+type OutItem = { eventId: number; spotId: number; value: string; at: number };
+const readOutbox = (): OutItem[] => { try { const v = JSON.parse(localStorage.getItem(OUTBOX) || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } };
+const writeOutbox = (v: OutItem[]) => { try { if (v.length) localStorage.setItem(OUTBOX, JSON.stringify(v)); else localStorage.removeItem(OUTBOX); } catch { /* 保存できない端末では再送しない */ } };
+/** サーバーの時刻と端末の時刻がこれ以上ずれていたら、端末に控えたページ（public/sw.js）を見ていると判断する */
+const CACHED_PAGE_MS = 3 * 60_000;
 
 /**
  * 詳細ページのカード（方針：駐車場・シャトルバス・トイレの3つ。交通規制は駐車場カードの中に1行。飲食・屋台の混雑は運営者の判断で扱わない）。
@@ -92,7 +100,20 @@ export default function EventLive(p: Props) {
   const lab = (l: string) => trLabel(l, lang);
   const nm = (x: string) => trAuto(p.spotNames?.[x] ?? x, lang);
   const [reports, setReports] = useState<Report[]>(p.initialReports);
-  const [skew] = useState(() => p.serverNow - Date.now()); // 端末時計のずれを補正
+  // 端末時計のずれを補正。ただし大きくずれているのは、電波が弱くて端末に控えたページを出しているとき（そのときは補正しない）
+  const [skew] = useState(() => { const d = p.serverNow - Date.now(); return Math.abs(d) > CACHED_PAGE_MS ? 0 : d; });
+  /** 控えたページ・控えた状況を見ているとき、その時刻（画面の上に案内を出す）。ネットから新しい状況が取れたら消す */
+  const [offlineAt, setOfflineAt] = useState<number | null>(null);
+  useEffect(() => {
+    if (Date.now() - p.serverNow > CACHED_PAGE_MS) setOfflineAt(p.serverNow);
+    // 電波が弱くて、端末に控えたページを出したか（public/sw.js に聞く）
+    const sw = typeof navigator !== 'undefined' && 'serviceWorker' in navigator ? navigator.serviceWorker : null;
+    if (!sw?.controller) return;
+    const onMsg = (ev: MessageEvent) => { if (ev.data?.type === 'saved' && ev.data.value) setOfflineAt(p.serverNow); };
+    sw.addEventListener('message', onMsg);
+    sw.controller.postMessage({ type: 'was-saved' });
+    return () => sw.removeEventListener('message', onMsg);
+  }, [p.serverNow]);
   const [now, setNow] = useState(p.serverNow);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [selected, setSelected] = useState<number | null>(null);
@@ -247,7 +268,10 @@ export default function EventLive(p: Props) {
     try {
       const res = await fetch(`/api/events/${p.eventId}/live`, { cache: 'no-store' });
       if (!res.ok) return;
-      const data = (await res.json()) as { reports: Report[] };
+      const data = (await res.json()) as { now?: number; reports: Report[] };
+      // 端末の控え（public/sw.js が返したもの）なら案内を出したまま、ネットから取れたら案内を消す
+      const savedAt = Number(res.headers.get('x-evenow-saved') || 0);
+      setOfflineAt(savedAt ? (data.now ?? savedAt) : null);
       // サーバー側の短いキャッシュ（10秒）で直前の自分の投稿がまだ含まれない場合も、画面からは消さない
       setReports((prev) => {
         const ids = new Set(data.reports.map((r) => r.id));
@@ -353,11 +377,60 @@ export default function EventLive(p: Props) {
         setToast({ msg: head ? `${head}\n${left}` : t(data.error ?? '投稿できませんでした'), error: true });
       }
     } catch {
-      setToast({ msg: t('通信エラーが発生しました'), error: true });
+      // 電波が弱くて届かなかった：端末に置いておき、電波が戻ったら送る（同じ場所は新しいほうだけ）
+      const at = Date.now();
+      writeOutbox([...readOutbox().filter((o) => at - o.at < OUTBOX_MAX_MS && !(o.eventId === p.eventId && o.spotId === spotId)), { eventId: p.eventId, spotId, value, at }].slice(-5));
+      setSelected(null);
+      setToast({ msg: t('電波が弱く、まだ送れていません。\n電波が戻ったら自動で送ります'), error: true });
     } finally {
       setPosting(false);
     }
   }
+
+  // 送れなかった投稿を、電波が戻ったら送る（ページを開いたとき・電波が戻ったとき・20秒ごと）
+  const flushing = useRef(false);
+  const flushOutbox = useCallback(async () => {
+    if (flushing.current) return;
+    const at = Date.now();
+    const all = readOutbox().filter((o) => at - o.at < OUTBOX_MAX_MS);
+    const mine = all.filter((o) => o.eventId === p.eventId);
+    if (!mine.length) { writeOutbox(all); return; }
+    flushing.current = true;
+    let left = all.filter((o) => o.eventId !== p.eventId);
+    let sent = 0;
+    try {
+      for (const o of mine) {
+        try {
+          const res = await fetch('/api/reports', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ spotId: o.spotId, value: o.value }) });
+          const data = await res.json().catch(() => ({}));
+          if (data.ok) {
+            sent++;
+            setReports((rs) => [{ ...data.report, event_id: p.eventId, mine: true, who: rs.find((x) => x.mine)?.who ?? 'me' }, ...rs]);
+          }
+          // 制限などで受け付けられなかったものは、もう送らない
+        } catch {
+          left = [...left, o]; // まだ電波が弱い：置いたまま
+        }
+      }
+    } finally {
+      writeOutbox(left);
+      flushing.current = false;
+    }
+    if (sent) { setNow(Date.now() + skew); setToast({ msg: t('電波が戻ったので、投稿を送りました') }); }
+  }, [p.eventId, skew, t]);
+  useEffect(() => {
+    flushOutbox();
+    const onOnline = () => flushOutbox();
+    window.addEventListener('online', onOnline);
+    const iv = setInterval(flushOutbox, POLL_MS);
+    return () => { window.removeEventListener('online', onOnline); clearInterval(iv); };
+  }, [flushOutbox]);
+
+  // 開催中のイベントは、電波が弱くなっても開けるように端末に控えておく（public/sw.js）
+  useEffect(() => {
+    if (!p.postable || !('serviceWorker' in navigator)) return;
+    navigator.serviceWorker.ready.then((reg) => reg.active?.postMessage({ type: 'warm', page: location.href, live: `/api/events/${p.eventId}/live` })).catch(() => {});
+  }, [p.postable, p.eventId]);
 
 
   // 下から出る画面（地点の投稿・お礼）を開いている間は、後ろのページをスクロールさせない。
@@ -450,6 +523,12 @@ export default function EventLive(p: Props) {
 
   return (
     <section id="live" className="live-cards" style={{ scrollMarginTop: 70 }}>
+      {offlineAt && (
+        <div className="offline-bar" role="status">
+          <span aria-hidden="true">📶</span>
+          <span>{t('電波が弱いため、{time}に端末に控えた内容を表示しています。地図・一覧は使えます', { time: clockTime(offlineAt) })}</span>
+        </div>
+      )}
       {/* タブの上は1行だけ：「いまの混雑」と、最終更新（または投稿の受付について） */}
       {/* いちばん目立つ見出し：このページで何が分かるか（「駐車場・トイレの『今』がわかる」）と、最終更新 */}
       {nowSlot && createPortal(<div className="now-bar">
