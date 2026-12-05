@@ -1300,3 +1300,14 @@ details.tc-off[open] > summary { margin-bottom: 4px; }
 .prev-edition .pe-pill { color: #fff; border-radius: 999px; padding: 1px 8px; font-size: 12px; font-weight: 800; }
 .prev-edition .pe-n { color: #64748b; font-size: 12px; }
 .prev-edition .pe-note { margin: 6px 0 0; font-size: 11px; color: #64748b; font-weight: 700; }
+
+/* 駐車場・トイレのまとめ：ふだんは折りたたんで目立たせない（中身はページに残る＝検索エンジンは読む・運営者の依頼 2026-12） */
+.crowd-summary-fold { margin: 14px 0; border-top: 1px dashed #cbd5e1; border-bottom: 1px dashed #cbd5e1; }
+.crowd-summary-fold > summary { list-style: none; display: flex; align-items: center; gap: 8px; padding: 10px 2px; cursor: pointer; }
+.crowd-summary-fold > summary::-webkit-details-marker { display: none; }
+.crowd-summary-fold .cs-title { flex: 1; margin: 0; font-size: 13px; font-weight: 700; color: var(--muted); line-height: 1.5; }
+.crowd-summary-fold .cs-open { flex: none; font-size: 12px; font-weight: 700; color: var(--muted); }
+.crowd-summary-fold .cs-open::after { content: ' ▾'; }
+.crowd-summary-fold[open] .cs-open { font-size: 0; }
+.crowd-summary-fold[open] .cs-open::after { content: '▴ 閉じる'; font-size: 12px; }
+.crowd-summary-fold .crowd-summary { padding: 0 2px 12px; }

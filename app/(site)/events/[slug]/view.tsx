@@ -414,13 +414,16 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
 
       {/* 駐車場・トイレのまとめ（開催概要の下・運営者の判断 2026-12。日本語版だけ。載っているデータだけで作る文章＝「イベント名＋駐車場／トイレ」で調べた人への答え） */}
       {!isEn && summary && (
-        <section className="topic-card info-card crowd-summary">
-          <h2 className="info-h">{e.name}の駐車場・トイレ</h2>
+        // ふだんは折りたたむ（運営者の依頼 2026-12：目立たせない）。中身はページの中に残るので検索エンジンには読まれる
+        <details className="crowd-summary-fold">
+          <summary><h2 className="cs-title">{e.name}の駐車場・トイレ（まとめ）</h2><span className="cs-open" aria-hidden>開く</span></summary>
+          <div className="crowd-summary">
           {summary.parking.length > 0 && <><h3>🅿️ 駐車場</h3>{summary.parking.map((x) => <p key={x}>{x}</p>)}</>}
           {summary.toilet.length > 0 && <><h3>🚻 トイレ</h3>{summary.toilet.map((x) => <p key={x}>{x}</p>)}</>}
           <p className="muted small">地図の施設は OpenStreetMap・公式の案内などからの情報で、イベント当日に使えるとは限りません。いまの混み具合は、上の地図と一覧で来場者の投稿を確認してください。</p>
           {venueOk && <p><Link className="home-more" href={venuePath(raw!.prefecture, raw!.venue_name)}>{raw!.venue_name}の駐車場・トイレ（会場のページ）→</Link></p>}
-        </section>
+          </div>
+        </details>
       )}
 
       {/* 注意書き・連絡先（いちばん下に小さく） */}
