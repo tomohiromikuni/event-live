@@ -19,7 +19,8 @@ export const metadata: Metadata = {
   ...(process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION ? { verification: { google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION } } : {}),
 };
 // フォントは自分のサイトから配る（Google Fonts へ別に取りに行かない＝表示を止める読み込みを1つ減らす・2026-12）
-const rounded = M_PLUS_Rounded_1c({ weight: ['500', '700', '800', '900'], subsets: ['latin'], display: 'swap', preload: false, variable: '--font-rounded' });
+// 太さは 500・700・900 の3種類（800 は見た目の差がほとんど無いので外した＝表示の前に読む指定を約4分の3に・2026-12。CSS の 800 はブラウザが 900 で表示する）
+const rounded = M_PLUS_Rounded_1c({ weight: ['500', '700', '900'], subsets: ['latin'], display: 'swap', preload: false, variable: '--font-rounded' });
 
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, themeColor: '#fff6e6' };
 
