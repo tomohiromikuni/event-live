@@ -13,13 +13,13 @@ export const LANGS: Lang[] = ['ja', 'en', 'zh', 'zh-tw', 'ko', 'vi'];
 /** 外国語版（URL の頭に /en・/zh・/zh-tw・/ko・/vi） */
 export const FOREIGN: Exclude<Lang, 'ja'>[] = ['en', 'zh', 'zh-tw', 'ko', 'vi'];
 export { LANG_PATH_RE } from './langPath';
-export const LANG_META: Record<Lang, { label: string; short: string; hreflang: string; html: string; og: string; locale: string }> = {
-  ja: { label: '日本語', short: '日本語', hreflang: 'ja', html: 'ja', og: 'ja_JP', locale: 'ja-JP' },
-  en: { label: 'English', short: 'EN', hreflang: 'en', html: 'en', og: 'en_US', locale: 'en-US' },
-  zh: { label: '简体中文', short: '简体', hreflang: 'zh-Hans', html: 'zh-Hans', og: 'zh_CN', locale: 'zh-CN' },
-  'zh-tw': { label: '繁體中文', short: '繁體', hreflang: 'zh-Hant', html: 'zh-Hant', og: 'zh_TW', locale: 'zh-TW' },
-  ko: { label: '한국어', short: '한국어', hreflang: 'ko', html: 'ko', og: 'ko_KR', locale: 'ko-KR' },
-  vi: { label: 'Tiếng Việt', short: 'VI', hreflang: 'vi', html: 'vi', og: 'vi_VN', locale: 'vi-VN' },
+export const LANG_META: Record<Lang, { label: string; short: string; code: string; hreflang: string; html: string; og: string; locale: string }> = {
+  ja: { label: '日本語', short: '日本語', code: 'JA', hreflang: 'ja', html: 'ja', og: 'ja_JP', locale: 'ja-JP' },
+  en: { label: 'English', short: 'EN', code: 'EN', hreflang: 'en', html: 'en', og: 'en_US', locale: 'en-US' },
+  zh: { label: '简体中文', short: '简体', code: 'ZH', hreflang: 'zh-Hans', html: 'zh-Hans', og: 'zh_CN', locale: 'zh-CN' },
+  'zh-tw': { label: '繁體中文', short: '繁體', code: 'TW', hreflang: 'zh-Hant', html: 'zh-Hant', og: 'zh_TW', locale: 'zh-TW' },
+  ko: { label: '한국어', short: '한국어', code: 'KO', hreflang: 'ko', html: 'ko', og: 'ko_KR', locale: 'ko-KR' },
+  vi: { label: 'Tiếng Việt', short: 'VI', code: 'VI', hreflang: 'vi', html: 'vi', og: 'vi_VN', locale: 'vi-VN' },
 };
 export const isLang = (x: string | null | undefined): x is Lang => !!x && (LANGS as string[]).includes(x);
 /** URL の頭（日本語は ''） */

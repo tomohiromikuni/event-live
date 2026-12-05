@@ -898,8 +898,16 @@ details.tc-off[open] > summary { margin-bottom: 4px; }
 
 .origin-tag.temp.official { background: #fff7ed; color: #9a3412; border: 1.5px solid #ea580c; }
 /* 言語の切り替え（小さめ） */
-.header-link.header-lang { padding: 0; width: 44px; justify-content: center; }
-@media (max-width: 480px) { .header-link.header-lang { width: 40px; } }
+/* 言語のボタン：地球マーク＋いまの言語（JA・EN…）＋▾（運営者の判断 2026-12・案D）。狭い画面では ▾ を外して小さく */
+.header-link.header-lang { padding: 0 10px; gap: 4px; justify-content: center; }
+.header-lang .lang-code { font-size: 13px; font-weight: 900; letter-spacing: .02em; }
+.header-lang .lang-caret { flex: none; }
+.logo { white-space: nowrap; }
+@media (max-width: 380px) {
+  .header-link.header-lang { padding: 0 7px; gap: 3px; }
+  .header-lang svg:first-child { width: 18px; height: 18px; }
+  .header-lang .lang-caret { display: none; }
+}
 @media (max-width: 400px) { .header-actions { gap: 6px; } .header-link { padding: 0 10px; } }
 
 /* 英語版：初めての日本のイベントの案内 */
