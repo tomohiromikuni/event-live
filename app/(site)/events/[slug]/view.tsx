@@ -416,7 +416,7 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
       {!isEn && summary && (
         // ふだんは折りたたむ（運営者の依頼 2026-12：目立たせない）。中身はページの中に残るので検索エンジンには読まれる
         <details className="crowd-summary-fold">
-          <summary><h2 className="cs-title">{e.name}の駐車場・トイレ（まとめ）</h2><span className="cs-open" aria-hidden>開く</span></summary>
+          <summary><h2 className="cs-title"><span className="nw">{e.name}</span><span className="nw">の駐車場・トイレ</span><span className="nw">（まとめ）</span></h2><span className="cs-open" aria-hidden>開く</span></summary>
           <div className="crowd-summary">
           {summary.parking.length > 0 && <><h3>🅿️ 駐車場</h3>{summary.parking.map((x) => <p key={x}>{x}</p>)}</>}
           {summary.toilet.length > 0 && <><h3>🚻 トイレ</h3>{summary.toilet.map((x) => <p key={x}>{x}</p>)}</>}
