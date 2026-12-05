@@ -8,8 +8,9 @@ import type { Metadata } from 'next';
 import KindIcon from '@/components/Icon';
 import EventLive from '@/components/EventLive';
 import { StatusBadges } from '@/components/EventCard';
-import { cardFacts, eventCategories, eventShapes, eventSpots, getEventBySlug, latestSpotStatuses, listGenres, recentReports, redirectedSlug, searchEvents } from '@/lib/queries';
+import { cardFacts, prevEditionNow, eventCategories, eventShapes, eventSpots, getEventBySlug, latestSpotStatuses, listGenres, recentReports, redirectedSlug, searchEvents } from '@/lib/queries';
 import { fmtRange, isEnded, isOngoing } from '@/lib/dates';
+import { levelColor } from '@/lib/freshness';
 import EndedEvent from '@/components/EndedEvent';
 import { eventDescription, eventTitle } from '@/lib/seo';
 import { INFO_FIELDS } from '@/lib/prefectures';
@@ -130,7 +131,7 @@ const noneL = (lang: Lang) => <span className="none">{makeTx(lang)('No info')}</
 const INFO_ICON: Record<string, string> = { time_text: '🕒', venue: '📍', access: '🚃', nearest_station: '🚉', ticket_info: '🎫', organizer: '🏢', official_url: '🔗' };
 const hostOf = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return u; } };
 /** 上のカード（駐車場・シャトルバス・トイレ／交通規制は駐車場カード内）に出す項目は、開催概要の表には出さない（飲食エリアは扱わない） */
-const CARD_FIELDS = ['parking_info', 'shuttle_info', 'traffic_info', 'toilet_info', 'food_info'];
+const CARD_FIELDS = ['parking_info', 'shuttle_info', 'traffic_info', 'toilet_info', 'food_info', 'crowd_info'];
 
 function fieldValue(e: EventCard, key: string, lang: Lang = 'ja'): React.ReactNode {
   const none = lang !== 'ja' ? noneL(lang) : NONE;
@@ -186,6 +187,9 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
       COALESCE(SUM(visitors) FILTER (WHERE day = $2), 0)::int AS today, COALESCE(SUM(visitors), 0)::int AS total
     FROM event_views WHERE event_id = $1`, [e.id, todayJST()]).then((r) => r[0]).catch(() => undefined),
   ]);
+  // いまの投稿がまだ無い開催中のページ：前回の開催の、いまと同じ時刻ごろの実際の投稿（毎年開催で同じURLのもの・日本語版のみ）
+  const prev = lang === 'ja' && !reports.length && e.status === 'scheduled' && isOngoing(e.start_date, e.end_date)
+    ? await prevEditionNow(e.id, e.start_date).catch(() => null) : null;
   // 来場者の報告（ピン）は「見つからない」が多いものを出さない
   // 同じ場所に重なった施設（臨時と常設など）は1つだけ。公式の臨時・仮設（前日の読み直しほど優先）＞ガイドマップ＞常設（投稿があるものは残す）
   const spots = dedupeSpots(allSpots.filter((s) => s.source !== 'user' || pinVisible((pins as Record<number, { yes: number; no: number; mine: number }>)[s.id])), new Set(reports.map((r) => r.spot_id)));
@@ -356,6 +360,21 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
           <span aria-hidden="true">🙌</span>
           <span>このイベントでのあなたの投稿が、これまで<strong>のべ{myViews.toLocaleString()}人</strong>が見ました。ありがとうございます！<small>（あなたにだけ表示）</small></span>
         </a>
+      )}
+      {/* 主催者が書いている混みやすい時間（公式の案内だけ・推測しない・日本語版のみ） */}
+      {!isEn && e.crowd_info?.trim() && (
+        <p className="crowd-official"><span className="co-label">⏰ 混みやすい時間（公式の案内）</span><span>{e.crowd_info}</span></p>
+      )}
+      {prev && (
+        <section className="prev-edition" aria-label="前回の開催の投稿">
+          <p className="pe-head">📅 前回（{Number(prev.day.slice(5, 7))}月{Number(prev.day.slice(8, 10))}日）の{prev.hour}時ごろの投稿</p>
+          <ul>
+            {prev.items.map((it) => (
+              <li key={it.spotId}><span className="pe-name">{it.name}</span><span className="pe-pill" style={{ background: levelColor(it.level) }}>{it.label}</span><span className="pe-n">{it.n}件</span></li>
+            ))}
+          </ul>
+          <p className="pe-note">前回の開催のときの投稿です。いまの状況ではありません。</p>
+        </section>
       )}
       {/* 検索エンジン向けの見出し（画面には出さない。すぐ下の「いまの混雑」が同じ役目） */}
       <EventLive eventId={e.id} eventSlug={e.slug} eventName={e.name} canvas={{ w: e.map_w, h: e.map_h }} geo={e.map_mode === 'geo'} simple={e.map_mode === 'simple'} center={e.lat || e.lng ? [e.lat, e.lng] : undefined} venueLevel={venueLevel} categories={categories} spots={spots} shapes={shapes}

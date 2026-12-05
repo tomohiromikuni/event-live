@@ -606,7 +606,10 @@ ALTER TABLE events ADD COLUMN IF NOT EXISTS guide_hash TEXT NOT NULL DEFAULT ''`
 const V55 = `ALTER TABLE events ADD COLUMN IF NOT EXISTS osm_built TEXT NOT NULL DEFAULT '';
 UPDATE events SET guide_at = automap_at WHERE automap_at > 0 AND guide_at = 0`;
 
-const MIGRATIONS: (string | ((q: Q) => Promise<void>))[] = [SCHEMA, V2, V3, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13, V14, migrateShuttle, V16, V17, V18, V19, V20, V21, V22, V23, V24, V25, V26, V27, V28, V29, migrateCoarseOptions, V30, V31, repairAutoData, V32, V33, V34, V35, V36, V37, V38, V39, V40, V41, V42, V43, V44, V45, V46, V47, V48, V49, V50, V51, V52, pruneFarSpots, V54, V55];
+// 公式に書かれた混みやすい時間帯・場所の案内（「三が日の10〜15時は大変混雑」など・推測しない・2026-12）
+const V56 = `ALTER TABLE events ADD COLUMN IF NOT EXISTS crowd_info TEXT NOT NULL DEFAULT ''`;
+
+const MIGRATIONS: (string | ((q: Q) => Promise<void>))[] = [SCHEMA, V2, V3, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13, V14, migrateShuttle, V16, V17, V18, V19, V20, V21, V22, V23, V24, V25, V26, V27, V28, V29, migrateCoarseOptions, V30, V31, repairAutoData, V32, V33, V34, V35, V36, V37, V38, V39, V40, V41, V42, V43, V44, V45, V46, V47, V48, V49, V50, V51, V52, pruneFarSpots, V54, V55, V56];
 
 export type Param = string | number | null;
 /** SQL を実行して行を返す（プレースホルダは $1, $2 …） */

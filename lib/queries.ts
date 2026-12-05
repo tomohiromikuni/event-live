@@ -207,6 +207,36 @@ export function recentReports(eventId: number, cid?: string | null): Promise<Rep
     [eventId, Date.now() - FEED_HOURS * 3600_000, cid ?? '', WHO_SALT]);
 }
 
+/**
+ * 前回の開催の「いまと同じ時刻ごろ」の実際の投稿（毎年開催で同じURLを使うイベント・2026-12）。
+ * 前回＝今回の初日より30日以上前の、いちばん新しい投稿の日。その日の、いまの時刻の前後1時間の投稿を地点ごとにまとめる（推測はしない）。
+ */
+export type PrevItem = { spotId: number; name: string; label: string; level: number; n: number };
+export async function prevEditionNow(eventId: number, startDate: string, now = Date.now()): Promise<{ day: string; hour: number; items: PrevItem[] } | null> {
+  if (!Number.isInteger(eventId) || !/^\d{4}-\d{2}-\d{2}$/.test(startDate)) return null;
+  const startMs = Date.parse(`${startDate}T00:00:00+09:00`);
+  const last = await one<{ m: string | null }>('SELECT MAX(created_at) AS m FROM reports WHERE event_id = $1 AND hidden = 0 AND created_at < $2', [eventId, startMs - 30 * 86400_000]);
+  if (!last?.m) return null;
+  const day = todayJST(Number(last.m));
+  const dayStart = Date.parse(`${day}T00:00:00+09:00`);
+  const nowMin = Math.floor(((now - Date.parse(`${todayJST(now)}T00:00:00+09:00`)) / 60000));
+  const rows = await q<{ spot_id: number; name: string; label: string; level: number; n: number }>(
+    `SELECT r.spot_id, s.name, r.label, r.level, COUNT(*)::int AS n FROM reports r JOIN spots s ON s.id = r.spot_id
+     WHERE r.event_id = $1 AND r.hidden = 0 AND r.created_at BETWEEN $2 AND $3 GROUP BY r.spot_id, s.name, r.label, r.level`,
+    [eventId, dayStart + (nowMin - 60) * 60000, dayStart + (nowMin + 60) * 60000]);
+  if (!rows.length) return null;
+  // 地点ごとに、いちばん多かった状況（同じ数なら混んでいるほう）
+  const by = new Map<number, PrevItem>();
+  const total = new Map<number, number>();
+  for (const r of rows) {
+    total.set(r.spot_id, (total.get(r.spot_id) ?? 0) + r.n);
+    const cur = by.get(r.spot_id);
+    if (!cur || r.n > cur.n || (r.n === cur.n && r.level > cur.level)) by.set(r.spot_id, { spotId: r.spot_id, name: r.name.replace(/（会場から[^）]*）$/, '').trim(), label: r.label, level: r.level, n: r.n });
+  }
+  const items = [...by.values()].map((x) => ({ ...x, n: total.get(x.spotId) ?? x.n })).sort((a, b) => b.n - a.n).slice(0, 4);
+  return { day, hour: Math.floor(nowMin / 60), items };
+}
+
 /** 簡易マップの図形（エリア・線） */
 export async function eventShapes(eventId: number): Promise<MapShape[]> {
   const rows = await q<Omit<MapShape, 'coords'> & { coords: string }>('SELECT * FROM map_shapes WHERE event_id = $1 ORDER BY sort, id', [eventId]);

@@ -18,12 +18,12 @@ export function BubbleMark({ size = 32 }: { size?: number }) {
 }
 
 /**
- * 「NOW」の O（花火）。画像は public/brand/spark-o.png（背景を抜いた PNG）。
+ * 「NOW」の O（花火）。画像は public/brand/spark-o.webp（背景を抜いた PNG＝spark-o.png を128pxに縮めたもの。表示は約25pxなので軽く・2026-12）。
  */
 function SparkO({ size }: { size: number }) {
   return (
     // eslint-disable-next-line @next/next/no-img-element
-    <img src="/brand/spark-o.png" alt="" aria-hidden width={size} height={size}
+    <img src="/brand/spark-o.webp" alt="" aria-hidden width={size} height={size} loading="lazy" decoding="async"
       style={{ width: size, height: size, margin: `0 ${size * 0.02}px`, flex: 'none', display: 'block' }} />
   );
 }

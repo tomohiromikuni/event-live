@@ -1286,3 +1286,17 @@ details.tc-off[open] > summary { margin-bottom: 4px; }
 
 /* 電波が弱いとき：端末に控えた内容を表示している案内（public/sw.js・2026-12） */
 .offline-bar { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 10px; padding: 9px 12px; border-radius: 12px; background: #fef3c7; border: 1px solid #f59e0b; color: #78350f; font-size: 13px; font-weight: 800; line-height: 1.5; }
+
+/* 主催者が書いている混みやすい時間（公式の案内・2026-12） */
+.crowd-official { display: flex; flex-direction: column; gap: 2px; margin: 0 0 10px; padding: 9px 12px; border-radius: 12px; background: #fff; border: 2px solid #1e1b2e; font-size: 13px; font-weight: 700; line-height: 1.55; }
+.crowd-official .co-label { font-size: 12px; font-weight: 900; color: #b45309; }
+
+/* 前回の開催の同じ時刻ごろの投稿（いまの投稿が無いときだけ・2026-12） */
+.prev-edition { margin: 0 0 10px; padding: 10px 12px; border-radius: 12px; background: #f8fafc; border: 1px dashed #94a3b8; font-size: 13px; }
+.prev-edition .pe-head { margin: 0 0 6px; font-weight: 900; color: #334155; }
+.prev-edition ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.prev-edition li { display: flex; align-items: center; gap: 6px; font-weight: 700; opacity: .85; }
+.prev-edition .pe-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prev-edition .pe-pill { color: #fff; border-radius: 999px; padding: 1px 8px; font-size: 12px; font-weight: 800; }
+.prev-edition .pe-n { color: #64748b; font-size: 12px; }
+.prev-edition .pe-note { margin: 6px 0 0; font-size: 11px; color: #64748b; font-weight: 700; }

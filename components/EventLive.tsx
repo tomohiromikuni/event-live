@@ -221,7 +221,9 @@ export default function EventLive(p: Props) {
     for (const part of parts) {
       if (!part || /^会場から/.test(part) || /（公式・/.test(part) || /^来場者が現地から/.test(part) || /^位置はガイドマップからの推定/.test(part)) continue;
       const x = part.replace(/^位置は名前からの目安$/, '位置は目安').replace(/^規模：(大|中|小)（約(\d+)台）$/, '約$2台').replace(/^規模：(大|中|小)（目安）$/, '$1規模');
-      out.push({ text: trAuto(x, lang) });
+      // 車いす・おむつ替えは印を付けて見つけやすく（地図データに書かれているものだけ）
+      const mark = x === '車いす対応' ? '♿ ' : x === 'おむつ替え台' ? '🍼 ' : '';
+      out.push({ text: mark + trAuto(x, lang) });
     }
     return out;
   };

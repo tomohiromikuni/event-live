@@ -105,6 +105,7 @@ export default function EventForm({ event: e, genres, categories, genreDefaults,
           <T label="シャトルバス（乗り場・運行時間・料金など）" name="shuttle_info" def={e?.shuttle_info} />
           <T label="交通規制・周辺道路" name="traffic_info" def={e?.traffic_info} />
           <T label="トイレ（場所・数など）" name="toilet_info" def={e?.toilet_info} />
+          <T label="混みやすい時間（公式に書かれているものだけ）" name="crowd_info" def={e?.crowd_info} />
           <T label="入場料・チケット" name="ticket_info" def={e?.ticket_info} />
           <F label="主催者" name="organizer" def={e?.organizer} />
           <F label="公式サイトURL" name="official_url" type="url" def={e?.official_url} />
