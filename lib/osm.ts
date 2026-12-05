@@ -28,9 +28,10 @@ const UA = `EVENOW-bot/1.0 (+${process.env.NEXT_PUBLIC_SITE_URL || 'https://www.
  * 距離は会場の範囲（公園などの外形）があればその「ふち」から、無ければ会場の位置から。範囲の外に1つも無くても、遠くまで広げて埋めない。
  * - toilet：公共トイレ ／ shop：コンビニ・駅 ／ store：スーパー・デパート ／ parking：駐車場
  */
+/** 駐車場は ふつう700m（徒歩約9分）・大型イベント1km（徒歩約13分）。遠くに停める人は公式の臨時駐車場（距離の決まりなしで出す）を使う（運営者の判断 2026-12） */
 export const LIMITS = {
-  normal: { toilet: 600, shop: 400, store: 500, parking: 1000, wide: 1000, maxToilet: 15, maxParking: 15, maxShop: 6, maxStore: 4, maxFac: 6, ring: 20 },
-  special: { toilet: 1000, shop: 600, store: 800, parking: 1500, wide: 1500, maxToilet: 30, maxParking: 30, maxShop: 12, maxStore: 8, maxFac: 12, ring: 40 },
+  normal: { toilet: 600, shop: 400, store: 500, parking: 700, wide: 1000, maxToilet: 15, maxParking: 15, maxShop: 6, maxStore: 4, maxFac: 6, ring: 20 },
+  special: { toilet: 1000, shop: 600, store: 800, parking: 1000, wide: 1500, maxToilet: 30, maxParking: 30, maxShop: 12, maxStore: 8, maxFac: 12, ring: 40 },
 } as const;
 /** 種類ごとの「ここまで」の距離（m）。取り込み・作り直し・古いデータの掃除で同じ基準を使う */
 export function capOf(cat: string, note: string, special: boolean): number {
