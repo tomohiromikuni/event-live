@@ -30,10 +30,8 @@ export default function OrganizerCard({ url, name, slug }: { url: string; name: 
           <button type="button" className="btn small" onClick={make} disabled={busy}>{busy ? '作っています…' : 'QRコードを作る'}</button>
         )}
       </div>
-      <p>公式のガイドマップ（会場図）をお持ちでしたら、ご送付ください。地図に反映し、ページに登録します。</p>
       <div className="org-note">
-        <p>イベナウは非公式のサービスですが、運営からの申請があれば、公認ページとして表示することも可能です。</p>
-        <p>お気軽にお問い合わせください。</p>
+        <p>イベナウは非公式です。主催者の申請で公認ページにできます。お気軽にご相談ください。</p>
         <a className="btn small" href={`/contact?${new URLSearchParams({ event: slug, topic: '公認ページのご相談（運営からの申請）' })}`}>公認のご相談（このイベント）</a>
       </div>
     </section>
