@@ -280,12 +280,6 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
   const overview = (
     <>
         <h2 className="info-h">{t('開催概要')}</h2>
-        {/* ガイドマップの受け付け（運営者の依頼 2026-12：開催概要の中のいちばん上に目立つように。地図がもう取れているときは出さない） */}
-        {lang === 'ja' && !e.is_sample && e.published && !spots.some((s) => s.source === 'guide') && (
-          <a className="guide-ask" href={`/contact?${new URLSearchParams({ topic: 'ガイドマップ（会場図）を送る', event: e.slug, guide: '1' })}`}>
-            <span className="ga-ill"><BowIllust size={60} /></span><span>公式のガイドマップ（会場図）を知っていたら教えてください<small>写真・PDF・URLで送れます<span className="ga-nosave">（画像は保存しません）</span></small><em className="ga-thanks">ご協力よろしくお願いいたします</em></span><span aria-hidden>›</span>
-          </a>
-        )}
         {e.summary && <p style={{ marginTop: 0, whiteSpace: 'pre-wrap' }}>{e.summary}</p>}
         {(() => {
           // 情報のある項目だけをアイコン付きで出し、確認できない項目は1行にまとめる（推測で埋めない）
@@ -412,6 +406,19 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
         official={{ parking: e.parking_info, shuttle: hide.has('shuttle') ? '' : e.shuttle_info, traffic: e.traffic_info, toilet: hide.has('toilet') ? '' : e.toilet_info, food: e.food_info }} hide={[...hide]}
         share={!e.is_sample && e.published ? { eventName: e.name, base, path: eventPath, tags: liveTags } : undefined}
         pins={pins} lang={lang} spotNames={en?.spots} staff={staffNow} />
+
+      {/* ガイドマップの受け付け（案B・運営者の依頼 2026-12：独立させて「みんなに伝える」の上に。ガイドマップから置いた施設がまだ無いときだけ） */}
+      {lang === 'ja' && !e.is_sample && e.published && !spots.some((s) => s.source === 'guide') && (
+        <a className="guide-ask-b" href={`/contact?${new URLSearchParams({ topic: 'ガイドマップ（会場図）を送る', event: e.slug, guide: '1' })}`}>
+          <span className="gab-rib">🙇 お願い</span>
+          <span className="gab-body">
+            <BowIllust size={56} />
+            <span><b>公式のガイドマップ（会場図）を<br />知っていたら教えてください</b><small>写真・PDF・URLで送れます<span className="gab-nosave">（画像は保存しません）</span></small></span>
+          </span>
+          <span className="gab-cta">写真・PDF・URLで送る ›</span>
+          <span className="gab-thx">ご協力よろしくお願いいたします</span>
+        </a>
+      )}
 
       {!e.is_sample && e.published && (
         <ShareBlock eventId={e.id} tag={talkTag} url={shareUrl(base, eventPath, 'copy')}
