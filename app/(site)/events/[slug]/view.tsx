@@ -279,7 +279,6 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
   ];
   const overview = (
     <>
-        <h2 className="info-h">{t('開催概要')}</h2>
         {e.summary && <p style={{ marginTop: 0, whiteSpace: 'pre-wrap' }}>{e.summary}</p>}
         {(() => {
           // 情報のある項目だけをアイコン付きで出し、確認できない項目は1行にまとめる（推測で埋めない）
@@ -434,14 +433,15 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
         </a>
       )}
 
-      {/* 開催概要（「みんなに伝える」の下） */}
-      <div className="topic-card info-card page-info" id="info" style={{ scrollMarginTop: 70 }}>
-        {overview}
-      </div>
-      {/* 主催者・関係者向けの案内（開催概要の下・2026-12）：QRはブラウザで作る。日本語版のみ */}
+      {/* 主催者・関係者向けの案内（「みんなに伝える」の下・開催概要の上＝運営者の依頼 2026-12）：QRはブラウザで作る。日本語版のみ */}
       {lang === 'ja' && !e.is_sample && e.published && (
         <OrganizerCard url={`${base}/events/${e.slug}`} name={e.name} slug={e.slug} official={!!raw?.official} />
       )}
+      {/* 開催概要：ふだんは折りたたむ（運営者の依頼 2026-12）。中身はページの中に残るので検索エンジンには読まれる */}
+      <details className="topic-card info-card page-info info-fold" id="info" style={{ scrollMarginTop: 70 }}>
+        <summary><h2 className="info-h">{t('開催概要')}</h2><span className="if-open" aria-hidden data-open={isEn ? '▾' : '開く ▾'} data-close={isEn ? '▴' : '閉じる ▴'} /></summary>
+        <div className="if-body">{overview}</div>
+      </details>
 
       {/* 駐車場・トイレのまとめ（開催概要の下・運営者の判断 2026-12。日本語版だけ。載っているデータだけで作る文章＝「イベント名＋駐車場／トイレ」で調べた人への答え） */}
       {!isEn && (summary || faq.length > 0) && (
@@ -468,11 +468,9 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
       {lang === 'ja' && !e.is_sample && (
         <section className="page-ask" aria-labelledby="page-ask-h">
           <h2 id="page-ask-h">このページに関するお問い合わせ</h2>
-          <div className="page-ask-grid">
-            <a href={`/contact?${new URLSearchParams({ event: e.slug, topic: '開催場所の修正' })}`} rel="nofollow"><span aria-hidden>📍</span><b>開催場所が違う</b><small>住所か地図で教えてください</small></a>
-            <a href={`/contact?${new URLSearchParams({ event: e.slug, topic: '掲載内容の訂正' })}`} rel="nofollow"><span aria-hidden>✏️</span><b>内容の誤り</b><small>日程・駐車場・トイレなど</small></a>
-            <a href={`/contact?type=removal&event=${encodeURIComponent(e.slug)}`} rel="nofollow"><span aria-hidden>🛑</span><b>掲載の停止を申請</b><small>主催者・会場の方</small></a>
-          </div>
+          {/* 入り口は1つ（運営者の依頼 2026-12）。種類はお問い合わせページで選ぶ */}
+          <p>開催場所の違い・内容の誤り・掲載の停止については、下記ボタンよりお問い合わせください。</p>
+          <a className="page-ask-btn" href={`/contact?event=${encodeURIComponent(e.slug)}`} rel="nofollow">お問い合わせページへ ›</a>
         </section>
       )}
 
