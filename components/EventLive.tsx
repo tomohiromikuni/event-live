@@ -819,6 +819,8 @@ export default function EventLive(p: Props) {
         <>
           <div className="sheet-backdrop" onClick={() => setSelected(null)} />
           <div className="sheet" role="dialog" aria-label={t('{x}の状況', { x: nm(sel.name) })} {...swipeSel}>
+            {/* 右上の閉じる（スクロールしても見えるように上に貼りつける） */}
+            <div className="sheet-xbar"><button type="button" className="sheet-x" aria-label={t('閉じる')} onClick={() => setSelected(null)}>✕</button></div>
             <div className="sheet-grip" />
             {/* 上：地図（施設と現在地が一緒に入る）、その下に名前・説明と丸い「行く」ボタン */}
             {placed(sel) && !p.simple && (
