@@ -54,9 +54,9 @@ export default function About() {
             <div className="ofc-big">第1臨時駐車場 <span className="ofc-lv">残りわずか</span></div>
             <div className="ofc-sub">→ 第2臨時駐車場へご案内中</div>
           </div>
-          <figcaption>スタッフの方が、臨時駐車場などの<br />いまの状況を直接入力できます<br />（ログイン不要・QRコードで配布）</figcaption>
+          <figcaption>スタッフの方が<strong>ご自分の携帯から</strong>、<br />臨時駐車場などのいまの状況を投稿できます<br />（ログイン不要・QRコードで配布）</figcaption>
         </figure>
-        <p className="ofc-quick"><strong>すぐに導入できます。</strong>お申し込みから<strong>最短その日のうち</strong>に使えます。スタッフの方には、QRコードを配るだけです（アプリ・ログインは不要）。</p>
+        <p className="ofc-quick"><strong>すぐに導入できます。</strong>お申し込みから<strong>最短その日のうち</strong>に使えます。スタッフの方は、<strong>ふだんお使いの携帯（スマートフォン）</strong>でQRコードを読むだけで投稿できます（アプリ・ログインは不要）。</p>
         <p className="small">絵はイメージです。お気軽にお問い合わせください。</p>
         <p><Link className="btn" href="/contact">公認の申請・相談をする</Link></p>
       </section>
