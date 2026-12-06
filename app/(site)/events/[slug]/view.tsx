@@ -30,6 +30,7 @@ import { eventTag, hashtagsFor, type TagContext } from '@/lib/hashtags';
 import { composePost, shareUrl } from '@/lib/share';
 import { q } from '@/lib/db';
 import { latestStaff } from '@/lib/fieldStaff';
+import { hiddenCats } from '@/lib/hideCats';
 import { currentClientId, MIN_VIEWS_TO_SHOW, myViewsInEvent, recordViewsFor, viewerOf } from '@/lib/contrib';
 import { todayJST, weekendRange } from '@/lib/dates';
 
@@ -179,7 +180,8 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
   const viewer = e.published ? await viewerOf().catch(() => null) : null; // Cookie・ヘッダーは先に読む（あとの処理の中では読めないため）
   if (viewer) after(() => recordViewsFor(e.id, viewer).catch(() => {}));
   // 読み取りはまとめて同時に（データベースとの往復を減らす）
-  const [genres, categories, allSpots, reports, shapes, pins, myViews, views, staffNow] = await Promise.all([
+  const hide = hiddenCats(raw?.hide_cats);
+  const [genres, categoriesAll, allSpotsRaw, reports, shapes, pins, myViews, views, staffNow] = await Promise.all([
     listGenres(), eventCategories(e.id, e.genre_id), eventSpots(e.id), recentReports(e.id, cid), eventShapes(e.id), pinStats(e.id).catch(() => ({})),
     // 前に投稿した人へ：その投稿が見られた回数（本人にだけ表示・実データのみ・少ないうちは出さない）
     cid && !e.is_sample ? myViewsInEvent(cid, e.id).catch(() => 0) : Promise.resolve(0),
@@ -190,6 +192,9 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
     // 公認ページの現地スタッフの入力（スタッフ用リンクを発行したイベントだけ）
     (raw?.staff_ver ?? 0) > 0 ? latestStaff(e.id).catch(() => ({})) : Promise.resolve({}),
   ]);
+  // 主催者の要望で外した種類（トイレ・シャトルバス）は、地図・一覧・タブ・まとめに出さない（2026-12）
+  const categories = categoriesAll.filter((c) => !hide.has(c.slug));
+  const allSpots = allSpotsRaw.filter((s) => categories.some((c) => c.id === s.category_id));
   // いまの投稿がまだ無い開催中のページ：前回の開催の、いまと同じ時刻ごろの実際の投稿（毎年開催で同じURLのもの・日本語版のみ）
   const prev = lang === 'ja' && !reports.length && e.status === 'scheduled' && isOngoing(e.start_date, e.end_date)
     ? await prevEditionNow(e.id, e.start_date).catch(() => null) : null;
@@ -249,7 +254,7 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
   // 「概要」タブの中身（開催概要）
   const summary = crowdSummary(e, spots, categories);
   const shuttleCat = categories.find((c) => c.slug === 'shuttle');
-  const hasShuttle = !!e.shuttle_info?.trim() || (!!shuttleCat && spots.some((s) => s.category_id === shuttleCat.id && s.source !== 'user'));
+  const hasShuttle = !hide.has('shuttle') && !!e.shuttle_info?.trim() || (!!shuttleCat && spots.some((s) => s.category_id === shuttleCat.id && s.source !== 'user'));
   // 会場ページがある会場か（常設の施設が3件以上）
   // 会場の位置の確かさ（運営者の判断・2026-12）：
   //  sure＝会場の範囲（公園などの外形）があり、会場名が1か所の名前 ／ vague＝場所を並べた会場名・範囲が無く住所や会場名から推した位置 ／ none＝会場名も住所も無い（市町村の位置だけ）
@@ -383,7 +388,7 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
       {/* 検索エンジン向けの見出し（画面には出さない。すぐ下の「いまの混雑」が同じ役目） */}
       <EventLive eventId={e.id} eventSlug={e.slug} eventName={e.name} canvas={{ w: e.map_w, h: e.map_h }} geo={e.map_mode === 'geo'} simple={e.map_mode === 'simple'} center={e.lat || e.lng ? [e.lat, e.lng] : undefined} venueLevel={venueLevel} categories={categories} spots={spots} shapes={shapes}
         initialReports={reports} serverNow={nowMs} postable={postable} postBlockedReason={blocked}
-        official={{ parking: e.parking_info, shuttle: e.shuttle_info, traffic: e.traffic_info, toilet: e.toilet_info, food: e.food_info }}
+        official={{ parking: e.parking_info, shuttle: hide.has('shuttle') ? '' : e.shuttle_info, traffic: e.traffic_info, toilet: hide.has('toilet') ? '' : e.toilet_info, food: e.food_info }} hide={[...hide]}
         share={!e.is_sample && e.published ? { eventName: e.name, base, path: eventPath, tags: liveTags } : undefined}
         pins={pins} lang={lang} spotNames={en?.spots} staff={staffNow} />
 
@@ -420,7 +425,7 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
       {!isEn && summary && (
         // ふだんは折りたたむ（運営者の依頼 2026-12：目立たせない）。中身はページの中に残るので検索エンジンには読まれる
         <details className="crowd-summary-fold">
-          <summary><h2 className="cs-title"><span className="nw">{e.name}</span><span className="nw">の駐車場・トイレ</span><span className="nw">（まとめ）</span></h2><span className="cs-open" aria-hidden>開く</span></summary>
+          <summary><h2 className="cs-title"><span className="nw">{e.name}</span><span className="nw">{hide.has('toilet') ? 'の駐車場' : 'の駐車場・トイレ'}</span><span className="nw">（まとめ）</span></h2><span className="cs-open" aria-hidden>開く</span></summary>
           <div className="crowd-summary">
           {summary.parking.length > 0 && <><h3>🅿️ 駐車場</h3>{summary.parking.map((x) => <p key={x}>{x}</p>)}</>}
           {summary.toilet.length > 0 && <><h3>🚻 トイレ</h3>{summary.toilet.map((x) => <p key={x}>{x}</p>)}</>}

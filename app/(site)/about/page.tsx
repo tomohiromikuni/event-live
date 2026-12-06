@@ -70,6 +70,7 @@ export default function About() {
           </div>
           <figcaption>スタッフの方が<strong>ご自分の携帯から</strong>、<br />臨時駐車場などのいまの状況を投稿できます<br />（ログイン不要・QRコードで配布）</figcaption>
         </figure>
+        <p className="ofc-quick" style={{ background: '#eff4ff' }}><strong>駐車場だけの表示にもできます。</strong>ご要望に合わせて、トイレやシャトルバスの表示を外し、駐車場の情報だけのページにできます。</p>
         <p className="ofc-quick"><strong>すぐに導入できます。導入費・利用料は無料</strong>（現在）。お申し込みから<strong>最短その日のうち</strong>に使えます。スタッフの方は、<strong>ふだんお使いの携帯（スマートフォン）</strong>でQRコードを読むだけで投稿できます（アプリ・ログインは不要）。</p>
         <p className="small">絵はイメージです。お気軽にお問い合わせください。</p>
         <p><Link className="btn" href="/contact?official=1">公認の申請・相談をする</Link></p>

@@ -49,6 +49,8 @@ type Props = {
   pins?: Record<number, { yes: number; no: number; mine: number }>;
   /** 「概要」タブの中身（開催概要。サーバーで作って渡す） */
   overview?: React.ReactNode;
+  /** 表示しない種類（主催者の要望で駐車場だけにする等・'toilet' 'shuttle'） */
+  hide?: string[];
   /** 公認ページの現地スタッフの入力（地点ごとの最新・3時間以内） */
   staff?: Record<number, StaffNow>;
   /** 現地情報を投稿した直後に出す共有（サンプル・非公開イベントでは出さない） */
@@ -187,7 +189,7 @@ export default function EventLive(p: Props) {
   // 現地（開催中・会場から1km以内）にいる人には、最初にトイレのタブを開く（来る前は駐車場、現地ではトイレを探す人が多いため）
   useEffect(() => {
     if (!me || !venueAt || !p.postable || tabChosen.current || tab !== topics[0]?.id) return;
-    if (distM(me, venueAt) <= 1000) { tabChosen.current = true; setTab('toilet'); }
+    if (distM(me, venueAt) <= 1000 && !(p.hide ?? []).includes('toilet')) { tabChosen.current = true; setTab('toilet'); }
   }, [me]); // eslint-disable-line react-hooks/exhaustive-deps
   const pinUsable = !geoDenied && !(meRaw && venueAt && distM(meRaw, venueAt) > 1500);
   /**
@@ -240,7 +242,8 @@ export default function EventLive(p: Props) {
 
   // タブ：駐車場・（シャトルバス）・トイレ・地図・概要。最初は駐車場（検索でいちばん探される）。#toilet などで開くタブを指定できる
   const spotsOf = useCallback((cats: readonly string[]) => visibleSpots.filter((s) => cats.includes(catById.get(s.category_id)?.slug ?? '') && catById.get(s.category_id)!.options.length > 0), [visibleSpots, catById]);
-  const topics = TOPICS.filter((t) => t.always || spotsOf(t.cats).length > 0 || !!p.official?.[t.id]?.trim());
+  const hiddenSet = new Set(p.hide ?? []);
+  const topics = TOPICS.filter((t) => !hiddenSet.has(t.id)).filter((t) => t.always || spotsOf(t.cats).length > 0 || !!p.official?.[t.id]?.trim());
   // 屋台：場所の案内だけ（混雑の投稿は受け付けない＝運営者の判断）。屋台の地点・エリア・公式情報のどれかがあるときだけタブを出す
   const foodSpots = visibleSpots.filter((s) => !s.generic && catById.get(s.category_id)?.slug === 'food');
   const foodAreas = p.shapes.filter((sh) => sh.kind === 'area' && sh.style === 'food');
@@ -663,7 +666,7 @@ export default function EventLive(p: Props) {
                 <div className="pin-menu">
                   <div className="small">{t('いる場所に何がありますか？（位置をこの1回だけ送ります。公式の情報とは分けて表示します）')}</div>
                   <div className="pin-btns">
-                    <button type="button" className="chip-btn" onClick={() => reportPin('toilet')}>{t('🚻 トイレ')}</button>
+                    {!(p.hide ?? []).includes('toilet') && <button type="button" className="chip-btn" onClick={() => reportPin('toilet')}>{t('🚻 トイレ')}</button>}
                     <button type="button" className="chip-btn" onClick={() => reportPin('parking')}>{t('🅿️ 駐車場')}</button>
                     <button type="button" className="chip-btn ghost" onClick={() => setPinMenu(false)}>{t('やめる')}</button>
                   </div>
@@ -677,7 +680,7 @@ export default function EventLive(p: Props) {
       {TOPICS.map((tp) => {
         const spots = visibleSpots.filter((s) => (tp.cats as readonly string[]).includes(catById.get(s.category_id)?.slug ?? '') && catById.get(s.category_id)!.options.length > 0 && (tp.id !== 'toilet' || sexOk(s)));
         const official = p.official?.[tp.id]?.trim() ?? '';
-        if (!spots.length && !official && !tp.always) return null;
+        if (hiddenSet.has(tp.id) || (!spots.length && !official && !tp.always)) return null;
         const cat = p.categories.find((c) => (tp.cats as readonly string[]).includes(c.slug));
         // 並び：投稿がある場所（新しい順）→ 投稿がない場所（登録順）。多いときは3か所まで出して残りは畳む
         // 現在地があれば、自分から近い順（位置が分からないものは最後）

@@ -6,7 +6,8 @@ import EventForm from '@/components/admin/EventForm';
 import MapEditor from '@/components/admin/MapEditor';
 import { formData } from '@/lib/admin-data';
 import { eventCategories, eventShapes, eventSpots, getEventById } from '@/lib/queries';
-import { autoMapFromOsm, deleteEvent, importGuideMapAction, setOfficialAction, staffLinkAction } from '../../actions';
+import { autoMapFromOsm, deleteEvent, importGuideMapAction, setOfficialAction, setHiddenCatsAction, staffLinkAction } from '../../actions';
+import { hiddenCats } from '@/lib/hideCats';
 import StaffLinkPanel from '@/components/admin/StaffLinkPanel';
 import { staffToken } from '@/lib/fieldStaff';
 import { siteUrl } from '@/lib/site';
@@ -52,6 +53,16 @@ export default async function EditEvent({ params, searchParams }: { params: Prom
             <button className="btn sm ghost">{e.official ? '公認を外す' : '公認ページにする'}</button>
           </form>
         </div>
+        {/* 表示する種類（主催者の要望で「駐車場だけ」にするなど。データは消さず、表示だけ止める） */}
+        <form action={setHiddenCatsAction} style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', marginTop: 10 }}>
+          <input type="hidden" name="id" value={e.id} />
+          <span>表示する種類：</span>
+          <label><input type="checkbox" checked disabled /> 駐車場</label>
+          <label><input type="checkbox" name="show_toilet" defaultChecked={!hiddenCats(e.hide_cats).has('toilet')} /> トイレ</label>
+          <label><input type="checkbox" name="show_shuttle" defaultChecked={!hiddenCats(e.hide_cats).has('shuttle')} /> シャトルバス</label>
+          <button className="btn sm ghost">保存</button>
+          {hiddenCats(e.hide_cats).size > 0 && <b style={{ color: '#b45309' }}>いま非表示：{[...hiddenCats(e.hide_cats)].map((k) => (k === 'toilet' ? 'トイレ' : 'シャトルバス')).join('・')}</b>}
+        </form>
         <div style={{ marginTop: 10 }}>
           <span>現地スタッフ用リンク：{(e.staff_ver ?? 0) > 0 ? <b>発行中</b> : (e.staff_ver ?? 0) < 0 ? '止めています' : 'まだ発行していません'}</span>
           <span className="muted">（スタッフが自分の携帯でQRを読むだけで、駐車場・トイレ・乗り場の状況を入力できます。ログインなし・開催の終わりまで）</span>

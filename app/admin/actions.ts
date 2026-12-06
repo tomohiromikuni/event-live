@@ -387,3 +387,13 @@ export async function staffLinkAction(f: FormData) {
   else await q('UPDATE events SET staff_ver = ABS(staff_ver) + 1 WHERE id = $1', [id]);
   redirect(`/admin/events/${id}?saved=1#official`);
 }
+
+/** 表示する種類（主催者の要望で「駐車場だけ」などにする・2026-12）。駐車場は外せない。データは消さず、表示だけ止める */
+export async function setHiddenCatsAction(f: FormData) {
+  await requireAdmin();
+  const id = n(f, 'id');
+  const hide = ['toilet', 'shuttle'].filter((k) => !f.get(`show_${k}`));
+  await q('UPDATE events SET hide_cats = $2, updated_at = $3 WHERE id = $1', [id, hide.join(','), Date.now()]);
+  revalidatePath('/', 'layout');
+  redirect(`/admin/events/${id}?saved=1#official`);
+}

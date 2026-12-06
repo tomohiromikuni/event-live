@@ -81,8 +81,9 @@ export async function cardFacts(eventIds: number[]): Promise<Map<number, CardFac
   // 詳細ページと同じく、同じ種類が同じ場所に重なったものは1つに数える（lib/dedupe.ts）
   const [rows, lasts, reported] = await Promise.all([
     q<Spot & { cat_slug: string }>(
-      `SELECT s.*, c.slug AS cat_slug FROM spots s JOIN spot_categories c ON c.id = s.category_id
-       WHERE s.event_id IN (${ph}) AND s.source <> 'user' AND (s.generic = 0 OR s.source = 'official_temp') AND c.slug IN ('parking', 'toilet', 'shuttle')`, ids),
+      `SELECT s.*, c.slug AS cat_slug FROM spots s JOIN spot_categories c ON c.id = s.category_id JOIN events e ON e.id = s.event_id
+       WHERE s.event_id IN (${ph}) AND s.source <> 'user' AND (s.generic = 0 OR s.source = 'official_temp') AND c.slug IN ('parking', 'toilet', 'shuttle')
+         AND position(c.slug in COALESCE(e.hide_cats, '')) = 0`, ids),
     q<{ event_id: number; last: string }>(`SELECT event_id, MAX(created_at) AS last FROM reports WHERE hidden = 0 AND event_id IN (${ph}) GROUP BY event_id`, ids),
     q<{ spot_id: number }>(`SELECT DISTINCT spot_id FROM reports WHERE hidden = 0 AND event_id IN (${ph})`, ids),
   ]);

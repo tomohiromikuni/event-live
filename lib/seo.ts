@@ -20,9 +20,10 @@ type Facts = { parking: number; toilet: number; shuttle: number; tempParking: nu
  * 交通規制は案内が載っているときだけ入れる（無いのに入れると、探している人を誤解させるため）。
  */
 export function eventTitle(e: EventCard, f?: Facts) {
-  const hasShuttle = !!e.shuttle_info?.trim() || !!f?.shuttle;
+  const hide = e.hide_cats ?? '';
+  const hasShuttle = !hide.includes('shuttle') && (!!e.shuttle_info?.trim() || !!f?.shuttle);
   const hasTraffic = !!e.traffic_info?.trim();
-  const topics = [f?.tempParking ? '臨時駐車場' : '駐車場', ...(hasShuttle ? ['シャトルバス'] : []), 'トイレ', ...(hasTraffic ? ['交通規制'] : [])];
+  const topics = [f?.tempParking ? '臨時駐車場' : '駐車場', ...(hasShuttle ? ['シャトルバス'] : []), ...(hide.includes('toilet') ? [] : ['トイレ']), ...(hasTraffic ? ['交通規制'] : [])];
   return `${eventYearName(e)} ${topics.join('・')}と混雑状況`;
 }
 
@@ -48,6 +49,6 @@ export function eventDescription(e: EventCard, f?: Facts) {
     `${fmtRange(e.start_date, e.end_date)}・${place}。`,
     counts && `${counts}の場所を地図で確認できます。`,
     fact && `${fact}。`,
-    '当日は来場者の投稿で、駐車場・トイレの混雑がリアルタイムにわかります。',
+    (e.hide_cats ?? '').includes('toilet') ? '当日は駐車場の混雑がリアルタイムにわかります。' : '当日は来場者の投稿で、駐車場・トイレの混雑がリアルタイムにわかります。',
   ].filter(Boolean).join('');
 }
