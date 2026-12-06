@@ -1397,3 +1397,11 @@ details.tc-off[open] > summary { margin-bottom: 4px; }
 .trust-list li b { display: block; font-size: 15.5px; font-weight: 900; margin-bottom: 3px; }
 .trust-list li span { display: block; font-size: 13.5px; line-height: 1.7; color: var(--muted); font-weight: 700; }
 .prose ul.trust-list { padding-left: 0; margin-left: 0; }
+/* 管理画面：公認のご相談の下書き（2026-12） */
+.req-draft { margin: 8px 0; padding: 10px 12px; border: 2px solid #1d4ed8; border-radius: 12px; background: #eff4ff; }
+.req-done { color: #166534; font-weight: 800; }
+.req-table { border-collapse: collapse; margin: 6px 0; font-size: 13.5px; }
+.req-table th, .req-table td { padding: 3px 10px 3px 0; text-align: left; }
+.req-table tr.chg td:last-child { color: #1d4ed8; font-weight: 900; }
+.req-domain { margin: 4px 0 8px; font-size: 13px; font-weight: 800; }
+.req-domain.match { color: #166534; } .req-domain.free, .req-domain.mismatch { color: #b45309; } .req-domain.unknown { color: var(--muted); }

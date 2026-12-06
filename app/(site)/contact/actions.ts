@@ -35,7 +35,11 @@ export async function submitInquiry(_prev: ContactResult | null, f: FormData): P
   if (kind === 'removal' && !(REMOVAL_REASONS as readonly string[]).includes(reason)) return { ok: false, message: '理由を選択してください' };
   if (kind === 'contact' && !(CONTACT_TOPICS as readonly string[]).includes(reason)) return { ok: false, message: 'お問い合わせの種類を選択してください' };
   if (relation && !(RELATIONS as readonly string[]).includes(relation)) return { ok: false, message: 'ご関係を選択し直してください' };
-  if (kind === 'contact' && !message) return { ok: false, message: 'お問い合わせ内容を入力してください' };
+  // 公認のご相談：依頼内容（選択式）。選んでいれば本文は任意
+  const request = kind === 'contact' && reason === OFFICIAL_TOPIC
+    ? { official: !!f.get('req_official'), parkingOnly: !!f.get('req_parking_only'), staff: !!f.get('req_staff') } : null;
+  const hasReq = !!request && (request.official || request.parkingOnly || request.staff);
+  if (kind === 'contact' && !message && !hasReq) return { ok: false, message: reason === OFFICIAL_TOPIC ? 'ご依頼の内容を選ぶか、ご要望を入力してください' : 'お問い合わせ内容を入力してください' };
   if (kind === 'removal' && reason === 'その他' && !message) return { ok: false, message: '「その他」の場合は理由を入力してください' };
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, message: '返信先のメールアドレスを正しく入力してください' };
 
@@ -44,6 +48,10 @@ export async function submitInquiry(_prev: ContactResult | null, f: FormData): P
   if (kind === 'removal' && !ev) return { ok: false, message: '対象のイベントが見つかりません。イベントのページのURLを確認するか、イベントページの「掲載停止を申請する」から開き直してください' };
   // 公認のご相談：どのイベントの申請か分かるように、イベント名・開催日・場所（ページから来たときはそのイベント）を本文の先頭に入れる
   let eventName = ev?.name ?? '';
+  if (hasReq) {
+    const asked = [request!.official && '公認ページにしたい', request!.parkingOnly && '駐車場だけの表示にしたい', request!.staff && '現地スタッフの入力を使いたい'].filter(Boolean).join('・');
+    message = `【ご依頼】${asked}\n${message}`;
+  }
   if (kind === 'contact' && reason === OFFICIAL_TOPIC) {
     if (ev) {
       const d = await one<{ start_date: string; end_date: string; prefecture: string; city: string; slug: string }>('SELECT start_date, end_date, prefecture, city, slug FROM events WHERE id = $1', [ev.id]);
@@ -61,9 +69,9 @@ export async function submitInquiry(_prev: ContactResult | null, f: FormData): P
   const recent = await one<{ n: number }>('SELECT COUNT(*)::int AS n FROM inquiries WHERE ip_hash = $1 AND created_at >= $2', [iph, since]);
   if ((recent?.n ?? 0) >= 5) return { ok: false, message: '短時間の送信が多すぎます。時間をおいてお試しください' };
 
-  const row = await one<{ id: number }>(`INSERT INTO inquiries (kind, event_id, event_name, reason, relation, message, name, email, ip_hash, created_at)
-    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
-    [kind, ev?.id ?? null, eventName, reason, relation, message, name, email, iph, Date.now()]);
+  const row = await one<{ id: number }>(`INSERT INTO inquiries (kind, event_id, event_name, reason, relation, message, name, email, ip_hash, created_at, request)
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id`,
+    [kind, ev?.id ?? null, eventName, reason, relation, message, name, email, iph, Date.now(), hasReq ? JSON.stringify(request) : '']);
 
   const sent = await notifyByMail({ id: row!.id, kind, eventName, slug, reason, relation, message, name, email });
   if (sent.ok) await q('UPDATE inquiries SET mail_sent = 1 WHERE id = $1', [row!.id]);

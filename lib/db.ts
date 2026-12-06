@@ -638,7 +638,11 @@ const MIGRATIONS: (string | ((q: Q) => Promise<void>))[] = [SCHEMA, V2, V3, V4, 
      kind TEXT NOT NULL, level TEXT NOT NULL, queue TEXT NOT NULL DEFAULT '', guide TEXT NOT NULL DEFAULT '', created_at BIGINT NOT NULL);
    CREATE INDEX IF NOT EXISTS staff_reports_event ON staff_reports (event_id, created_at)`,
   // V62：表示しない種類（主催者の要望で「駐車場だけ」などにする・カンマ区切り 'toilet,shuttle'・2026-12）
-  `ALTER TABLE events ADD COLUMN IF NOT EXISTS hide_cats TEXT NOT NULL DEFAULT ''`];
+  `ALTER TABLE events ADD COLUMN IF NOT EXISTS hide_cats TEXT NOT NULL DEFAULT ''`,
+  // V63：公認のご相談の依頼内容（選択式・JSON）と、運営が確認ボタンで切り替えた時刻・切り替える前の状態（元に戻す用）（2026-12）
+  `ALTER TABLE inquiries ADD COLUMN IF NOT EXISTS request TEXT NOT NULL DEFAULT '';
+   ALTER TABLE inquiries ADD COLUMN IF NOT EXISTS applied_at BIGINT NOT NULL DEFAULT 0;
+   ALTER TABLE inquiries ADD COLUMN IF NOT EXISTS applied_prev TEXT NOT NULL DEFAULT ''`];
 
 export type Param = string | number | null;
 /** SQL を実行して行を返す（プレースホルダは $1, $2 …） */

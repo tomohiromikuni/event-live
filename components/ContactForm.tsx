@@ -64,7 +64,18 @@ export default function ContactForm({ kind, event, topic, onlyGuide, onlyOfficia
       {onlyGuide && kind === 'contact' ? (
         <input type="hidden" name="reason" value={GUIDE_TOPIC} />
       ) : onlyOfficial && kind === 'contact' ? (
-        <input type="hidden" name="reason" value={OFFICIAL_TOPIC} />
+        <>
+          <input type="hidden" name="reason" value={OFFICIAL_TOPIC} />
+          {/* ご依頼の内容（選択式・複数可）。運営が確認して、そのまま切り替える */}
+          <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}>
+            <legend style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 600, marginBottom: 6 }}>ご依頼の内容（いくつでも）</legend>
+            <div style={{ display: 'grid', gap: 6 }}>
+              <label className="choice"><input type="checkbox" name="req_official" defaultChecked /> 公認ページにしたい</label>
+              <label className="choice"><input type="checkbox" name="req_parking_only" /> 駐車場だけの表示にしたい（トイレ・シャトルバスを外す）</label>
+              <label className="choice"><input type="checkbox" name="req_staff" /> 現地スタッフの入力を使いたい（スタッフ用のQRコードがほしい）</label>
+            </div>
+          </fieldset>
+        </>
       ) : (
       <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}>
         <legend style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 600, marginBottom: 6 }}>
@@ -105,10 +116,10 @@ export default function ContactForm({ kind, event, topic, onlyGuide, onlyOfficia
 
       <div className="field">
         <label htmlFor="message">
-          {kind === 'removal' ? `詳しい理由・ご要望${reason === 'その他' ? ' *' : '（任意）'}` : onlyOfficial ? 'ご相談の内容 *' : 'お問い合わせ内容 *'}
+          {kind === 'removal' ? `詳しい理由・ご要望${reason === 'その他' ? ' *' : '（任意）'}` : onlyOfficial ? 'そのほかのご要望・ご質問（任意）' : 'お問い合わせ内容 *'}
         </label>
-        <textarea id="message" name="message" rows={6} maxLength={3000} required={kind === 'contact' || reason === 'その他'}
-          placeholder={kind === 'removal' ? '例：主催者として、公式サイト以外での会場マップの掲載を控えたいため' : reason.startsWith('ガイドマップ') ? '例：公式サイトの「会場マップ」のページ https://… に、仮設トイレと臨時駐車場の地図があります' : reason.startsWith('スポンサー') ? '例：○○の花火大会の当日、駐車場の案内と一緒に協賛として掲載したい（会社名・ご担当・ご予算の目安など）' : reason === OFFICIAL_TOPIC ? '例：実行委員会の担当です。公認ページにして、当日は臨時駐車場のスタッフに混み具合を入力してもらいたい（団体名・ご担当・連絡のつきやすい時間など）' : 'できるだけ具体的にご記入ください'} />
+        <textarea id="message" name="message" rows={6} maxLength={3000} required={(kind === 'contact' && !onlyOfficial) || reason === 'その他'}
+          placeholder={kind === 'removal' ? '例：主催者として、公式サイト以外での会場マップの掲載を控えたいため' : reason.startsWith('ガイドマップ') ? '例：公式サイトの「会場マップ」のページ https://… に、仮設トイレと臨時駐車場の地図があります' : reason.startsWith('スポンサー') ? '例：○○の花火大会の当日、駐車場の案内と一緒に協賛として掲載したい（会社名・ご担当・ご予算の目安など）' : reason === OFFICIAL_TOPIC ? '例：団体名・ご担当・連絡のつきやすい時間、表示についてのご要望など' : 'できるだけ具体的にご記入ください'} />
       </div>
 
       <div className="two">
