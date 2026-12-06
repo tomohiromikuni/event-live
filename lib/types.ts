@@ -31,7 +31,7 @@ export type EventRow = {
   hashtags: string;
   recurring: number;
   /** 公認ページ（主催者の申請・2026-12）。staff_ver＝現地スタッフ用リンクの版（0＝発行していない） */
-  official?: number; staff_ver?: number;
+  official?: number; staff_ver?: number; loc_src?: string;
   /** 表示しない種類（'toilet,shuttle' など。主催者の要望で駐車場だけにする・2026-12） */
   hide_cats?: string;
   created_at: number; updated_at: number;

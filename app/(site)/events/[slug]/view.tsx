@@ -259,7 +259,7 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
   // 会場の位置の確かさ（運営者の判断・2026-12）：
   //  sure＝会場の範囲（公園などの外形）があり、会場名が1か所の名前 ／ vague＝場所を並べた会場名・範囲が無く住所や会場名から推した位置 ／ none＝会場名も住所も無い（市町村の位置だけ）
   const venueLevel: 'sure' | 'vague' | 'none' = shapes.some((sh) => sh.style === 'venue') && goodVenueName(raw?.venue_name ?? '') ? 'sure'
-    : (raw?.venue_name || raw?.address) ? 'vague' : 'none';
+    : (raw?.venue_name || raw?.address) && raw?.loc_src !== 'none' && (e.lat || e.lng) ? 'vague' : 'none';
   const venueOk = !isEn && goodVenueName(raw?.venue_name ?? '') && spots.filter((s) => s.source === 'osm' && !s.generic).length >= MIN_VENUE_SPOTS;
   const overview = (
     <>

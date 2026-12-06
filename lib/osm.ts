@@ -65,11 +65,20 @@ export async function geocode(e: { prefecture: string; city: string; venue_name:
       const hits = (await res.json()) as { geometry: { coordinates: [number, number] }; properties: { title: string } }[];
       // 同じ名前が全国にある場合があるので、都道府県が一致するものだけを使う
       // 都道府県と市区町村が一致するものだけを使う（同じ名前が全国にあるため）
-      const hit = hits.find((h) => (!e.prefecture || h.properties.title.startsWith(e.prefecture)) && h.properties.title.includes(city));
+      // 市区町村だけの位置（「福岡県小郡市」＝市の代表点）は会場の位置にしない（2026-12：会場と離れた所に地図ができるため）
+      const hit = hits.find((h) => (!e.prefecture || h.properties.title.startsWith(e.prefecture)) && h.properties.title.includes(city)
+        && !isCityLevel(h.properties.title, e.prefecture, city));
       if (hit) return [hit.geometry.coordinates[1], hit.geometry.coordinates[0]];
     } catch { /* 次の候補で試す */ }
   }
   return null;
+}
+
+/** 地名検索の結果が市区町村そのもの（代表点）か。「福岡県小郡市」「小郡市」→ true、「福岡県小郡市小郡」→ false */
+export function isCityLevel(title: string, pref: string, city: string): boolean {
+  const t = title.replace(/\s/g, '');
+  const rest = t.replace(pref, '').replace(/^.{1,4}郡/, '');
+  return rest === '' || rest === city || rest === city.replace(/^.{1,4}郡/, '');
 }
 
 type OsmEl = { type: string; id: number; lat?: number; lon?: number; center?: { lat: number; lon: number }; tags?: Record<string, string> };
@@ -461,7 +470,7 @@ function bigrams(s: string): Set<string> {
  * 公開の Overpass で、名前の特徴的な部分（「上灘」「倉吉総合看護」など）を含む名前つきの場所を集め、
  * 名前の重なり（2文字ずつの一致の割合）がいちばん大きいものを選ぶ。重なりが小さい（別の施設らしい）ときは使わない。0円。
  */
-export async function findNearbyByPartialName(center: Geo, name: string, maxM = 3000): Promise<Geo | null> {
+export async function findNearbyByPartialName(center: Geo, name: string, maxM = 3000, minScore = 0.5): Promise<Geo | null> {
   const raw = name.replace(/[（(][^）)]*[）)]/g, '').normalize('NFKC');
   const full = looseName(raw);
   // 特徴的な部分（どこにでも付く言葉を外した残り）。長音などをそろえる前に外す（「センター」の「ー」で外れないように）
@@ -497,5 +506,5 @@ export async function findNearbyByPartialName(center: Geo, name: string, maxM = 
     if (!best || score > best.score + 0.05 || (Math.abs(score - best.score) <= 0.05 && d < best.d)) best = { p: [lat, lng], score, d };
   }
   // 半分以上が重なっていれば同じ場所とみる（「上灘公民館」と「上灘コミュニティセンター」のような、特徴の部分だけ合う別の施設は使わない）
-  return best && best.score >= 0.5 ? best.p : null;
+  return best && best.score >= minScore ? best.p : null;
 }

@@ -308,7 +308,8 @@ function cleanHashtags(raw: string): string {
 export async function autoMapFromOsm(f: FormData) {
   await requireAdmin();
   const id = Number(f.get('id'));
-  const msg = await autoMap(id);
+  // 管理画面から押したときは、会場の位置も調べ直す（公式サイトの地図・住所・会場名）
+  const msg = await autoMap(id, { recheckVenue: true });
   revalidatePath('/', 'layout');
   redirect(`/admin/events/${id}?osm=${encodeURIComponent(msg)}`);
 }

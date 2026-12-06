@@ -272,7 +272,7 @@ export default function LeafletMap(props: Props) {
         return b;
       },
     });
-    new Home({ position: 'topright' }).addTo(map);
+    if ((cbRef.current.venueLevel ?? 'sure') !== 'none') new Home({ position: 'topright' }).addTo(map); // 会場が分からないときは「会場へ」を出さない
   }
 
   function renderShapes() {

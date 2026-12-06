@@ -33,7 +33,7 @@ const SYSTEM = `あなたはイベントの公式ページから、来場者向�
 対象のイベント以外の情報（別の催し・別の年）は使わない。推測で補わない。`;
 
 /** 内側のリンクから、アクセス・駐車場などのページを探す（同じサイト内・最大 limit 件） */
-function infoPages(html: string, base: string, limit = 3): string[] {
+export function infoPages(html: string, base: string, limit = 3): string[] {
   const host = new URL(base).host;
   const out: { url: string; score: number }[] = [];
   for (const m of html.matchAll(/<a\b[^>]*href=["']([^"'#]+)["'][^>]*>([\s\S]*?)<\/a>/gi)) {

@@ -627,7 +627,8 @@ export default function EventLive(p: Props) {
         </div>
       )}
       {/* 地図（タブのすぐ下・選んだ種類だけ）。最初はページのスクロールを妨げないよう固定し、地図をタップすると動かせる */}
-      {!p.simple && (
+      {/* 会場の位置も、位置の分かる施設も無いとき（会場が市区町村までしか分からない・2026-12）は地図を出さない（一覧だけ） */}
+      {!p.simple && !(p.geo && !p.center && !p.spots.some((s) => !s.generic && (s.lat || s.lng))) && (
         <div className={`topic-card map-card map-top ${mapFull ? 'full' : ''}`} id="map" style={{ scrollMarginTop: 70 }}>
           <div className="live-map">
             {/* 地図を大きく（全画面）／元に戻す */}

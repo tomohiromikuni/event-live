@@ -12,6 +12,7 @@ import StaffLinkPanel from '@/components/admin/StaffLinkPanel';
 import { staffToken } from '@/lib/fieldStaff';
 import { siteUrl } from '@/lib/site';
 import { one } from '@/lib/db';
+import { LOC_LABEL } from '@/lib/venueLocate';
 
 // 地図の自動作成（外部の地図データ・AIの読み取り）を含むため、1回の処理時間の上限を長めにする
 export const maxDuration = 60;
@@ -78,6 +79,7 @@ export default async function EditEvent({ params, searchParams }: { params: Prom
       <form action={autoMapFromOsm} className="small" style={{ margin: '8px 0', display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
         <input type="hidden" name="id" value={e.id} />
         <button className="btn sm ghost">🗺️ 会場マップを自動作成</button>
+        <span className="small">📍 会場の位置：<b>{LOC_LABEL[e.loc_src ?? ''] ?? e.loc_src}</b>{e.loc_src === 'none' && <span className="muted">（会場の印・近くのトイレ・駐車場は出していません。公式サイトのURL・会場名・番地までの住所を直して押すと調べ直します）</span>}</span>
         <span className="muted">① 会場の近くの常設のトイレ（600m以内）・駐車場（700m以内。大型イベントは1km以内）（OpenStreetMap）② 公式ページのガイドマップから仮設トイレ・臨時駐車場・シャトル乗り場などを「目安」で追加（誤差が大きければ追加しません）</span>
       </form>
       <form action={importGuideMapAction} className="panel small" style={{ margin: '8px 0' }}>

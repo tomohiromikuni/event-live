@@ -11,17 +11,20 @@ import { LONG_SQL, yearEndSql, yearEndWindow } from './priority';
 import { BIG_EVENT_SQL, importTempFacilities, relocateTempItems, searchTempFacilities, TEMP_SEARCH_DAYS } from './tempFacilities';
 import { isFinalWindow, tempDue } from './tempSchedule';
 import { addDays } from './dates';
+import { ensureVenue } from './venueLocate';
 
 /**
  * 会場マップを自動で作る（人の手での位置合わせはしない）。
  * ① OpenStreetMap の常設トイレ・駐車場 → ② 公式ページのガイドマップから仮設のものを「目安」として追加。
  * どちらも見つからなければ、カードだけの表示のまま。
  */
-export async function autoMap(eventId: number, opts: { guide?: boolean } = {}): Promise<string> {
+export async function autoMap(eventId: number, opts: { guide?: boolean; recheckVenue?: boolean } = {}): Promise<string> {
   const msgs: string[] = [];
   const before = await mapFingerprint(eventId).catch(() => '');
   // 先に公式情報を補う（会場の市区町村・住所が分かれば、地図の位置を正しく決められる）
   try { const m = await enrichOfficialInfo(eventId); if (m) msgs.push(m); } catch (e) { msgs.push(`公式情報の補完に失敗：${e instanceof Error ? e.message : e}`); }
+  // 会場の位置を確かめる（公式サイトの地図・住所・会場名から。市区町村の代表点は使わない・0円）
+  try { const v = await ensureVenue(eventId, { force: opts.recheckVenue }); if (v.message) msgs.push(v.message); } catch { /* 前の位置のまま */ }
   const steps = opts.guide === false ? [importOsmFacilities] : [importOsmFacilities, importGuideMap];
   for (const step of steps) {
     try { msgs.push((await step(q, eventId)).message); } catch (e) { msgs.push(e instanceof Error ? e.message : String(e)); }
@@ -191,6 +194,37 @@ export async function relocatePending(limit = 1): Promise<{ id: number; name: st
     const found = await relocateTempItems(r.id).catch(() => 0);
     if (found) await touchIfMapChanged(r.id, before).catch(() => {});
     out.push({ id: r.id, name: r.name, found });
+  }
+  return out;
+}
+
+/**
+ * 会場の位置の点検（2026-12・0円・tick で15分ごと）：まだ調べていない開催前・開催中のイベントから順に、会場の位置を
+ * 公式サイトの地図・住所・会場名で確かめる。位置が変わったら、その場でトイレ・駐車場・会場の範囲・臨時の位置を選び直し、公開・非公開も決め直す。
+ */
+export async function checkVenuePending(budgetMs = 25_000): Promise<{ id: number; name: string; message: string }[]> {
+  const t0 = Date.now();
+  const rows = await q<{ id: number; name: string }>(`SELECT e.id, e.name FROM events e WHERE e.end_date >= $1 AND e.is_sample = 0 AND e.loc_src = ''
+    ORDER BY e.published DESC, ${BIG_EVENT_SQL} DESC, e.start_date LIMIT 5`, [todayJST()]);
+  const out = [];
+  for (const r of rows) {
+    if (Date.now() - t0 > budgetMs) break;
+    const before = await mapFingerprint(r.id).catch(() => '');
+    const v = await ensureVenue(r.id, { force: true }).catch((e) => ({ changed: false, message: `失敗：${e instanceof Error ? e.message : e}` }));
+    let message = v.message;
+    if (v.changed) {
+      const ev = (await q<{ lat: number; lng: number }>('SELECT lat, lng FROM events WHERE id = $1', [r.id]))[0];
+      if (ev && (ev.lat || ev.lng)) {
+        try { message += ` ／ ${(await importOsmFacilities(q, r.id)).message}`; } catch (e) { message += ` ／ ${e instanceof Error ? e.message : e}`; }
+        try { const m = await importVenueArea(q, r.id); if (m) { message += ` ／ ${m}`; await importOsmFacilities(q, r.id).catch(() => null); } } catch { /* 囲めなくてもよい */ }
+        try { const n = await relocateTempItems(r.id); if (n) message += ` ／ 公式の案内 ${n}件 の位置を合わせ直しました`; } catch { /* 一覧のまま */ }
+      }
+      const settled = await settleAutoPublish(r.id).catch(() => null);
+      if (settled === 'published') message += ' ／ 公開しました';
+      if (settled === 'hidden') message += ' ／ 載せられる情報が無いため非公開にしました';
+      await touchIfMapChanged(r.id, before).catch(() => {});
+    }
+    out.push({ ...r, message: message || '会場の位置はそのまま' });
   }
   return out;
 }
