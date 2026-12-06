@@ -33,6 +33,9 @@ export const LIMITS = {
   normal: { toilet: 600, shop: 400, store: 500, parking: 700, wide: 1000, maxToilet: 15, maxParking: 15, maxShop: 6, maxStore: 4, maxFac: 6, ring: 20 },
   special: { toilet: 1000, shop: 600, store: 800, parking: 1000, wide: 1500, maxToilet: 30, maxParking: 30, maxShop: 12, maxStore: 8, maxFac: 12, ring: 40 },
 } as const;
+/** 範囲の中の施設が少ない（この数未満の）ときだけ、範囲をこの倍率まで広げて足りない分を近い順に足す（2026-12） */
+export const MIN_EACH = 3;
+export const EXTEND = 1.5;
 /** 種類ごとの「ここまで」の距離（m）。取り込み・作り直し・古いデータの掃除で同じ基準を使う */
 export function capOf(cat: string, note: string, special: boolean): number {
   const L = special ? LIMITS.special : LIMITS.normal;
@@ -291,7 +294,16 @@ export async function fetchFacilities(center: Geo, o: { patient?: boolean; ring?
     if (o.ring?.length && kind === 'pub') return spread(all, Math.min(max, L.ring));
     return all.slice(0, max);
   };
-  return [...pick('toilet'), ...pick('toilet', 'fac'), ...pick('toilet', 'shop'), ...pick('toilet', 'store'), ...pick('parking')];
+  const chosen = [...pick('toilet'), ...pick('toilet', 'fac'), ...pick('toilet', 'shop'), ...pick('toilet', 'store'), ...pick('parking')];
+  // 範囲の中に少ししか無いとき（3か所未満）だけ、範囲の1.5倍まで広げて近い順に3か所まで足す（運営者の依頼 2026-12：1つずつしか無いのは不便）
+  for (const cat of ['toilet', 'parking'] as const) {
+    const have = chosen.filter((f) => f.cat === cat).length;
+    if (have >= MIN_EACH) continue;
+    const extra = out.filter((f) => f.cat === cat && !chosen.includes(f) && f.dist <= capOf(cat, f.note, !!o.special) * EXTEND)
+      .sort((a, b) => a.dist - b.dist).slice(0, MIN_EACH - have);
+    chosen.push(...extra);
+  }
+  return chosen;
 }
 
 /**

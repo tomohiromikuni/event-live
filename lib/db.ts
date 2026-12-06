@@ -617,7 +617,12 @@ const MIGRATIONS: (string | ((q: Q) => Promise<void>))[] = [SCHEMA, V2, V3, V4, 
      AND s.name ~ '(汁|鍋|焼き|そば|うどん|丼|ラーメン|カレー|弁当|ぜんざい|甘酒|おでん|販売|抽選|ステージ|ショー|ライブ|体験|コーナー|ブース|屋台|出店|キッチンカー|グルメ)'
      AND s.name !~ '(駐車|トイレ|乗り場|乗降|バス停|学校|校|公園|グラウンド|グランド|広場|センター|ホール|会館|館|駅|役場|役所|庁舎|運動場|球場|競技場|河川敷|緑地|港|海岸|浜|神社|寺|道の駅|病院|丁目|番地|通り|跡地|団地|工場)'
      AND s.category_id IN (SELECT id FROM spot_categories WHERE slug IN ('parking', 'toilet'))
-     AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.spot_id = s.id)`];
+     AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.spot_id = s.id)`,
+  // V59：範囲の中のトイレ・駐車場が3か所未満のイベントは、範囲を1.5倍まで広げて足すようにした（2026-12）。
+  // これからのイベントで少ないものは、地図データの入れ直し（refreshOsmStale・0円）の対象に戻す
+  `UPDATE events e SET osm_built = '' WHERE e.end_date >= to_char(now() + interval '9 hours', 'YYYY-MM-DD') AND e.map_mode = 'geo' AND (
+     (SELECT count(*) FROM spots s JOIN spot_categories c ON c.id = s.category_id WHERE s.event_id = e.id AND s.source = 'osm' AND c.slug = 'toilet') < 3
+     OR (SELECT count(*) FROM spots s JOIN spot_categories c ON c.id = s.category_id WHERE s.event_id = e.id AND s.source = 'osm' AND c.slug = 'parking') < 3)`];
 
 export type Param = string | number | null;
 /** SQL を実行して行を返す（プレースホルダは $1, $2 …） */
