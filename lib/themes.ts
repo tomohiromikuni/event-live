@@ -34,7 +34,7 @@ const BY_WORD: [RegExp, string][] = [
   [/グルメ|フード|ラーメン|肉フェス|餃子|カレー|屋台村|日本酒|ビール|オクトーバーフェスト/, 'food'],
   [/フェス|ライブ|音楽|ロック|ジャズ|music/i, 'music'],
   [/祭|まつり|盆踊り|おどり|踊り|神輿|山車/, 'matsuri'],
-  [/マラソン|野球|サッカー|スタジアム|駅伝|ラグビー|バスケ/, 'sports'],
+  [/マラソン|野球|サッカー|スタジアム|駅伝|ラグビー|バスケ|グランプリ|GP|レース|サーキット|SUPER GT|モータースポーツ/, 'sports'],
 ];
 /** 言葉で決まらないときのジャンル */
 const BY_GENRE: Record<string, string> = { fireworks: 'fireworks', festival: 'matsuri', music: 'music', marche: 'market', food: 'food', sports: 'sports' };
