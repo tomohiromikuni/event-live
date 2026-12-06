@@ -25,7 +25,7 @@ export type TempItem = { kind: Kind; name: string; note: string; is_place?: bool
 /** 場所の名前ではないもの（屋台の料理・催しの名前など）。AI がまちがえて臨時駐車場・仮設トイレとして読んだものを外す（2026-12：「カニ汁」が臨時駐車場に入った） */
 export const NOT_PLACE_RE = /(汁|鍋|焼き|そば|うどん|丼|ラーメン|カレー|弁当|ぜんざい|甘酒|おでん|販売|抽選|ステージ|ショー|ライブ|体験|コーナー|ブース|屋台|出店|キッチンカー|グルメ)/;
 /** 場所らしい言葉（これがあれば上の言葉が入っていても場所とみる） */
-export const PLACE_WORD_RE = /(駐車|パーキング|^P\s?\d|Ｐ|トイレ|乗り場|乗降|バス停|ロータリー|ターミナル|学校|校|大学|公園|園|グラウンド|グランド|広場|センター|ホール|会館|館|駅|役場|役所|庁舎|庁|署|運動場|球場|競技場|スタジアム|アリーナ|ドーム|体育|河川敷|河原|川|緑地|港|埠頭|ふ頭|岸壁|桟橋|海岸|海浜|浜|ビーチ|神社|寺|院|宮|社|城|道の駅|病院|丁目|番地|通り|沿い|側|口|跡|団地|工場|倉庫|市場|農協|ＪＡ|JA|銀行|郵便局|店|モール|スーパー|イオン|ホテル|旅館|プラザ|パーク|スクエア|ガーデン|ビル|タワー|エリア|ゾーン|地区|会場|町|村|台|丘|山|空き地|用地|敷地)/;
+export const PLACE_WORD_RE = /(駐車|パーキング|^P\s?\d|Ｐ|トイレ|乗り場|乗降|バス停|ロータリー|ターミナル|学校|校|大学|公園|園|グラウンド|グランド|広場|センター|ホール|会館|館|駅|役場|役所|庁舎|庁|署|運動場|球場|競技場|スタジアム|アリーナ|ドーム|体育|河川敷|河原|川|緑地|港|埠頭|ふ頭|岸壁|桟橋|海岸|海浜|浜|ビーチ|神社|寺|院|宮|社|城|道の駅|病院|丁目|番地|通り|沿い|側|口|跡|団地|工場|倉庫|市場|農協|ＪＡ|JA|銀行|郵便局|店|モール|スーパー|イオン|ホテル|旅館|プラザ|パーク|スクエア|ガーデン|ビル|タワー|エリア|ゾーン|地区|会場|町|村|里|台|丘|山|空き地|用地|敷地)/;
 export const notPlaceName = (name: string) => NOT_PLACE_RE.test(name) && !PLACE_WORD_RE.test(name);
 /** 場所らしい言葉が1つも無い名前（「由志園」のような固有の名前もあるので、これだけでは外さない。地図で見つからなかったときに外す） */
 export const noPlaceWord = (name: string) => !PLACE_WORD_RE.test(name.normalize('NFKC'));
@@ -107,7 +107,7 @@ export async function saveTempItems(tq: Q, eventId: number, items: TempItem[], f
     let tried = false;
     const pos = (it.kind !== 'shuttle' && center ? await findFacilityByName(center, name, it.kind).catch(() => null) : null)
       ?? (it.kind === 'shuttle' && center ? await findStopByName(center, name).catch(() => null) : null)
-      ?? (((tried = Date.now() - t0 < 25_000)) ? await locateByName(name, ev, center).catch(() => null) : null); // 時間がかかりすぎないよう25秒まで（残りは定期実行で探し直す）
+      ?? ((tried = !!center && Date.now() - t0 < 25_000) ? await locateByName(name, ev, center).catch(() => null) : null); // 時間がかかりすぎないよう25秒まで（残りは定期実行で探し直す）
     // 場所らしい言葉が無く、地図でも見つからない名前は、場所ではないとみて入れない（「カニ汁」のような読みまちがいを防ぐ・2026-12）
     if (!pos && tried && it.kind !== 'shuttle' && noPlaceWord(name)) continue;
     // シャトルバスは運行の間隔・時間・料金・行き先まで残す（長め）。ほかは短く
