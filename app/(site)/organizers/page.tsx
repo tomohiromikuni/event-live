@@ -54,7 +54,7 @@ export default function Organizers() {
 
       <section className="section" id="stop" style={{ scrollMarginTop: 70 }}>
         <h2>訂正・掲載の停止</h2>
-        <p>速やかに対応します。イベントのページのいちばん下<strong>「このページに関するお問い合わせ」</strong>から、停止・訂正・開催場所の修正・ガイドマップの送付ができます（画像は保存しません）。</p>
+        <p>速やかに対応します。イベントのページのいちばん下<strong>「このページに関するお問い合わせ」</strong>から、停止・訂正・開催場所の修正を送れます。ガイドマップは開催概要の中から送れます（画像は保存しません）。</p>
       </section>
 
       <p className="small">関連：<Link href="/about">イベナウ！について</Link>／<Link href="/terms">利用規約</Link></p>

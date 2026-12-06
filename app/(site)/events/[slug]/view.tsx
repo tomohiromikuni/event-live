@@ -279,6 +279,12 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
   const overview = (
     <>
         <h2 className="info-h">{t('開催概要')}</h2>
+        {/* ガイドマップの受け付け（運営者の依頼 2026-12：開催概要の中のいちばん上に目立つように。地図がもう取れているときは出さない） */}
+        {lang === 'ja' && !e.is_sample && e.published && !spots.some((s) => s.source === 'guide') && (
+          <a className="guide-ask" href={`/contact?${new URLSearchParams({ topic: 'ガイドマップ（会場図）を送る', event: e.slug, guide: '1' })}`}>
+            <span aria-hidden>🗺️</span><span>公式のガイドマップ（会場図）を知っていたら教えてください<small>写真・PDF・URLを送ると、仮設トイレ・臨時駐車場を地図に反映します（画像は保存しません）</small></span><span aria-hidden>›</span>
+          </a>
+        )}
         {e.summary && <p style={{ marginTop: 0, whiteSpace: 'pre-wrap' }}>{e.summary}</p>}
         {(() => {
           // 情報のある項目だけをアイコン付きで出し、確認できない項目は1行にまとめる（推測で埋めない）
@@ -457,7 +463,6 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
           <div className="page-ask-grid">
             <a href={`/contact?${new URLSearchParams({ event: e.slug, topic: '開催場所の修正' })}`} rel="nofollow"><span aria-hidden>📍</span><b>開催場所が違う</b><small>住所か地図で教えてください</small></a>
             <a href={`/contact?${new URLSearchParams({ event: e.slug, topic: '掲載内容の訂正' })}`} rel="nofollow"><span aria-hidden>✏️</span><b>内容の誤り</b><small>日程・駐車場・トイレなど</small></a>
-            <a href={`/contact?${new URLSearchParams({ topic: 'ガイドマップ（会場図）を送る', event: e.slug, guide: '1' })}`} rel="nofollow"><span aria-hidden>🗺️</span><b>ガイドマップを送る</b><small>臨時駐車場などを地図に反映</small></a>
             <a href={`/contact?type=removal&event=${encodeURIComponent(e.slug)}`} rel="nofollow"><span aria-hidden>🛑</span><b>掲載の停止を申請</b><small>主催者・会場の方</small></a>
           </div>
         </section>
