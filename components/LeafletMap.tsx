@@ -159,15 +159,26 @@ export default function LeafletMap(props: Props) {
     window.addEventListener('evenow:map-full', unlock, { once: true }); // 全画面にしたら自由に動かせるように // 現在地ボタンを押したら自由に動かせるように（自動の現在地では固定のまま）
   }
 
-  /** 小さな地図：施設を真ん中に。自分が2km以内なら自分と施設の両方が入るように */
+  /**
+   * 小さな地図（施設をタップしたとき）：施設と会場の位置関係が分かるように、両方が入る大きさで出す。
+   * 自分が2km以内なら自分も入れる。施設が会場から2km以上離れていれば施設だけ（会場まで入れると小さくなりすぎる）
+   */
   function showMini(map: L.Map, lib: typeof L) {
     const m = cbRef.current.markers[0];
     if (!m) return;
+    const at: [number, number] = [m.lat, m.lng];
     const me = cbRef.current.geo ? cbRef.current.me : null;
     if (me) lib.circleMarker(me, { radius: 7, color: '#fff', weight: 3, fillColor: '#2563eb', fillOpacity: 1, interactive: false }).addTo(map);
     const still = cbRef.current.still;
-    if (me && map.distance(me, [m.lat, m.lng]) < 2000) map.fitBounds(lib.latLngBounds([me, [m.lat, m.lng]]), { padding: still ? [16, 16] : [34, 34], maxZoom: 16 });
-    else map.setView([m.lat, m.lng], cbRef.current.geo ? (still ? 15.5 : 16) : map.getZoom() + 1.5);
+    const vl = cbRef.current.venueLevel ?? 'sure';
+    const vc = cbRef.current.geo && vl !== 'none' ? cbRef.current.center ?? null : null;
+    const pts: [number, number][] = [at];
+    if (vc && map.distance(vc, at) < 2000) pts.push(vc);
+    if (me && map.distance(me, at) < 2000) pts.push(me);
+    if (pts.length > 1) {
+      // ピンは上に、札（コンビニなど）は下に出るので、上下を広めに空ける
+      map.fitBounds(lib.latLngBounds(pts), { paddingTopLeft: still ? [20, 30] : [34, 56], paddingBottomRight: still ? [20, 20] : [34, 34], maxZoom: 17 });
+    } else map.setView(at, cbRef.current.geo ? (still ? 15.5 : 16) : map.getZoom() + 1.5);
   }
 
   /** 現在地がうまく使えないときの案内（端末・アプリ別） */
@@ -293,7 +304,7 @@ export default function LeafletMap(props: Props) {
       layerShape.addTo(layer);
     }
     // 会場の旗のピン（案V2・運営者の判断 2026-12）：しずく形のピンク。範囲があれば、その上の端の真ん中に先を合わせて範囲を隠さない。
-    // 範囲が無い地図では会場の位置に。小さな地図（施設をタップしたとき）には出さない
+    // 範囲が無い地図では会場の位置に。小さな地図（施設をタップしたとき）にも本当の会場の位置に出す（施設との位置関係が分かるように）
     const vl = cbRef.current.venueLevel ?? 'sure';
     // あいまい：1点に決めつけず、ぼかしたピンクの円（半径300mくらい）＋「会場のあたり」（運営者の判断・2026-12）
     if (cbRef.current.geo && !cbRef.current.still && vl === 'vague' && cbRef.current.center) {

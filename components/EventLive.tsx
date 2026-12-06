@@ -825,8 +825,9 @@ export default function EventLive(p: Props) {
             {/* 上：地図（施設と現在地が一緒に入る）、その下に名前・説明と丸い「行く」ボタン */}
             {placed(sel) && !p.simple && (
               <div className="sheet-map">
-                <LeafletMap key={sel.id} mini canvas={p.canvas} geo={p.geo} center={[sel.lat, sel.lng]} me={me}
-                  markers={markers.filter((m) => m.id === sel.id)} shapes={mapShapes.filter((sh) => sh.style === 'venue')} className="map mini-map" lang={lang} />
+                {/* 会場の印は本当の会場の位置に（施設の位置を渡すと「会場」が施設に重なっていた・2026-12 修正） */}
+                <LeafletMap key={sel.id} mini canvas={p.canvas} geo={p.geo} center={p.center} venueLevel={level} me={me}
+                  markers={markers.filter((m) => m.id === sel.id)} shapes={level === 'sure' ? mapShapes.filter((sh) => sh.style === 'venue') : []} className="map mini-map" lang={lang} />
                 {me && <span className="sheet-map-note">{t('青い点があなた')}</span>}
               </div>
             )}
