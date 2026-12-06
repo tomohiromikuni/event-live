@@ -283,7 +283,7 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
         {/* ガイドマップの受け付け（運営者の依頼 2026-12：開催概要の中のいちばん上に目立つように。地図がもう取れているときは出さない） */}
         {lang === 'ja' && !e.is_sample && e.published && !spots.some((s) => s.source === 'guide') && (
           <a className="guide-ask" href={`/contact?${new URLSearchParams({ topic: 'ガイドマップ（会場図）を送る', event: e.slug, guide: '1' })}`}>
-            <span className="ga-ill"><BowIllust size={60} /></span><span>公式のガイドマップ（会場図）を知っていたら教えてください<small>写真・PDF・URLを送ると、仮設トイレ・臨時駐車場を地図に反映します<span className="ga-nosave">（画像は保存しません）</span></small><em className="ga-thanks">ご協力よろしくお願いいたします</em></span><span aria-hidden>›</span>
+            <span className="ga-ill"><BowIllust size={60} /></span><span>公式のガイドマップ（会場図）を知っていたら教えてください<small>写真・PDF・URLで送れます<span className="ga-nosave">（画像は保存しません）</span></small><em className="ga-thanks">ご協力よろしくお願いいたします</em></span><span aria-hidden>›</span>
           </a>
         )}
         {e.summary && <p style={{ marginTop: 0, whiteSpace: 'pre-wrap' }}>{e.summary}</p>}
