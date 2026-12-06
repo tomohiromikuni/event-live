@@ -622,7 +622,13 @@ const MIGRATIONS: (string | ((q: Q) => Promise<void>))[] = [SCHEMA, V2, V3, V4, 
   // これからのイベントで少ないものは、地図データの入れ直し（refreshOsmStale・0円）の対象に戻す
   `UPDATE events e SET osm_built = '' WHERE e.end_date >= to_char(now() + interval '9 hours', 'YYYY-MM-DD') AND e.map_mode = 'geo' AND (
      (SELECT count(*) FROM spots s JOIN spot_categories c ON c.id = s.category_id WHERE s.event_id = e.id AND s.source = 'osm' AND c.slug = 'toilet') < 3
-     OR (SELECT count(*) FROM spots s JOIN spot_categories c ON c.id = s.category_id WHERE s.event_id = e.id AND s.source = 'osm' AND c.slug = 'parking') < 3)`];
+     OR (SELECT count(*) FROM spots s JOIN spot_categories c ON c.id = s.category_id WHERE s.event_id = e.id AND s.source = 'osm' AND c.slug = 'parking') < 3)`,
+  // V60：駐車場もトイレも取れない（場所が1つも無い）自動掲載のイベントは非公開にする（運営者の判断 2026-12・hasUsefulInfo と同じ基準）。
+  // 地図データの入れ直しで場所が見つかれば、settleAutoPublish でまた公開される
+  `UPDATE events e SET published = 0, updated_at = (extract(epoch FROM now()) * 1000)::bigint
+     WHERE e.auto_published = 1 AND e.published = 1 AND e.end_date >= to_char(now() + interval '9 hours', 'YYYY-MM-DD')
+       AND NOT EXISTS (SELECT 1 FROM spots s JOIN spot_categories c ON c.id = s.category_id
+         WHERE s.event_id = e.id AND (s.generic = 0 OR s.source = 'official_temp') AND s.source <> 'user' AND c.slug IN ('toilet', 'parking'))`];
 
 export type Param = string | number | null;
 /** SQL を実行して行を返す（プレースホルダは $1, $2 …） */

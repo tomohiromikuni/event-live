@@ -89,16 +89,14 @@ export async function tryAutoPublish(candidateId: number, isDuplicate: boolean):
 }
 
 /**
- * 載せられる情報があるか：公式情報（駐車場・シャトルバス・トイレ・交通規制）のどれかがある、
- * または地図にトイレ・駐車場などの場所が1つ以上ある。何も無いイベント（イベント名と日程だけ）は公開しない（運営者の方針）。
+ * 載せられる情報があるか：駐車場かトイレの場所（地図データ・公式の臨時駐車場・仮設トイレ）が1つ以上あること。
+ * 駐車場もトイレも取れないイベントは公開しない（運営者の判断 2026-12：公式の案内文や交通規制だけでは出さない）。
+ * 来場者のピン・かんたん表示の決まった項目は数えない。
  */
 export async function hasUsefulInfo(eventId: number): Promise<boolean> {
-  const r = await one<{ info: boolean; spots: number }>(`SELECT
-      (e.parking_info <> '' OR e.shuttle_info <> '' OR e.toilet_info <> '' OR e.traffic_info <> '') AS info,
-      (SELECT COUNT(*)::int FROM spots s JOIN spot_categories c ON c.id = s.category_id
-        WHERE s.event_id = e.id AND (s.generic = 0 OR s.source = 'official_temp') AND s.source <> 'user' AND c.slug IN ('toilet', 'parking', 'shuttle')) AS spots
-    FROM events e WHERE e.id = $1`, [eventId]);
-  return !!r && (r.info || r.spots > 0);
+  const r = await one<{ spots: number }>(`SELECT COUNT(*)::int AS spots FROM spots s JOIN spot_categories c ON c.id = s.category_id
+      WHERE s.event_id = $1 AND (s.generic = 0 OR s.source = 'official_temp') AND s.source <> 'user' AND c.slug IN ('toilet', 'parking')`, [eventId]);
+  return !!r && r.spots > 0;
 }
 
 /** 自動で作ったイベントの公開・非公開を、載せられる情報の有無で決める（自動作成したもので、まだ終わっていないものだけ） */
