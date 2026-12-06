@@ -113,7 +113,6 @@ export default async function Home() {
       {featured.length > 0 && (
         <section className="section">
           <div className="section-head"><h2>注目のイベント</h2><Link href="/search">すべて見る</Link></div>
-          <p className="muted small home-lead">現地から投稿があるイベント、開催中・開催が近いイベントの順に紹介しています。</p>
           <div className="event-list">
             {featured.map((e) => { const f = facts.get(e.id); const last = f?.last ?? null; return <EventItem key={e.id} e={e} post={{ last, ago: last ? relTime(last, now) : '' }} facts={f ? { ...f, last: null } : undefined} now={now} />; })}
           </div>
@@ -125,12 +124,11 @@ export default async function Home() {
         <div className="section-head"><h2>イベナウ！の使い方</h2></div>
         <div className="home-cta">
           <h3>あなたの投稿が、誰かの助けになります。</h3>
-          <p>駐車場の空き状況やトイレの待ち時間など、今見えている状況を教えてください。あなたの情報が、これから会場に向かう人の役に立ちます。</p>
-          <ul className="home-cta-tags"><li>登録不要</li><li>選ぶだけのワンタップ</li><li>現地の状況を共有</li></ul>
+          <p>現地で見た駐車場・トイレの混み具合を、ワンタップで教えてください。</p>
         </div>
         <ol className="home-steps">
           <li><span className="hs-n">1</span><div><strong>イベントを探す</strong><span>イベント名や地域で検索</span></div></li>
-          <li><span className="hs-n">2</span><div><strong>現地の混雑を確認する</strong><span>駐車場・トイレの状況と地図を見る</span></div></li>
+          <li><span className="hs-n">2</span><div><strong>現地の混雑を確認する</strong><span>駐車場・トイレの場所と混み具合</span></div></li>
           <li><span className="hs-n">3</span><div><strong>見た状況を投稿する</strong><span>ワンタップ・登録不要・匿名</span></div></li>
         </ol>
       </section>
@@ -138,11 +136,10 @@ export default async function Home() {
       {/* ⑥ イベナウについて */}
       <section className="section home-about">
         <div className="section-head"><h2>イベナウ！について</h2></div>
-        <p>イベナウ！は、全国のイベント情報とイベント当日の混雑状況を共有する情報サービスです。公式発表だけでは分からない駐車場やトイレの混雑など、実際に現地にいる人の情報を共有して、イベントに参加する人がより快適に過ごせることを目指しています。</p>
+        <p>イベント当日の駐車場・トイレの混み具合を、来場者の投稿で共有する独立した情報サービスです。</p>
         <ul className="home-about-points">
-          <li>来場者の投稿と、公式サイトなどの公式の案内は分けて表示しています。</li>
-          <li>{UNOFFICIAL ? 'イベナウ！は独立した情報サービスで、各イベントの主催者の公式サイトではありません（主催者・会場とは関係がありません）。' : 'イベナウ！は独立した情報サービスです。'}</li>
-          <li>最新・正確な情報は、各イベントの公式サイトでご確認ください。</li>
+          <li>来場者の投稿と公式の案内は、分けて表示しています。</li>
+          {UNOFFICIAL && <li>主催者の公式サイトではありません。最新の情報は各イベントの公式サイトでご確認ください。</li>}
         </ul>
         <p><Link href="/about" className="home-more">くわしく見る →</Link></p>
       </section>

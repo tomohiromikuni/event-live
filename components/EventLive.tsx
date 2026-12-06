@@ -649,7 +649,7 @@ export default function EventLive(p: Props) {
             </div>
             {tabTemps.some((s) => !placed(s)) && (
               <a className="temp-unplaced" href={`#topic-${tab}`} onClick={(e) => { e.preventDefault(); document.getElementById(`topic-${tab}`)?.scrollIntoView({ behavior: 'smooth' }); }}>
-                🟧 {t(tab === 'toilet' ? '仮設トイレ {n}か所は地図の位置が未確認です。下の一覧で確認してください' : tab === 'shuttle' ? 'シャトルバス乗り場 {n}か所は地図の位置が未確認です。下の一覧で確認してください' : '臨時駐車場 {n}か所は地図の位置が未確認です。下の一覧で確認してください', { n: tabTemps.filter((s) => !placed(s)).length })} ›
+                🟧 {t(tab === 'toilet' ? '仮設トイレ {n}か所は位置が未確認です（下の一覧へ）' : tab === 'shuttle' ? 'シャトルバス乗り場 {n}か所は位置が未確認です（下の一覧へ）' : '臨時駐車場 {n}か所は位置が未確認です（下の一覧へ）', { n: tabTemps.filter((s) => !placed(s)).length })} ›
               </a>
             )}
             {p.venuePrev && <p className="muted small" style={{ margin: '6px 0 0' }}>📍 {t('会場の位置は前回の開催を参考にしています。今年の会場は公式サイトでご確認ください')}</p>}
@@ -668,7 +668,7 @@ export default function EventLive(p: Props) {
                 </button>
               ) : (
                 <div className="pin-menu">
-                  <div className="small">{t('いる場所に何がありますか？（位置をこの1回だけ送ります。公式の情報とは分けて表示します）')}</div>
+                  <div className="small">{t('いる場所に何がありますか？（位置はこの1回だけ送ります）')}</div>
                   <div className="pin-btns">
                     {!(p.hide ?? []).includes('toilet') && <button type="button" className="chip-btn" onClick={() => reportPin('toilet')}>{t('🚻 トイレ')}</button>}
                     <button type="button" className="chip-btn" onClick={() => reportPin('parking')}>{t('🅿️ 駐車場')}</button>

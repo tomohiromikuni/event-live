@@ -423,12 +423,6 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
       {/* 開催概要（「みんなに伝える」の下） */}
       <div className="topic-card info-card page-info" id="info" style={{ scrollMarginTop: 70 }}>
         {overview}
-        {/* 公式のガイドマップを知っている人向けの案内（ほとんどの人は使わないので、開催概要の枠の中のいちばん下に）。地図がもう取れているときは出さない */}
-        {lang === 'ja' && !e.is_sample && e.published && !spots.some((s) => s.source === 'guide') && (
-          <a className="guide-ask" href={`/contact?${new URLSearchParams({ topic: 'ガイドマップ（会場図）を送る', event: e.slug, guide: '1' })}`}>
-            <span aria-hidden>🗺️</span><span>公式のガイドマップ（会場図）を知っていたら教えてください<small>写真・画像やURLを送ってもらえると、仮設トイレ・臨時駐車場を地図に反映します</small></span><span aria-hidden>›</span>
-          </a>
-        )}
       </div>
       {/* 主催者・関係者向けの案内（開催概要の下・2026-12）：QRはブラウザで作る。日本語版のみ */}
       {lang === 'ja' && !e.is_sample && e.published && (
@@ -461,9 +455,9 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
         <section className="page-ask" aria-labelledby="page-ask-h">
           <h2 id="page-ask-h">このページに関するお問い合わせ</h2>
           <div className="page-ask-grid">
-            <a href={`/contact?${new URLSearchParams({ event: e.slug, topic: '開催場所の修正' })}`} rel="nofollow"><span aria-hidden>📍</span><b>開催場所が違う</b><small>正しい住所か、地図で場所を教えてください</small></a>
+            <a href={`/contact?${new URLSearchParams({ event: e.slug, topic: '開催場所の修正' })}`} rel="nofollow"><span aria-hidden>📍</span><b>開催場所が違う</b><small>住所か地図で教えてください</small></a>
             <a href={`/contact?${new URLSearchParams({ event: e.slug, topic: '掲載内容の訂正' })}`} rel="nofollow"><span aria-hidden>✏️</span><b>内容の誤り</b><small>日程・駐車場・トイレなど</small></a>
-            <a href={`/contact?${new URLSearchParams({ topic: 'ガイドマップ（会場図）を送る', event: e.slug, guide: '1' })}`} rel="nofollow"><span aria-hidden>🗺️</span><b>ガイドマップを送る</b><small>写真・PDF・URLで（保存しません）</small></a>
+            <a href={`/contact?${new URLSearchParams({ topic: 'ガイドマップ（会場図）を送る', event: e.slug, guide: '1' })}`} rel="nofollow"><span aria-hidden>🗺️</span><b>ガイドマップを送る</b><small>臨時駐車場などを地図に反映</small></a>
             <a href={`/contact?type=removal&event=${encodeURIComponent(e.slug)}`} rel="nofollow"><span aria-hidden>🛑</span><b>掲載の停止を申請</b><small>主催者・会場の方</small></a>
           </div>
         </section>

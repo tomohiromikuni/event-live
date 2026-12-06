@@ -18,7 +18,7 @@ export default function OrganizerCard({ url, name, slug, official = false }: { u
   return (
     <section className="organizer-card" aria-label="主催者・関係者の方へ">
       <h3>主催者・関係者の方へ</h3>
-      <p>このイベントのページは、<strong>自由に使ってください。</strong>チラシや看板、公式サイトに、下のQRコードを載せていただけます。</p>
+      <p>このページは<strong>自由に使ってください。</strong>チラシ・看板・公式サイトにQRコードを載せられます。</p>
       <div className="org-qr">
         {src ? (
           <>

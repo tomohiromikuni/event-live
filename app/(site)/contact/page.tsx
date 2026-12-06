@@ -67,24 +67,17 @@ export default async function ContactPage({ searchParams }: { searchParams: Prom
         <Link className={`chip ${kind === 'contact' ? 'active' : ''}`} href={href('contact')} replace>お問い合わせ・訂正</Link>
         <Link className={`chip ${kind === 'removal' ? 'active' : ''}`} href={href('removal')} replace>掲載停止の申請</Link>
       </nav>
-      {kind === 'contact' && !guideOnly && (
-        <p className="muted small" style={{ margin: '0 0 12px' }}>
-          地域のお店・企業との協賛や掲載のご相談は、下の入力欄で「スポンサー・協賛のご相談」を選んでください。
-          募集の内容は<Link href="/sponsor">協賛・掲載パートナー募集のページ</Link>をご覧ください（構想の段階で、料金などは未定です）。
-        </p>
-      )}
       {kind === 'removal' ? (
         <p className="muted small">
-          このイベントの掲載（イベント情報・会場マップ・現地の投稿）の停止を申請できます。内容を確認のうえ、速やかに対応します。
+          このイベントの掲載（情報・地図・投稿）の停止を申請できます。確認のうえ速やかに対応します。
         </p>
       ) : (
         <p className="muted small">
-          掲載内容の訂正、開催場所の修正、掲載してほしいイベント、サイトの不具合などはこちらからお送りください。
-          イベントの掲載停止をご希望の場合は、上の<Link href={href('removal')} style={{ textDecoration: 'underline' }}>「掲載停止の申請」</Link>からお手続きください。
+          訂正・開催場所の修正・掲載の依頼・協賛のご相談・不具合など。掲載の停止は<Link href={href('removal')} style={{ textDecoration: 'underline' }}>「掲載停止の申請」</Link>から。
         </p>
       )}
       <div className="panel"><ContactForm key={kind} kind={kind} event={event ?? undefined} onlyGuide={guideOnly} topic={kind === 'contact' && (CONTACT_TOPICS as readonly string[]).includes(sp.topic ?? '') ? sp.topic : undefined} /></div>
-      <p className="small" style={{ marginTop: 16 }}><Link href="/about" style={{ textDecoration: 'underline' }}>このサイトについて</Link></p>
+      <p className="small" style={{ marginTop: 16 }}><Link href="/about" style={{ textDecoration: 'underline' }}>イベナウ！について</Link></p>
     </div>
   );
 }

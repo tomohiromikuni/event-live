@@ -23,7 +23,7 @@ export default function ShareBlock({ eventId, tag, xText, lineText, url, lang = 
     <section className="share-block" aria-labelledby="share-h">
       <h2 id="share-h">{t('みんなに伝える')}</h2>
       <div className="sb-card">
-        {tag && <p className="sb-tag">{t('X に投稿すると ')}<b>{tag}</b>{t(' が付き、同じイベントに行く人とつながれます')}</p>}
+        {tag && <p className="sb-tag">{t('X に投稿すると ')}<b>{tag}</b>{t(' が付きます')}</p>}
         <div className="sb-grid">
           <a className="sb-btn x wide" href={xIntent(xText)} target="_blank" rel="noopener noreferrer" onClick={() => record(eventId, 'x')}>
             <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M17.8 3h3.1l-6.8 7.7L22 21h-6.2l-4.9-6.4L5.3 21H2.2l7.2-8.3L1.8 3h6.4l4.4 5.8L17.8 3zm-1.1 16.2h1.7L7.4 4.7H5.6l11.1 14.5z" /></svg>

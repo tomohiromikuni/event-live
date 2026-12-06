@@ -58,7 +58,7 @@ export async function SiteFooter() {
     ['/terms', '利用規約'], ['/privacy', 'プライバシーポリシー'],
     ['/organizers', '主催者・関係者の方へ'], ['/me', 'あなたの貢献実績'],
     ['/sponsor', '協賛・掲載パートナー募集'],
-    ['/about#operator', '運営情報'], ['/about#photo-credits', '写真のクレジット'],
+    ['/about#operator', '運営情報'],
   ] : [
     [`${lp(lang)}/guide`, tx('Tips for events in Japan')], ['/contact', tx('Contact (Japanese)')],
     ['/about#photo-credits', tx('Photo credits')],
@@ -72,7 +72,7 @@ export async function SiteFooter() {
         </nav>
         <p className="footer-note">
           {ja
-            ? <>{UNOFFICIAL && <>{SITE_NAME}は<strong>非公式</strong>のサービスで、各イベントの主催者・会場とは関係ありません。</>}最新の情報は各イベントの公式サイトでご確認ください。現地の状況は来場者の投稿で、正確性は保証されません。</>
+            ? <>{UNOFFICIAL && <>イベナウ！は<strong>非公式</strong>のサービスです。</>}現地の状況は来場者の投稿で、正確とは限りません。最新の情報は各イベントの公式サイトでご確認ください。</>
             : <><strong>{tx('{site} is an unofficial service.', { site: SITE_NAME })}</strong> {tx('Always check the official website for the latest information. Live status is reported by visitors and is not guaranteed to be accurate. Event information is machine-translated from Japanese.')}</>}
         </p>
         <p className="footer-langs" aria-label="Language">
