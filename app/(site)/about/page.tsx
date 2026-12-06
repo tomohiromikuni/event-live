@@ -56,7 +56,8 @@ export default function About() {
           </div>
           <figcaption>スタッフの方が、臨時駐車場などの<br />いまの状況を直接入力できます<br />（ログイン不要・QRコードで配布）</figcaption>
         </figure>
-        <p className="small">絵はイメージです。公認ページ・スタッフの入力は、ご相談をいただいてから準備します。お気軽にお問い合わせください。</p>
+        <p className="ofc-quick"><strong>すぐに導入できます。</strong>お申し込みから<strong>最短その日のうち</strong>に使えます。スタッフの方には、QRコードを配るだけです（アプリ・ログインは不要）。</p>
+        <p className="small">絵はイメージです。お気軽にお問い合わせください。</p>
         <p><Link className="btn" href="/contact">公認の申請・相談をする</Link></p>
       </section>
       <section className="section">
