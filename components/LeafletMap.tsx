@@ -79,12 +79,23 @@ export default function LeafletMap(props: Props) {
         lib.tileLayer(GSI_TILE, { maxZoom: 18, maxNativeZoom: 18, attribution: cbRef.current.still ? GSI_ATTR_SHORT : GSI_ATTR }).addTo(map);
         // 会場の表示（最初の表示・「会場へ」ボタンで戻る先）
         const m0 = map;
+        const vl0 = cbRef.current.venueLevel ?? 'sure';
+        const ring = (cbRef.current.shapes ?? []).find((s) => s.kind === 'area' && s.style === 'venue' && s.coords.length > 2)?.coords;
+        const vc = vl0 !== 'none' ? cbRef.current.center ?? null : null;
+        // 最初の表示：施設と会場がどちらも入るように
+        const all: [number, number][] = [...pts, ...(vc ? [vc] : [])];
+        const fitAll = () => {
+          if (all.length > 1) m0.fitBounds(lib.latLngBounds(all), { padding: [36, 36], maxZoom: 17 });
+          else m0.setView(all[0] ?? [36.5, 138], all.length ? 16 : 5);
+        };
+        // 「会場へ」：会場そのもの（範囲があれば範囲、無ければ会場の位置）。施設（臨時駐車場など）には寄せない（運営者の指摘 2026-12）
         homeRef.current = () => {
-          if (pts.length > 1) m0.fitBounds(lib.latLngBounds(pts), { padding: [36, 36] });
-          else m0.setView(pts[0] ?? cbRef.current.center ?? [36.5, 138], pts.length || cbRef.current.center ? 16 : 5);
+          if (ring) m0.fitBounds(lib.latLngBounds(ring), { padding: [36, 36], maxZoom: 17 });
+          else if (vc) m0.setView(vc, vl0 === 'vague' ? 15.5 : 16);
+          else fitAll();
         };
         venueRef.current = pts.length ? lib.latLngBounds(pts).getCenter() : cbRef.current.center ? lib.latLng(cbRef.current.center) : null;
-        homeRef.current();
+        fitAll();
       } else {
         const { w, h } = cbRef.current.canvas;
         const bounds = lib.latLngBounds([0, 0], [h, w]);
