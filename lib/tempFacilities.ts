@@ -20,13 +20,15 @@ import { addSpend, BLOCKED_DOMAINS, costYen, discoverSettings, monthSpend, parse
  */
 export const TEMP_SOURCE = 'official_temp';
 type Kind = 'toilet' | 'parking' | 'shuttle';
-export type TempItem = { kind: Kind; name: string; note: string };
+export type TempItem = { kind: Kind; name: string; note: string; is_place?: boolean };
 
 /** 場所の名前ではないもの（屋台の料理・催しの名前など）。AI がまちがえて臨時駐車場・仮設トイレとして読んだものを外す（2026-12：「カニ汁」が臨時駐車場に入った） */
 export const NOT_PLACE_RE = /(汁|鍋|焼き|そば|うどん|丼|ラーメン|カレー|弁当|ぜんざい|甘酒|おでん|販売|抽選|ステージ|ショー|ライブ|体験|コーナー|ブース|屋台|出店|キッチンカー|グルメ)/;
 /** 場所らしい言葉（これがあれば上の言葉が入っていても場所とみる） */
-export const PLACE_WORD_RE = /(駐車|トイレ|乗り場|乗降|バス停|学校|校|公園|グラウンド|グランド|広場|センター|ホール|会館|館|駅|役場|役所|庁舎|運動場|球場|競技場|河川敷|緑地|港|海岸|浜|神社|寺|道の駅|病院|丁目|番地|通り|跡地|団地|工場)/;
+export const PLACE_WORD_RE = /(駐車|パーキング|^P\s?\d|Ｐ|トイレ|乗り場|乗降|バス停|ロータリー|ターミナル|学校|校|大学|公園|園|グラウンド|グランド|広場|センター|ホール|会館|館|駅|役場|役所|庁舎|庁|署|運動場|球場|競技場|スタジアム|アリーナ|ドーム|体育|河川敷|河原|川|緑地|港|埠頭|ふ頭|岸壁|桟橋|海岸|海浜|浜|ビーチ|神社|寺|院|宮|社|城|道の駅|病院|丁目|番地|通り|沿い|側|口|跡|団地|工場|倉庫|市場|農協|ＪＡ|JA|銀行|郵便局|店|モール|スーパー|イオン|ホテル|旅館|プラザ|パーク|スクエア|ガーデン|ビル|タワー|エリア|ゾーン|地区|会場|町|村|台|丘|山|空き地|用地|敷地)/;
 export const notPlaceName = (name: string) => NOT_PLACE_RE.test(name) && !PLACE_WORD_RE.test(name);
+/** 場所らしい言葉が1つも無い名前（「由志園」のような固有の名前もあるので、これだけでは外さない。地図で見つからなかったときに外す） */
+export const noPlaceWord = (name: string) => !PLACE_WORD_RE.test(name.normalize('NFKC'));
 /** 補足は文の切れ目で短くする（途中で切れて「〜と」で終わらないように） */
 function clip(s: string, n: number): string {
   const t = s.trim();
@@ -102,9 +104,12 @@ export async function saveTempItems(tq: Q, eventId: number, items: TempItem[], f
     const ext = `temp:${it.kind}:${norm(name)}`;
     if (have.has(ext)) continue;
     have.add(ext);
+    let tried = false;
     const pos = (it.kind !== 'shuttle' && center ? await findFacilityByName(center, name, it.kind).catch(() => null) : null)
       ?? (it.kind === 'shuttle' && center ? await findStopByName(center, name).catch(() => null) : null)
-      ?? (Date.now() - t0 < 25_000 ? await locateByName(name, ev, center).catch(() => null) : null); // 時間がかかりすぎないよう25秒まで（残りは定期実行で探し直す）
+      ?? (((tried = Date.now() - t0 < 25_000)) ? await locateByName(name, ev, center).catch(() => null) : null); // 時間がかかりすぎないよう25秒まで（残りは定期実行で探し直す）
+    // 場所らしい言葉が無く、地図でも見つからない名前は、場所ではないとみて入れない（「カニ汁」のような読みまちがいを防ぐ・2026-12）
+    if (!pos && tried && it.kind !== 'shuttle' && noPlaceWord(name)) continue;
     // シャトルバスは運行の間隔・時間・料金・行き先まで残す（長め）。ほかは短く
     // 公式が案内する常設の駐車場・トイレは「臨時」と書かない（オレンジの臨時にしない）
     const label = /常設/.test(it.note) ? ({ toilet: 'トイレ', parking: '駐車場', shuttle: 'シャトルバス乗り場' } as const)[it.kind] : KIND_LABEL[it.kind];
@@ -123,8 +128,8 @@ const SCHEMA = {
     items: {
       type: 'array',
       items: {
-        type: 'object', additionalProperties: false, required: ['kind', 'name', 'note'],
-        properties: { kind: { type: 'string', enum: ['toilet', 'parking', 'shuttle'] }, name: { type: 'string' }, note: { type: 'string' } },
+        type: 'object', additionalProperties: false, required: ['kind', 'name', 'note', 'is_place'],
+        properties: { kind: { type: 'string', enum: ['toilet', 'parking', 'shuttle'] }, name: { type: 'string' }, note: { type: 'string' }, is_place: { type: 'boolean' } },
       },
     },
   },
@@ -132,6 +137,7 @@ const SCHEMA = {
 const SYSTEM = `あなたはイベントの公式ページから、イベントのために用意される「仮設トイレ」「臨時駐車場」「シャトルバス（臨時バス）の乗り場」を抜き出す係です。
 - 本文に、そのイベントのために用意されると書かれていて、場所の名前があるものだけ（例：「臨時駐車場：○○小学校グラウンド」「仮設トイレ：西4丁目」「シャトルバス乗り場：○○駅東口」）。
 - name は場所の名前（例：「○○小学校グラウンド」「西4丁目 仮設トイレ」「○○駅東口」）。kind は toilet / parking / shuttle。
+- is_place は、name が地図で行ける場所（施設・土地・通り・区画など）の名前なら true。料理・商品・催し・団体・人・時間・注意書きなど場所でないものは false（迷ったら false）。
 - name は必ず場所（施設・土地・通りなど）の名前。屋台の料理・商品・催しの名前（「カニ汁」「ステージ」など）は場所ではないので入れない。
 - note は台数・料金・使える時間など書かれている補足だけを40字以内で（無ければ空文字）。読み取りの説明・疑問・本文の引用は書かない。開催日と合わない日付の案内（別の日のもの）は入れない。
 - シャトルバス（shuttle）の note は、書かれていれば次の順で：「行き先：○○／運行：9:00〜21:00・約10分おき／所要：約15分／料金：大人300円」（運行の間隔・始発と最終・所要時間・料金・行き先。書かれていない項目は入れない。数字を推測しない）。乗り場が複数あれば、乗り場ごとに1件ずつ。
@@ -162,8 +168,14 @@ export async function relocateTempItems(eventId: number): Promise<number> {
     const lot = r.slug === 'shuttle' ? sameNameLot(r.name, lots) : null;
     const stop = r.slug === 'shuttle' && !lot ? await findStopByName([ev.lat, ev.lng], r.name).catch(() => null) : null;
     const osm = r.slug === 'shuttle' ? null : await findFacilityByName([ev.lat, ev.lng], r.name, r.slug as 'toilet' | 'parking').catch(() => null);
-    const pos = lot ?? stop ?? osm ?? (asked < 6 && Date.now() - t0 < 20_000 ? (asked++, await locateByName(r.name, ev, [ev.lat, ev.lng]).catch(() => null)) : null);
-    if (!pos) continue;
+    const ask = !lot && !stop && !osm && asked < 6 && Date.now() - t0 < 20_000;
+    const pos = lot ?? stop ?? osm ?? (ask ? (asked++, await locateByName(r.name, ev, [ev.lat, ev.lng]).catch(() => null)) : null);
+    if (!pos) {
+      // 場所らしい言葉が無く、地図でも見つからないものは、場所ではないとみて外す（来場者の投稿があるものは残す・2026-12）
+      if (ask && r.slug !== 'shuttle' && (notPlaceName(r.name) || noPlaceWord(r.name)))
+        await q('DELETE FROM spots s WHERE s.id = $1 AND NOT EXISTS (SELECT 1 FROM reports x WHERE x.spot_id = s.id)', [r.id]);
+      continue;
+    }
     const how = lot ? '位置は同じ名前の臨時駐車場' : stop ? '位置は駅・バス停の名前からの目安' : osm ? '位置は地図データの同じ名前の施設' : '位置は名前からの目安';
     await q('UPDATE spots SET lat = $1, lng = $2, generic = 0, note = $3 WHERE id = $4', [pos[0], pos[1], r.note.replace('地図の位置は未確認', how), r.id]);
     n++;
@@ -219,7 +231,7 @@ async function readTempItems(name: string, urls: string[], directPdfs: string[] 
   await addSpend(costYen({ searches: 0, input, output: res.usage.output_tokens }));
   if (res.stop_reason === 'refusal') return { items: [], hash, same: false };
   const got = JSON.parse(res.content.map((b) => (b.type === 'text' ? b.text : '')).join('')) as { items?: TempItem[] };
-  return { items: (got.items ?? []).filter((x) => x && x.name?.trim()), hash, same: false };
+  return { items: (got.items ?? []).filter((x) => x && x.name?.trim() && x.is_place !== false), hash, same: false }; // AI が「場所ではない」としたものは入れない
 }
 
 /**
