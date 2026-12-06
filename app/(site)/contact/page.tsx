@@ -52,7 +52,7 @@ export default async function ContactPage({ searchParams }: { searchParams: Prom
           </figure>
           <h3>ご相談から使い始めるまで</h3>
           <p className="ofc-flow"><span>① 下のフォームで送信</span><span>② 運営から返信・確認</span><span>③ 公認ページに切り替え、スタッフ用のQRコードをお送りします</span></p>
-          <p className="muted small" style={{ margin: '6px 0 0' }}>くわしくは<Link href="/about#official" style={{ textDecoration: 'underline' }}>公認ページについて</Link>をご覧ください。</p>
+          <p className="muted small" style={{ margin: '6px 0 0' }}>くわしくは<Link href="/organizers#official" style={{ textDecoration: 'underline' }}>公認ページについて</Link>をご覧ください。</p>
         </section>
         <h2 className="ofc-form-h">ご相談フォーム</h2>
         <div className="panel"><ContactForm kind="contact" event={event ?? undefined} onlyOfficial /></div>
