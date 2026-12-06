@@ -6,7 +6,8 @@ import { addDays, todayJST } from '../dates';
 import { PREFECTURES } from '../prefectures';
 import { fetchPage } from './web';
 import { collectModel, extractorReady } from './extract';
-import { addLog, addSpend, BLOCKED_DOMAINS, costYen, discoverSettings, monthSpend, parseUrls } from './discover';
+import { addLog, addSpend, BLOCKED_DOMAINS, costYen, discoverSettings, monthSpend, parseUrls, queuePage, searchOfficialPages } from './discover';
+import { notTarget } from './publish';
 
 /**
  * 都道府県警察の「交通規制のお知らせ」との照合（運営者の判断・2026-11：精度を上げる）。
@@ -149,6 +150,41 @@ async function rematchStep(): Promise<number> {
   return n;
 }
 
+/**
+ * ④ 警察のお知らせにだけ載っているイベントを掲載する（運営者の依頼 2026-12：交通規制が出るほどのイベントは積極的に載せる）。
+ * 掲載中のイベントとも、まとめサイトの名簿（公式サイトの URL つき）とも一致しないものを1件ずつ、名前を指定して AI の Web 検索で公式サイトを探し、
+ * ふだんの自動収集と同じ「AI整理待ち」へ入れる（robots.txt を守って取得 → AI で整理 → 自動公開。掲載後は rematchStep で police=1 になる）。
+ * 開催60日以内・開催が近い順・1件につき1回だけ（約5円・月の上限金額の内側）。名簿と一致したものも、3日たって掲載されていなければ探す。
+ */
+export async function policeSearchStep(): Promise<{ done: boolean; message: string }> {
+  const m = await searchStep();
+  return { done: !m, message: m };
+}
+async function searchStep(): Promise<string> {
+  if (!extractorReady()) return '';
+  const today = todayJST();
+  const rows = await q<{ id: number; pref: string; name: string; start_date: string; end_date: string; place: string }>(
+    `SELECT pe.id, pe.pref, pe.name, pe.start_date, pe.end_date, pe.place FROM police_events pe
+      LEFT JOIN portal_events p ON p.slug = pe.portal_slug
+      WHERE pe.event_id IS NULL AND pe.searched_at = 0 AND pe.start_date <> '' AND pe.start_date <= $2 AND (pe.end_date = '' OR pe.end_date >= $1)
+        AND (pe.portal_slug = '' OR p.official_url IS NULL OR p.official_url = '' OR pe.created_at < $3)
+      ORDER BY pe.start_date LIMIT 20`, [today, addDays(today, 60), Date.now() - 3 * 86400_000]);
+  const row = rows.find((r) => !notTarget(r.name));
+  // 展示・式典・小さな行事などは探さない（印だけ付けて次へ）
+  for (const r of rows) { if (r === row) break; await q('UPDATE police_events SET searched_at = $1 WHERE id = $2', [Date.now(), r.id]); }
+  if (!row) return '';
+  const { budgetYen } = await discoverSettings();
+  if ((await monthSpend()) + 8 > budgetYen) return '';
+  await q('UPDATE police_events SET searched_at = $1 WHERE id = $2', [Date.now(), row.id]); // 失敗しても同じものを繰り返さない
+  const { urls, usage } = await searchOfficialPages({ pref: row.pref, theme: `${row.name}${row.place ? `（${row.place}）` : ''}`, from: today, to: row.end_date || row.start_date, max: 2 });
+  await addSpend(costYen(usage));
+  let queued = 0;
+  for (const url of urls.slice(0, 3)) if ((await queuePage(url)) === 'queued') queued++;
+  const m = `警察のお知らせだけに載っていた「${row.name}」（${row.pref}）：公式ページ ${urls.length}件を発見 → ${queued}件をAI整理待ちへ・約${Math.round(costYen(usage))}円`;
+  await addLog(m);
+  return m;
+}
+
 /** 定期実行の1回分（tick から）：まだのページ探し → 見回り → あとから掲載されたイベントとの照合 */
 export async function policeStep(): Promise<{ done: boolean; message: string }> {
   const msgs: string[] = [];
@@ -160,6 +196,6 @@ export async function policeStep(): Promise<{ done: boolean; message: string }> 
 
 export async function policeStats() {
   const [p] = await q<{ total: number; found: number }>("SELECT COUNT(*)::int AS total, COUNT(*) FILTER (WHERE url <> '')::int AS found FROM police_pages");
-  const [e] = await q<{ total: number; matched: number; portal: number }>("SELECT COUNT(*)::int AS total, COUNT(event_id)::int AS matched, COUNT(*) FILTER (WHERE portal_slug <> '')::int AS portal FROM police_events");
+  const [e] = await q<{ total: number; matched: number; portal: number; searched: number }>("SELECT COUNT(*)::int AS total, COUNT(event_id)::int AS matched, COUNT(*) FILTER (WHERE portal_slug <> '')::int AS portal, COUNT(*) FILTER (WHERE searched_at > 0)::int AS searched FROM police_events");
   return { pages: p, events: e };
 }

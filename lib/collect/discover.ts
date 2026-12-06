@@ -200,7 +200,7 @@ export async function monthSpend() {
 }
 
 /** AI に検索させ、公式ページの URL を返してもらう（本文に書かれた URL だけを使う） */
-async function searchOfficialPages(t: Target) {
+export async function searchOfficialPages(t: Target) {
   client ??= new Anthropic();
   const params = searchParams(t);
   const messages = [...params.messages];

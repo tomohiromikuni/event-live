@@ -646,7 +646,9 @@ const MIGRATIONS: (string | ((q: Q) => Promise<void>))[] = [SCHEMA, V2, V3, V4, 
   // V64：会場の位置をどう決めたか（official_map／address／venue／none／kept／manual・空＝まだ調べていない）と調べた時刻（2026-12：
   // 市区町村の代表点を会場にしてしまい、トイレ・駐車場が会場と離れた所に出ていたため。lib/venueLocate.ts で全部調べ直す）
   `ALTER TABLE events ADD COLUMN IF NOT EXISTS loc_src TEXT NOT NULL DEFAULT '';
-   ALTER TABLE events ADD COLUMN IF NOT EXISTS loc_at BIGINT NOT NULL DEFAULT 0`];
+   ALTER TABLE events ADD COLUMN IF NOT EXISTS loc_at BIGINT NOT NULL DEFAULT 0`,
+  // V65：警察の交通規制のお知らせにだけ載っているイベントの公式サイトを探した時刻（運営者の依頼 2026-12：積極的に掲載する）
+  `ALTER TABLE police_events ADD COLUMN IF NOT EXISTS searched_at BIGINT NOT NULL DEFAULT 0`];
 
 export type Param = string | number | null;
 /** SQL を実行して行を返す（プレースホルダは $1, $2 …） */
