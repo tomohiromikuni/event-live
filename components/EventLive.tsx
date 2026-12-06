@@ -32,6 +32,8 @@ type Props = {
   center?: [number, number];
   /** 会場の位置の確かさ（sure＝旗と範囲／vague＝ぼかした円「会場のあたり」／none＝印も距離も出さない） */
   venueLevel?: 'sure' | 'vague' | 'none';
+  /** 会場の位置を前回の開催から参考にしたとき（2026-12） */
+  venuePrev?: boolean;
   categories: Category[];
   spots: Spot[];
   shapes: MapShape[];
@@ -650,6 +652,7 @@ export default function EventLive(p: Props) {
                 🟧 {t(tab === 'toilet' ? '仮設トイレ {n}か所は地図の位置が未確認です。下の一覧で確認してください' : tab === 'shuttle' ? 'シャトルバス乗り場 {n}か所は地図の位置が未確認です。下の一覧で確認してください' : '臨時駐車場 {n}か所は地図の位置が未確認です。下の一覧で確認してください', { n: tabTemps.filter((s) => !placed(s)).length })} ›
               </a>
             )}
+            {p.venuePrev && <p className="muted small" style={{ margin: '6px 0 0' }}>📍 {t('会場の位置は前回の開催を参考にしています。今年の会場は公式サイトでご確認ください')}</p>}
             {(visibleSpots.some((s) => s.source === 'osm') || p.shapes.some((sh) => sh.style === 'venue')) && (
               <div className="legend-credit">{t('施設・会場の範囲の一部：')}<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a></div>
             )}

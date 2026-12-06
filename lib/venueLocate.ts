@@ -4,6 +4,8 @@ import { fetchHtml } from './collect/web';
 import { infoPages } from './collect/enrich';
 import { distanceM, findNearbyByPartialName, geocode, isCityLevel } from './osm';
 import { cityFromAddress } from './infoText';
+import { sameName } from './collect/police';
+import { todayJST } from './dates';
 
 /**
  * 会場の位置を決める（運営者の判断・2026-12：会場の位置がずれると、近くのトイレ・駐車場も全部ずれるため）。
@@ -11,13 +13,14 @@ import { cityFromAddress } from './infoText';
  *  ① 公式サイト（トップ＋アクセス・会場案内などのページ）に埋め込まれた Google マップ・地図のリンクの緯度経度（公式が自分で指した位置）
  *  ② 公式サイトに書かれた住所（番地まで）・events.address
  *  ③ 会場名（と地図のリンクに書かれた場所の名前）を地図データで探す（Nominatim・国土地理院・名前の部分一致）
- *  ④ 見つからなければ位置は決めない（市区町村の代表点は使わない）
+ *  ④ 前回の開催（終わった同じ名前・同じ市区町村のイベント）で確かな方法で決めた位置を参考に（運営者の判断・2026-12・ページに「前回の開催を参考」と書く）
+ *  ⑤ 見つからなければ位置は決めない（市区町村の代表点は使わない）＝公開しない
  * どれも市区町村の中（代表点から30km以内）のものだけ使う。
  */
 type Geo = [number, number];
-export type LocSrc = 'official_map' | 'address' | 'venue' | 'area' | 'none' | 'kept' | 'manual' | '';
+export type LocSrc = 'official_map' | 'address' | 'venue' | 'area' | 'prev' | 'none' | 'kept' | 'manual' | '';
 export const LOC_LABEL: Record<string, string> = {
-  official_map: '公式サイトの地図から', address: '住所から', venue: '会場名から', area: '会場の範囲（会場名で見つけた外形）から', none: '分からない（市区町村だけ）', kept: '前のまま（地図の取り込みなど）', manual: '手で決めた', '': 'まだ調べていない',
+  official_map: '公式サイトの地図から', address: '住所から', venue: '会場名から', area: '会場の範囲（会場名で見つけた外形）から', prev: '前回の開催の位置を参考に', none: '分からない（市区町村だけ）', kept: '前のまま（地図の取り込みなど）', manual: '手で決めた', '': 'まだ調べていない',
 };
 
 const GSI_SEARCH = process.env.GSI_SEARCH_URL || 'https://msearch.gsi.go.jp/address-search/AddressSearch';
@@ -128,7 +131,10 @@ async function byName(name: string, pref: string, city: string, cp: Geo | null):
 }
 
 /** 会場の位置を探す（見つからなければ null） */
-export async function locateVenue(ev: { prefecture: string; city: string; venue_name: string; address: string; official_url: string; source_url: string }):
+/** 確かな方法で決めた位置（前回の開催を参考にするときに使ってよいもの） */
+const GOOD_SRC = ['official_map', 'address', 'venue', 'area'];
+
+export async function locateVenue(ev: { id?: number; name?: string; prefecture: string; city: string; venue_name: string; address: string; official_url: string; source_url: string }):
   Promise<{ pos: Geo; src: LocSrc; how: string } | null> {
   const city = (ev.city || cityFromAddress(ev.address)).trim();
   const cp = await cityPoint(ev.prefecture, city);
@@ -178,6 +184,14 @@ export async function locateVenue(ev: { prefecture: string; city: string; venue_
     const hit = (await gsi(ev.address)).find((h) => h.title.includes(city) && !isCityLevel(h.title, ev.prefecture, city) && near(h.pos));
     if (hit) return { pos: hit.pos, src: 'address', how: `住所（${ev.address.slice(0, 30)}）から` };
   }
+  // 前回の開催（別の行に残っている終わったイベント）：同じ都道府県・同じ市区町村・同じ名前で、確かな方法で位置を決めたもの
+  if (ev.name) {
+    const past = await q<{ name: string; city: string; lat: number; lng: number }>(`SELECT name, city, lat, lng FROM events
+      WHERE id <> $1 AND prefecture = $2 AND end_date < $3 AND loc_src IN ('official_map', 'address', 'venue', 'area') AND (lat <> 0 OR lng <> 0) ORDER BY end_date DESC LIMIT 200`,
+      [ev.id ?? 0, ev.prefecture, todayJST()]).catch(() => []);
+    const hit = past.find((p) => sameName(p.name, ev.name!) && (!city || !p.city || p.city === city) && near([p.lat, p.lng]));
+    if (hit) return { pos: [hit.lat, hit.lng], src: 'prev', how: '前回の開催の位置を参考に' };
+  }
   return null;
 }
 
@@ -188,8 +202,8 @@ export async function locateVenue(ev: { prefecture: string; city: string; venue_
  * 手で決めた位置・マイマップなどで描いた地図のイベントは触らない。
  */
 export async function ensureVenue(eventId: number, opts: { force?: boolean } = {}): Promise<{ changed: boolean; message: string }> {
-  const ev = await one<{ prefecture: string; city: string; venue_name: string; address: string; official_url: string; source_url: string; lat: number; lng: number; loc_src: string; loc_at: number; drawn: boolean; area: boolean }>(
-    `SELECT e.prefecture, e.city, e.venue_name, e.address, e.official_url, e.source_url, e.lat, e.lng, e.loc_src, e.loc_at,
+  const ev = await one<{ id: number; name: string; prefecture: string; city: string; venue_name: string; address: string; official_url: string; source_url: string; lat: number; lng: number; loc_src: string; loc_at: number; drawn: boolean; area: boolean }>(
+    `SELECT e.id, e.name, e.prefecture, e.city, e.venue_name, e.address, e.official_url, e.source_url, e.lat, e.lng, e.loc_src, e.loc_at,
       EXISTS (SELECT 1 FROM spots s WHERE s.event_id = e.id AND s.generic = 0 AND s.source = '') AS drawn,
       EXISTS (SELECT 1 FROM map_shapes m WHERE m.event_id = e.id AND m.style = 'venue') AS area FROM events e WHERE e.id = $1`, [eventId]);
   if (!ev) return { changed: false, message: '' };
@@ -223,7 +237,11 @@ export async function ensureVenue(eventId: number, opts: { force?: boolean } = {
     await q('UPDATE events SET lat = 0, lng = 0, loc_src = $1, loc_at = $2 WHERE id = $3', ['none', Date.now(), eventId]);
     return { changed: true, message: '会場の位置が市区町村の代表点だったため、使わないことにしました（会場が分かれば地図を作り直します）' };
   }
-  await q('UPDATE events SET loc_src = $1, loc_at = $2 WHERE id = $3', [cur ? 'kept' : 'none', Date.now(), eventId]);
+  // 同じページ（毎年同じURL）で前に確かな方法で決めた位置はそのまま使う。半年以上前に決めたもの＝前回の開催のものは「前回の開催を参考」と書く
+  const src = cur && GOOD_SRC.includes(ev.loc_src) ? (Date.now() - Number(ev.loc_at) > 180 * 86400_000 ? 'prev' : ev.loc_src) : cur && ev.loc_src === 'prev' ? 'prev' : cur ? 'kept' : 'none';
+  // 確かな方法で決めた位置をそのまま使うときは、決めた時刻（loc_at）を動かさない（半年たったら「前回の開催を参考」になるように）
+  if (src === ev.loc_src && GOOD_SRC.includes(src)) return { changed: false, message: '' };
+  await q('UPDATE events SET loc_src = $1, loc_at = $2 WHERE id = $3', [src, Date.now(), eventId]);
   return { changed: false, message: '' };
 }
 

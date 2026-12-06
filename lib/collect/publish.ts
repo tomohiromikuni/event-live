@@ -94,8 +94,9 @@ export async function tryAutoPublish(candidateId: number, isDuplicate: boolean):
  * 来場者のピン・かんたん表示の決まった項目は数えない。
  */
 export async function hasUsefulInfo(eventId: number): Promise<boolean> {
+  // 会場の位置が本当に分からないもの（loc_src = 'none'）は出さない（運営者の判断・2026-12：公式の臨時の案内が一覧にあっても）
   const r = await one<{ spots: number }>(`SELECT COUNT(*)::int AS spots FROM spots s JOIN spot_categories c ON c.id = s.category_id
-      WHERE s.event_id = $1 AND (s.generic = 0 OR s.source = 'official_temp') AND s.source <> 'user' AND c.slug IN ('toilet', 'parking')`, [eventId]);
+      WHERE s.event_id = $1 AND NOT EXISTS (SELECT 1 FROM events e WHERE e.id = s.event_id AND e.loc_src = 'none') AND (s.generic = 0 OR s.source = 'official_temp') AND s.source <> 'user' AND c.slug IN ('toilet', 'parking')`, [eventId]);
   return !!r && r.spots > 0;
 }
 
