@@ -170,3 +170,27 @@ export async function refreshFinalPending(): Promise<{ id: number; name: string;
   if (settled === 'published') msgs.push('載せられる情報があるため公開しました');
   return { id: e.id, name: e.name, message: msgs.join(' ／ ') || '新しい案内はありませんでした' };
 }
+
+/**
+ * 地図の位置がまだ分からない公式の臨時駐車場・仮設トイレ・乗り場を、名前からもう一度探す（0円・2026-12）。
+ * 開催中と2週間以内のイベントから、1回2件まで。同じイベントは3日に1回まで（Nominatim・国土地理院の負担を抑える）。
+ */
+export async function relocatePending(limit = 2): Promise<{ id: number; name: string; found: number }[]> {
+  const today = todayJST();
+  const { getSetting, setSetting } = await import('./collect/run');
+  const rows = await q<{ id: number; name: string }>(`SELECT e.id, e.name FROM events e WHERE e.end_date >= $1 AND e.start_date <= $2 AND (e.lat <> 0 OR e.lng <> 0)
+      AND EXISTS (SELECT 1 FROM spots s WHERE s.event_id = e.id AND s.source = 'official_temp' AND s.generic = 1)
+    ORDER BY e.start_date LIMIT 40`, [today, addDays(today, 14)]);
+  const out: { id: number; name: string; found: number }[] = [];
+  for (const r of rows) {
+    if (out.length >= limit) break;
+    const key = `temp_locate_${r.id}`;
+    if (Date.now() - (Number(await getSetting(key, '0')) || 0) < 3 * 86400_000) continue;
+    await setSetting(key, String(Date.now()));
+    const before = await mapFingerprint(r.id);
+    const found = await relocateTempItems(r.id).catch(() => 0);
+    if (found) await touchIfMapChanged(r.id, before).catch(() => {});
+    out.push({ id: r.id, name: r.name, found });
+  }
+  return out;
+}

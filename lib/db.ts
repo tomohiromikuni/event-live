@@ -611,7 +611,13 @@ const V56 = `ALTER TABLE events ADD COLUMN IF NOT EXISTS crowd_info TEXT NOT NUL
 
 const MIGRATIONS: (string | ((q: Q) => Promise<void>))[] = [SCHEMA, V2, V3, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13, V14, migrateShuttle, V16, V17, V18, V19, V20, V21, V22, V23, V24, V25, V26, V27, V28, V29, migrateCoarseOptions, V30, V31, repairAutoData, V32, V33, V34, V35, V36, V37, V38, V39, V40, V41, V42, V43, V44, V45, V46, V47, V48, V49, V50, V51, V52, pruneFarSpots, V54, V55, V56,
   // V57：駐車場の範囲を狭めた（ふつう1km→700m・大型1.5km→1km・2026-12）ので、範囲の外の常設の駐車場をもう一度外す（来場者の投稿があるものは残す）
-  pruneFarSpots];
+  pruneFarSpots,
+  // V58：公式の案内の読み取りで、場所ではない名前（屋台の料理・催し＝「カニ汁」など）が臨時駐車場・仮設トイレに入っていたので外す（2026-12・来場者の投稿があるものは残す）
+  `DELETE FROM spots s WHERE s.source = 'official_temp'
+     AND s.name ~ '(汁|鍋|焼き|そば|うどん|丼|ラーメン|カレー|弁当|ぜんざい|甘酒|おでん|販売|抽選|ステージ|ショー|ライブ|体験|コーナー|ブース|屋台|出店|キッチンカー|グルメ)'
+     AND s.name !~ '(駐車|トイレ|乗り場|乗降|バス停|学校|校|公園|グラウンド|グランド|広場|センター|ホール|会館|館|駅|役場|役所|庁舎|運動場|球場|競技場|河川敷|緑地|港|海岸|浜|神社|寺|道の駅|病院|丁目|番地|通り|跡地|団地|工場)'
+     AND s.category_id IN (SELECT id FROM spot_categories WHERE slug IN ('parking', 'toilet'))
+     AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.spot_id = s.id)`];
 
 export type Param = string | number | null;
 /** SQL を実行して行を返す（プレースホルダは $1, $2 …） */

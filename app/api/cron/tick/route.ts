@@ -5,7 +5,7 @@ import { collectStep, discoverStep, healthStep } from '@/lib/collect/cronSteps';
 import { portalStep, portalStats } from '@/lib/collect/portal';
 import { policeStep, policeStats } from '@/lib/collect/police';
 import { notifySnsDrafts } from '@/lib/sns/notify';
-import { autoMapPending, refreshFinalPending, refreshOsmStale, retryOsmPending, searchTempPending } from '@/lib/automap';
+import { autoMapPending, refreshFinalPending, refreshOsmStale, relocatePending, retryOsmPending, searchTempPending } from '@/lib/automap';
 import { translatePending } from '@/lib/translate';
 import { pingIndexNow } from '@/lib/indexnow';
 import { getSetting, setSetting } from '@/lib/collect/run';
@@ -32,6 +32,7 @@ const JOBS: { key: string; everyMin: number; run: () => Promise<unknown> }[] = [
   { key: 'police', everyMin: 30, run: () => policeStep() }, // 直前（1週間前〜当日）の公式サイト・PDFの読み直し
   { key: 'translate', everyMin: 30, run: () => translatePending(3) },
   { key: 'osm_retry', everyMin: 60, run: () => retryOsmPending(1) },
+  { key: 'temp_locate', everyMin: 60, run: () => relocatePending(2) }, // 位置の分からない公式の臨時駐車場などを名前から探し直す（0円）
   { key: 'indexnow', everyMin: 60, run: () => pingIndexNow() },
 ];
 

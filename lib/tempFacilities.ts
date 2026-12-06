@@ -22,7 +22,22 @@ export const TEMP_SOURCE = 'official_temp';
 type Kind = 'toilet' | 'parking' | 'shuttle';
 export type TempItem = { kind: Kind; name: string; note: string };
 
+/** 場所の名前ではないもの（屋台の料理・催しの名前など）。AI がまちがえて臨時駐車場・仮設トイレとして読んだものを外す（2026-12：「カニ汁」が臨時駐車場に入った） */
+export const NOT_PLACE_RE = /(汁|鍋|焼き|そば|うどん|丼|ラーメン|カレー|弁当|ぜんざい|甘酒|おでん|販売|抽選|ステージ|ショー|ライブ|体験|コーナー|ブース|屋台|出店|キッチンカー|グルメ)/;
+/** 場所らしい言葉（これがあれば上の言葉が入っていても場所とみる） */
+export const PLACE_WORD_RE = /(駐車|トイレ|乗り場|乗降|バス停|学校|校|公園|グラウンド|グランド|広場|センター|ホール|会館|館|駅|役場|役所|庁舎|運動場|球場|競技場|河川敷|緑地|港|海岸|浜|神社|寺|道の駅|病院|丁目|番地|通り|跡地|団地|工場)/;
+export const notPlaceName = (name: string) => NOT_PLACE_RE.test(name) && !PLACE_WORD_RE.test(name);
+/** 補足は文の切れ目で短くする（途中で切れて「〜と」で終わらないように） */
+function clip(s: string, n: number): string {
+  const t = s.trim();
+  if (t.length <= n) return t;
+  const cut = t.slice(0, n);
+  const i = Math.max(cut.lastIndexOf('。'), cut.lastIndexOf('、'), cut.lastIndexOf('／'));
+  return i >= n * 0.4 ? cut.slice(0, i) : cut.slice(0, n - 1) + '…';
+}
+
 const KIND_LABEL: Record<Kind, string> = { toilet: '仮設トイレ', parking: '臨時駐車場', shuttle: 'シャトルバス乗り場' };
+const GSI_SEARCH = process.env.GSI_SEARCH_URL || 'https://msearch.gsi.go.jp/address-search/AddressSearch';
 const NOMINATIM = process.env.NOMINATIM_URL || 'https://nominatim.openstreetmap.org/search';
 const UA = `EVENOW-bot/1.0 (+${process.env.NEXT_PUBLIC_SITE_URL || 'https://www.evenow.jp'}/about)`;
 const norm = (s: string) => s.normalize('NFKC').replace(/[\s・()（）「」]/g, '').toLowerCase();
@@ -39,15 +54,29 @@ export async function locateByName(name: string, ev: { prefecture: string; city:
   // ただし記号・番号だけ（「P1」「第3」）は探さない。見つかったものは会場から3km以内だけ使う（下で判定）
   const proper = place.length >= 3 && /[ぁ-んァ-ヶ一-龠]{2,}/.test(place) && !/^(第|臨時|仮設|無料|有料|特設)/.test(place);
   if (place.length < 2 || (!proper && !/(学校|小学校|中学校|高校|大学|公園|グラウンド|グランド|広場|センター|ホール|会館|公民館|体育館|武道館|駅|役場|役所|庁舎|運動場|球場|競技場|スタジアム|アリーナ|ドーム|河川敷|緑地|港|漁港|海岸|浜|神社|寺|道の駅|図書館|病院|モール|ショッピング|イオン|市場|キャンプ場|スキー場|ホテル|団地|跡地|工場|サービスエリア|パーキングエリア)/.test(place))) return null;
-  const query = `${place} ${ev.city || ev.prefecture}`;
-  await new Promise((r) => setTimeout(r, 1100)); // Nominatim の利用ルール（1秒に1回まで）
-  const res = await fetch(`${NOMINATIM}?format=jsonv2&countrycodes=jp&accept-language=ja&limit=5&q=${encodeURIComponent(query)}`,
-    { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(8000), cache: 'no-store' }).catch(() => null);
-  if (!res?.ok) return null;
-  const hits = (await res.json().catch(() => [])) as { lat: string; lon: string }[];
-  for (const h of hits) {
-    const p: [number, number] = [Number(h.lat), Number(h.lon)];
-    if (distanceM(center, p) <= 3000) return p;
+  // 書き方のちがいでも見つかるように、いくつかの形で探す（2026-12・0円）：
+  // 「○○専門学校グラウンド」→「○○専門学校」（グラウンド・跡地などは地図に名前が無いことが多い）、「コミュニティー」→「コミュニティ」
+  const base = place.replace(/(の)?(グラウンド|グランド|運動場|校庭|跡地|敷地|特設会場|周辺|付近|前|横|裏|内)$/, '').trim();
+  const variants = [...new Set([place, base, base.replace(/ー(センター|ハウス|ホール)/, '$1')].filter((v) => v.length >= 2))].slice(0, 3);
+  const area = ev.city || ev.prefecture;
+  for (const v of variants) {
+    await new Promise((r) => setTimeout(r, 1100)); // Nominatim の利用ルール（1秒に1回まで）
+    const res = await fetch(`${NOMINATIM}?format=jsonv2&countrycodes=jp&accept-language=ja&limit=5&q=${encodeURIComponent(`${v} ${area}`)}`,
+      { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(8000), cache: 'no-store' }).catch(() => null);
+    const hits = res?.ok ? ((await res.json().catch(() => [])) as { lat: string; lon: string }[]) : [];
+    for (const h of hits) {
+      const p: [number, number] = [Number(h.lat), Number(h.lon)];
+      if (distanceM(center, p) <= 3000) return p;
+    }
+  }
+  // 地図データ（OpenStreetMap）に無いときは、国土地理院の地名検索（学校・公共施設の名前も入っている・0円）
+  for (const v of variants.slice(0, 2)) {
+    const res = await fetch(`${GSI_SEARCH}?q=${encodeURIComponent(`${ev.prefecture}${ev.city}${v}`)}`,
+      { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(8000), cache: 'no-store' }).catch(() => null);
+    const hits = res?.ok ? ((await res.json().catch(() => [])) as { geometry: { coordinates: [number, number] }; properties: { title: string } }[]) : [];
+    // 名前がそのまま入っているものだけ（住所の一部だけが合ったものは使わない）
+    const hit = hits.find((h) => norm(h.properties.title).includes(norm(v)) && distanceM(center, [h.geometry.coordinates[1], h.geometry.coordinates[0]]) <= 3000);
+    if (hit) return [hit.geometry.coordinates[1], hit.geometry.coordinates[0]];
   }
   return null;
 }
@@ -65,6 +94,7 @@ export async function saveTempItems(tq: Q, eventId: number, items: TempItem[], f
     const name = it.name.trim().slice(0, 60);
     if (!catId || name.length < 2) continue;
     if (it.kind === 'parking' && /タクシー/.test(name)) continue; // タクシー乗り場は駐車場ではない
+    if (it.kind !== 'shuttle' && notPlaceName(name)) continue; // 料理・催しの名前は場所ではない
     const ext = `temp:${it.kind}:${norm(name)}`;
     if (have.has(ext)) continue;
     have.add(ext);
@@ -74,7 +104,7 @@ export async function saveTempItems(tq: Q, eventId: number, items: TempItem[], f
     // シャトルバスは運行の間隔・時間・料金・行き先まで残す（長め）。ほかは短く
     // 公式が案内する常設の駐車場・トイレは「臨時」と書かない（オレンジの臨時にしない）
     const label = /常設/.test(it.note) ? ({ toilet: 'トイレ', parking: '駐車場', shuttle: 'シャトルバス乗り場' } as const)[it.kind] : KIND_LABEL[it.kind];
-    const note = [`${label}（公式・${from}）`, it.note.trim().slice(0, it.kind === 'shuttle' ? 110 : 60), pos ? '位置は名前からの目安' : '地図の位置は未確認'].filter(Boolean).join('・');
+    const note = [`${label}（公式・${from}）`, clip(it.note, it.kind === 'shuttle' ? 110 : 60), pos ? '位置は名前からの目安' : '地図の位置は未確認'].filter(Boolean).join('・');
     await tq(`INSERT INTO spots (event_id, category_id, name, note, lat, lng, sort, generic, source, ext_id) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
       [eventId, catId, name, note.slice(0, it.kind === 'shuttle' ? 200 : 140), pos?.[0] ?? 0, pos?.[1] ?? 0, -50 + i, pos ? 0 : 1, TEMP_SOURCE, ext]);
     added++;
@@ -98,7 +128,8 @@ const SCHEMA = {
 const SYSTEM = `あなたはイベントの公式ページから、イベントのために用意される「仮設トイレ」「臨時駐車場」「シャトルバス（臨時バス）の乗り場」を抜き出す係です。
 - 本文に、そのイベントのために用意されると書かれていて、場所の名前があるものだけ（例：「臨時駐車場：○○小学校グラウンド」「仮設トイレ：西4丁目」「シャトルバス乗り場：○○駅東口」）。
 - name は場所の名前（例：「○○小学校グラウンド」「西4丁目 仮設トイレ」「○○駅東口」）。kind は toilet / parking / shuttle。
-- note は台数・料金・時間など書かれている補足を短く（無ければ空文字）。
+- name は必ず場所（施設・土地・通りなど）の名前。屋台の料理・商品・催しの名前（「カニ汁」「ステージ」など）は場所ではないので入れない。
+- note は台数・料金・使える時間など書かれている補足だけを40字以内で（無ければ空文字）。読み取りの説明・疑問・本文の引用は書かない。開催日と合わない日付の案内（別の日のもの）は入れない。
 - シャトルバス（shuttle）の note は、書かれていれば次の順で：「行き先：○○／運行：9:00〜21:00・約10分おき／所要：約15分／料金：大人300円」（運行の間隔・始発と最終・所要時間・料金・行き先。書かれていない項目は入れない。数字を推測しない）。乗り場が複数あれば、乗り場ごとに1件ずつ。
 - 公式が来場者に案内している常設の駐車場（「お車の方は○○駐車場をご利用ください」）も入れてよい。その場合 note に「常設」と書く。臨時・仮設のものは name か note に「臨時」「仮設」の言葉を残す。
 - 場所の名前が無いもの（「臨時駐車場あり」だけ）、別のイベント・別の年のものは入れない。推測しない。無ければ items は空配列。`;
