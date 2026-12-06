@@ -437,41 +437,49 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
       {lang === 'ja' && !e.is_sample && e.published && (
         <OrganizerCard url={`${base}/events/${e.slug}`} name={e.name} slug={e.slug} official={!!raw?.official} />
       )}
-      {/* 開催概要：ふだんは折りたたむ（運営者の依頼 2026-12）。中身はページの中に残るので検索エンジンには読まれる */}
-      <details className="topic-card info-card page-info info-fold" id="info" style={{ scrollMarginTop: 70 }}>
-        <summary><h2 className="info-h">{t('開催概要')}</h2><span className="if-open" aria-hidden data-open={isEn ? '▾' : '開く ▾'} data-close={isEn ? '▴' : '閉じる ▴'} /></summary>
-        <div className="if-body">{overview}</div>
-      </details>
-
-      {/* 駐車場・トイレのまとめ（開催概要の下・運営者の判断 2026-12。日本語版だけ。載っているデータだけで作る文章＝「イベント名＋駐車場／トイレ」で調べた人への答え） */}
-      {!isEn && (summary || faq.length > 0) && (
-        // ふだんは折りたたむ（運営者の依頼 2026-12：目立たせない）。中身はページの中に残るので検索エンジンには読まれる
-        <details className="crowd-summary-fold">
-          <summary><h2 className="cs-title"><span className="nw">{e.name}</span><span className="nw">{hide.has('toilet') ? 'の駐車場' : 'の駐車場・トイレ'}</span><span className="nw">（まとめ）</span></h2><span className="cs-open" aria-hidden>開く</span></summary>
-          <div className="crowd-summary">
-          {summary && summary.parking.length > 0 && <><h3>🅿️ 駐車場</h3>{summary.parking.map((x) => <p key={x}>{x}</p>)}</>}
-          {summary && summary.toilet.length > 0 && <><h3>🚻 トイレ</h3>{summary.toilet.map((x) => <p key={x}>{x}</p>)}</>}
-          {/* よくある質問（載っているデータだけ・構造化データ FAQPage と同じ中身・2026-12） */}
-          {faq.length > 0 && (
-            <section className="faq" id="faq">
-              <h3>❓ よくある質問</h3>
-              <dl>{faq.map((f) => <div key={f.q}><dt>Q. {f.q}</dt><dd>A. {f.a}</dd></div>)}</dl>
-            </section>
-          )}
-          <p className="muted small">地図の施設は OpenStreetMap・公式の案内などからの情報で、イベント当日に使えるとは限りません。いまの混み具合は、上の地図と一覧で来場者の投稿を確認してください。</p>
-          {venueOk && <p><Link className="home-more" href={venuePath(raw!.prefecture, raw!.venue_name)}>{raw!.venue_name}の駐車場・トイレ（会場のページ）→</Link></p>}
-          </div>
+      {/* 開催概要・まとめ（案A1・運営者の判断 2026-12）：1枚のカードに折りたたみの行を2つ。中身はページの中に残るので検索エンジンには読まれる */}
+      <div className="more-card">
+        <details className="mc-row" id="info" style={{ scrollMarginTop: 70 }}>
+          <summary>
+            <span className="mc-ic" style={{ background: '#fde7ee' }} aria-hidden>📋</span>
+            <span className="mc-tx"><h2>{t('開催概要')}</h2><small>{isEn ? tx('Dates, venue, access and source') : '日時・会場・アクセス・情報元'}</small></span>
+            <span className="mc-go" aria-hidden data-open={isEn ? '▾' : '開く ▾'} data-close={isEn ? '▴' : '閉じる ▴'} />
+          </summary>
+          <div className="mc-body info-card">{overview}</div>
         </details>
-      )}
+        {/* 駐車場・トイレのまとめ（日本語版だけ。載っているデータだけで作る文章＝「イベント名＋駐車場／トイレ」で調べた人への答え） */}
+        {!isEn && (summary || faq.length > 0) && (
+          <details className="mc-row">
+            <summary>
+              <span className="mc-ic" style={{ background: '#e8eefe' }} aria-hidden>🅿️</span>
+              <span className="mc-tx"><h2>{hide.has('toilet') ? '駐車場のまとめ' : '駐車場・トイレのまとめ'}</h2><small>{faq.length > 0 ? 'よくある質問も' : '載っている情報から'}</small></span>
+              <span className="mc-go" aria-hidden data-open="開く ▾" data-close="閉じる ▴" />
+            </summary>
+            <div className="mc-body crowd-summary">
+              <h3 className="cs-name">{e.name}{hide.has('toilet') ? 'の駐車場' : 'の駐車場・トイレ'}</h3>
+              {summary && summary.parking.length > 0 && <><h3>🅿️ 駐車場</h3>{summary.parking.map((x) => <p key={x}>{x}</p>)}</>}
+              {summary && summary.toilet.length > 0 && <><h3>🚻 トイレ</h3>{summary.toilet.map((x) => <p key={x}>{x}</p>)}</>}
+              {/* よくある質問（載っているデータだけ・構造化データ FAQPage と同じ中身・2026-12） */}
+              {faq.length > 0 && (
+                <section className="faq" id="faq">
+                  <h3>❓ よくある質問</h3>
+                  <dl>{faq.map((f) => <div key={f.q}><dt>Q. {f.q}</dt><dd>A. {f.a}</dd></div>)}</dl>
+                </section>
+              )}
+              <p className="muted small">地図の施設は OpenStreetMap・公式の案内などからの情報で、イベント当日に使えるとは限りません。いまの混み具合は、上の地図と一覧で来場者の投稿を確認してください。</p>
+              {venueOk && <p><Link className="home-more" href={venuePath(raw!.prefecture, raw!.venue_name)}>{raw!.venue_name}の駐車場・トイレ（会場のページ）→</Link></p>}
+            </div>
+          </details>
+        )}
+      </div>
 
-      {/* このページに関するお問い合わせ（運営者の依頼 2026-12：停止・開催場所の修正・内容の誤り・ガイドマップ。日本語版のみ） */}
+      {/* このページに関するお問い合わせ（独立した1行のカード・案A1・2026-12。種類はお問い合わせページで選ぶ。日本語版のみ） */}
       {lang === 'ja' && !e.is_sample && (
-        <section className="page-ask" aria-labelledby="page-ask-h">
-          <h2 id="page-ask-h">このページに関するお問い合わせ</h2>
-          {/* 入り口は1つ（運営者の依頼 2026-12）。種類はお問い合わせページで選ぶ */}
-          <p>開催場所の違い・内容の誤り・掲載の停止については、下記ボタンよりお問い合わせください。</p>
-          <a className="page-ask-btn" href={`/contact?event=${encodeURIComponent(e.slug)}`} rel="nofollow">お問い合わせページへ ›</a>
-        </section>
+        <a className="ask-card" href={`/contact?event=${encodeURIComponent(e.slug)}`} rel="nofollow">
+          <span className="mc-ic" style={{ background: '#f1efe9' }} aria-hidden>✉️</span>
+          <span className="mc-tx"><b>このページに関するお問い合わせ</b><small>開催場所の違い・内容の誤り・掲載の停止</small></span>
+          <span className="mc-go" aria-hidden>›</span>
+        </a>
       )}
 
       {/* 注意書き・連絡先（いちばん下に小さく） */}
