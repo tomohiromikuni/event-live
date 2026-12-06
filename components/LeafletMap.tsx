@@ -175,10 +175,37 @@ export default function LeafletMap(props: Props) {
     const pts: [number, number][] = [at];
     if (vc && map.distance(vc, at) < 2000) pts.push(vc);
     if (me && map.distance(me, at) < 2000) pts.push(me);
+    // 会場からの直線と距離（案B・運営者の判断 2026-12）：ピンクの点線＋「会場まで 直線約○m」。
+    // 範囲があれば範囲のふちのいちばん近い所から（一覧の「会場付近から約○m」と同じ測り方）。範囲の中の施設には引かない
+    let addLabel: (() => void) | null = null;
+    if (vc && pts.includes(vc) && !still) {
+      const ring = (cbRef.current.shapes ?? []).find((s) => s.kind === 'area' && s.style === 'venue' && s.coords.length > 2)?.coords;
+      const from = ring ? nearestOnRing(ring, at) : vc;
+      const d = from ? map.distance(from, at) : 0;
+      if (from && d >= 80) {
+        lib.polyline([from, at], { color: '#fff', weight: 7, opacity: 0.9, interactive: false }).addTo(map);
+        lib.polyline([from, at], { color: '#e0245e', weight: 3.5, dashArray: '8 6', lineCap: 'round', interactive: false }).addTo(map);
+        lib.circleMarker(from, { radius: 4.5, color: '#fff', weight: 2.5, fillColor: '#e0245e', fillOpacity: 1, interactive: false }).addTo(map);
+        const dist = d < 1000 ? `${Math.max(100, Math.round(d / 50) * 50)}m` : `${(d / 1000).toFixed(1)}km`;
+        const ja = (cbRef.current.lang ?? 'ja') === 'ja';
+        const mid: [number, number] = [from[0] + (at[0] - from[0]) * 0.6, from[1] + (at[1] - from[1]) * 0.6]; // 会場の札と重ならないよう、少し施設寄り
+        // 札は線の真ん中の右に。右半分なら左に出して、地図のふちで切れないようにする（表示の大きさが決まってから置く）
+        addLabel = () => {
+          const a = map.latLngToContainerPoint(from), b = map.latLngToContainerPoint(at), c = map.latLngToContainerPoint(mid);
+          const flat = Math.abs(b.x - a.x) > Math.abs(b.y - a.y);
+          // 横向き：線の真ん中の、施設のピンと反対側（ピンが下なら上）。縦向き：施設寄りの横（右半分なら左）
+          const pos = flat ? (a.y <= b.y ? 'above' : 'below') : c.x > map.getSize().x / 2 ? 'left' : 'right';
+          const spot: [number, number] = flat ? [(from[0] + at[0]) / 2, (from[1] + at[1]) / 2] : mid;
+          lib.marker(spot, { interactive: false, keyboard: false, zIndexOffset: 400,
+            icon: lib.divIcon({ className: 'venue-pin-wrap', html: `<div class="mini-dist ${pos}">${ja ? `会場まで 直線約${dist}` : `↔ ${dist}`}</div>`, iconSize: [0, 0], iconAnchor: [0, 0] }) }).addTo(map);
+        };
+      }
+    }
     if (pts.length > 1) {
-      // ピンは上に、札（コンビニなど）は下に出るので、上下を広めに空ける
-      map.fitBounds(lib.latLngBounds(pts), { paddingTopLeft: still ? [20, 30] : [34, 56], paddingBottomRight: still ? [20, 20] : [34, 34], maxZoom: 17 });
+      // ピンは上に、札（コンビニ・臨時など）は下に出るので、上下を広めに空ける（下のふちで札が切れないように）
+      map.fitBounds(lib.latLngBounds(pts), { paddingTopLeft: still ? [20, 30] : [40, 44], paddingBottomRight: still ? [20, 20] : [40, 34], maxZoom: 17 });
     } else map.setView(at, cbRef.current.geo ? (still ? 15.5 : 16) : map.getZoom() + 1.5);
+    addLabel?.();
   }
 
   /** 現在地がうまく使えないときの案内（端末・アプリ別） */
@@ -444,4 +471,25 @@ export default function LeafletMap(props: Props) {
   }, [props.focus]);
 
   return <div ref={el} className={`${props.className ?? 'map'} ${props.geo ? 'map-geo' : 'map-canvas'}`} role="application" aria-label="会場の簡易マップ" />;
+}
+
+/** 多角形（会場の範囲）のふちで、点にいちばん近い所。点が範囲の中なら null（線を引かない） */
+function nearestOnRing(ring: [number, number][], p: [number, number]): [number, number] | null {
+  const k = Math.cos((p[0] * Math.PI) / 180);
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [yi, xi] = ring[i], [yj, xj] = ring[j];
+    if ((yi > p[0]) !== (yj > p[0]) && p[1] < ((xj - xi) * (p[0] - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  if (inside) return null;
+  let best: [number, number] | null = null, bd = Infinity;
+  for (let i = 0; i < ring.length; i++) {
+    const a = ring[i], b = ring[(i + 1) % ring.length];
+    const ax = a[1] * k, ay = a[0], bx = b[1] * k, by = b[0], px = p[1] * k, py = p[0];
+    const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+    const t = l2 ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l2)) : 0;
+    const qx = ax + t * dx, qy = ay + t * dy, dd = (qx - px) ** 2 + (qy - py) ** 2;
+    if (dd < bd) { bd = dd; best = [qy, qx / k]; }
+  }
+  return best;
 }
