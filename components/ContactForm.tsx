@@ -3,7 +3,7 @@ import { startTransition, useActionState, useState } from 'react';
 import { submitInquiry, type ContactResult } from '@/app/(site)/contact/actions';
 import { CONTACT_TOPICS, OFFICIAL_TOPIC, RELATIONS, REMOVAL_REASONS } from '@/lib/inquiry';
 
-type Props = { kind: 'removal' | 'contact'; event?: { slug: string; name: string }; topic?: string; onlyGuide?: boolean;
+type Props = { kind: 'removal' | 'contact'; event?: { slug: string; name: string; start_date?: string; end_date?: string; prefecture?: string; city?: string }; topic?: string; onlyGuide?: boolean;
   /** 公認のご相談から来た（公認ページのご相談だけを出す・2026-12） */
   onlyOfficial?: boolean };
 const GUIDE_TOPIC = 'ガイドマップ（会場図）を送る';
@@ -30,7 +30,29 @@ export default function ContactForm({ kind, event, topic, onlyGuide, onlyOfficia
         <div className="field">
           <label>対象のイベント</label>
           <div style={{ fontWeight: 700 }}>{event.name}</div>
+          {/* 公認のご相談は、どのイベントの申請か取り違えないように日程・場所・ページも見せる */}
+          {onlyOfficial && event.start_date && (
+            <div className="muted small">📅 {event.start_date.replaceAll('-', '/')}{event.end_date && event.end_date !== event.start_date ? `〜${event.end_date.replaceAll('-', '/')}` : ''}{event.prefecture ? `　📍 ${event.prefecture}${event.city ?? ''}` : ''}<br />ページ：/events/{event.slug}</div>
+          )}
         </div>
+      ) : onlyOfficial && kind === 'contact' ? (
+        <>
+          <div className="field">
+            <label htmlFor="ev_name">イベント名 *</label>
+            <input id="ev_name" name="ev_name" required maxLength={100} placeholder="例：第50回 ○○花火大会" />
+          </div>
+          <div className="field"><label htmlFor="ev_date">開催日 *</label><input id="ev_date" name="ev_date" required maxLength={40} placeholder="例：2027年8月1日" /></div>
+          <div className="field"><label htmlFor="ev_place">開催場所 *</label><input id="ev_place" name="ev_place" required maxLength={60} placeholder="例：○○県○○市・○○河川敷" /></div>
+          <div className="field">
+            <label htmlFor="ev_official">公式サイトのURL（あれば）</label>
+            <input id="ev_official" name="ev_official" type="url" maxLength={300} placeholder="https://" />
+          </div>
+          <div className="field">
+            <label htmlFor="event_url">イベナウのページのURL（あれば）</label>
+            <input id="event_url" name="event_url" type="url" maxLength={300} placeholder="https://www.evenow.jp/events/…" />
+            <div className="muted small" style={{ marginTop: 4 }}>イベナウにまだ載っていないイベントでもご相談いただけます</div>
+          </div>
+        </>
       ) : kind === 'removal' ? (
         <div className="field">
           <label htmlFor="event_url">対象のイベントのページのURL *</label>
@@ -86,7 +108,7 @@ export default function ContactForm({ kind, event, topic, onlyGuide, onlyOfficia
           {kind === 'removal' ? `詳しい理由・ご要望${reason === 'その他' ? ' *' : '（任意）'}` : onlyOfficial ? 'ご相談の内容 *' : 'お問い合わせ内容 *'}
         </label>
         <textarea id="message" name="message" rows={6} maxLength={3000} required={kind === 'contact' || reason === 'その他'}
-          placeholder={kind === 'removal' ? '例：主催者として、公式サイト以外での会場マップの掲載を控えたいため' : reason.startsWith('ガイドマップ') ? '例：公式サイトの「会場マップ」のページ https://… に、仮設トイレと臨時駐車場の地図があります' : reason.startsWith('スポンサー') ? '例：○○の花火大会の当日、駐車場の案内と一緒に協賛として掲載したい（会社名・ご担当・ご予算の目安など）' : reason === OFFICIAL_TOPIC ? `例：${event ? '' : '○○まつりの'}実行委員会の担当です。公認ページにして、当日は臨時駐車場のスタッフに混み具合を入力してもらいたい（${event ? '' : 'イベント名・開催日・'}団体名・ご担当・連絡のつきやすい時間など）` : 'できるだけ具体的にご記入ください'} />
+          placeholder={kind === 'removal' ? '例：主催者として、公式サイト以外での会場マップの掲載を控えたいため' : reason.startsWith('ガイドマップ') ? '例：公式サイトの「会場マップ」のページ https://… に、仮設トイレと臨時駐車場の地図があります' : reason.startsWith('スポンサー') ? '例：○○の花火大会の当日、駐車場の案内と一緒に協賛として掲載したい（会社名・ご担当・ご予算の目安など）' : reason === OFFICIAL_TOPIC ? '例：実行委員会の担当です。公認ページにして、当日は臨時駐車場のスタッフに混み具合を入力してもらいたい（団体名・ご担当・連絡のつきやすい時間など）' : 'できるだけ具体的にご記入ください'} />
       </div>
 
       <div className="two">

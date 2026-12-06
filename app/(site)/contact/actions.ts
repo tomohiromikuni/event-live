@@ -3,7 +3,7 @@ import 'server-only';
 import { mapFingerprint, one, q, touchIfMapChanged } from '@/lib/db';
 import { ipHash } from '@/lib/posting';
 import { redirectedSlug } from '@/lib/queries';
-import { CONTACT_TOPICS, KIND_LABEL, RELATIONS, REMOVAL_REASONS } from '@/lib/inquiry';
+import { CONTACT_TOPICS, KIND_LABEL, OFFICIAL_TOPIC, RELATIONS, REMOVAL_REASONS } from '@/lib/inquiry';
 import { SITE_NAME, siteUrl } from '@/lib/site';
 import { importGuideMap } from '@/lib/guidemap';
 import { revalidatePath } from 'next/cache';
@@ -24,7 +24,7 @@ export async function submitInquiry(_prev: ContactResult | null, f: FormData): P
   const kind = s(f, 'kind', 20) === 'removal' ? 'removal' : 'contact';
   const reason = s(f, 'reason', 60);
   const relation = s(f, 'relation', 40);
-  const message = s(f, 'message', 3000);
+  let message = s(f, 'message', 3000);
   const name = s(f, 'name', 60);
   const email = s(f, 'email', 120);
   // イベントは ?event=（ページから来た場合）か、入力されたページのURL（/events/○○）から特定する
@@ -42,6 +42,19 @@ export async function submitInquiry(_prev: ContactResult | null, f: FormData): P
   const to = slug ? await redirectedSlug(slug) : null; // URLを変えたイベントの古いURLでも分かるように
   const ev = slug ? await one<{ id: number; name: string }>('SELECT id, name FROM events WHERE slug = $1', [to ?? slug]) : undefined;
   if (kind === 'removal' && !ev) return { ok: false, message: '対象のイベントが見つかりません。イベントのページのURLを確認するか、イベントページの「掲載停止を申請する」から開き直してください' };
+  // 公認のご相談：どのイベントの申請か分かるように、イベント名・開催日・場所（ページから来たときはそのイベント）を本文の先頭に入れる
+  let eventName = ev?.name ?? '';
+  if (kind === 'contact' && reason === OFFICIAL_TOPIC) {
+    if (ev) {
+      const d = await one<{ start_date: string; end_date: string; prefecture: string; city: string; slug: string }>('SELECT start_date, end_date, prefecture, city, slug FROM events WHERE id = $1', [ev.id]);
+      if (d) message = `【イベント】${ev.name}\n【開催日】${d.start_date}${d.end_date !== d.start_date ? `〜${d.end_date}` : ''}\n【場所】${d.prefecture}${d.city}\n【ページ】${siteUrl()}/events/${d.slug}\n\n${message}`;
+    } else {
+      const evName = s(f, 'ev_name', 100), evDate = s(f, 'ev_date', 40), evPlace = s(f, 'ev_place', 60), evOfficial = s(f, 'ev_official', 300);
+      if (!evName || !evDate || !evPlace) return { ok: false, message: 'イベント名・開催日・開催場所を入力してください' };
+      eventName = `${evName}（${evDate}）`;
+      message = `【イベント】${evName}\n【開催日】${evDate}\n【場所】${evPlace}${evOfficial ? `\n【公式サイト】${evOfficial}` : ''}\n（イベナウのページ：未確認）\n\n${message}`.slice(0, 3500);
+    }
+  }
 
   const iph = await ipHash();
   const since = Date.now() - 3600_000;
@@ -50,9 +63,9 @@ export async function submitInquiry(_prev: ContactResult | null, f: FormData): P
 
   const row = await one<{ id: number }>(`INSERT INTO inquiries (kind, event_id, event_name, reason, relation, message, name, email, ip_hash, created_at)
     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
-    [kind, ev?.id ?? null, ev?.name ?? '', reason, relation, message, name, email, iph, Date.now()]);
+    [kind, ev?.id ?? null, eventName, reason, relation, message, name, email, iph, Date.now()]);
 
-  const sent = await notifyByMail({ id: row!.id, kind, eventName: ev?.name ?? '', slug, reason, relation, message, name, email });
+  const sent = await notifyByMail({ id: row!.id, kind, eventName, slug, reason, relation, message, name, email });
   if (sent.ok) await q('UPDATE inquiries SET mail_sent = 1 WHERE id = $1', [row!.id]);
   else if (sent.error) await q('UPDATE inquiries SET mail_error = $1 WHERE id = $2', [sent.error.slice(0, 300), row!.id]);
 

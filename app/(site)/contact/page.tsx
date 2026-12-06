@@ -14,8 +14,8 @@ export default async function ContactPage({ searchParams }: { searchParams: Prom
   const sp = await searchParams;
   const slug = sp.event?.slice(0, 120);
   const event = slug
-    ? await one<{ slug: string; name: string }>('SELECT slug, name FROM events WHERE slug = $1', [slug])
-      ?? await redirectedSlug(slug).then((s) => (s ? one<{ slug: string; name: string }>('SELECT slug, name FROM events WHERE slug = $1', [s]) : undefined))
+    ? await one<{ slug: string; name: string; start_date: string; end_date: string; prefecture: string; city: string }>('SELECT slug, name, start_date, end_date, prefecture, city FROM events WHERE slug = $1', [slug])
+      ?? await redirectedSlug(slug).then((s) => (s ? one<{ slug: string; name: string; start_date: string; end_date: string; prefecture: string; city: string }>('SELECT slug, name, start_date, end_date, prefecture, city FROM events WHERE slug = $1', [s]) : undefined))
     : undefined;
   // 掲載停止の申請は、イベントが分かっていなくても選べる（その場合はフォームでイベントのページのURLを入れてもらう）
   const kind = sp.type === 'removal' ? 'removal' : 'contact';
@@ -29,11 +29,31 @@ export default async function ContactPage({ searchParams }: { searchParams: Prom
     return (
       <div className="container" style={{ maxWidth: 640, paddingTop: 16 }}>
         <h1 className="page-title" style={{ fontSize: 24 }}>公認ページのご相談</h1>
-        <p className="muted small">
-          主催者・運営の方からのご相談を受け付けています。<strong>導入費・利用料は無料</strong>（現在）で、お申し込みから最短その日のうちに使えます。
-          公認ページになると、写真の左上に「公認」の印が付き、スタッフの方がご自分の携帯から臨時駐車場などのいまの状況を入力できます（ログイン不要・QRコードで配布）。
-          くわしくは<Link href="/about#official" style={{ textDecoration: 'underline' }}>公認ページについて</Link>をご覧ください。
-        </p>
+        <p className="muted small" style={{ marginTop: 0 }}>主催者・運営の方からのご相談を受け付けています。<strong>導入費・利用料は無料</strong>（現在）で、お申し込みから<strong>最短その日のうち</strong>に使えます。</p>
+        {/* 公認になるとできること（ご相談の前に一通り見てもらう・運営者の依頼 2026-12） */}
+        <section className="ofc-can" aria-labelledby="ofc-can-h">
+          <h2 id="ofc-can-h">公認になるとできること</h2>
+          <ol>
+            <li><b>✓「公認」の印が付きます</b><span>イベントのページの写真の左上とイベント名の横に「公認」と出ます。主催者の方への「非公式です」の案内も出なくなります。</span></li>
+            <li><b>📱 スタッフの方が、ご自分の携帯から入力できます</b><span>臨時駐車場・仮設トイレ・シャトルバス乗り場のいまの状況を、選ぶだけで入力できます。アプリ・ログインは不要で、お渡しするQRコードを読むだけです。</span></li>
+            <li><b>🅿️ 細かい状況まで伝えられます</b><span>駐車場は「空きあり（ほぼ空・半分くらい）／残りわずか／満車／閉鎖／開場前」、入口の車の列、ほかの臨時駐車場やシャトルバスへのご案内。トイレは待ち時間の目安、乗り場は何本待ちか。</span></li>
+            <li><b>🔵 来場者に「現地スタッフ」の情報として目立って出ます</b><span>来場者の投稿とは分けて、青い札と更新時刻つきで出ます。30分たつと薄くなり、3時間で消えるので、古い情報が残りません。</span></li>
+            <li><b>🔒 安心して配れます</b><span>QRコードはいつでも作り直し・停止ができ、開催が終わると自動で使えなくなります。スタッフの方のお名前などはお預かりしません。</span></li>
+            <li><b>🔳 ページのQRコードもこれまでどおり</b><span>チラシ・看板・公式サイトに、イベントのページのQRコードを自由に載せていただけます。</span></li>
+          </ol>
+          <figure className="ofc-fig" style={{ margin: '4px 0 0' }}>
+            <div className="ofc-staff" aria-hidden="true">
+              <div className="ofc-who"><b>現地スタッフ</b>更新：3分前</div>
+              <div className="ofc-big">第1臨時駐車場 <span className="ofc-lv">残りわずか</span></div>
+              <div className="ofc-sub">→ 第2臨時駐車場へご案内中</div>
+            </div>
+            <figcaption>来場者にはこのように表示されます（イメージ）</figcaption>
+          </figure>
+          <h3>ご相談から使い始めるまで</h3>
+          <p className="ofc-flow"><span>① 下のフォームで送信</span><span>② 運営から返信・確認</span><span>③ 公認ページに切り替え、スタッフ用のQRコードをお送りします</span></p>
+          <p className="muted small" style={{ margin: '6px 0 0' }}>くわしくは<Link href="/about#official" style={{ textDecoration: 'underline' }}>公認ページについて</Link>をご覧ください。</p>
+        </section>
+        <h2 className="ofc-form-h">ご相談フォーム</h2>
         <div className="panel"><ContactForm kind="contact" event={event ?? undefined} onlyOfficial /></div>
       </div>
     );

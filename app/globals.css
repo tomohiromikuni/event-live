@@ -1379,3 +1379,13 @@ details.tc-off[open] > summary { margin-bottom: 4px; }
 .staff-badge, .staff-badge > span { width: 100%; text-align: left; align-self: stretch; }
 .staff-badge .sb-sub { color: var(--ink); }
 .tc-name .staff-badge > span { margin: 2px 0 0; }
+/* 公認ページのご相談：「公認になるとできること」（2026-12） */
+.ofc-can { background: #fff; border: 2px solid var(--ink); border-radius: 16px; padding: 14px 16px; margin: 12px 0 18px; }
+.ofc-can h2 { font-size: 19px; font-weight: 900; margin: 0 0 8px; }
+.ofc-can h3 { font-size: 15px; font-weight: 900; margin: 14px 0 6px; }
+.ofc-can ol { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+.ofc-can li b { display: block; font-size: 15px; font-weight: 900; }
+.ofc-can li span { display: block; font-size: 13px; line-height: 1.65; color: var(--muted); font-weight: 700; }
+.ofc-flow { display: grid; gap: 6px; margin: 0; }
+.ofc-flow span { background: #eff4ff; border-left: 4px solid #1d4ed8; border-radius: 6px; padding: 6px 10px; font-size: 13.5px; font-weight: 800; }
+.ofc-form-h { font-size: 19px; font-weight: 900; margin: 0 0 8px; }
