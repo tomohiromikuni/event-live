@@ -4,7 +4,7 @@ import { SITE_NAME } from '@/lib/site';
 
 export const metadata: Metadata = {
   title: '主催者・関係者の方へ',
-  description: `${SITE_NAME}（イベナウ！）を主催者・会場の方が使う方法。QRコードの配布、掲載の訂正・停止、公認ページ（駐車場の現地スタッフ入力・駐車場だけの表示）について。導入費・利用料は無料（現在）。`,
+  description: `${SITE_NAME}（イベナウ！）を主催者・会場の方が使う方法。まだ載っていないイベントの掲載、QRコードの配布、掲載の訂正・停止、公認ページ（駐車場の現地スタッフ入力・駐車場だけの表示）について。導入費・利用料は無料（現在）。`,
 };
 
 /** 主催者・関係者向けの案内（運営者の依頼 2026-12：「このサイトについて」から分けた）。実際の作りと違うことは書かない */
@@ -17,6 +17,19 @@ export default function Organizers() {
       <section className="section">
         <h2>QRコードを配れます</h2>
         <p>各イベントのページの「主催者・関係者の方へ」から、ページのQRコードを作れます。チラシ・看板・公式サイトにそのまま載せていただけます。</p>
+      </section>
+
+      {/* まだ載っていないイベントの掲載（運営者の依頼 2026-12）。実際は運営が「掲載してほしいイベント」の問い合わせを見て手で登録する */}
+      <section className="section" id="add" style={{ scrollMarginTop: 70 }}>
+        <h2>まだ載っていないイベントも掲載できます</h2>
+        <p><strong>開催場所（会場の住所・場所の名前）</strong>か<strong>ガイドマップ（会場図）</strong>が分かれば、イベナウに載っていないイベントも掲載できます。費用はかかりません。</p>
+        <ul>
+          <li>お知らせいただくもの：イベント名・開催日・開催場所・公式サイト（あれば）・ガイドマップのURL（あれば）</li>
+          <li>会場の近くの駐車場・トイレを地図にまとめ、当日は来場者の「いまの混み具合」が見られるページにします。</li>
+          <li>掲載したあとは、イベントのページからガイドマップの画像・PDFも送れます（地図に反映し、画像は保存しません）。</li>
+        </ul>
+        <p className="small muted">駐車場・トイレが混み合うほど人が集まるイベントが対象です（展示・講座や、町内会などの小さな行事は対象外です）。</p>
+        <p><Link className="btn" href={`/contact?topic=${encodeURIComponent('掲載してほしいイベント')}`}>掲載を依頼する</Link></p>
       </section>
 
       <section className="section" id="official" style={{ scrollMarginTop: 70 }}>

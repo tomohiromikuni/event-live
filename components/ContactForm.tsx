@@ -119,7 +119,7 @@ export default function ContactForm({ kind, event, topic, onlyGuide, onlyOfficia
           {kind === 'removal' ? `詳しい理由・ご要望${reason === 'その他' ? ' *' : '（任意）'}` : onlyOfficial ? 'そのほかのご要望・ご質問（任意）' : 'お問い合わせ内容 *'}
         </label>
         <textarea id="message" name="message" rows={6} maxLength={3000} required={(kind === 'contact' && !onlyOfficial) || reason === 'その他'}
-          placeholder={kind === 'removal' ? '例：主催者として、公式サイト以外での会場マップの掲載を控えたいため' : reason.startsWith('ガイドマップ') ? '例：公式サイトの「会場マップ」のページ https://… に、仮設トイレと臨時駐車場の地図があります' : reason.startsWith('スポンサー') ? '例：○○の花火大会の当日、駐車場の案内と一緒に協賛として掲載したい（会社名・ご担当・ご予算の目安など）' : reason === OFFICIAL_TOPIC ? '例：団体名・ご担当・連絡のつきやすい時間、表示についてのご要望など' : 'できるだけ具体的にご記入ください'} />
+          placeholder={kind === 'removal' ? '例：主催者として、公式サイト以外での会場マップの掲載を控えたいため' : reason.startsWith('ガイドマップ') ? '例：公式サイトの「会場マップ」のページ https://… に、仮設トイレと臨時駐車場の地図があります' : reason.startsWith('スポンサー') ? '例：○○の花火大会の当日、駐車場の案内と一緒に協賛として掲載したい（会社名・ご担当・ご予算の目安など）' : reason === OFFICIAL_TOPIC ? '例：団体名・ご担当・連絡のつきやすい時間、表示についてのご要望など' : reason === '掲載してほしいイベント' ? 'イベント名：\n開催日：\n開催場所（会場の住所・場所の名前）：\n公式サイト（あれば）：\nガイドマップのURL（あれば）：' : 'できるだけ具体的にご記入ください'} />
       </div>
 
       <div className="two">
