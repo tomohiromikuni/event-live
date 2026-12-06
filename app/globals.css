@@ -1457,4 +1457,4 @@ details.tc-off[open] > summary { margin-bottom: 4px; }
 .info-fold[open] .if-open::after { content: attr(data-close); }
 .info-fold .if-body { margin-top: 10px; }
 /* 検索の候補：ページのいちばん上のレイヤーに出す（2026-12 修正：ピンクの枠に切られて文字が崩れていた） */
-.suggest-list.suggest-layer { position: absolute; right: auto; z-index: 3000; color: var(--ink); text-shadow: none; font-size: 15px; line-height: 1.4; letter-spacing: normal; overscroll-behavior: contain; }
+.suggest-list.suggest-layer { position: absolute; right: auto; z-index: 3000; -webkit-overflow-scrolling: touch; color: var(--ink); text-shadow: none; font-size: 15px; line-height: 1.4; letter-spacing: normal; overscroll-behavior: contain; }

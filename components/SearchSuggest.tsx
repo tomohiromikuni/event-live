@@ -35,7 +35,7 @@ export default function SearchSuggest({ defaultValue = '', placeholder, label, l
       const vv = window.visualViewport;
       const bottom = vv ? vv.offsetTop + vv.height : window.innerHeight; // キーボードを除いた見えている下のふち
       const top = r.bottom + 6;
-      setPos({ top: top + window.scrollY, left: r.left + window.scrollX, width: r.width, maxH: Math.max(160, bottom - top - 10) });
+      setPos({ top: top + window.scrollY, left: r.left + window.scrollX, width: r.width, maxH: Math.min(300, Math.max(160, bottom - top - 10)) }); // 大きくなりすぎないよう高さは300pxまで（約5件・続きは候補の中でスクロール）
     };
     place();
     const vv = window.visualViewport;
