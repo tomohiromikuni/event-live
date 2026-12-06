@@ -413,7 +413,7 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
           <span className="gab-rib">🙇 お願い</span>
           <span className="gab-body">
             <BowIllust size={56} />
-            <span><b>公式のガイドマップ（会場図）を<br />知っていたら教えてください</b><small>写真・PDF・URLで送れます<span className="gab-nosave">（画像は保存しません）</span></small></span>
+            <span><b>公式のガイドマップ（会場図）を<br />知っていたら教えてください</b><small className="gab-nosave">（画像は保存しません）</small></span>
           </span>
           <span className="gab-cta">写真・PDF・URLで送る ›</span>
           <span className="gab-thx">ご協力よろしくお願いいたします</span>
