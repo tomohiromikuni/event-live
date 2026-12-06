@@ -23,6 +23,7 @@ import MapThumb from '@/components/MapThumb';
 import ThemeThumb from '@/components/ThemeThumb';
 import { themeFor } from '@/lib/themes';
 import { crowdSummary } from '@/lib/summary';
+import { eventFaq, facilitiesJsonLd, faqJsonLd, ldScript, webPageJsonLd } from '@/lib/structured';
 import { goodVenueName, MIN_VENUE_SPOTS, venuePath } from '@/lib/venues';
 import { pinStats, pinVisible } from '@/lib/pins';
 import ViewBeacon from '@/components/ViewBeacon';
@@ -92,36 +93,37 @@ export async function eventMetadata(slug: string, lang: Lang): Promise<Metadata>
 
 /** Google のイベント検索向け構造化データ（schema.org/Event）。事実情報のみを出力し、不明な項目は出さない。 */
 /** パンくずリスト（検索結果に「EVENOW › イベント名」と出るための構造化データ） */
-function breadcrumbJsonLd(e: EventCard, url: string) {
+function breadcrumbJsonLd(e: EventCard, url: string, venue?: { name: string; url: string } | null) {
+  // 会場ページがあるときは「イベナウ！ › ○○の駐車場・トイレ（会場） › イベント」（2026-12）
+  const items = [{ name: 'イベナウ！', item: `${siteUrl()}/` }, ...(venue ? [{ name: `${venue.name}の駐車場・トイレ`, item: venue.url }] : []), { name: e.name, item: url }];
   return {
     '@context': 'https://schema.org',
     '@type': 'BreadcrumbList',
-    itemListElement: [
-      { '@type': 'ListItem', position: 1, name: 'EVENOW', item: `${siteUrl()}/` },
-      { '@type': 'ListItem', position: 2, name: e.name, item: url },
-    ],
+    itemListElement: items.map((x, i) => ({ '@type': 'ListItem', position: i + 1, ...x })),
   };
 }
 
-function eventJsonLd(e: EventCard, url: string) {
+function eventJsonLd(e: EventCard, url: string, o: { description: string; placeName: string; geo: boolean }) {
   const status = { canceled: 'https://schema.org/EventCancelled', postponed: 'https://schema.org/EventPostponed' }[e.status as string]
     ?? 'https://schema.org/EventScheduled';
   return {
     '@context': 'https://schema.org',
     '@type': 'Event',
+    '@id': `${url}#event`,
     name: e.name,
     startDate: e.start_date,
     endDate: e.end_date,
     eventStatus: status,
     eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
-    ...(e.summary ? { description: e.summary } : {}),
-    ...(e.image_url ? { image: [e.image_url] } : {}),
+    description: e.summary || o.description,
+    // 画像が無いときは、名前・日程入りの共有画像（Google のイベントの検索結果は画像があると出やすい）
+    image: [e.image_url || `${siteUrl()}/og/${e.slug}`],
     url,
     location: {
       '@type': 'Place',
-      name: e.venue_name || `${e.prefecture}${e.city}`,
+      name: o.placeName,
       address: { '@type': 'PostalAddress', addressRegion: e.prefecture, addressLocality: e.city, ...(e.address ? { streetAddress: e.address } : {}), addressCountry: 'JP' },
-      ...(e.lat || e.lng ? { geo: { '@type': 'GeoCoordinates', latitude: e.lat, longitude: e.lng } } : {}),
+      ...(o.geo && (e.lat || e.lng) ? { geo: { '@type': 'GeoCoordinates', latitude: e.lat, longitude: e.lng } } : {}),
     },
     ...(e.organizer ? { organizer: { '@type': 'Organization', name: e.organizer, ...(e.official_url ? { url: e.official_url } : {}) } } : {}),
   };
@@ -140,6 +142,7 @@ function fieldValue(e: EventCard, key: string, lang: Lang = 'ja'): React.ReactNo
   switch (key) {
     case 'venue':
       return e.venue_name || e.address ? <>{e.venue_name}{e.address && <><br /><span className="muted small">{e.address}</span></>}</> : none;
+
     case 'official_url':
       return e.official_url ? <a href={e.official_url} target="_blank" rel="noopener noreferrer">{lang !== 'ja' ? makeTx(lang)('Open official site ↗') : '公式サイトを開く ↗'}</a> : none;
     case 'extra_info':
@@ -261,6 +264,18 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
   const venueLevel: 'sure' | 'vague' | 'none' = shapes.some((sh) => sh.style === 'venue') && goodVenueName(raw?.venue_name ?? '') ? 'sure'
     : (raw?.venue_name || raw?.address) && raw?.loc_src !== 'none' && (e.lat || e.lng) ? 'vague' : 'none';
   const venueOk = !isEn && goodVenueName(raw?.venue_name ?? '') && spots.filter((s) => s.source === 'osm' && !s.generic).length >= MIN_VENUE_SPOTS;
+  // 検索エンジン・AI検索向け（2026-12）：よくある質問（日本語版・載っているデータだけ）と構造化データ
+  const pageUrl = `${siteUrl()}${eventPath}`;
+  const faq = !isEn && !e.is_sample ? eventFaq(e, spots, categories, summary, hide) : [];
+  const placeName = goodVenueName(e.venue_name) ? e.venue_name : `${e.prefecture}${e.city}`;
+  const ldDesc = `${e.name}（${fmtRange(e.start_date, e.end_date)}・${e.prefecture}${e.city}）の駐車場・トイレ${hasShuttle ? '・シャトルバス' : ''}の場所と、来場者が投稿する当日の混雑状況。`;
+  const ld = e.is_sample ? [] : [
+    eventJsonLd(e, pageUrl, { description: ldDesc, placeName, geo: venueLevel !== 'none' }),
+    breadcrumbJsonLd(e, pageUrl, venueOk ? { name: raw!.venue_name, url: `${siteUrl()}${venuePath(raw!.prefecture, raw!.venue_name)}` } : null),
+    ...(isEn ? [] : [webPageJsonLd({ url: pageUrl, name: `${e.name}の駐車場・トイレ・混雑状況`, description: ldDesc, modified: Number(raw?.updated_at ?? 0), about: `${pageUrl}#event` })]),
+    ...(faq.length ? [faqJsonLd(faq, pageUrl)] : []),
+    ...(() => { const f = facilitiesJsonLd(e.name, pageUrl, spots, categories, venueLevel !== 'none' && (e.lat || e.lng) ? [e.lat, e.lng] : null); return f ? [f] : []; })(),
+  ];
   const overview = (
     <>
         <h2 className="info-h">{t('開催概要')}</h2>
@@ -290,6 +305,7 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
                 ))}
               </ul>
               {missing.length > 0 && <p className="muted small one-line" title={missing.join(isEn ? ', ' : '・')}>{t('未確認：')}{missing.join(isEn ? ', ' : '・')}</p>}
+              {venueOk && <p className="small" style={{ margin: '4px 0 0' }}><Link href={venuePath(raw!.prefecture, raw!.venue_name)}>📍 {raw!.venue_name}の駐車場・トイレ（会場のページ）</Link></p>}
             </>
           );
         })()}
@@ -304,10 +320,7 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
   return (
     <div className="container event-page">
       {e.published ? <ViewBeacon eventId={e.id} /> : null}
-      {!e.is_sample && (
-        <script type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify([eventJsonLd(e, `${siteUrl()}${eventPath}`), breadcrumbJsonLd(e, `${siteUrl()}${eventPath}`)]).replace(/</g, '\\u003c') }} />
-      )}
+      {ld.length > 0 && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ldScript(ld) }} />}
       {/* いまの混雑（最終更新）の行は、ヘッダーのすぐ下（いちばん上）に出す。中身は EventLive が作って、ここへ送る */}
       <div id="now-slot" className="now-slot" />
       {e.is_sample ? (
@@ -322,8 +335,9 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
         <div className="hero-band">
           {/* 日本語は2行（案②・運営者の判断 2026-12）：小さく「みんなの投稿で」、大きく「イベントの『今』がわかる」（「今」は黄色の札）。外国語は訳があるので今までの見出し */}
           {lang === 'ja'
-            ? <h2 className="hb-two"><span className="hb-1">みんなの投稿で</span><span className="hb-2">イベントの「<span className="hb-ima">今</span>」がわかる</span></h2>
-            : <h2>{t(hasShuttle ? '駐車場・バス・トイレの「今」がわかる' : '駐車場・トイレの「今」がわかる')}</h2>}
+            // 見出しではなく飾りの一文（見出しはイベント名の h1 から始める・SEOの見直し 2026-12）
+            ? <p className="hb-h hb-two"><span className="hb-1">みんなの投稿で</span><span className="hb-2">イベントの「<span className="hb-ima">今</span>」がわかる</span></p>
+            : <p className="hb-h">{t(hasShuttle ? '駐車場・バス・トイレの「今」がわかる' : '駐車場・トイレの「今」がわかる')}</p>}
         </div>
         <div className="hero-media">
           {/* お気に入り（この端末だけ・写真の右上） */}
@@ -422,13 +436,20 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
       )}
 
       {/* 駐車場・トイレのまとめ（開催概要の下・運営者の判断 2026-12。日本語版だけ。載っているデータだけで作る文章＝「イベント名＋駐車場／トイレ」で調べた人への答え） */}
-      {!isEn && summary && (
+      {!isEn && (summary || faq.length > 0) && (
         // ふだんは折りたたむ（運営者の依頼 2026-12：目立たせない）。中身はページの中に残るので検索エンジンには読まれる
         <details className="crowd-summary-fold">
           <summary><h2 className="cs-title"><span className="nw">{e.name}</span><span className="nw">{hide.has('toilet') ? 'の駐車場' : 'の駐車場・トイレ'}</span><span className="nw">（まとめ）</span></h2><span className="cs-open" aria-hidden>開く</span></summary>
           <div className="crowd-summary">
-          {summary.parking.length > 0 && <><h3>🅿️ 駐車場</h3>{summary.parking.map((x) => <p key={x}>{x}</p>)}</>}
-          {summary.toilet.length > 0 && <><h3>🚻 トイレ</h3>{summary.toilet.map((x) => <p key={x}>{x}</p>)}</>}
+          {summary && summary.parking.length > 0 && <><h3>🅿️ 駐車場</h3>{summary.parking.map((x) => <p key={x}>{x}</p>)}</>}
+          {summary && summary.toilet.length > 0 && <><h3>🚻 トイレ</h3>{summary.toilet.map((x) => <p key={x}>{x}</p>)}</>}
+          {/* よくある質問（載っているデータだけ・構造化データ FAQPage と同じ中身・2026-12） */}
+          {faq.length > 0 && (
+            <section className="faq" id="faq">
+              <h3>❓ よくある質問</h3>
+              <dl>{faq.map((f) => <div key={f.q}><dt>Q. {f.q}</dt><dd>A. {f.a}</dd></div>)}</dl>
+            </section>
+          )}
           <p className="muted small">地図の施設は OpenStreetMap・公式の案内などからの情報で、イベント当日に使えるとは限りません。いまの混み具合は、上の地図と一覧で来場者の投稿を確認してください。</p>
           {venueOk && <p><Link className="home-more" href={venuePath(raw!.prefecture, raw!.venue_name)}>{raw!.venue_name}の駐車場・トイレ（会場のページ）→</Link></p>}
           </div>
@@ -457,6 +478,7 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
         ) : !e.image_url && theme?.credit ? (
           <p className="photo-credit">{isEn ? tx('Top photo is for illustration only · ') : '上部の写真はイメージです・'}<a href={theme.credit.page} target="_blank" rel="noopener noreferrer">{theme.credit.artist}</a>／{theme.credit.license}</p>
         ) : null}
+        {!isEn && Number(raw?.updated_at) > 0 && <p>このページの情報の更新：{new Date(Number(raw!.updated_at) + 9 * 3600_000).toISOString().slice(0, 10).replaceAll('-', '/')}</p>}
         {lang !== 'ja' && (
         <p>
           <a href={`/contact?event=${encodeURIComponent(e.slug)}`} rel="nofollow">{t('訂正・お問い合わせ')}</a>

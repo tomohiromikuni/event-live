@@ -22,7 +22,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const venues = await venueList();
   return [
     { url: `${base}/`, changeFrequency: 'hourly', priority: 1 },
-    { url: `${base}/search`, changeFrequency: 'daily', priority: 0.6 },
     { url: `${base}/about`, changeFrequency: 'monthly', priority: 0.3 },
     { url: `${base}/organizers`, changeFrequency: 'monthly', priority: 0.3 },
     { url: `${base}/terms`, changeFrequency: 'yearly', priority: 0.1 },

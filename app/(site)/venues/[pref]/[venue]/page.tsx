@@ -7,6 +7,8 @@ import { crowdSummary } from '@/lib/summary';
 import { ItemList } from '@/components/EventCard';
 import { distM } from '@/lib/fromMe';
 import type { Spot } from '@/lib/types';
+import { facilitiesJsonLd, ldScript } from '@/lib/structured';
+import { siteUrl } from '@/lib/site';
 
 export const dynamic = 'force-dynamic';
 
@@ -42,8 +44,21 @@ export default async function VenuePage({ params }: P) {
     const n = s.note.replace(/・?会場から.+$/, '').replace(/規模：(大|中|小)（約(\d+)台）/, '約$2台').replace(/規模：(大|中|小)（目安）/, '$1規模');
     return <li key={s.id}><strong>{label(s)}</strong><span>{d.venue}から{fmt(distM(center, [s.lat, s.lng]))}{n && `・${n}`}</span></li>;
   });
+  // 構造化データ：会場（場所・住所・位置）とパンくず、近くの駐車場・トイレ（ページに見えている中身と同じ・2026-12）
+  const url = `${siteUrl()}${venuePath(d.pref, d.venue)}`;
+  const ld = [
+    { '@context': 'https://schema.org', '@type': 'Place', '@id': `${url}#place`, name: d.venue, url,
+      address: { '@type': 'PostalAddress', addressRegion: d.pref, ...(d.city ? { addressLocality: d.city } : {}), addressCountry: 'JP' },
+      geo: { '@type': 'GeoCoordinates', latitude: d.lat, longitude: d.lng } },
+    { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'イベナウ！', item: `${siteUrl()}/` },
+      { '@type': 'ListItem', position: 2, name: `${d.venue}の駐車場・トイレ`, item: url },
+    ] },
+    facilitiesJsonLd(d.venue, url, [...list('parking'), ...list('toilet')], cats, center),
+  ].filter(Boolean);
   return (
     <div className="container venue-page" style={{ maxWidth: 760 }}>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ldScript(ld) }} />
       <p className="muted small" style={{ margin: '12px 0 0' }}>{d.pref}{d.city}</p>
       <h1 className="page-title" style={{ marginTop: 4 }}>{d.venue}の駐車場・トイレ</h1>
       {summary && (

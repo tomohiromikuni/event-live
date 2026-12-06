@@ -7,6 +7,7 @@ import { cardFacts, liveEvents, searchEvents, type CardFacts } from '@/lib/queri
 import { SITE_NAME, SITE_NAME_KANA, UNOFFICIAL } from '@/lib/site';
 import SearchSuggest from '@/components/SearchSuggest';
 import KindIcon from '@/components/Icon';
+import { ldScript, orgJsonLd, siteJsonLd } from '@/lib/structured';
 import type { EventCard as EventCardT } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
@@ -75,6 +76,8 @@ export default async function Home() {
 
   return (
     <div className="container hero-wrap home">
+      {/* 構造化データ：サイト名（イベナウ！）と運営会社（検索エンジン・AI検索向け・2026-12） */}
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ldScript({ '@context': 'https://schema.org', '@graph': [siteJsonLd(), orgJsonLd()] }) }} />
       {/* ② メインビジュアル：何のサービスかと、イベント検索 */}
       <section className="hero">
         <div className="hero-copy">

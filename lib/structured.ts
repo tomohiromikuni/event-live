@@ -1,0 +1,103 @@
+import { distM } from './fromMe';
+import { cleanInfoText } from './infoText';
+import { siteUrl } from './site';
+import type { Category, Spot } from './types';
+
+/**
+ * 検索エンジン・AI検索向けの構造化データと「よくある質問」（2026-12・SEOの見直し）。
+ * どれも載っているデータだけから作る（推測で書かない・分からないものは「確認できていません」）。
+ * 構造化データの中身は、ページに見えている内容と同じにする（Google の決まり）。
+ */
+
+/** 運営（ワイドリンク株式会社）とサイト。トップページと各ページの publisher に使う */
+export function orgJsonLd() {
+  return {
+    '@type': 'Organization', '@id': `${siteUrl()}/#org`, name: 'ワイドリンク株式会社', url: `${siteUrl()}/about#operator`,
+    address: { '@type': 'PostalAddress', addressRegion: '秋田県', addressLocality: '北秋田市', addressCountry: 'JP' },
+  };
+}
+export function siteJsonLd() {
+  return {
+    '@type': 'WebSite', '@id': `${siteUrl()}/#site`, name: 'イベナウ！', alternateName: ['EVENOW', 'イベナウ'], url: `${siteUrl()}/`, inLanguage: 'ja',
+    description: '全国のイベント会場の駐車場・トイレ・シャトルバスの場所と、来場者が投稿する当日の混雑状況がわかる非公式の情報サービス。',
+    publisher: { '@id': `${siteUrl()}/#org` },
+  };
+}
+export const ldScript = (data: unknown) => JSON.stringify(data).replace(/</g, '\\u003c');
+
+const label = (s: Spot) => s.name.replace(/（会場から[^）]*）$/, '').trim();
+const clip = (s: string, n: number) => {
+  const t = cleanInfoText(s).replace(/\s+/g, ' ').trim();
+  if (t.length <= n) return t;
+  const cut = t.slice(0, n);
+  const end = Math.max(cut.lastIndexOf('。'), cut.lastIndexOf('、'));
+  return `${end > n * 0.5 ? cut.slice(0, end + 1) : cut}…`;
+};
+
+type FaqEv = { name: string; parking_info: string; shuttle_info: string; traffic_info: string; toilet_info: string; crowd_info?: string };
+export type Faq = { q: string; a: string };
+
+/** よくある質問（イベント名＋駐車場・トイレ・シャトルバス・交通規制・混雑で調べた人への短い答え） */
+export function eventFaq(ev: FaqEv, spots: Spot[], cats: Category[], summary: { parking: string[]; toilet: string[] } | null, hide: Set<string>): Faq[] {
+  const slug = new Map(cats.map((c) => [c.id, c.slug]));
+  const temps = (k: string) => spots.filter((s) => slug.get(s.category_id) === k && s.source === 'official_temp' && !/常設/.test(s.note));
+  const out: Faq[] = [];
+  const n = ev.name;
+  const pkTemp = temps('parking');
+  out.push({
+    q: `${n}に臨時駐車場はありますか？`,
+    a: pkTemp.length
+      ? `公式の案内では、臨時駐車場として${pkTemp.slice(0, 5).map(label).join('・')}${pkTemp.length > 5 ? ` など${pkTemp.length}か所` : ''}が案内されています。場所はこのページの地図と一覧で確認できます。`
+      : ev.parking_info.trim() ? `公式の駐車場の案内：${clip(ev.parking_info, 160)}` : '公式の臨時駐車場の案内は、まだ確認できていません。最新の情報は公式サイトをご確認ください。',
+  });
+  const permPk = (summary?.parking ?? []).find((x) => /常設の駐車場/.test(x));
+  if (permPk) out.push({ q: `${n}の会場の近くに駐車場はありますか？`, a: `${permPk}料金・台数は地図の一覧で確認できます。` });
+  if (!hide.has('toilet') && summary?.toilet.length) out.push({ q: `${n}のトイレはどこにありますか？`, a: summary.toilet.join('') });
+  if (!hide.has('shuttle') && ev.shuttle_info.trim()) out.push({ q: `${n}のシャトルバスは出ますか？`, a: `公式の案内：${clip(ev.shuttle_info, 200)}` });
+  if (ev.traffic_info.trim()) out.push({ q: `${n}の交通規制はありますか？`, a: `公式の案内：${clip(ev.traffic_info, 160)}` });
+  if (ev.crowd_info?.trim()) out.push({ q: `${n}が混みやすい時間は？`, a: `主催者の案内：${clip(ev.crowd_info, 120)}` });
+  out.push({
+    q: `${n}の駐車場・トイレの混雑状況はわかりますか？`,
+    a: `開催中は、来場者が投稿した駐車場・トイレの「空いている・混んでいる」を、このページでリアルタイムに確認できます（登録不要・無料）。現地にいる方はワンタップで投稿できます。`,
+  });
+  return out;
+}
+
+export function faqJsonLd(faq: Faq[], url: string) {
+  return {
+    '@context': 'https://schema.org', '@type': 'FAQPage', '@id': `${url}#faq`,
+    mainEntity: faq.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })),
+  };
+}
+
+/** 載っている駐車場・トイレの一覧（地図に位置のあるもの・近い順に各10件まで） */
+export function facilitiesJsonLd(name: string, url: string, spots: Spot[], cats: Category[], center: [number, number] | null) {
+  const slug = new Map(cats.map((c) => [c.id, c.slug]));
+  const placed = spots.filter((s) => !s.generic && (s.lat || s.lng) && s.source !== 'user');
+  const near = (k: string) => placed.filter((s) => slug.get(s.category_id) === k)
+    .sort((a, b) => (center ? distM(center, [a.lat, a.lng]) - distM(center, [b.lat, b.lng]) : 0)).slice(0, 10);
+  const items = [...near('parking').map((s) => ['ParkingFacility', s] as const), ...near('toilet').map((s) => ['PublicToilet', s] as const)];
+  if (!items.length) return null;
+  return {
+    '@context': 'https://schema.org', '@type': 'ItemList', '@id': `${url}#facilities`, name: `${name}の会場周辺の駐車場・トイレ`,
+    itemListElement: items.map(([type, s], i) => ({
+      '@type': 'ListItem', position: i + 1,
+      item: {
+        '@type': type, name: label(s),
+        ...(s.note ? { description: (s.source === 'official_temp' ? '公式の案内・' : '') + s.note.slice(0, 80) } : {}),
+        geo: { '@type': 'GeoCoordinates', latitude: s.lat, longitude: s.lng },
+      },
+    })),
+  };
+}
+
+/** ページそのもの（更新日・言語・運営）。AI検索が情報の新しさと出どころを判断しやすいように */
+export function webPageJsonLd(o: { url: string; name: string; description: string; modified: number; about?: string }) {
+  return {
+    '@context': 'https://schema.org', '@type': 'WebPage', '@id': o.url, url: o.url, name: o.name, description: o.description, inLanguage: 'ja',
+    dateModified: new Date(o.modified || Date.now()).toISOString(),
+    isPartOf: { '@type': 'WebSite', '@id': `${siteUrl()}/#site`, name: 'イベナウ！', url: `${siteUrl()}/` },
+    publisher: orgJsonLd(),
+    ...(o.about ? { about: { '@id': o.about } } : {}),
+  };
+}
