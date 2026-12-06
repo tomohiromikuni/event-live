@@ -1428,3 +1428,5 @@ details.tc-off[open] > summary { margin-bottom: 4px; }
 .guide-ask small { display: block; font-size: 11.5px; font-weight: 700; color: #6b5a2a; margin-top: 2px; }
 .guide-ask > span:nth-child(2) { flex: 1; }
 .page-ask-grid a:last-child:nth-child(odd) { grid-column: span 2; }
+
+.guide-ask .ga-thanks { display: block; font-style: normal; font-size: 12.5px; font-weight: 900; color: #c2410c; margin-top: 4px; }
