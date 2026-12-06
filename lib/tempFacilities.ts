@@ -1,7 +1,7 @@
 import 'server-only';
 import Anthropic from '@anthropic-ai/sdk';
 import { one, q, type Q } from './db';
-import { distanceM, findFacilityByName, findStopByName } from './osm';
+import { distanceM, findFacilityByName, findNearbyByPartialName, findStopByName } from './osm';
 import { todayJST, addDays } from './dates';
 import { gatherOfficialTexts } from './collect/enrich';
 import { fetchBinary } from './collect/web';
@@ -58,6 +58,9 @@ export async function locateByName(name: string, ev: { prefecture: string; city:
   // 「○○専門学校グラウンド」→「○○専門学校」（グラウンド・跡地などは地図に名前が無いことが多い）、「コミュニティー」→「コミュニティ」
   const base = place.replace(/(の)?(グラウンド|グランド|運動場|校庭|跡地|敷地|特設会場|周辺|付近|前|横|裏|内)$/, '').trim();
   const variants = [...new Set([place, base, base.replace(/ー(センター|ハウス|ホール)/, '$1')].filter((v) => v.length >= 2))].slice(0, 3);
+  // まず会場の近く（3km以内）で、名前が部分的に合う場所を探す（運営者の依頼 2026-12・完全に同じ名前でなくてよい）
+  const near = await findNearbyByPartialName(center, place).catch(() => null);
+  if (near) return near;
   const area = ev.city || ev.prefecture;
   for (const v of variants) {
     await new Promise((r) => setTimeout(r, 1100)); // Nominatim の利用ルール（1秒に1回まで）
@@ -89,6 +92,7 @@ export async function saveTempItems(tq: Q, eventId: number, items: TempItem[], f
   const have = new Set((await tq<{ ext_id: string }>('SELECT ext_id FROM spots WHERE event_id = $1 AND source = $2', [eventId, TEMP_SOURCE])).map((r) => r.ext_id));
   const center: [number, number] | null = ev.lat || ev.lng ? [ev.lat, ev.lng] : null;
   let added = 0, onMap = 0;
+  const t0 = Date.now();
   for (const [i, it] of items.slice(0, 20).entries()) {
     const catId = cats.get(it.kind);
     const name = it.name.trim().slice(0, 60);
@@ -100,7 +104,7 @@ export async function saveTempItems(tq: Q, eventId: number, items: TempItem[], f
     have.add(ext);
     const pos = (it.kind !== 'shuttle' && center ? await findFacilityByName(center, name, it.kind).catch(() => null) : null)
       ?? (it.kind === 'shuttle' && center ? await findStopByName(center, name).catch(() => null) : null)
-      ?? await locateByName(name, ev, center).catch(() => null);
+      ?? (Date.now() - t0 < 25_000 ? await locateByName(name, ev, center).catch(() => null) : null); // 時間がかかりすぎないよう25秒まで（残りは定期実行で探し直す）
     // シャトルバスは運行の間隔・時間・料金・行き先まで残す（長め）。ほかは短く
     // 公式が案内する常設の駐車場・トイレは「臨時」と書かない（オレンジの臨時にしない）
     const label = /常設/.test(it.note) ? ({ toilet: 'トイレ', parking: '駐車場', shuttle: 'シャトルバス乗り場' } as const)[it.kind] : KIND_LABEL[it.kind];
@@ -150,6 +154,7 @@ export async function relocateTempItems(eventId: number): Promise<number> {
   const lots = await q<{ name: string; lat: number; lng: number }>(`SELECT s.name, s.lat, s.lng FROM spots s JOIN spot_categories c ON c.id = s.category_id
     WHERE s.event_id = $1 AND s.source = $2 AND s.generic = 0 AND c.slug = 'parking'`, [eventId, TEMP_SOURCE]);
   let n = 0, asked = 0;
+  const t0 = Date.now();
   for (const r of rows) {
     // ①地図データ（OpenStreetMap の抜き出し）で同じ名前のトイレ・駐車場 ②無ければ施設の名前（学校・公園・駅など）から探す
     // （Nominatim の負担を抑えて1回3件まで・0円。2026-12：臨時駐車場・仮設トイレも②で探す）
@@ -157,7 +162,7 @@ export async function relocateTempItems(eventId: number): Promise<number> {
     const lot = r.slug === 'shuttle' ? sameNameLot(r.name, lots) : null;
     const stop = r.slug === 'shuttle' && !lot ? await findStopByName([ev.lat, ev.lng], r.name).catch(() => null) : null;
     const osm = r.slug === 'shuttle' ? null : await findFacilityByName([ev.lat, ev.lng], r.name, r.slug as 'toilet' | 'parking').catch(() => null);
-    const pos = lot ?? stop ?? osm ?? (asked < 6 ? (asked++, await locateByName(r.name, ev, [ev.lat, ev.lng]).catch(() => null)) : null);
+    const pos = lot ?? stop ?? osm ?? (asked < 6 && Date.now() - t0 < 20_000 ? (asked++, await locateByName(r.name, ev, [ev.lat, ev.lng]).catch(() => null)) : null);
     if (!pos) continue;
     const how = lot ? '位置は同じ名前の臨時駐車場' : stop ? '位置は駅・バス停の名前からの目安' : osm ? '位置は地図データの同じ名前の施設' : '位置は名前からの目安';
     await q('UPDATE spots SET lat = $1, lng = $2, generic = 0, note = $3 WHERE id = $4', [pos[0], pos[1], r.note.replace('地図の位置は未確認', how), r.id]);

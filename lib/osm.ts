@@ -433,3 +433,57 @@ export async function findStopByName(center: Geo, name: string): Promise<Geo | n
   }
   return null;
 }
+
+/** 名前のくらべ方：かな・記号・長音のちがいをそろえる */
+const looseName = (s: string) => s.normalize('NFKC').replace(/[\s・･()（）「」【】\[\]ー－-]/g, '').toLowerCase();
+/** どこにでも付く言葉（これだけが合っても同じ場所とはいえない） */
+const GENERIC_WORDS = /(臨時|仮設|特設|無料|有料|第[0-9一二三四五六七八九十]+|駐車場|パーキング|トイレ|乗り場|乗降場|バス停|グラウンド|グランド|運動場|校庭|跡地|敷地|広場|公園|小学校|中学校|高等学校|高校|専門学校|大学|学校|コミュニティセンター|コミュニティーセンター|センター|公民館|会館|体育館|ホール|駅|東口|西口|南口|北口|前|周辺|付近|市立|町立|村立|県立|府立|都立)/g;
+function bigrams(s: string): Set<string> {
+  const out = new Set<string>();
+  for (let i = 0; i < s.length - 1; i++) out.add(s.slice(i, i + 2));
+  return out;
+}
+
+/**
+ * 会場の近く（3km以内）で、名前が部分的に合う場所を探す（運営者の依頼 2026-12：「○○コミュニティーセンター」が地図では「○○地区コミュニティセンター」など、完全に同じでなくても使う）。
+ * 公開の Overpass で、名前の特徴的な部分（「上灘」「倉吉総合看護」など）を含む名前つきの場所を集め、
+ * 名前の重なり（2文字ずつの一致の割合）がいちばん大きいものを選ぶ。重なりが小さい（別の施設らしい）ときは使わない。0円。
+ */
+export async function findNearbyByPartialName(center: Geo, name: string, maxM = 3000): Promise<Geo | null> {
+  const raw = name.replace(/[（(][^）)]*[）)]/g, '').normalize('NFKC');
+  const full = looseName(raw);
+  // 特徴的な部分（どこにでも付く言葉を外した残り）。長音などをそろえる前に外す（「センター」の「ー」で外れないように）
+  const parts = raw.replace(GENERIC_WORDS, ' ').split(/[\s・･()（）「」]+/).map(looseName).filter((p) => p.length >= 2 && /[ぁ-んァ-ヶ一-龠a-z]/.test(p));
+  if (!parts.length) return null;
+  const re = parts.slice(0, 3).map((p) => p.replace(/[.*+?^${}()|[\]\\"]/g, '')).join('|');
+  const query = `[out:json][timeout:15];nwr(around:${maxM},${center[0]},${center[1]})["name"~"${re}"];out center 40;`;
+  let els: OsmEl[] | null = null;
+  for (const url of OVERPASS.slice(0, 2)) {
+    try {
+      const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': UA, Accept: 'application/json' },
+        body: `data=${encodeURIComponent(query)}`, signal: AbortSignal.timeout(10000), cache: 'no-store' });
+      if (!res.ok) continue;
+      els = ((await res.json()) as { elements: OsmEl[] }).elements ?? [];
+      break;
+    } catch { /* 次のサーバーで */ }
+  }
+  if (!els?.length) return null;
+  const want = bigrams(full);
+  let best: { p: Geo; score: number; d: number } | null = null;
+  for (const el of els) {
+    const n = looseName(el.tags?.name ?? '');
+    const lat = el.lat ?? el.center?.lat, lng = el.lon ?? el.center?.lon;
+    if (!n || lat == null || lng == null) continue;
+    const have = bigrams(n);
+    let common = 0;
+    for (const b of want) if (have.has(b)) common++;
+    // 重なりの割合（短いほうの名前を基準に）。片方がもう片方を含めば1
+    // 地図の名前が地名だけ（「上灘」）のときは、地区の真ん中になるので少し下げる（ほかに良い候補があればそちら）
+    const score = n.includes(full) ? 1 : full.includes(n) ? (n.length >= 4 ? 0.8 : 0.6) : common / Math.max(1, Math.min(want.size, have.size));
+    const d = distanceM(center, [lat, lng]);
+    if (d > maxM) continue;
+    if (!best || score > best.score + 0.05 || (Math.abs(score - best.score) <= 0.05 && d < best.d)) best = { p: [lat, lng], score, d };
+  }
+  // 半分以上が重なっていれば同じ場所とみる（「上灘公民館」と「上灘コミュニティセンター」のような、特徴の部分だけ合う別の施設は使わない）
+  return best && best.score >= 0.5 ? best.p : null;
+}

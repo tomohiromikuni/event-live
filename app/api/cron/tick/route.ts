@@ -32,7 +32,7 @@ const JOBS: { key: string; everyMin: number; run: () => Promise<unknown> }[] = [
   { key: 'police', everyMin: 30, run: () => policeStep() }, // 直前（1週間前〜当日）の公式サイト・PDFの読み直し
   { key: 'translate', everyMin: 30, run: () => translatePending(3) },
   { key: 'osm_retry', everyMin: 60, run: () => retryOsmPending(1) },
-  { key: 'temp_locate', everyMin: 60, run: () => relocatePending(2) }, // 位置の分からない公式の臨時駐車場などを名前から探し直す（0円）
+  { key: 'temp_locate', everyMin: 60, run: () => relocatePending(1) }, // 位置の分からない公式の臨時駐車場などを名前から探し直す（0円）
   { key: 'indexnow', everyMin: 60, run: () => pingIndexNow() },
 ];
 

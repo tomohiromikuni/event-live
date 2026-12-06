@@ -175,7 +175,7 @@ export async function refreshFinalPending(): Promise<{ id: number; name: string;
  * 地図の位置がまだ分からない公式の臨時駐車場・仮設トイレ・乗り場を、名前からもう一度探す（0円・2026-12）。
  * 開催中と2週間以内のイベントから、1回2件まで。同じイベントは3日に1回まで（Nominatim・国土地理院の負担を抑える）。
  */
-export async function relocatePending(limit = 2): Promise<{ id: number; name: string; found: number }[]> {
+export async function relocatePending(limit = 1): Promise<{ id: number; name: string; found: number }[]> {
   const today = todayJST();
   const { getSetting, setSetting } = await import('./collect/run');
   const rows = await q<{ id: number; name: string }>(`SELECT e.id, e.name FROM events e WHERE e.end_date >= $1 AND e.start_date <= $2 AND (e.lat <> 0 OR e.lng <> 0)
