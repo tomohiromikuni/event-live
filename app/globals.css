@@ -1339,3 +1339,43 @@ details.tc-off[open] > summary { margin-bottom: 4px; }
 .ofc-lv { display: inline-block; background: #fde68a; border: 2px solid var(--ink, #1a1428); border-radius: 8px; padding: 0 6px; font-size: 14px; }
 .ofc-sub { font-size: 12.5px; font-weight: 700; }
 .ofc-quick { background: #fff3c4; border: 2px solid var(--ink, #1a1428); border-radius: 12px; padding: 9px 12px; font-size: 14px; line-height: 1.7; }
+
+/* 現地スタッフの入力画面（/staff/<リンク>・2026-12） */
+.staff-page { max-width: 520px; margin: 0 auto; min-height: 100vh; background: #fffdf8; }
+.staff-top { background: #1d4ed8; color: #fff; padding: 12px 16px; }
+.staff-top b { display: block; font-size: 18px; font-weight: 900; }
+.staff-top span { font-size: 12.5px; font-weight: 700; }
+.staff-msg { padding: 16px; font-weight: 700; line-height: 1.7; }
+.staff-q { padding: 10px 16px 4px; }
+.staff-q h4 { margin: 0 0 6px; font-size: 14.5px; font-weight: 900; }
+.staff-q h4 small { font-weight: 700; color: var(--muted); margin-left: 4px; }
+.staff-sel { width: 100%; border: 2px solid var(--ink); border-radius: 10px; padding: 10px; font: inherit; font-weight: 800; font-size: 15px; background: #fff; color: var(--ink); }
+.staff-cur { margin: 6px 0 0; font-size: 12.5px; font-weight: 700; color: var(--muted); }
+.staff-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+.staff-opts.c3 { grid-template-columns: 1fr 1fr 1fr; }
+.staff-o { border: 2px solid var(--ink); border-radius: 10px; padding: 10px 4px; min-height: 52px; text-align: center; font: inherit; font-weight: 900; font-size: 14px; background: #fff; color: var(--ink); cursor: pointer; line-height: 1.25; }
+.staff-o small { display: block; font-size: 11px; font-weight: 700; color: var(--muted); }
+.staff-o.on { background: var(--ink); color: #fff; }
+.staff-o.on small { color: #ddd; }
+.staff-send { width: 100%; margin-top: 6px; background: #1d4ed8; color: #fff; border: 2.5px solid var(--ink); border-radius: 12px; padding: 13px; font: inherit; font-weight: 900; font-size: 16px; cursor: pointer; }
+.staff-send:disabled { background: #94a3b8; cursor: default; }
+.staff-result { margin: 8px 0 0; padding: 8px 10px; border-radius: 10px; font-size: 13px; font-weight: 800; }
+.staff-result.ok { background: #dcfce7; color: #166534; }
+.staff-result.ng { background: #fee2e2; color: #991b1b; }
+.staff-note { font-size: 12px; color: var(--muted); font-weight: 700; padding: 10px 16px 24px; line-height: 1.75; }
+
+/* 公開ページの「現地スタッフ」の札（公認ページ・2026-12） */
+.staff-badge { display: block; margin: 6px 0 2px; border: 2px solid #1d4ed8; border-radius: 10px; background: #eff4ff; padding: 6px 9px; text-align: left; color: var(--ink); }
+.staff-badge.old { opacity: .5; }
+.staff-badge .sb-who { display: block; font-size: 11px; font-weight: 900; color: #1d4ed8; }
+.staff-badge .sb-who b { background: #1d4ed8; color: #fff; border-radius: 5px; padding: 1px 5px; margin-right: 4px; }
+.staff-badge .sb-big { display: block; font-size: 15px; font-weight: 900; margin: 3px 0 1px; }
+.staff-badge .sb-lv { display: inline-block; border: 2px solid var(--ink); border-radius: 8px; padding: 0 6px; margin-right: 4px; }
+.sb-lv.tone-ok { background: #bbf7d0; } .sb-lv.tone-few { background: #fde68a; } .sb-lv.tone-full { background: #fca5a5; } .sb-lv.tone-off { background: #e5e7eb; }
+.staff-badge .sb-sub { display: block; font-size: 12px; font-weight: 700; line-height: 1.55; }
+/* 公認の印（写真の左上・イベント名の横） */
+.hero-media .official-corner { position: absolute; top: 8px; left: 8px; z-index: 3; font-size: 11.5px; font-weight: 900; line-height: 1.4; color: #fff; background: #1d4ed8; border: 2px solid #fff; border-radius: 999px; padding: 1px 9px; pointer-events: none; }
+.official-chip { display: inline-block; vertical-align: 3px; margin-left: 6px; background: #1d4ed8; color: #fff; font-size: 11px; font-weight: 900; border-radius: 5px; padding: 1px 6px; text-shadow: none; }
+.staff-badge, .staff-badge > span { width: 100%; text-align: left; align-self: stretch; }
+.staff-badge .sb-sub { color: var(--ink); }
+.tc-name .staff-badge > span { margin: 2px 0 0; }

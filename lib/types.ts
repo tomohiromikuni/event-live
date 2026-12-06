@@ -30,6 +30,8 @@ export type EventRow = {
   map_mode: 'canvas' | 'geo' | 'simple';
   hashtags: string;
   recurring: number;
+  /** 公認ページ（主催者の申請・2026-12）。staff_ver＝現地スタッフ用リンクの版（0＝発行していない） */
+  official?: number; staff_ver?: number;
   created_at: number; updated_at: number;
 };
 

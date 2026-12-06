@@ -7,7 +7,7 @@ import QRCode from 'qrcode';
  * QRコードはブラウザの中で作る（外部のサービスも、サーバーも使わない）。個人情報は扱わない。
  * 「自由に使ってください」は、チラシ・看板・公式サイトに載せてよいという意味。掲載の承認や提携ではない。
  */
-export default function OrganizerCard({ url, name, slug }: { url: string; name: string; slug: string }) {
+export default function OrganizerCard({ url, name, slug, official = false }: { url: string; name: string; slug: string; official?: boolean }) {
   const [src, setSrc] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   async function make() {
@@ -30,10 +30,17 @@ export default function OrganizerCard({ url, name, slug }: { url: string; name: 
           <button type="button" className="btn small" onClick={make} disabled={busy}>{busy ? '作っています…' : 'QRコードを作る'}</button>
         )}
       </div>
-      <div className="org-note">
-        <p>イベナウは非公式です。主催者の申請で公認ページにできます。お気軽にご相談ください。</p>
-        <a className="btn small" href={`/contact?${new URLSearchParams({ event: slug, topic: '公認ページのご相談（運営からの申請）' })}`}>公認のご相談（このイベント）</a>
-      </div>
+      {/* 公認ページでは「非公式です」の案内を出さない（2026-12） */}
+      {official ? (
+        <div className="org-note">
+          <p>このページは主催者の申請による公認ページです。現地スタッフ用のQRコードの作り直しなどは、運営にご連絡ください。</p>
+        </div>
+      ) : (
+        <div className="org-note">
+          <p>イベナウは非公式です。主催者の申請で公認ページにできます。お気軽にご相談ください。</p>
+          <a className="btn small" href={`/contact?${new URLSearchParams({ event: slug, topic: '公認ページのご相談（運営からの申請）' })}`}>公認のご相談（このイベント）</a>
+        </div>
+      )}
     </section>
   );
 }

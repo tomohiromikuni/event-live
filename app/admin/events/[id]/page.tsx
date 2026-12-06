@@ -6,7 +6,10 @@ import EventForm from '@/components/admin/EventForm';
 import MapEditor from '@/components/admin/MapEditor';
 import { formData } from '@/lib/admin-data';
 import { eventCategories, eventShapes, eventSpots, getEventById } from '@/lib/queries';
-import { autoMapFromOsm, deleteEvent, importGuideMapAction } from '../../actions';
+import { autoMapFromOsm, deleteEvent, importGuideMapAction, setOfficialAction, staffLinkAction } from '../../actions';
+import StaffLinkPanel from '@/components/admin/StaffLinkPanel';
+import { staffToken } from '@/lib/fieldStaff';
+import { siteUrl } from '@/lib/site';
 import { one } from '@/lib/db';
 
 // 地図の自動作成（外部の地図データ・AIの読み取り）を含むため、1回の処理時間の上限を長めにする
@@ -39,6 +42,27 @@ export default async function EditEvent({ params, searchParams }: { params: Prom
         </div>
       )}
       {!e.published && <div className="banner postponed">🔒 このイベントは<strong>非公開</strong>です（一般の人には表示されません）</div>}
+      {/* 公認ページ・現地スタッフ（主催者の申請が来たら：①公認にする ②スタッフ用リンクを発行してQRを主催者へ・2026-12） */}
+      <div className="panel small" id="official" style={{ margin: '8px 0', scrollMarginTop: 70 }}>
+        <strong>🤝 公認ページ・現地スタッフ</strong>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginTop: 6 }}>
+          <span>{e.official ? <b style={{ color: '#1d4ed8' }}>✓ 公認ページです</b> : 'いまは非公式の表示です'}</span>
+          <form action={setOfficialAction}>
+            <input type="hidden" name="id" value={e.id} /><input type="hidden" name="official" value={e.official ? '0' : '1'} />
+            <button className="btn sm ghost">{e.official ? '公認を外す' : '公認ページにする'}</button>
+          </form>
+        </div>
+        <div style={{ marginTop: 10 }}>
+          <span>現地スタッフ用リンク：{(e.staff_ver ?? 0) > 0 ? <b>発行中</b> : (e.staff_ver ?? 0) < 0 ? '止めています' : 'まだ発行していません'}</span>
+          <span className="muted">（スタッフが自分の携帯でQRを読むだけで、駐車場・トイレ・乗り場の状況を入力できます。ログインなし・開催の終わりまで）</span>
+          {(e.staff_ver ?? 0) > 0 && <StaffLinkPanel url={`${siteUrl()}/staff/${staffToken(e.id, e.staff_ver!)}`} name={e.name} />}
+          <form action={staffLinkAction} style={{ display: 'flex', gap: 8, marginTop: 6, flexWrap: 'wrap' }}>
+            <input type="hidden" name="id" value={e.id} />
+            <button className="btn sm ghost" name="op" value="new">{(e.staff_ver ?? 0) > 0 ? '作り直す（前のリンクは使えなくなります）' : 'スタッフ用リンクを発行する'}</button>
+            {(e.staff_ver ?? 0) > 0 && <button className="btn sm ghost" name="op" value="stop">止める</button>}
+          </form>
+        </div>
+      </div>
       <SimpleModePanel eventId={e.id} simple={e.map_mode === 'simple'} items={spots.filter((sp) => sp.generic).map((sp) => sp.name)} hasMap={spots.some((sp) => !sp.generic) || shapes.length > 0} />
       <form action={autoMapFromOsm} className="small" style={{ margin: '8px 0', display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
         <input type="hidden" name="id" value={e.id} />

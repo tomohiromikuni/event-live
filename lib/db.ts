@@ -628,7 +628,15 @@ const MIGRATIONS: (string | ((q: Q) => Promise<void>))[] = [SCHEMA, V2, V3, V4, 
   `UPDATE events e SET published = 0, updated_at = (extract(epoch FROM now()) * 1000)::bigint
      WHERE e.auto_published = 1 AND e.published = 1 AND e.end_date >= to_char(now() + interval '9 hours', 'YYYY-MM-DD')
        AND NOT EXISTS (SELECT 1 FROM spots s JOIN spot_categories c ON c.id = s.category_id
-         WHERE s.event_id = e.id AND (s.generic = 0 OR s.source = 'official_temp') AND s.source <> 'user' AND c.slug IN ('toilet', 'parking'))`];
+         WHERE s.event_id = e.id AND (s.generic = 0 OR s.source = 'official_temp') AND s.source <> 'user' AND c.slug IN ('toilet', 'parking'))`,
+  // V61：公認ページ（official）と現地スタッフの入力（2026-12）。スタッフ用リンクは版（staff_ver）から作る＝鍵は表に置かない。
+  // スタッフの入力は来場者の投稿とは別の表（名前・端末・IPは保存しない）
+  `ALTER TABLE events ADD COLUMN IF NOT EXISTS official INTEGER NOT NULL DEFAULT 0;
+   ALTER TABLE events ADD COLUMN IF NOT EXISTS staff_ver INTEGER NOT NULL DEFAULT 0;
+   CREATE TABLE IF NOT EXISTS staff_reports (
+     id SERIAL PRIMARY KEY, event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE, spot_id INTEGER NOT NULL REFERENCES spots(id) ON DELETE CASCADE,
+     kind TEXT NOT NULL, level TEXT NOT NULL, queue TEXT NOT NULL DEFAULT '', guide TEXT NOT NULL DEFAULT '', created_at BIGINT NOT NULL);
+   CREATE INDEX IF NOT EXISTS staff_reports_event ON staff_reports (event_id, created_at)`];
 
 export type Param = string | number | null;
 /** SQL を実行して行を返す（プレースホルダは $1, $2 …） */

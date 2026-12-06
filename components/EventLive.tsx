@@ -13,6 +13,7 @@ import ShareButtons from './ShareButtons';
 import { composePost, shareUrl } from '@/lib/share';
 import { distM, fromMeText, nameFromMe, type Geo } from '@/lib/fromMe';
 import { PUBLIC_SPOT_CATS, simplifyShapes, type MapShape } from '@/lib/shapes';
+import { STAFF_SHOW_MS, STAFF_STALE_MS, staffLevel, staffQueueText, type StaffNow } from '@/lib/staffOptions';
 
 const LeafletMap = dynamic(() => import('./LeafletMap'), {
   ssr: false,
@@ -48,6 +49,8 @@ type Props = {
   pins?: Record<number, { yes: number; no: number; mine: number }>;
   /** 「概要」タブの中身（開催概要。サーバーで作って渡す） */
   overview?: React.ReactNode;
+  /** 公認ページの現地スタッフの入力（地点ごとの最新・3時間以内） */
+  staff?: Record<number, StaffNow>;
   /** 現地情報を投稿した直後に出す共有（サンプル・非公開イベントでは出さない） */
   share?: { eventName: string; base: string; path: string; tags: string[] };
 };
@@ -100,6 +103,7 @@ export default function EventLive(p: Props) {
   const lab = (l: string) => trLabel(l, lang);
   const nm = (x: string) => trAuto(p.spotNames?.[x] ?? x, lang);
   const [reports, setReports] = useState<Report[]>(p.initialReports);
+  const [staff, setStaff] = useState<Record<number, StaffNow>>(p.staff ?? {});
   // 端末時計のずれを補正。ただし大きくずれているのは、電波が弱くて端末に控えたページを出しているとき（そのときは補正しない）
   const [skew] = useState(() => { const d = p.serverNow - Date.now(); return Math.abs(d) > CACHED_PAGE_MS ? 0 : d; });
   /** 控えたページ・控えた状況を見ているとき、その時刻（画面の上に案内を出す）。ネットから新しい状況が取れたら消す */
@@ -270,7 +274,8 @@ export default function EventLive(p: Props) {
     try {
       const res = await fetch(`/api/events/${p.eventId}/live`, { cache: 'no-store' });
       if (!res.ok) return;
-      const data = (await res.json()) as { now?: number; reports: Report[] };
+      const data = (await res.json()) as { now?: number; reports: Report[]; staff?: Record<number, StaffNow> };
+      if (data.staff) setStaff(data.staff);
       // 端末の控え（public/sw.js が返したもの）なら案内を出したまま、ネットから取れたら案内を消す
       const savedAt = Number(res.headers.get('x-evenow-saved') || 0);
       setOfflineAt(savedAt ? (data.now ?? savedAt) : null);
@@ -511,6 +516,26 @@ export default function EventLive(p: Props) {
     return <><strong className="ago">{rel(latest.created_at, now)}</strong>・{consensusNote(c, lang, lab)}</>;
   };
 
+  /** 公認ページの「現地スタッフ」の札（来場者の投稿とは分けて出す。30分を過ぎたら薄く・3時間で消える・日本語版だけ） */
+  const staffBadge = (spotId: number) => {
+    const st = staff[spotId];
+    if (!st || lang !== 'ja' || now - st.created_at > STAFF_SHOW_MS) return null;
+    const lv = staffLevel(st.kind, st.level);
+    if (!lv) return null;
+    const old = now - st.created_at > STAFF_STALE_MS;
+    const to = st.guide === 'shuttle' ? 'シャトルバス' : st.guide ? spotById.get(Number(st.guide))?.name : '';
+    const q = staffQueueText(st.queue);
+    return (
+      <span className={`staff-badge ${old ? 'old' : ''}`}>
+        <span className="sb-who"><b>現地スタッフ</b>更新：{rel(st.created_at, now)}</span>
+        <span className="sb-big"><span className={`sb-lv tone-${lv.tone}`}>{lv.label}</span>{lv.sub && lv.tone !== 'off' ? lv.sub : ''}</span>
+        {old && <span className="sb-sub">30分以上前の情報です</span>}
+        {!old && q && <span className="sb-sub">入口の車の列：<b>{q}</b></span>}
+        {!old && to && <span className="sb-sub">→ <b>{to}</b>へご案内中</span>}
+      </span>
+    );
+  };
+
   // 「いまの混雑」の行は、ページのいちばん上（ヘッダーの下）の置き場所へ送る（描画はブラウザに着いてから）
   const [nowSlot, setNowSlot] = useState<HTMLElement | null>(null);
   useEffect(() => { setNowSlot(document.getElementById('now-slot')); }, []);
@@ -672,7 +697,7 @@ export default function EventLive(p: Props) {
             <button key={s.id} id={`spot-${s.id}`} className={`tc-row spot-item ${temp ? 'temp-row' : ''} ${highlight === s.id ? 'highlight' : ''}`} onClick={() => setSelected(s.id)}>
               <span className="tc-name"><span className="spot-name">{!temp && (() => { const tg = originTag(s, catById.get(s.category_id)?.slug, pins[s.id], t); return tg ? <span className={`origin-tag ${tg.cls}`}>{tg.text}</span> : null; })()}{nearestId === s.id && <span className="origin-tag nearest">{t('いちばん近い')}</span>}{nameParts(s).title}</span>
                 {latest && <span className="tc-sub">{when(s, latest)}{latest.mine && <span className="mine-tag">{t('あなたの投稿')}</span>}</span>}
-                <Chips s={s} none={!latest} /></span>
+                <Chips s={s} none={!latest} />{staffBadge(s.id)}</span>
               {latest && pill(latest)}<span className="tc-arrow" aria-hidden>›</span>
             </button>
           );
@@ -686,6 +711,7 @@ export default function EventLive(p: Props) {
               <h3>{t(tp.title)}</h3>
               {single ? pill(singleLatest) : spots.length > 1 ? <span className="muted small" style={{ fontWeight: 800 }}>{t('{n}か所', { n: spots.length })}</span> : null}
             </div>
+            {single && staff[single.id] && <div style={{ padding: '0 10px' }}>{staffBadge(single.id)}</div>}
             {single && singleLatest && (
               <div className={`tc-when ${highlight === single.id ? 'highlight' : ''}`} id={`spot-${single.id}`}>
                 {t('現地の投稿')}・{when(single, singleLatest)}{singleLatest.mine && <span className="mine-tag">{t('あなたの投稿')}</span>}

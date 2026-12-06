@@ -29,6 +29,7 @@ import ViewBeacon from '@/components/ViewBeacon';
 import { eventTag, hashtagsFor, type TagContext } from '@/lib/hashtags';
 import { composePost, shareUrl } from '@/lib/share';
 import { q } from '@/lib/db';
+import { latestStaff } from '@/lib/fieldStaff';
 import { currentClientId, MIN_VIEWS_TO_SHOW, myViewsInEvent, recordViewsFor, viewerOf } from '@/lib/contrib';
 import { todayJST, weekendRange } from '@/lib/dates';
 
@@ -178,7 +179,7 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
   const viewer = e.published ? await viewerOf().catch(() => null) : null; // Cookie・ヘッダーは先に読む（あとの処理の中では読めないため）
   if (viewer) after(() => recordViewsFor(e.id, viewer).catch(() => {}));
   // 読み取りはまとめて同時に（データベースとの往復を減らす）
-  const [genres, categories, allSpots, reports, shapes, pins, myViews, views] = await Promise.all([
+  const [genres, categories, allSpots, reports, shapes, pins, myViews, views, staffNow] = await Promise.all([
     listGenres(), eventCategories(e.id, e.genre_id), eventSpots(e.id), recentReports(e.id, cid), eventShapes(e.id), pinStats(e.id).catch(() => ({})),
     // 前に投稿した人へ：その投稿が見られた回数（本人にだけ表示・実データのみ・少ないうちは出さない）
     cid && !e.is_sample ? myViewsInEvent(cid, e.id).catch(() => 0) : Promise.resolve(0),
@@ -186,6 +187,8 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
     q<{ today: number; total: number }>(`SELECT
       COALESCE(SUM(visitors) FILTER (WHERE day = $2), 0)::int AS today, COALESCE(SUM(visitors), 0)::int AS total
     FROM event_views WHERE event_id = $1`, [e.id, todayJST()]).then((r) => r[0]).catch(() => undefined),
+    // 公認ページの現地スタッフの入力（スタッフ用リンクを発行したイベントだけ）
+    (raw?.staff_ver ?? 0) > 0 ? latestStaff(e.id).catch(() => ({})) : Promise.resolve({}),
   ]);
   // いまの投稿がまだ無い開催中のページ：前回の開催の、いまと同じ時刻ごろの実際の投稿（毎年開催で同じURLのもの・日本語版のみ）
   const prev = lang === 'ja' && !reports.length && e.status === 'scheduled' && isOngoing(e.start_date, e.end_date)
@@ -328,7 +331,8 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
             </span>
           )}
           {/* 写真の左上に「非公式」だけを小さく（独自掲載の札は出さない・運営者の依頼 2026-12） */}
-          {lang === 'ja' && <span className="nonofficial-corner">非公式</span>}
+          {/* 公認ページ（主催者の申請・2026-12）は「✓ 公認」に変える */}
+          {lang === 'ja' && (raw?.official ? <span className="official-corner">✓ 公認</span> : <span className="nonofficial-corner">非公式</span>)}
           {!e.is_sample && <FavButton lang={lang} ev={{ slug: e.slug, name: e.name, start: e.start_date, end: e.end_date, place: `${fmt(e.start_date, e.end_date)}・${place}` }} />}
           {/* サムネイル：利用許諾済みの写真があればそれ、無ければテーマ写真・会場の地図・ジャンルの色（公式サイトの画像は転載しない） */}
           {e.image_url ? (
@@ -348,7 +352,7 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
           )}
           <div className="hero-ov">
             <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}><StatusBadges e={e} lang={lang} /></div>
-            <h1>{e.name}</h1>
+            <h1>{e.name}{lang === 'ja' && raw?.official ? <span className="official-chip">公認</span> : null}</h1>
             {isEn && en?.name && <div className="hero-ja" lang="ja">{raw!.name}</div>}
             <div className="hero-meta one-line">📅 {shortRange}{place ? ` ・ 📍 ${place}` : ''}</div>
           </div>
@@ -381,7 +385,7 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
         initialReports={reports} serverNow={nowMs} postable={postable} postBlockedReason={blocked}
         official={{ parking: e.parking_info, shuttle: e.shuttle_info, traffic: e.traffic_info, toilet: e.toilet_info, food: e.food_info }}
         share={!e.is_sample && e.published ? { eventName: e.name, base, path: eventPath, tags: liveTags } : undefined}
-        pins={pins} lang={lang} spotNames={en?.spots} />
+        pins={pins} lang={lang} spotNames={en?.spots} staff={staffNow} />
 
       {!e.is_sample && e.published && (
         <ShareBlock eventId={e.id} tag={talkTag} url={shareUrl(base, eventPath, 'copy')}
@@ -409,7 +413,7 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
       </div>
       {/* 主催者・関係者向けの案内（開催概要の下・2026-12）：QRはブラウザで作る。日本語版のみ */}
       {lang === 'ja' && !e.is_sample && e.published && (
-        <OrganizerCard url={`${base}/events/${e.slug}`} name={e.name} slug={e.slug} />
+        <OrganizerCard url={`${base}/events/${e.slug}`} name={e.name} slug={e.slug} official={!!raw?.official} />
       )}
 
       {/* 駐車場・トイレのまとめ（開催概要の下・運営者の判断 2026-12。日本語版だけ。載っているデータだけで作る文章＝「イベント名＋駐車場／トイレ」で調べた人への答え） */}

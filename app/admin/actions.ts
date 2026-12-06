@@ -365,3 +365,25 @@ export async function markIndexRequested(f: FormData) {
   await setSetting('gsc_requested', JSON.stringify(done));
   revalidatePath('/admin');
 }
+
+/** 公認ページにする／戻す（主催者の申請・2026-12）。写真の左上が「✓ 公認」になり、主催者向けカードの「非公式です」の案内が消える */
+export async function setOfficialAction(f: FormData) {
+  await requireAdmin();
+  const id = n(f, 'id');
+  await q('UPDATE events SET official = $2, updated_at = $3 WHERE id = $1', [id, f.get('official') === '1' ? 1 : 0, Date.now()]);
+  revalidatePath('/', 'layout');
+  redirect(`/admin/events/${id}?saved=1#official`);
+}
+
+/**
+ * 現地スタッフ用リンク：発行・作り直す（前のリンクは使えなくなる）・止める。
+ * リンクは版（staff_ver）から作るので表に鍵を置かない。止めたあとの再発行は次の版（前のリンクは戻らない）
+ */
+export async function staffLinkAction(f: FormData) {
+  await requireAdmin();
+  const id = n(f, 'id');
+  const op = s(f, 'op');
+  if (op === 'stop') await q('UPDATE events SET staff_ver = -ABS(staff_ver) WHERE id = $1 AND staff_ver > 0', [id]);
+  else await q('UPDATE events SET staff_ver = ABS(staff_ver) + 1 WHERE id = $1', [id]);
+  redirect(`/admin/events/${id}?saved=1#official`);
+}
