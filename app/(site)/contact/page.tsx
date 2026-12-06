@@ -14,8 +14,8 @@ export default async function ContactPage({ searchParams }: { searchParams: Prom
   const sp = await searchParams;
   const slug = sp.event?.slice(0, 120);
   const event = slug
-    ? await one<{ slug: string; name: string; start_date: string; end_date: string; prefecture: string; city: string }>('SELECT slug, name, start_date, end_date, prefecture, city FROM events WHERE slug = $1', [slug])
-      ?? await redirectedSlug(slug).then((s) => (s ? one<{ slug: string; name: string; start_date: string; end_date: string; prefecture: string; city: string }>('SELECT slug, name, start_date, end_date, prefecture, city FROM events WHERE slug = $1', [s]) : undefined))
+    ? await one<{ slug: string; name: string; start_date: string; end_date: string; prefecture: string; city: string; lat: number; lng: number }>('SELECT slug, name, start_date, end_date, prefecture, city, lat, lng FROM events WHERE slug = $1', [slug])
+      ?? await redirectedSlug(slug).then((s) => (s ? one<{ slug: string; name: string; start_date: string; end_date: string; prefecture: string; city: string; lat: number; lng: number }>('SELECT slug, name, start_date, end_date, prefecture, city, lat, lng FROM events WHERE slug = $1', [s]) : undefined))
     : undefined;
   // 掲載停止の申請は、イベントが分かっていなくても選べる（その場合はフォームでイベントのページのURLを入れてもらう）
   const kind = sp.type === 'removal' ? 'removal' : 'contact';
@@ -79,7 +79,7 @@ export default async function ContactPage({ searchParams }: { searchParams: Prom
         </p>
       ) : (
         <p className="muted small">
-          掲載内容の訂正、掲載してほしいイベント、サイトの不具合などはこちらからお送りください。
+          掲載内容の訂正、開催場所の修正、掲載してほしいイベント、サイトの不具合などはこちらからお送りください。
           イベントの掲載停止をご希望の場合は、上の<Link href={href('removal')} style={{ textDecoration: 'underline' }}>「掲載停止の申請」</Link>からお手続きください。
         </p>
       )}

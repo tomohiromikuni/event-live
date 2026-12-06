@@ -1,9 +1,10 @@
 'use client';
 import { startTransition, useActionState, useState } from 'react';
 import { submitInquiry, type ContactResult } from '@/app/(site)/contact/actions';
-import { CONTACT_TOPICS, OFFICIAL_TOPIC, RELATIONS, REMOVAL_REASONS } from '@/lib/inquiry';
+import { CONTACT_TOPICS, OFFICIAL_TOPIC, RELATIONS, REMOVAL_REASONS, VENUE_TOPIC } from '@/lib/inquiry';
+import VenuePicker from './VenuePicker';
 
-type Props = { kind: 'removal' | 'contact'; event?: { slug: string; name: string; start_date?: string; end_date?: string; prefecture?: string; city?: string }; topic?: string; onlyGuide?: boolean;
+type Props = { kind: 'removal' | 'contact'; event?: { slug: string; name: string; start_date?: string; end_date?: string; prefecture?: string; city?: string; lat?: number; lng?: number }; topic?: string; onlyGuide?: boolean;
   /** 公認のご相談から来た（公認ページのご相談だけを出す・2026-12） */
   onlyOfficial?: boolean };
 const GUIDE_TOPIC = 'ガイドマップ（会場図）を送る';
@@ -15,6 +16,8 @@ export default function ContactForm({ kind, event, topic, onlyGuide, onlyOfficia
   const options = kind === 'removal' ? REMOVAL_REASONS : onlyGuide ? [GUIDE_TOPIC] : CONTACT_TOPICS;
   // ガイドマップ（会場図）：ファイルかURLを送るだけ（関係・内容・メールアドレスは聞かない）
   const guide = kind === 'contact' && reason.startsWith('ガイドマップ');
+  // 開催場所の修正：正しい住所か、地図で選んだ場所（どちらか）。メールアドレスは任意
+  const venueFix = kind === 'contact' && reason === VENUE_TOPIC;
 
   if (res?.ok) return <div className="flash" role="status">✅ {res.message}</div>;
 
@@ -53,7 +56,7 @@ export default function ContactForm({ kind, event, topic, onlyGuide, onlyOfficia
             <div className="muted small" style={{ marginTop: 4 }}>イベナウにまだ載っていないイベントでもご相談いただけます</div>
           </div>
         </>
-      ) : kind === 'removal' ? (
+      ) : kind === 'removal' || (venueFix && !event) ? (
         <div className="field">
           <label htmlFor="event_url">対象のイベントのページのURL *</label>
           <input id="event_url" name="event_url" type="url" required maxLength={300} placeholder="https://www.evenow.jp/events/…" />
@@ -106,6 +109,19 @@ export default function ContactForm({ kind, event, topic, onlyGuide, onlyOfficia
           <button className="btn" disabled={pending}>{pending ? '読み取り中…（30秒ほど）' : '送る'}</button>
         </>
       ) : (<>
+      {venueFix && (
+        <>
+          <div className="field">
+            <label htmlFor="vp_address">正しい開催場所の住所・場所の名前</label>
+            <input id="vp_address" name="vp_address" maxLength={120} placeholder="例：○○県○○市○○町1-2（○○公園 多目的広場）" />
+          </div>
+          <div className="field">
+            <label>または、地図で正しい場所を選ぶ</label>
+            <VenuePicker center={event?.lat || event?.lng ? [event.lat!, event.lng!] : null} />
+          </div>
+          <p className="muted small" style={{ margin: 0 }}>住所か地図の場所の、どちらか1つで大丈夫です。運営が確認して直します。</p>
+        </>
+      )}
       <div className="field">
         <label htmlFor="relation">このイベントとのご関係{kind === 'removal' ? ' *' : '（任意）'}</label>
         <select id="relation" name="relation" required={kind === 'removal'} defaultValue={onlyOfficial ? '主催者・運営団体' : ''}>
@@ -116,15 +132,15 @@ export default function ContactForm({ kind, event, topic, onlyGuide, onlyOfficia
 
       <div className="field">
         <label htmlFor="message">
-          {kind === 'removal' ? `詳しい理由・ご要望${reason === 'その他' ? ' *' : '（任意）'}` : onlyOfficial ? 'そのほかのご要望・ご質問（任意）' : 'お問い合わせ内容 *'}
+          {kind === 'removal' ? `詳しい理由・ご要望${reason === 'その他' ? ' *' : '（任意）'}` : onlyOfficial ? 'そのほかのご要望・ご質問（任意）' : venueFix ? '補足（任意）' : 'お問い合わせ内容 *'}
         </label>
-        <textarea id="message" name="message" rows={6} maxLength={3000} required={(kind === 'contact' && !onlyOfficial) || reason === 'その他'}
-          placeholder={kind === 'removal' ? '例：主催者として、公式サイト以外での会場マップの掲載を控えたいため' : reason.startsWith('ガイドマップ') ? '例：公式サイトの「会場マップ」のページ https://… に、仮設トイレと臨時駐車場の地図があります' : reason.startsWith('スポンサー') ? '例：○○の花火大会の当日、駐車場の案内と一緒に協賛として掲載したい（会社名・ご担当・ご予算の目安など）' : reason === OFFICIAL_TOPIC ? '例：団体名・ご担当・連絡のつきやすい時間、表示についてのご要望など' : reason === '掲載してほしいイベント' ? 'イベント名：\n開催日：\n開催場所（会場の住所・場所の名前）：\n公式サイト（あれば）：\nガイドマップのURL（あれば）：' : 'できるだけ具体的にご記入ください'} />
+        <textarea id="message" name="message" rows={6} maxLength={3000} required={(kind === 'contact' && !onlyOfficial && !venueFix) || reason === 'その他'}
+          placeholder={kind === 'removal' ? '例：主催者として、公式サイト以外での会場マップの掲載を控えたいため' : reason.startsWith('ガイドマップ') ? '例：公式サイトの「会場マップ」のページ https://… に、仮設トイレと臨時駐車場の地図があります' : reason.startsWith('スポンサー') ? '例：○○の花火大会の当日、駐車場の案内と一緒に協賛として掲載したい（会社名・ご担当・ご予算の目安など）' : reason === OFFICIAL_TOPIC ? '例：団体名・ご担当・連絡のつきやすい時間、表示についてのご要望など' : venueFix ? '例：会場は駅前ではなく、川の向こうの○○河川敷です' : reason === '掲載してほしいイベント' ? 'イベント名：\n開催日：\n開催場所（会場の住所・場所の名前）：\n公式サイト（あれば）：\nガイドマップのURL（あれば）：' : 'できるだけ具体的にご記入ください'} />
       </div>
 
       <div className="two">
         <div className="field"><label htmlFor="name">お名前・団体名（任意）</label><input id="name" name="name" maxLength={60} autoComplete="name" /></div>
-        <div className="field"><label htmlFor="email">返信先メールアドレス *</label><input id="email" name="email" type="email" required maxLength={120} autoComplete="email" /></div>
+        <div className="field"><label htmlFor="email">返信先メールアドレス{venueFix ? '（任意）' : ' *'}</label><input id="email" name="email" type="email" required={!venueFix} maxLength={120} autoComplete="email" /></div>
       </div>
 
       <p className="muted small" style={{ margin: 0 }}>

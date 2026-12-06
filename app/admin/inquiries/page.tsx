@@ -6,6 +6,7 @@ import { KIND_LABEL } from '@/lib/inquiry';
 import { redirect } from 'next/navigation';
 import { applyRequest, checkDomain, parseRequest, plan, replyText, undoRequest } from '@/lib/officialRequest';
 import { one } from '@/lib/db';
+import { applyVenueFix, dist, parseVenueReq, undoVenueFix, venueTarget } from '@/lib/venueFix';
 
 type Row = { id: number; kind: string; event_id: number | null; event_name: string; reason: string; relation: string; message: string;
   name: string; email: string; mail_sent: number; mail_error: string; status: string; created_at: number; request: string; applied_at: number };
@@ -31,6 +32,49 @@ async function undoAction(f: FormData) {
   const err = await undoRequest(Number(f.get('id')));
   revalidatePath('/', 'layout');
   redirect(`/admin/inquiries?${new URLSearchParams({ ...(err ? { err } : { ok: '元に戻しました' }) })}#iq-${f.get('id')}`);
+}
+
+/** 開催場所の修正：届いた場所に会場を直す／元に戻す（運営が地図で確かめて押す・2026-12） */
+async function venueApply(f: FormData) {
+  'use server';
+  await requireAdmin();
+  const err = await applyVenueFix(Number(f.get('id')));
+  revalidatePath('/', 'layout');
+  redirect(`/admin/inquiries?${new URLSearchParams({ ...(err ? { err } : { ok: '会場の位置を直し、地図を作り直しました' }) })}#iq-${f.get('id')}`);
+}
+async function venueUndo(f: FormData) {
+  'use server';
+  await requireAdmin();
+  const err = await undoVenueFix(Number(f.get('id')));
+  revalidatePath('/', 'layout');
+  redirect(`/admin/inquiries?${new URLSearchParams({ ...(err ? { err } : { ok: '会場の位置を元に戻しました' }) })}#iq-${f.get('id')}`);
+}
+const osmLink = (p: [number, number]) => `https://www.openstreetmap.org/?mlat=${p[0]}&mlon=${p[1]}#map=17/${p[0]}/${p[1]}`;
+async function VenueDraft({ r }: { r: Row }) {
+  const v = parseVenueReq(r.request);
+  if (!v || !r.event_id) return null;
+  const ev = await one<{ slug: string; lat: number; lng: number; loc_src: string }>('SELECT slug, lat, lng, loc_src FROM events WHERE id = $1', [r.event_id]);
+  if (!ev) return null;
+  const applied = Number(r.applied_at) > 0;
+  const cur: [number, number] | null = ev.lat || ev.lng ? [ev.lat, ev.lng] : null;
+  const t = applied ? null : await venueTarget(r.event_id, v);
+  return (
+    <div className="req-draft">
+      <b>📍 開催場所の修正{applied && <span className="req-done">　✅ 直しました（{new Date(Number(r.applied_at)).toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo' })}）</span>}</b>
+      <p className="small" style={{ margin: '4px 0' }}>
+        いまの会場：{cur ? <a href={osmLink(cur)} target="_blank" rel="noopener noreferrer">地図で見る</a> : '位置なし'}
+        {!applied && <>　→　届いた場所：{t ? <><a href={osmLink(t.pos)} target="_blank" rel="noopener noreferrer">地図で見る</a>（{t.how}{cur ? `・いまの位置から約${dist(cur, t.pos)}m` : ''}）</> : '住所から位置が分かりませんでした'}</>}
+      </p>
+      <p className="muted small" style={{ margin: '0 0 6px' }}>いたずらの場合もあるので、公式サイトの会場と同じか確かめてから押してください。</p>
+      {!applied ? (
+        t && <form action={venueApply}><input type="hidden" name="id" value={r.id} /><button className="btn sm">この場所に会場を直す</button>
+          <span className="muted small">　トイレ・駐車場・臨時の位置も選び直します（元に戻せます）</span></form>
+      ) : (
+        <form action={venueUndo}><input type="hidden" name="id" value={r.id} /><button className="btn ghost sm">元に戻す</button>
+          <span className="muted small">　<a href={`/events/${ev.slug}`} target="_blank" rel="noopener noreferrer">公開ページを見る</a></span></form>
+      )}
+    </div>
+  );
 }
 
 type Ev = { id: number; slug: string; name: string; official: number; hide_cats: string; staff_ver: number; official_url: string };
@@ -117,8 +161,8 @@ export default async function Inquiries({ searchParams }: { searchParams: Promis
             )}
             <div className="small"><strong>{r.kind === 'removal' ? '理由' : '種類'}：</strong>{r.reason}{r.relation && `　／　ご関係：${r.relation}`}</div>
             {r.message && <p style={{ whiteSpace: 'pre-wrap', margin: '6px 0', fontSize: 14 }}>{r.message}</p>}
-            {r.request && <RequestDraft r={r} />}
-            <div className="small muted">{r.name || '（お名前なし）'}・<a href={`mailto:${r.email}`} style={{ textDecoration: 'underline' }}>{r.email}</a></div>
+            {r.request && (parseVenueReq(r.request) ? <VenueDraft r={r} /> : <RequestDraft r={r} />)}
+            <div className="small muted">{r.name || '（お名前なし）'}・{r.email ? <a href={`mailto:${r.email}`} style={{ textDecoration: 'underline' }}>{r.email}</a> : '（メールなし）'}</div>
             <form action={setStatus} style={{ marginTop: 8 }}>
               <input type="hidden" name="id" value={r.id} />
               <input type="hidden" name="status" value={r.status === 'done' ? 'new' : 'done'} />

@@ -435,6 +435,19 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
         </details>
       )}
 
+      {/* このページに関するお問い合わせ（運営者の依頼 2026-12：停止・開催場所の修正・内容の誤り・ガイドマップ。日本語版のみ） */}
+      {lang === 'ja' && !e.is_sample && (
+        <section className="page-ask" aria-labelledby="page-ask-h">
+          <h2 id="page-ask-h">このページに関するお問い合わせ</h2>
+          <div className="page-ask-grid">
+            <a href={`/contact?${new URLSearchParams({ event: e.slug, topic: '開催場所の修正' })}`} rel="nofollow"><span aria-hidden>📍</span><b>開催場所が違う</b><small>正しい住所か、地図で場所を教えてください</small></a>
+            <a href={`/contact?${new URLSearchParams({ event: e.slug, topic: '掲載内容の訂正' })}`} rel="nofollow"><span aria-hidden>✏️</span><b>内容の誤り</b><small>日程・駐車場・トイレなど</small></a>
+            <a href={`/contact?${new URLSearchParams({ topic: 'ガイドマップ（会場図）を送る', event: e.slug, guide: '1' })}`} rel="nofollow"><span aria-hidden>🗺️</span><b>ガイドマップを送る</b><small>写真・PDF・URLで（保存しません）</small></a>
+            <a href={`/contact?type=removal&event=${encodeURIComponent(e.slug)}`} rel="nofollow"><span aria-hidden>🛑</span><b>掲載の停止を申請</b><small>主催者・会場の方</small></a>
+          </div>
+        </section>
+      )}
+
       {/* 注意書き・連絡先（いちばん下に小さく） */}
       <footer className="page-note">
         {/* 上部の写真の出典（ライセンスで作者の表示が必要なため。写真の上には重ねない・運営者の判断 2026-12） */}
@@ -444,10 +457,12 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
         ) : !e.image_url && theme?.credit ? (
           <p className="photo-credit">{isEn ? tx('Top photo is for illustration only · ') : '上部の写真はイメージです・'}<a href={theme.credit.page} target="_blank" rel="noopener noreferrer">{theme.credit.artist}</a>／{theme.credit.license}</p>
         ) : null}
+        {lang !== 'ja' && (
         <p>
           <a href={`/contact?event=${encodeURIComponent(e.slug)}`} rel="nofollow">{t('訂正・お問い合わせ')}</a>
           {'　・　'}<a href={`/contact?type=removal&event=${encodeURIComponent(e.slug)}`} rel="nofollow">{t('掲載停止の申請')}</a>
         </p>
+        )}
       </footer>
     </div>
   );

@@ -246,7 +246,7 @@ export async function ensureVenue(eventId: number, opts: { force?: boolean } = {
 }
 
 /** 前の会場の位置から選んだもの（地図データのトイレ・駐車場・会場の範囲・名前から置いた臨時の位置）を外す。来場者の投稿があるものは残す */
-async function resetAround(eventId: number) {
+export async function resetAround(eventId: number) {
   await q(`DELETE FROM spots s WHERE s.event_id = $1 AND s.source = 'osm' AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.spot_id = s.id)`, [eventId]);
   await q(`DELETE FROM map_shapes WHERE event_id = $1 AND style = 'venue'`, [eventId]);
   await q(`UPDATE spots s SET lat = 0, lng = 0, generic = 1, note = regexp_replace(note, '位置は[^・]*$', '地図の位置は未確認')

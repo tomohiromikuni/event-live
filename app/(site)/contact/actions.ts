@@ -3,7 +3,7 @@ import 'server-only';
 import { mapFingerprint, one, q, touchIfMapChanged } from '@/lib/db';
 import { ipHash } from '@/lib/posting';
 import { redirectedSlug } from '@/lib/queries';
-import { CONTACT_TOPICS, KIND_LABEL, OFFICIAL_TOPIC, RELATIONS, REMOVAL_REASONS } from '@/lib/inquiry';
+import { CONTACT_TOPICS, KIND_LABEL, OFFICIAL_TOPIC, RELATIONS, REMOVAL_REASONS, VENUE_TOPIC } from '@/lib/inquiry';
 import { SITE_NAME, siteUrl } from '@/lib/site';
 import { importGuideMap } from '@/lib/guidemap';
 import { revalidatePath } from 'next/cache';
@@ -39,12 +39,19 @@ export async function submitInquiry(_prev: ContactResult | null, f: FormData): P
   const request = kind === 'contact' && reason === OFFICIAL_TOPIC
     ? { official: !!f.get('req_official'), parkingOnly: !!f.get('req_parking_only'), staff: !!f.get('req_staff') } : null;
   const hasReq = !!request && (request.official || request.parkingOnly || request.staff);
-  if (kind === 'contact' && !message && !hasReq) return { ok: false, message: reason === OFFICIAL_TOPIC ? 'ご依頼の内容を選ぶか、ご要望を入力してください' : 'お問い合わせ内容を入力してください' };
+  // 開催場所の修正：正しい住所か、地図で選んだ場所（どちらか）。運営が管理画面のボタンで直す（自動では直さない）
+  const venueFix = kind === 'contact' && reason === VENUE_TOPIC;
+  const vAddr = venueFix ? s(f, 'vp_address', 120) : '';
+  const vLat = Number(s(f, 'vp_lat', 20)), vLng = Number(s(f, 'vp_lng', 20));
+  const vPin = venueFix && s(f, 'vp_lat', 20) !== '' && Number.isFinite(vLat) && Number.isFinite(vLng) && vLat > 20 && vLat < 46 && vLng > 122 && vLng < 154;
+  if (venueFix && !vAddr && !vPin) return { ok: false, message: '正しい開催場所の住所を入れるか、地図をタップして場所を選んでください' };
+  if (kind === 'contact' && !message && !hasReq && !venueFix) return { ok: false, message: reason === OFFICIAL_TOPIC ? 'ご依頼の内容を選ぶか、ご要望を入力してください' : 'お問い合わせ内容を入力してください' };
   if (kind === 'removal' && reason === 'その他' && !message) return { ok: false, message: '「その他」の場合は理由を入力してください' };
-  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, message: '返信先のメールアドレスを正しく入力してください' };
+  if ((!email && !venueFix) || (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) return { ok: false, message: '返信先のメールアドレスを正しく入力してください' };
 
   const to = slug ? await redirectedSlug(slug) : null; // URLを変えたイベントの古いURLでも分かるように
   const ev = slug ? await one<{ id: number; name: string }>('SELECT id, name FROM events WHERE slug = $1', [to ?? slug]) : undefined;
+  if (venueFix && !ev) return { ok: false, message: '対象のイベントが見つかりません。イベントのページの「開催場所が違う」から開き直してください' };
   if (kind === 'removal' && !ev) return { ok: false, message: '対象のイベントが見つかりません。イベントのページのURLを確認するか、イベントページの「掲載停止を申請する」から開き直してください' };
   // 公認のご相談：どのイベントの申請か分かるように、イベント名・開催日・場所（ページから来たときはそのイベント）を本文の先頭に入れる
   let eventName = ev?.name ?? '';
@@ -64,6 +71,9 @@ export async function submitInquiry(_prev: ContactResult | null, f: FormData): P
     }
   }
 
+  if (venueFix) {
+    message = `【正しい開催場所】${vAddr || '（住所なし）'}${vPin ? `\n【地図で選んだ場所】${vLat.toFixed(6)}, ${vLng.toFixed(6)}` : ''}${message ? `\n\n${message}` : ''}`;
+  }
   const iph = await ipHash();
   const since = Date.now() - 3600_000;
   const recent = await one<{ n: number }>('SELECT COUNT(*)::int AS n FROM inquiries WHERE ip_hash = $1 AND created_at >= $2', [iph, since]);
@@ -71,7 +81,8 @@ export async function submitInquiry(_prev: ContactResult | null, f: FormData): P
 
   const row = await one<{ id: number }>(`INSERT INTO inquiries (kind, event_id, event_name, reason, relation, message, name, email, ip_hash, created_at, request)
     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id`,
-    [kind, ev?.id ?? null, eventName, reason, relation, message, name, email, iph, Date.now(), hasReq ? JSON.stringify(request) : '']);
+    [kind, ev?.id ?? null, eventName, reason, relation, message, name, email, iph, Date.now(),
+      hasReq ? JSON.stringify(request) : venueFix ? JSON.stringify({ venue: { address: vAddr, lat: vPin ? vLat : null, lng: vPin ? vLng : null } }) : '']);
 
   const sent = await notifyByMail({ id: row!.id, kind, eventName, slug, reason, relation, message, name, email });
   if (sent.ok) await q('UPDATE inquiries SET mail_sent = 1 WHERE id = $1', [row!.id]);
@@ -81,6 +92,7 @@ export async function submitInquiry(_prev: ContactResult | null, f: FormData): P
     ok: true,
     message: kind === 'removal'
       ? '掲載停止の申請を受け付けました。内容を確認のうえ、ご入力のメールアドレスにご連絡します。'
+      : venueFix ? 'ありがとうございます！開催場所の修正を受け付けました。運営が確認して、地図を直します。'
       : 'お問い合わせを受け付けました。内容を確認のうえ、必要に応じてご連絡します。',
   };
 }
@@ -129,7 +141,7 @@ async function notifyByMail(d: { id: number; kind: string; eventName: string; sl
     `${d.kind === 'removal' ? '理由' : '種類'}: ${d.reason}`,
     d.relation ? `ご関係: ${d.relation}` : null,
     `お名前: ${d.name || '（未入力）'}`,
-    `返信先: ${d.email}`,
+    `返信先: ${d.email || '（なし）'}`,
     '',
     '内容:',
     d.message || '（なし）',
@@ -141,7 +153,7 @@ async function notifyByMail(d: { id: number; kind: string; eventName: string; sl
       method: 'POST',
       headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        from, to: [to], reply_to: d.email,
+        from, to: [to], ...(d.email ? { reply_to: d.email } : {}),
         subject: `【${SITE_NAME}】${KIND_LABEL[d.kind]}${d.eventName ? `：${d.eventName}` : ''}（#${d.id}）`,
         text: lines,
       }),
