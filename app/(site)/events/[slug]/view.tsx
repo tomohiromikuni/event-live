@@ -410,9 +410,9 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
       {/* ガイドマップの受け付け（案B・運営者の依頼 2026-12：独立させて「みんなに伝える」の上に。ガイドマップから置いた施設がまだ無いときだけ） */}
       {lang === 'ja' && !e.is_sample && e.published && !spots.some((s) => s.source === 'guide') && (
         <a className="guide-ask-b" href={`/contact?${new URLSearchParams({ topic: 'ガイドマップ（会場図）を送る', event: e.slug, guide: '1' })}`}>
-          <span className="gab-rib">🙇 お願い</span>
+          <span className="gab-rib">お願い</span>
           <span className="gab-body">
-            <BowIllust size={56} />
+            <BowIllust size={68} />
             <span><b>公式のガイドマップ（会場図）を<br />知っていたら教えてください</b><small className="gab-nosave">（画像は保存しません）</small></span>
           </span>
           <span className="gab-cta">写真・PDF・URLで送る ›</span>
