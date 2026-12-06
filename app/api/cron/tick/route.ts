@@ -33,7 +33,6 @@ const JOBS: { key: string; everyMin: number; run: () => Promise<unknown> }[] = [
   { key: 'translate', everyMin: 30, run: () => translatePending(3) },
   { key: 'osm_retry', everyMin: 60, run: () => retryOsmPending(1) },
   { key: 'temp_locate', everyMin: 60, run: () => relocatePending(1) }, // 位置の分からない公式の臨時駐車場などを名前から探し直す（0円）
-  { key: 'venue_check', everyMin: 15, run: () => checkVenuePending(20_000) }, // 会場の位置の点検（公式サイトの地図・住所・会場名・0円・2026-12）
   { key: 'indexnow', everyMin: 60, run: () => pingIndexNow() },
 ];
 
@@ -45,7 +44,7 @@ export async function POST(req: Request) {
     // サーバー（Vercel の関数）とデータベース（Neon）の地域。ずれていると、問い合わせ1回ごとに遠回りになる
     const dbHost = (() => { try { return new URL(process.env.DATABASE_URL || process.env.POSTGRES_URL || '').hostname; } catch { return ''; } })();
     const region = { fn: process.env.VERCEL_REGION || '', db: dbHost.match(/\.([a-z]{2}-[a-z]+-\d)\.aws\.neon/)?.[1] || dbHost.split('.').slice(1).join('.') || '' };
-    for (const j of [{ key: 'automap' }, ...JOBS]) {
+    for (const j of [{ key: 'automap' }, { key: 'venue_check' }, ...JOBS]) {
       const t = Number(await getSetting(`tick_last_${j.key}`, '0')) || 0;
       last[j.key] = t ? new Date(t + 9 * 3600_000).toISOString().slice(0, 16).replace('T', ' ') : 'まだ';
       const m = await getSetting(`tick_msg_${j.key}`, '');
@@ -61,7 +60,8 @@ export async function POST(req: Request) {
         COUNT(*) FILTER (WHERE published = 0 AND auto_published = 1 AND automap_at > 0 AND (lat <> 0 OR lng <> 0))::int AS waiting_mapped_no_info,
         COUNT(*) FILTER (WHERE start_date <= $1)::int AS ongoing,
         COUNT(*) FILTER (WHERE start_date <= $1 AND published = 1)::int AS ongoing_published,
-        COUNT(*) FILTER (WHERE start_date > $2)::int AS over_90days
+        COUNT(*) FILTER (WHERE start_date > $2)::int AS over_90days,
+        COUNT(*) FILTER (WHERE loc_src = '')::int AS venue_unchecked
       FROM events WHERE is_sample = 0 AND end_date >= $1`, [todayJST(), addDays(todayJST(), 90)]);
     const themes = await q<{ theme: string; n: number }>(`SELECT g.name AS theme, COUNT(*)::int AS n FROM events e JOIN genres g ON g.id = e.genre_id
       WHERE e.is_sample = 0 AND e.end_date >= $1 GROUP BY g.name ORDER BY n DESC`, [todayJST()]);
@@ -86,6 +86,14 @@ export async function POST(req: Request) {
   try { out.automap = await autoMapPending(1); } catch (e) { out.automap = { error: e instanceof Error ? e.message : String(e) }; }
   // 全国の地図データが新しくなっていれば、開催中のイベントから順にトイレ・駐車場を入れ直す（AI を使わない・0円・20秒まで）
   try { const r = await refreshOsmStale(Math.max(0, 25_000 - (Date.now() - started))); if (r.length) out.osmRefresh = r; } catch (e) { out.osmRefresh = { error: e instanceof Error ? e.message : String(e) }; }
+  // 会場の位置の点検（0円・AIなし）：まだ調べていないイベントが残っていれば毎回少しずつ（10秒まで）。
+  // ほかの重い処理と順番を取り合うと1時間に1回ほどしか動かず、すでにあるイベントの点検が何日もかかっていたため（運営者の判断 2026-12）
+  if (Date.now() - started < 30_000) {
+    try {
+      const r = await checkVenuePending(Math.min(10_000, 35_000 - (Date.now() - started)));
+      if (r.length) { out.venueCheck = r; await setSetting('tick_last_venue_check', String(Date.now())); await setSetting('tick_msg_venue_check', JSON.stringify(r).slice(0, 300)).catch(() => {}); }
+    } catch (e) { out.venueCheck = { error: e instanceof Error ? e.message : String(e) }; }
+  }
   const now = Date.now();
   // 時間が残っていれば（60秒の制限の手前まで）、ほかの重い処理を1つ
   if (now - started > 30_000) return NextResponse.json({ ok: true, job: 'automap', ...out });
