@@ -57,6 +57,8 @@ export default function LeafletMap(props: Props) {
   const venueRef = useRef<L.LatLng | null>(null);
   const markerLayer = useRef<L.LayerGroup | null>(null);
   const shapeLayer = useRef<L.LayerGroup | null>(null);
+  /** 会場の旗のピン（施設のピンと重なったら、範囲のふちに沿って重ならない所へ動かす） */
+  const flagRef = useRef<{ marker: L.Marker; ring: [number, number][] | null; base: [number, number]; label: string } | null>(null);
   const cbRef = useRef(props);
   cbRef.current = props;
 
@@ -309,13 +311,67 @@ export default function LeafletMap(props: Props) {
         : cbRef.current.center ?? null;
       if (at) {
         const label = cbRef.current.lang && cbRef.current.lang !== 'ja' ? 'Venue' : '会場';
-        lib.marker(at, {
+        const marker = lib.marker(at, {
           interactive: false, keyboard: false, zIndexOffset: -500,
-          icon: lib.divIcon({ className: 'venue-pin-wrap', html: `<div class="venue-pin"><span class="vp-head"><span class="vp-flag">🚩</span></span><span class="vp-label">${label}</span></div>`, iconSize: [0, 0], iconAnchor: [0, 0] }),
+          icon: flagIcon(label, false),
         }).addTo(layer);
+        flagRef.current = { marker, ring: venue ? venue.coords : null, base: at, label };
+        placeFlag();
+      } else flagRef.current = null;
+    } else flagRef.current = null;
+  }
+
+  function flagIcon(label: string, left: boolean) {
+    return libRef.current!.divIcon({ className: 'venue-pin-wrap', html: `<div class="venue-pin${left ? ' left' : ''}"><span class="vp-head"><span class="vp-flag">🚩</span></span><span class="vp-label">${label}</span></div>`, iconSize: [0, 0], iconAnchor: [0, 0] });
+  }
+
+  /**
+   * 会場の旗が施設のピンと重なったら、重ならない位置へ自動で動かす（運営者の依頼 2026-12）。
+   * 動かす先は会場の範囲のふち（範囲が無ければ会場の位置のまま、札を左右どちらかへ）。重なりが同じなら、いつもの位置（上の端の真ん中）に近い所。
+   */
+  function placeFlag() {
+    const map = mapRef.current, fl = flagRef.current;
+    if (!map || !fl) return;
+    const z = map.getZoom();
+    const pins = cbRef.current.markers.map((m) => map.project([m.lat, m.lng], z));
+    const base = map.project(fl.base, z);
+    // 候補：範囲のふちを画面で約12pxごとに
+    const cands: L.Point[] = [base];
+    if (fl.ring) {
+      const pts = fl.ring.map((c) => map.project(c, z));
+      for (let i = 0; i < pts.length; i++) {
+        const a = pts[i], b = pts[(i + 1) % pts.length];
+        const n = Math.max(1, Math.ceil(a.distanceTo(b) / 12));
+        for (let k = 0; k < n; k++) cands.push(a.add(b.subtract(a).multiplyBy(k / n)));
       }
     }
+    // 旗の大きさ（先からの位置）：頭は x -16〜16・y -34〜0、札は右なら x 14〜54・左なら x -54〜-14（y -33〜-12）。ピンは中心から±20
+    const hits = (p: L.Point, left: boolean) => {
+      let n = 0;
+      for (const q of pins) {
+        const dx = q.x - p.x, dy = q.y - p.y;
+        const head = dx > -36 && dx < 36 && dy > -54 && dy < 20;
+        const lab = (left ? dx > -74 && dx < 6 : dx > -6 && dx < 74) && dy > -53 && dy < 8;
+        if (head || lab) n++;
+      }
+      return n;
+    };
+    let best = { p: base, left: false, score: Infinity };
+    for (const p of cands) for (const left of [false, true]) {
+      const score = hits(p, left) * 10000 + p.distanceTo(base) + (left ? 3 : 0);
+      if (score < best.score) best = { p, left, score };
+    }
+    fl.marker.setLatLng(map.unproject(best.p, z));
+    fl.marker.setIcon(flagIcon(fl.label, best.left));
   }
+  // 拡大・縮小やピンの入れ替え（タブの切り替え）のたびに、旗の位置を選び直す
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const re = () => placeFlag();
+    map.on('zoomend', re);
+    return () => { map.off('zoomend', re); };
+  }); // eslint-disable-line react-hooks/exhaustive-deps
 
   /**
    * ピンが多い地図（施設が多い大きなイベント）では、画面の上で近いピンを「まとめた丸（件数）」にする。押すと拡大して分かれる。

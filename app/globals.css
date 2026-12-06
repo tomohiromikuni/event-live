@@ -1389,3 +1389,5 @@ details.tc-off[open] > summary { margin-bottom: 4px; }
 .ofc-flow { display: grid; gap: 6px; margin: 0; }
 .ofc-flow span { background: #eff4ff; border-left: 4px solid #1d4ed8; border-radius: 6px; padding: 6px 10px; font-size: 13.5px; font-weight: 800; }
 .ofc-form-h { font-size: 19px; font-weight: 900; margin: 0 0 8px; }
+/* 会場の旗：札を左側に出す形（右側が施設のピンと重なるとき・2026-12） */
+.venue-pin.left .vp-label { left: auto; right: 14px; }
