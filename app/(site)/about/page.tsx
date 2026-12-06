@@ -35,10 +35,29 @@ export default function About() {
           掲載の停止は、各イベントのページ下部にある<strong>「掲載停止を申請する」</strong>からお手続きください。
           訂正やそのほかのご連絡は、お問い合わせフォームからお送りください。
         </p>
-        <p className="small">
-          イベナウは非公式のサービスですが、運営からの申請があれば、公認ページとして表示することも可能です。お気軽にお問い合わせください。
-        </p>
-        <p><Link className="btn" href="/contact">運営に問い合わせる</Link></p>
+      </section>
+      <section className="section" id="official" style={{ scrollMarginTop: 70 }}>
+        <h2>公認ページにできます</h2>
+        <p>イベナウは非公式のサービスですが、主催者・運営の方からの申請があれば、<strong>公認ページ</strong>として表示することも可能です。</p>
+        {/* 絵は画面を簡単に描いたもの（写真・実在のイベントではない）。仕組みは申請が来てから作る＝docs/FUTURE_VISION.md */}
+        <figure className="ofc-fig">
+          <div className="ofc-hero" aria-hidden="true">
+            <span className="ofc-fw ofc-fw1" /><span className="ofc-fw ofc-fw2" />
+            <span className="ofc-badge">✓ 公認</span>
+            <span className="ofc-name">○○花火大会<span className="ofc-chip">公認</span></span>
+          </div>
+          <figcaption>ページの上に「公認」の印が付きます</figcaption>
+        </figure>
+        <figure className="ofc-fig">
+          <div className="ofc-staff" aria-hidden="true">
+            <div className="ofc-who"><b>現地スタッフ</b>3分前に更新</div>
+            <div className="ofc-big">第1臨時駐車場 <span className="ofc-lv">残りわずか</span></div>
+            <div className="ofc-sub">→ 第2臨時駐車場へご案内中</div>
+          </div>
+          <figcaption>スタッフの方が、臨時駐車場などの<br />いまの状況を直接入力できます<br />（ログイン不要・QRコードで配布）</figcaption>
+        </figure>
+        <p className="small">絵はイメージです。公認ページ・スタッフの入力は、ご相談をいただいてから準備します。お気軽にお問い合わせください。</p>
+        <p><Link className="btn" href="/contact">公認の申請・相談をする</Link></p>
       </section>
       <section className="section">
         <h2>投稿について</h2>

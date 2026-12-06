@@ -1321,3 +1321,20 @@ details.tc-off[open] > summary { margin-bottom: 4px; }
 .crowd-summary-fold[open] .cs-open { font-size: 0; }
 .crowd-summary-fold[open] .cs-open::after { content: '▴ 閉じる'; font-size: 12px; }
 .crowd-summary-fold .crowd-summary { padding: 0 2px 12px; }
+
+/* 運営情報「公認ページにできます」の絵（2026-12） */
+.ofc-fig { margin: 10px 0 14px; }
+.ofc-fig figcaption { font-size: 12.5px; font-weight: 700; color: var(--muted, #5b5470); text-align: center; margin-top: 6px; line-height: 1.55; }
+.ofc-hero { position: relative; height: 104px; max-width: 420px; margin: 0 auto; border: 2px solid var(--ink, #1a1428); border-radius: 14px; overflow: hidden; background: linear-gradient(160deg, #1f2a5a, #563a8a 60%, #d45d8a); }
+.ofc-fw { position: absolute; border-radius: 50%; border: 3px dotted #ffd23f; opacity: .8; }
+.ofc-fw1 { width: 70px; height: 70px; right: 40px; top: 8px; }
+.ofc-fw2 { width: 40px; height: 40px; right: 120px; top: 26px; border-color: #ff8fb5; }
+.ofc-badge { position: absolute; top: 8px; left: 8px; background: #1d4ed8; color: #fff; font-size: 11.5px; font-weight: 900; border: 2px solid #fff; border-radius: 999px; padding: 1px 9px; }
+.ofc-name { position: absolute; left: 12px; bottom: 9px; color: #fff; font-size: 16px; font-weight: 900; text-shadow: 0 1px 3px #000; }
+.ofc-chip { display: inline-block; vertical-align: 2px; margin-left: 5px; background: #1d4ed8; color: #fff; font-size: 10.5px; border-radius: 5px; padding: 1px 5px; text-shadow: none; }
+.ofc-staff { max-width: 420px; margin: 0 auto; border: 2px solid #1d4ed8; border-radius: 12px; background: #eff4ff; padding: 9px 11px; color: var(--ink, #1a1428); }
+.ofc-who { font-size: 11.5px; font-weight: 900; color: #1d4ed8; }
+.ofc-who b { background: #1d4ed8; color: #fff; border-radius: 5px; padding: 1px 5px; margin-right: 5px; }
+.ofc-big { font-size: 16px; font-weight: 900; margin: 4px 0 2px; }
+.ofc-lv { display: inline-block; background: #fde68a; border: 2px solid var(--ink, #1a1428); border-radius: 8px; padding: 0 6px; font-size: 14px; }
+.ofc-sub { font-size: 12.5px; font-weight: 700; }
