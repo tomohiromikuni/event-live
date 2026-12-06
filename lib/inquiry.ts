@@ -11,4 +11,7 @@ export const RELATIONS = ['主催者・運営団体', '会場・施設の関係�
 
 export const CONTACT_TOPICS = ['掲載内容の訂正', '掲載してほしいイベント', 'ガイドマップ（会場図）を送る', 'スポンサー・協賛のご相談', '公認ページのご相談（運営からの申請）', 'サイトの不具合', 'その他'] as const;
 
+/** 公認ページのご相談（/contact?official=1 から来たときは、この1つだけを出す） */
+export const OFFICIAL_TOPIC = '公認ページのご相談（運営からの申請）';
+
 export const KIND_LABEL: Record<string, string> = { removal: '掲載停止の申請', contact: '運営への問い合わせ' };

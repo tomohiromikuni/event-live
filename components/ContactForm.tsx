@@ -1,14 +1,16 @@
 'use client';
 import { startTransition, useActionState, useState } from 'react';
 import { submitInquiry, type ContactResult } from '@/app/(site)/contact/actions';
-import { CONTACT_TOPICS, RELATIONS, REMOVAL_REASONS } from '@/lib/inquiry';
+import { CONTACT_TOPICS, OFFICIAL_TOPIC, RELATIONS, REMOVAL_REASONS } from '@/lib/inquiry';
 
-type Props = { kind: 'removal' | 'contact'; event?: { slug: string; name: string }; topic?: string; onlyGuide?: boolean };
+type Props = { kind: 'removal' | 'contact'; event?: { slug: string; name: string }; topic?: string; onlyGuide?: boolean;
+  /** 公認のご相談から来た（公認ページのご相談だけを出す・2026-12） */
+  onlyOfficial?: boolean };
 const GUIDE_TOPIC = 'ガイドマップ（会場図）を送る';
 
-export default function ContactForm({ kind, event, topic, onlyGuide }: Props) {
+export default function ContactForm({ kind, event, topic, onlyGuide, onlyOfficial }: Props) {
   const [res, action, pending] = useActionState<ContactResult | null, FormData>(submitInquiry, null);
-  const [reason, setReason] = useState(topic ?? '');
+  const [reason, setReason] = useState(onlyOfficial ? OFFICIAL_TOPIC : topic ?? '');
   // 詳細ページの「ガイドマップを知っていたら」から来たときは、ガイドマップの1つだけを出す（ほかの項目は出さない）
   const options = kind === 'removal' ? REMOVAL_REASONS : onlyGuide ? [GUIDE_TOPIC] : CONTACT_TOPICS;
   // ガイドマップ（会場図）：ファイルかURLを送るだけ（関係・内容・メールアドレスは聞かない）
@@ -39,6 +41,8 @@ export default function ContactForm({ kind, event, topic, onlyGuide }: Props) {
 
       {onlyGuide && kind === 'contact' ? (
         <input type="hidden" name="reason" value={GUIDE_TOPIC} />
+      ) : onlyOfficial && kind === 'contact' ? (
+        <input type="hidden" name="reason" value={OFFICIAL_TOPIC} />
       ) : (
       <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}>
         <legend style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 600, marginBottom: 6 }}>
@@ -71,7 +75,7 @@ export default function ContactForm({ kind, event, topic, onlyGuide }: Props) {
       ) : (<>
       <div className="field">
         <label htmlFor="relation">このイベントとのご関係{kind === 'removal' ? ' *' : '（任意）'}</label>
-        <select id="relation" name="relation" required={kind === 'removal'} defaultValue="">
+        <select id="relation" name="relation" required={kind === 'removal'} defaultValue={onlyOfficial ? '主催者・運営団体' : ''}>
           <option value="" disabled={kind === 'removal'}>{kind === 'removal' ? '選択してください' : '選択しない'}</option>
           {RELATIONS.map((r) => <option key={r}>{r}</option>)}
         </select>
@@ -79,10 +83,10 @@ export default function ContactForm({ kind, event, topic, onlyGuide }: Props) {
 
       <div className="field">
         <label htmlFor="message">
-          {kind === 'removal' ? `詳しい理由・ご要望${reason === 'その他' ? ' *' : '（任意）'}` : 'お問い合わせ内容 *'}
+          {kind === 'removal' ? `詳しい理由・ご要望${reason === 'その他' ? ' *' : '（任意）'}` : onlyOfficial ? 'ご相談の内容 *' : 'お問い合わせ内容 *'}
         </label>
         <textarea id="message" name="message" rows={6} maxLength={3000} required={kind === 'contact' || reason === 'その他'}
-          placeholder={kind === 'removal' ? '例：主催者として、公式サイト以外での会場マップの掲載を控えたいため' : reason.startsWith('ガイドマップ') ? '例：公式サイトの「会場マップ」のページ https://… に、仮設トイレと臨時駐車場の地図があります' : reason.startsWith('スポンサー') ? '例：○○の花火大会の当日、駐車場の案内と一緒に協賛として掲載したい（会社名・ご担当・ご予算の目安など）' : 'できるだけ具体的にご記入ください'} />
+          placeholder={kind === 'removal' ? '例：主催者として、公式サイト以外での会場マップの掲載を控えたいため' : reason.startsWith('ガイドマップ') ? '例：公式サイトの「会場マップ」のページ https://… に、仮設トイレと臨時駐車場の地図があります' : reason.startsWith('スポンサー') ? '例：○○の花火大会の当日、駐車場の案内と一緒に協賛として掲載したい（会社名・ご担当・ご予算の目安など）' : reason === OFFICIAL_TOPIC ? `例：${event ? '' : '○○まつりの'}実行委員会の担当です。公認ページにして、当日は臨時駐車場のスタッフに混み具合を入力してもらいたい（${event ? '' : 'イベント名・開催日・'}団体名・ご担当・連絡のつきやすい時間など）` : 'できるだけ具体的にご記入ください'} />
       </div>
 
       <div className="two">

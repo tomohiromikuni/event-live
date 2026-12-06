@@ -58,7 +58,7 @@ export default function About() {
         </figure>
         <p className="ofc-quick"><strong>すぐに導入できます。導入費・利用料は無料</strong>（現在）。お申し込みから<strong>最短その日のうち</strong>に使えます。スタッフの方は、<strong>ふだんお使いの携帯（スマートフォン）</strong>でQRコードを読むだけで投稿できます（アプリ・ログインは不要）。</p>
         <p className="small">絵はイメージです。お気軽にお問い合わせください。</p>
-        <p><Link className="btn" href="/contact">公認の申請・相談をする</Link></p>
+        <p><Link className="btn" href="/contact?official=1">公認の申請・相談をする</Link></p>
       </section>
       <section className="section">
         <h2>投稿について</h2>

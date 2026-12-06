@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import ContactForm from '@/components/ContactForm';
-import { CONTACT_TOPICS } from '@/lib/inquiry';
+import { CONTACT_TOPICS, OFFICIAL_TOPIC } from '@/lib/inquiry';
 import { one } from '@/lib/db';
 import { redirectedSlug } from '@/lib/queries';
 
@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 export const metadata: Metadata = { title: 'お問い合わせ・掲載停止の申請', robots: { index: false } };
 
-export default async function ContactPage({ searchParams }: { searchParams: Promise<{ type?: string; event?: string; topic?: string; guide?: string }> }) {
+export default async function ContactPage({ searchParams }: { searchParams: Promise<{ type?: string; event?: string; topic?: string; guide?: string; official?: string }> }) {
   const sp = await searchParams;
   const slug = sp.event?.slice(0, 120);
   const event = slug
@@ -21,7 +21,23 @@ export default async function ContactPage({ searchParams }: { searchParams: Prom
   const kind = sp.type === 'removal' ? 'removal' : 'contact';
   // 詳細ページの「ガイドマップを知っていたら」から来た（ガイドマップの項目だけ出す）
   const guideOnly = sp.guide === '1' && kind === 'contact';
+  // 「公認のご相談」から来た（公認ページのご相談だけを出す・ほかの種類や案内は出さない・2026-12）
+  const officialOnly = kind === 'contact' && (sp.official === '1' || sp.topic === OFFICIAL_TOPIC);
   const href = (t: 'contact' | 'removal') => `/contact?${new URLSearchParams({ ...(t === 'removal' ? { type: 'removal' } : {}), ...(event ? { event: event.slug } : {}) })}`;
+
+  if (officialOnly) {
+    return (
+      <div className="container" style={{ maxWidth: 640, paddingTop: 16 }}>
+        <h1 className="page-title" style={{ fontSize: 24 }}>公認ページのご相談</h1>
+        <p className="muted small">
+          主催者・運営の方からのご相談を受け付けています。<strong>導入費・利用料は無料</strong>（現在）で、お申し込みから最短その日のうちに使えます。
+          公認ページになると、写真の左上に「公認」の印が付き、スタッフの方がご自分の携帯から臨時駐車場などのいまの状況を入力できます（ログイン不要・QRコードで配布）。
+          くわしくは<Link href="/about#official" style={{ textDecoration: 'underline' }}>公認ページについて</Link>をご覧ください。
+        </p>
+        <div className="panel"><ContactForm kind="contact" event={event ?? undefined} onlyOfficial /></div>
+      </div>
+    );
+  }
 
   return (
     <div className="container" style={{ maxWidth: 640, paddingTop: 16 }}>

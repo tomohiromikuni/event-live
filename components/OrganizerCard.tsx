@@ -38,7 +38,7 @@ export default function OrganizerCard({ url, name, slug, official = false }: { u
       ) : (
         <div className="org-note">
           <p>イベナウは非公式です。主催者の申請で公認ページにできます。お気軽にご相談ください。</p>
-          <a className="btn small" href={`/contact?${new URLSearchParams({ event: slug, topic: '公認ページのご相談（運営からの申請）' })}`}>公認のご相談（このイベント）</a>
+          <a className="btn small" href={`/contact?${new URLSearchParams({ official: '1', event: slug })}`}>公認のご相談（このイベント）</a>
         </div>
       )}
     </section>
