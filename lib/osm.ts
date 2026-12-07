@@ -199,6 +199,9 @@ async function fromTiles(center: Geo, ring?: Geo[], radius = WIDE_M): Promise<Os
     });
 }
 
+/** イベントの来場者が使う場所ではない役所（手続きの窓口・国や県の出先機関） */
+export const OFFICE_RE = /県税|税務署|税事務所|法務局|地方法務|財務事務所|財務局|年金事務所|労働基準監督|ハローワーク|公共職業安定所|警察署|交番|裁判所|検察|税関|入国管理|出入国|運輸支局|自動車検査|保健所|児童相談所|土木事務所|振興局|農林事務所|合同庁舎|総合庁舎|地方事務所|県民局|出先機関|森林管理署|自衛隊|刑務所|拘置所/;
+
 /** 会場の周りの常設トイレ・駐車場を OSM から取る（距離の近い順・種類ごとに上限あり） */
 export async function fetchFacilities(center: Geo, o: { patient?: boolean; ring?: Geo[]; special?: boolean } = {}): Promise<Facility[]> {
   const L = o.special ? LIMITS.special : LIMITS.normal;
@@ -255,6 +258,8 @@ export async function fetchFacilities(center: Geo, o: { patient?: boolean; ring?
         && ['supermarket', 'department_store', 'mall'].includes(t.shop ?? '') ? (t.shop === 'supermarket' ? 'u' : 'd') : '';
     const cat = t.amenity === 'toilets' || shop ? 'toilet' : t.amenity === 'parking' ? 'parking' : null;
     if (!cat) continue;
+    // 手続きに来た人のための役所（県税事務所・法務局・税務署など）のトイレ・駐車場は出さない（運営者の依頼 2026-12。市役所・町村役場・区役所・公民館・図書館は出す）
+    if (OFFICE_RE.test(t['name:ja'] || t.name || '')) continue;
     // 一般の人が使えないもの（関係者用・店の客専用など）は除く
     if (['private', 'no', 'customers', 'permissive_members', 'staff', 'delivery'].includes(t.access ?? '')) continue;
     if (cat === 'parking' && ['street_side', 'lane'].includes(t.parking ?? '')) continue;

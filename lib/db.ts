@@ -663,7 +663,10 @@ const MIGRATIONS: (string | ((q: Q) => Promise<void>))[] = [SCHEMA, V2, V3, V4, 
   // V68：アナリティクス（運営者の依頼 2026-12）：どこから来たか（Google 検索・X・LINE など・件数だけ）と、
   // 「探されたのに載っていない言葉」を管理画面から AI で探した記録
   `CREATE TABLE IF NOT EXISTS view_sources (day TEXT NOT NULL, src TEXT NOT NULL, views INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, src));
-   CREATE TABLE IF NOT EXISTS search_lookups (query TEXT PRIMARY KEY, at BIGINT NOT NULL DEFAULT 0, found INTEGER NOT NULL DEFAULT 0)`];
+   CREATE TABLE IF NOT EXISTS search_lookups (query TEXT PRIMARY KEY, at BIGINT NOT NULL DEFAULT 0, found INTEGER NOT NULL DEFAULT 0)`,
+  // V69：県税事務所・法務局・税務署など、手続きの窓口の役所のトイレ・駐車場を外す（運営者の依頼 2026-12。市役所・公民館・図書館は残す。来場者の投稿があるものは残す）
+  `DELETE FROM spots s WHERE s.source = 'osm' AND s.name ~ '(県税|税務署|税事務所|法務局|地方法務|財務事務所|財務局|年金事務所|労働基準監督|ハローワーク|公共職業安定所|警察署|交番|裁判所|検察|税関|入国管理|出入国|運輸支局|自動車検査|保健所|児童相談所|土木事務所|振興局|農林事務所|合同庁舎|総合庁舎|地方事務所|県民局|出先機関|森林管理署|自衛隊|刑務所|拘置所)'
+     AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.spot_id = s.id)`];
 
 export type Param = string | number | null;
 /** SQL を実行して行を返す（プレースホルダは $1, $2 …） */
