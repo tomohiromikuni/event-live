@@ -863,7 +863,9 @@ export default function EventLive(p: Props) {
                   const src = srcOf(sel, p.officialUrl);
                   if (!src) return null;
                   const label = lang === 'ja' ? `出典：${src.host}${src.date ? `・${src.date} 確認` : ''}` : `Source: ${src.host}${src.date ? ` (${src.date})` : ''}`;
-                  return <div className="src-line in-sheet">{src.url ? <a href={src.url} target="_blank" rel="noopener noreferrer">{label} ↗</a> : label}
+                  // 出典の URL をそのまま文字のリンクで（どのページか分かるように・運営者の依頼 2026-12）
+                  return <div className="src-line in-sheet">{label}
+                    {src.url && <a className="src-url" href={src.url} target="_blank" rel="noopener noreferrer">{(() => { try { return decodeURI(src.url); } catch { return src.url; } })()}</a>}
                     {lang === 'ja' && <span className="src-hint">当日の変更は公式の案内でご確認ください</span>}</div>;
                 })()}
               </div>
@@ -875,16 +877,15 @@ export default function EventLive(p: Props) {
                     <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" strokeLinecap="round"><path d="M12 2.5 21.5 12 12 21.5 2.5 12z" fill="currentColor" stroke="none" /><path d="M9 15v-3.5a1.5 1.5 0 0 1 1.5-1.5H15m-2.2-2.3L15 10l-2.2 2.3" stroke="var(--park, #4f46e5)" /></svg>
                   </span><span className="go-round-l">{t('Googleマップ')}</span>
                 </a>
-              ) : sel.source === 'official_temp' && (sel.generic || !(sel.lat || sel.lng)) ? (
-                // 位置が未確認の公式の臨時・仮設・乗り場：名前と市町村で Google マップを検索するだけ（リンクのみ・0円・位置は保存しない・2026-12）
-                <a className="go-round search" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${sel.name} ${p.area ?? ''}`.trim())}`} target="_blank" rel="noopener noreferrer"
-                  aria-label={t('Googleマップで探す')}>
-                  <span className="go-round-i" aria-hidden>
-                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><circle cx="10.5" cy="10.5" r="6" /><path d="m15 15 5.5 5.5" /></svg>
-                  </span><span className="go-round-l">{lang === 'ja' ? <>Googleマップ<br />で探す</> : t('Googleマップで探す')}</span>
-                </a>
               ) : null}
             </div>
+            {sel.source === 'official_temp' && (sel.generic || !(sel.lat || sel.lng)) && (
+              // 位置が未確認の公式の臨時・仮設・乗り場：名前と市町村で Google マップを検索するだけ（リンクのみ・0円・位置は保存しない・2026-12）
+              <a className="gmap-search" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${sel.name} ${p.area ?? ''}`.trim())}`} target="_blank" rel="noopener noreferrer">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden><circle cx="10.5" cy="10.5" r="6" /><path d="m15 15 5.5 5.5" /></svg>
+                {t('Googleマップで場所を確認')}
+              </a>
+            )}
             {sel.source === 'user' && (
               <div className="pin-check">
                 <div className="small"><strong>{t('来場者の報告')}</strong>{t('（公式の情報ではありません）')}・{(pins[sel.id]?.yes ?? 1) >= 2 ? t('{n}人が「ここにある」と確認', { n: pins[sel.id]!.yes }) : t('まだ1人の報告です')}{(pins[sel.id]?.no ?? 0) > 0 && `・${t('見つからない {n}人', { n: pins[sel.id]!.no })}`}</div>

@@ -666,7 +666,10 @@ const MIGRATIONS: (string | ((q: Q) => Promise<void>))[] = [SCHEMA, V2, V3, V4, 
    CREATE TABLE IF NOT EXISTS search_lookups (query TEXT PRIMARY KEY, at BIGINT NOT NULL DEFAULT 0, found INTEGER NOT NULL DEFAULT 0)`,
   // V69：県税事務所・法務局・税務署など、手続きの窓口の役所のトイレ・駐車場を外す（運営者の依頼 2026-12。市役所・公民館・図書館は残す。来場者の投稿があるものは残す）
   `DELETE FROM spots s WHERE s.source = 'osm' AND s.name ~ '(県税|税務署|税事務所|法務局|地方法務|財務事務所|財務局|年金事務所|労働基準監督|ハローワーク|公共職業安定所|警察署|交番|裁判所|検察|税関|入国管理|出入国|運輸支局|自動車検査|保健所|児童相談所|土木事務所|振興局|農林事務所|合同庁舎|総合庁舎|地方事務所|県民局|出先機関|森林管理署|自衛隊|刑務所|拘置所)'
-     AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.spot_id = s.id)`];
+     AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.spot_id = s.id)`,
+  // V70：ガイドマップから読んだ「タクシーのりば」が駐車場に入っていたので外す（運営者の指摘 2026-12・タクシー乗り場は駐車場ではない）
+  `DELETE FROM spots s USING spot_categories c WHERE c.id = s.category_id AND c.slug = 'parking' AND s.source IN ('official_temp', 'guide')
+     AND s.name ~ 'タクシー' AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.spot_id = s.id)`];
 
 export type Param = string | number | null;
 /** SQL を実行して行を返す（プレースホルダは $1, $2 …） */

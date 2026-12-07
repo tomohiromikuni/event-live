@@ -325,7 +325,7 @@ export async function importGuideMap(tq: Q, eventId: number, given?: GuideGiven)
   if (!images.length) return { ok: true, added: 0, message: given ? '渡されたURLからガイドマップらしい画像・PDFが見つかりませんでした（画像・PDFのURLを直接入れるか、ファイルをアップロードしてください）' : `公式サイトにガイドマップらしい画像・PDFが見つかりませんでした${searched}` };
 
   const reasons: string[] = [];
-  const unplaced: GuideRead['facilities'] = [];
+  const unplaced: (GuideRead['facilities'][number] & { src?: string })[] = []; // 位置合わせできなかった施設（出典にする地図の URL つき）
   const started = Date.now();
   const queue = images.slice(0, MAX_IMAGES);
   for (let qi = 0; ; qi++) {
@@ -355,7 +355,7 @@ export async function importGuideMap(tq: Q, eventId: number, given?: GuideGiven)
       const p = await locateLandmark(lm.name.trim(), ev, center);
       if (p) pairs.push({ name: lm.name, px: (lm.x / 100) * size.w, py: (lm.y / 100) * size.h, lat: p[0], lng: p[1] });
     }
-    if (pairs.length < 3) { reasons.push(`位置の分かる目印が足りませんでした（${pairs.length}か所）`); unplaced.push(...read.facilities); continue; }
+    if (pairs.length < 3) { reasons.push(`位置の分かる目印が足りませんでした（${pairs.length}か所）`); unplaced.push(...read.facilities.map((f) => ({ ...f, src: /^https?:/.test(url) ? url : '' }))); continue; }
     // 食い違いの大きい目印を1つずつ外して、なお3つ以上残れば計算し直す
     let fit = fitSimilarity(pairs, center);
     while (pairs.length > 3 && Math.max(...fit.err) > MAX_ONE_M) {
@@ -363,7 +363,7 @@ export async function importGuideMap(tq: Q, eventId: number, given?: GuideGiven)
       fit = fitSimilarity(pairs, center);
     }
     if (fit.rms > MAX_RMS_M || Math.max(...fit.err) > MAX_ONE_M || fit.metersPerPx < 0.02 || fit.metersPerPx > 50) {
-      reasons.push(`位置合わせの誤差が大きいため使いませんでした（約${Math.round(fit.rms)}m）`); unplaced.push(...read.facilities); continue;
+      reasons.push(`位置合わせの誤差が大きいため使いませんでした（約${Math.round(fit.rms)}m）`); unplaced.push(...read.facilities.map((f) => ({ ...f, src: /^https?:/.test(url) ? url : '' }))); continue;
     }
     // 新しいガイドマップを読めたので、前のガイドマップから置いた施設（来場者の投稿が無いもの）は入れ替える
     await tq(`DELETE FROM spots s WHERE s.event_id = $1 AND s.source = 'guide' AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.spot_id = s.id)`, [eventId]);
@@ -380,6 +380,7 @@ export async function importGuideMap(tq: Q, eventId: number, given?: GuideGiven)
       if (distanceM(center, pos) > 2000) continue;
       if (existing.some((s) => s.category_id === catId && distanceM([s.lat, s.lng], pos) < NEAR_M)) continue;
       const name = (f.label.trim() || LABEL[f.category]).slice(0, 60);
+      if (f.category === 'parking' && /タクシー/.test(name)) continue; // タクシー乗り場は駐車場ではない
       await tq(`INSERT INTO spots (event_id, category_id, name, note, lat, lng, sort, generic, source, ext_id)
         VALUES ($1, $2, $3, $4, $5, $6, $7, 0, 'guide', $8)`,
         [eventId, catId, name, `位置はガイドマップからの推定（目安・誤差 約${err}m）`, pos[0], pos[1], 200 + i, url.slice(0, 300)]);
@@ -401,7 +402,7 @@ export async function importGuideMap(tq: Q, eventId: number, given?: GuideGiven)
   const GENERIC = /^(仮設)?(トイレ|駐車場|P|WC|シャトルバス|バス乗り場|乗り場)$/i;
   const named: TempItem[] = unplaced
     .filter((f) => (f.category === 'toilet' || f.category === 'parking' || f.category === 'shuttle') && f.label.trim().length >= 2 && !GENERIC.test(f.label.trim()))
-    .map((f) => ({ kind: f.category as TempItem['kind'], name: f.label.trim(), note: '' }));
+    .map((f) => ({ kind: f.category as TempItem['kind'], name: f.label.trim(), note: '', src: f.src ?? '' }));
   if (named.length) {
     const r = await saveTempItems(tq, eventId, named, 'ガイドマップ');
     if (r.added) return { ok: true, added: r.added, message: `ガイドマップの仮設・臨時 ${r.added}件 を一覧に追加しました（地図に${r.onMap}件。図そのものは位置合わせできませんでした）` };

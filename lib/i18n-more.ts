@@ -154,7 +154,7 @@ export const MORE: Record<'vi', Record<string, string>> = {
     "Choose what you actually see · anonymous, shown with the time": "Hãy chọn điều bạn thực sự thấy · ẩn danh, hiển thị kèm thời gian",
     "{x} status": "Tình hình {x}",
     "📍 Go here (Google Maps)": "📍 Đi đến đây (Google Maps)",
-    "Search Google Maps": "Tìm trên Google Maps",
+    "Check on Google Maps": "Xem vị trí trên Google Maps",
     "📍 Go near here (Google Maps)": "📍 Đi đến gần đây (Google Maps)",
     " (not official)": " (không chính thức)",
     "only 1 report so far": "mới có 1 người báo cáo",
