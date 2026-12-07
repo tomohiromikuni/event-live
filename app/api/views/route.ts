@@ -6,6 +6,7 @@ import { isStaffOrBot } from '@/lib/staff';
 import { ipHash } from '@/lib/posting';
 import { currentClientId } from '@/lib/contrib';
 
+const SOURCES = new Set(['search', 'x', 'line', 'share', 'sns', 'internal', 'direct', 'other']);
 const BOT_RE = /bot|crawler|spider|slurp|preview|facebookexternalhit|headless|lighthouse/i;
 
 /**
@@ -14,7 +15,7 @@ const BOT_RE = /bot|crawler|spider|slurp|preview|facebookexternalhit|headless|li
  * 管理者としてログイン中の閲覧は数えない。
  */
 export async function POST(req: Request) {
-  const b = (await req.json().catch(() => null)) as { eventId?: unknown } | null;
+  const b = (await req.json().catch(() => null)) as { eventId?: unknown; src?: unknown } | null;
   if (!b || !Number.isInteger(b.eventId)) return NextResponse.json({ ok: false }, { status: 400 });
   const ua = (await headers()).get('user-agent') ?? '';
   if (!ua || BOT_RE.test(ua) || (await isStaffOrBot())) return NextResponse.json({ ok: true, counted: false });
@@ -30,8 +31,14 @@ export async function POST(req: Request) {
     await tq(`INSERT INTO event_views (event_id, day, views, visitors) VALUES ($1, $2, 1, $3)
       ON CONFLICT (event_id, day) DO UPDATE SET views = event_views.views + 1, visitors = event_views.visitors + $3`,
       [eventId, day, isNew ? 1 : 0]);
+    // どこから来たか（件数だけ・運営者の依頼 2026-12）
+    const src = typeof b.src === 'string' && SOURCES.has(b.src) ? b.src : 'other';
+    await tq(`INSERT INTO view_sources (day, src, views) VALUES ($1, $2, 1) ON CONFLICT (day, src) DO UPDATE SET views = view_sources.views + 1`, [day, src]);
   });
   // 見分け用の行は前日分まであれば足りるので、ときどき古いものを消す
-  if (Math.random() < 0.02) await q('DELETE FROM event_view_seen WHERE day < $1', [addDays(day, -2)]);
+  if (Math.random() < 0.02) {
+    await q('DELETE FROM event_view_seen WHERE day < $1', [addDays(day, -2)]);
+    await q('DELETE FROM view_sources WHERE day < $1', [addDays(day, -14)]); // 直近1週間（と前の週との比べ）が見られれば足りる
+  }
   return NextResponse.json({ ok: true, counted: true });
 }

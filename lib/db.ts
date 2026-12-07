@@ -659,7 +659,11 @@ const MIGRATIONS: (string | ((q: Q) => Promise<void>))[] = [SCHEMA, V2, V3, V4, 
   // V67：公式の案内に載っていた駅・公衆トイレなど常設のトイレを「仮設」にしていたので、常設に直す（運営者の指摘 2026-12：「鎌倉駅 トイレ（東口）」）
   `UPDATE spots s SET note = regexp_replace(s.note, '^[^（]*（', 'トイレ（常設・')
      FROM spot_categories c WHERE c.id = s.category_id AND c.slug = 'toilet' AND s.source = 'official_temp'
-       AND s.note NOT LIKE '%常設%' AND s.name ~ '(駅|公衆|道の駅)' AND (s.name || regexp_replace(s.note, '^[^）]*）', '')) !~ '(仮設|臨時|特設|簡易|イベント)'`];
+       AND s.note NOT LIKE '%常設%' AND s.name ~ '(駅|公衆|道の駅)' AND (s.name || regexp_replace(s.note, '^[^）]*）', '')) !~ '(仮設|臨時|特設|簡易|イベント)'`,
+  // V68：アナリティクス（運営者の依頼 2026-12）：どこから来たか（Google 検索・X・LINE など・件数だけ）と、
+  // 「探されたのに載っていない言葉」を管理画面から AI で探した記録
+  `CREATE TABLE IF NOT EXISTS view_sources (day TEXT NOT NULL, src TEXT NOT NULL, views INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, src));
+   CREATE TABLE IF NOT EXISTS search_lookups (query TEXT PRIMARY KEY, at BIGINT NOT NULL DEFAULT 0, found INTEGER NOT NULL DEFAULT 0)`];
 
 export type Param = string | number | null;
 /** SQL を実行して行を返す（プレースホルダは $1, $2 …） */
