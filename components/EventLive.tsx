@@ -888,15 +888,17 @@ export default function EventLive(p: Props) {
                     <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" strokeLinecap="round"><path d="M12 2.5 21.5 12 12 21.5 2.5 12z" fill="currentColor" stroke="none" /><path d="M9 15v-3.5a1.5 1.5 0 0 1 1.5-1.5H15m-2.2-2.3L15 10l-2.2 2.3" stroke="var(--park, #4f46e5)" /></svg>
                   </span><span className="go-round-l">{t('Googleマップ')}</span>
                 </a>
+              ) : sel.source === 'official_temp' ? (
+                // 位置が未確認の公式の臨時・仮設・乗り場：同じ丸いボタンで、名前と市町村を Google マップで検索（リンクのみ・0円・位置は保存しない）。
+                // 上に地図が無いので、閉じる×と重ならないよう少し下げる（運営者の依頼 2026-12）
+                <a className="go-round nomap" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${sel.name} ${p.area ?? ''}`.trim())}`} {...gmapTarget} rel="noopener noreferrer"
+                  aria-label={t('Googleマップで場所を確認')}>
+                  <span className="go-round-i" aria-hidden>
+                    <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" strokeLinecap="round"><path d="M12 2.5 21.5 12 12 21.5 2.5 12z" fill="currentColor" stroke="none" /><path d="M9 15v-3.5a1.5 1.5 0 0 1 1.5-1.5H15m-2.2-2.3L15 10l-2.2 2.3" stroke="var(--park, #4f46e5)" /></svg>
+                  </span><span className="go-round-l">{t('Googleマップ')}</span>
+                </a>
               ) : null}
             </div>
-            {sel.source === 'official_temp' && (sel.generic || !(sel.lat || sel.lng)) && (
-              // 位置が未確認の公式の臨時・仮設・乗り場：名前と市町村で Google マップを検索するだけ（リンクのみ・0円・位置は保存しない・2026-12）
-              <a className="gmap-search" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${sel.name} ${p.area ?? ''}`.trim())}`} {...gmapTarget} rel="noopener noreferrer">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden><circle cx="10.5" cy="10.5" r="6" /><path d="m15 15 5.5 5.5" /></svg>
-                {t('Googleマップで場所を確認')}
-              </a>
-            )}
             {sel.source === 'user' && (
               <div className="pin-check">
                 <div className="small"><strong>{t('来場者の報告')}</strong>{t('（公式の情報ではありません）')}・{(pins[sel.id]?.yes ?? 1) >= 2 ? t('{n}人が「ここにある」と確認', { n: pins[sel.id]!.yes }) : t('まだ1人の報告です')}{(pins[sel.id]?.no ?? 0) > 0 && `・${t('見つからない {n}人', { n: pins[sel.id]!.no })}`}</div>
