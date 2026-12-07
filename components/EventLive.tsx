@@ -57,6 +57,8 @@ type Props = {
   staff?: Record<number, StaffNow>;
   /** イベントの公式サイト（臨時・仮設の出典が公式サイトなら「公式サイト」と書くため） */
   officialUrl?: string;
+  /** 都道府県＋市区町村（位置の分からない施設を Google マップで探すボタンの検索語に使う） */
+  area?: string;
   /** 現地情報を投稿した直後に出す共有（サンプル・非公開イベントでは出さない） */
   share?: { eventName: string; base: string; path: string; tags: string[] };
 };
@@ -870,6 +872,14 @@ export default function EventLive(p: Props) {
                     {/* 一般的な「道順」の形（Google のロゴは使わない：非公式のため・ブランドの利用ルール） */}
                     <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" strokeLinecap="round"><path d="M12 2.5 21.5 12 12 21.5 2.5 12z" fill="currentColor" stroke="none" /><path d="M9 15v-3.5a1.5 1.5 0 0 1 1.5-1.5H15m-2.2-2.3L15 10l-2.2 2.3" stroke="var(--park, #4f46e5)" /></svg>
                   </span><span className="go-round-l">{t('Googleマップ')}</span>
+                </a>
+              ) : sel.source === 'official_temp' && (sel.generic || !(sel.lat || sel.lng)) ? (
+                // 位置が未確認の公式の臨時・仮設・乗り場：名前と市町村で Google マップを検索するだけ（リンクのみ・0円・位置は保存しない・2026-12）
+                <a className="go-round search" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${sel.name} ${p.area ?? ''}`.trim())}`} target="_blank" rel="noopener noreferrer"
+                  aria-label={t('Googleマップで探す')}>
+                  <span className="go-round-i" aria-hidden>
+                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><circle cx="10.5" cy="10.5" r="6" /><path d="m15 15 5.5 5.5" /></svg>
+                  </span><span className="go-round-l">{lang === 'ja' ? <>Googleマップ<br />で探す</> : t('Googleマップで探す')}</span>
                 </a>
               ) : null}
             </div>

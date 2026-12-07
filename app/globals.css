@@ -970,6 +970,8 @@ details.tc-off[open] > summary { margin-bottom: 4px; }
 }
 .sb-me { display: block; text-align: center; margin-top: 10px; font-size: 12px; font-weight: 800; color: var(--muted); text-decoration: underline; }
 .go-round-l { font-size: 10px; white-space: nowrap; }
+.go-round.search .go-round-l { text-align: center; line-height: 1.25; }
+.go-round.search .go-round-i { background: #fff; color: var(--park, #4f46e5); }
 .map-top ~ .pin-report, .topic-card + .pin-report { margin-top: 14px; }
 /* タブ：地点が複数あるときは「状況ごとの数」（色の点＋言葉＋数） */
 .et-val.multi { background: #fff !important; color: var(--ink) !important; border: 1.5px solid var(--border); display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; max-width: 100%; overflow: hidden; }
