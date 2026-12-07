@@ -21,11 +21,13 @@ export function crowdSummary(ev: Ev, spots: Spot[], cats: Category[]): { parking
   const placed = (s: Spot) => !s.generic && !!(s.lat || s.lng);
   const dist = (s: Spot) => (center && placed(s) ? distM(center, [s.lat, s.lng]) : Infinity);
   const near = (list: Spot[]) => [...list].sort((a, b) => dist(a) - dist(b));
+  // 公式の案内でも「常設」のもの（駅のトイレ・ふだんの駐車場）は臨時・仮設として書かない（2026-12）
+  const tmp = (s: Spot) => s.source === 'official_temp' && !/常設/.test(s.note);
 
   const parking: string[] = [];
   const pk = of('parking');
-  const pkTemp = pk.filter((s) => s.source === 'official_temp');
-  const pkPerm = near(pk.filter((s) => s.source !== 'official_temp' && placed(s)));
+  const pkTemp = pk.filter(tmp);
+  const pkPerm = near(pk.filter((s) => !tmp(s) && placed(s)));
   if (pkTemp.length) parking.push(`公式の案内では、臨時駐車場として${pkTemp.slice(0, 3).map(label).join('・')}${pkTemp.length > 3 ? ` など${pkTemp.length}か所` : ''}が案内されています。`);
   if (pkPerm.length && center) {
     const named = pkPerm.filter((s) => !plain(s)).slice(0, 3);
@@ -43,9 +45,9 @@ export function crowdSummary(ev: Ev, spots: Spot[], cats: Category[]): { parking
 
   const toilet: string[] = [];
   const tl = of('toilet');
-  const tlTemp = tl.filter((s) => s.source === 'official_temp');
+  const tlTemp = tl.filter(tmp);
   const shopT = (s: Spot) => /^(コンビニ|駅|スーパー|デパート・商業施設|道の駅・SA\/PA|公共施設)のトイレ/.test(s.note);
-  const tlAll = near(tl.filter((s) => s.source !== 'official_temp' && placed(s)));
+  const tlAll = near(tl.filter((s) => !tmp(s) && placed(s)));
   const tlPerm = tlAll.filter((s) => !shopT(s));
   const conv = tlAll.filter((s) => /^コンビニのトイレ/.test(s.note)).length;
   if (tlTemp.length) toilet.push(`仮設トイレは、公式の案内で${tlTemp.slice(0, 3).map(label).join('・')}${tlTemp.length > 3 ? ` など${tlTemp.length}か所` : ''}が案内されています。`);

@@ -655,7 +655,11 @@ const MIGRATIONS: (string | ((q: Q) => Promise<void>))[] = [SCHEMA, V2, V3, V4, 
    ALTER TABLE spots ADD COLUMN IF NOT EXISTS src_at BIGINT NOT NULL DEFAULT 0;
    UPDATE spots s SET src_url = CASE WHEN s.note LIKE '%ガイドマップ%' THEN '' WHEN e.official_url <> '' THEN e.official_url ELSE e.source_url END,
      src_at = GREATEST(e.temp_at, e.temp_search_at)
-     FROM events e WHERE e.id = s.event_id AND s.source = 'official_temp' AND s.src_at = 0`];
+     FROM events e WHERE e.id = s.event_id AND s.source = 'official_temp' AND s.src_at = 0`,
+  // V67：公式の案内に載っていた駅・公衆トイレなど常設のトイレを「仮設」にしていたので、常設に直す（運営者の指摘 2026-12：「鎌倉駅 トイレ（東口）」）
+  `UPDATE spots s SET note = regexp_replace(s.note, '^[^（]*（', 'トイレ（常設・')
+     FROM spot_categories c WHERE c.id = s.category_id AND c.slug = 'toilet' AND s.source = 'official_temp'
+       AND s.note NOT LIKE '%常設%' AND s.name ~ '(駅|公衆|道の駅)' AND (s.name || regexp_replace(s.note, '^[^）]*）', '')) !~ '(仮設|臨時|特設|簡易|イベント)'`];
 
 export type Param = string | number | null;
 /** SQL を実行して行を返す（プレースホルダは $1, $2 …） */

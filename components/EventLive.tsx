@@ -103,10 +103,12 @@ function originTag(s: Spot, catSlug: string | undefined, pin?: { yes: number }, 
 /** 公式の臨時・仮設の出典（読んだページ・PDF）と確認した日（2026-12：名前だけでは不安なので出す） */
 function srcOf(s: Spot, officialUrl = ''): { host: string; url: string; date: string } | null {
   if (s.source !== 'official_temp') return null;
-  const url = s.src_url ?? '';
   const hostOf = (u: string) => { try { return u ? new URL(u).hostname.replace(/^www\./, '') : ''; } catch { return ''; } };
+  // 出典のページが記録されていないもの（古いデータ）は、イベントの公式サイトを出典にする。それも無ければ取り込んだときの書き方（「公式・自治体・主催者のページ」）
+  const guide = /ガイドマップ/.test(s.note);
+  const url = s.src_url || (guide ? '' : officialUrl);
   const h = hostOf(url);
-  if (!h && !/ガイドマップ/.test(s.note)) return null;
+  if (!h && !guide) { const from = s.note.match(/（(?:常設・)?公式・([^）]+)）/)?.[1]; return from ? { host: from, url: '', date: '' } : null; }
   // 分かりやすい言葉を添える（ドメイン名だけでは分かりにくいため）
   const kind = !h ? '' : h === hostOf(officialUrl) ? '公式サイト' : /police|keishicho|kenkei/.test(h) ? '警察' : /\.lg\.jp$|^(www\.)?(city|town|vill|pref)\./.test(h) ? '自治体' : '';
   const host = !h ? 'ガイドマップ' : kind ? `${kind}（${h}）` : h;
