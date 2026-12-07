@@ -107,9 +107,9 @@ export async function translatePending(limit = 3): Promise<{ id: number; name: s
       LEFT JOIN event_i18n t ON t.event_id = e.id AND t.lang = $3
       WHERE e.published = 1 AND e.is_sample = 0 AND e.end_date >= $2
         AND (t.event_id IS NULL OR t.updated_at < e.updated_at)
-        -- 翻訳するのは、大きいと確定したイベント（警察の交通規制・管理画面の「特別」）か、実際に見られているもの（直近2週間で${TRANSLATE_MIN_VIEWS}回以上）だけ（運営者の判断・2026-11：費用を減らす）
-        AND (e.police = 1 OR e.special = 1 OR COALESCE((SELECT SUM(v.views) FROM event_views v WHERE v.event_id = e.id AND v.day >= $4), 0) >= ${TRANSLATE_MIN_VIEWS})
-      ORDER BY (e.police = 1 OR e.special = 1) DESC, e.start_date LIMIT $1`, [limit - done.length, todayJST(), lang, addDays(todayJST(), -14)]);
+        -- 翻訳するのは、大きいと確定したイベント（警察の交通規制・管理画面の「特別」）か、実際に見られているもの（直近2週間で${TRANSLATE_MIN_VIEWS}回以上）だけ（運営者の判断・2026-11：費用を減らす）。公認ページは必ず訳す（主催者向けの案内で「自動で多言語に」と書いているため・2026-12）
+        AND (e.police = 1 OR e.special = 1 OR e.official = 1 OR COALESCE((SELECT SUM(v.views) FROM event_views v WHERE v.event_id = e.id AND v.day >= $4), 0) >= ${TRANSLATE_MIN_VIEWS})
+      ORDER BY (e.official = 1) DESC, (e.police = 1 OR e.special = 1) DESC, e.start_date LIMIT $1`, [limit - done.length, todayJST(), lang, addDays(todayJST(), -14)]);
     for (const e of evs) if (await translateEvent(e.id, lang).catch(() => false)) done.push({ ...e, lang });
   }
   return done;
