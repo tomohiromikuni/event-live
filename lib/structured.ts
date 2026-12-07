@@ -1,4 +1,5 @@
 import { distM } from './fromMe';
+import { cleanNote } from './noteClean';
 import { cleanInfoText } from './infoText';
 import { siteUrl } from './site';
 import type { Category, Spot } from './types';
@@ -84,7 +85,7 @@ export function facilitiesJsonLd(name: string, url: string, spots: Spot[], cats:
       '@type': 'ListItem', position: i + 1,
       item: {
         '@type': type, name: label(s),
-        ...(s.note ? { description: (s.source === 'official_temp' ? '公式の案内・' : '') + s.note.slice(0, 80) } : {}),
+        ...(s.note ? { description: (s.source === 'official_temp' ? '公式の案内・' : '') + (s.source === 'official_temp' ? cleanNote(s.note) : s.note).slice(0, 80) } : {}),
         geo: { '@type': 'GeoCoordinates', latitude: s.lat, longitude: s.lng },
       },
     })),

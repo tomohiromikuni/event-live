@@ -1,4 +1,5 @@
 import 'server-only';
+import { cleanNote } from './noteClean';
 import Anthropic from '@anthropic-ai/sdk';
 import { one, q, type Q } from './db';
 import { distanceM, findFacilityByName, findNearbyByPartialName, findStopByName } from './osm';
@@ -103,6 +104,7 @@ export async function saveTempItems(tq: Q, eventId: number, items: TempItem[], f
   let added = 0, onMap = 0;
   const t0 = Date.now();
   for (let [i, it] of items.slice(0, 20).entries()) {
+    it = { ...it, note: cleanNote(it.note) }; // 「仮設の記載なし」など読み取りの説明は入れない（2026-12）
     const catId = cats.get(it.kind);
     const name = it.name.trim().slice(0, 60);
     if (!catId || name.length < 2) continue;
@@ -153,7 +155,7 @@ const SYSTEM = `あなたはイベントの公式ページから、イベント�
 - name は場所の名前（例：「○○小学校グラウンド」「西4丁目 仮設トイレ」「○○駅東口」）。kind は toilet / parking / shuttle。
 - is_place は、name が地図で行ける場所（施設・土地・通り・区画など）の名前なら true。料理・商品・催し・団体・人・時間・注意書きなど場所でないものは false（迷ったら false）。
 - name は必ず場所（施設・土地・通りなど）の名前。屋台の料理・商品・催しの名前（「カニ汁」「ステージ」など）は場所ではないので入れない。
-- note は台数・料金・使える時間など書かれている補足だけを40字以内で（無ければ空文字）。読み取りの説明・疑問・本文の引用は書かない。開催日と合わない日付の案内（別の日のもの）は入れない。
+- note は台数・料金・使える時間など書かれている補足だけを40字以内で（無ければ空文字）。読み取りの説明・疑問・本文の引用は書かない（「仮設の記載なし」「料金は不明」のように、書かれていないことは書かない）。開催日と合わない日付の案内（別の日のもの）は入れない。
 - シャトルバス（shuttle）の note は、書かれていれば次の順で：「行き先：○○／運行：9:00〜21:00・約10分おき／所要：約15分／料金：大人300円」（運行の間隔・始発と最終・所要時間・料金・行き先。書かれていない項目は入れない。数字を推測しない）。乗り場が複数あれば、乗り場ごとに1件ずつ。
 - シャトルバス・臨時バスの乗り場の name は、地図で探せる具体的な名前にする（「○○駅東口」「○○駅 3番のりば」「○○バス停」など）。本文に「江ノ電バス 乗り場」のようにバス会社の名前しか無いときは、本文のどこかに駅名・出口・のりば番号・バス停名が書かれていればそれを name に入れ、バス会社の名前は note の先頭に書く。
 - temporary は、そのイベントのために臨時に設けるもの（仮設トイレ・臨時駐車場・臨時の乗り場）なら true。駅・公園・公衆トイレ・ふだんからある駐車場など、いつもある施設を案内しているだけなら false（トイレの地図に駅のトイレが載っているだけ、など）。

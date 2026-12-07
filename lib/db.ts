@@ -671,7 +671,10 @@ const MIGRATIONS: (string | ((q: Q) => Promise<void>))[] = [SCHEMA, V2, V3, V4, 
   `DELETE FROM spots s USING spot_categories c WHERE c.id = s.category_id AND c.slug = 'parking' AND s.source IN ('official_temp', 'guide')
      AND s.name ~ 'タクシー' AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.spot_id = s.id)`,
   // V71：駐車場の「平面」は出さない（運営者の判断 2026-12：ふつうの駐車場は平面なので、書いても役に立たない。立体・地下は残す）
-  `UPDATE spots SET note = trim(both '・' from replace('・' || note || '・', '・平面・', '・')) WHERE source = 'osm' AND note ~ '(^|・)平面(・|$)'`];
+  `UPDATE spots SET note = trim(both '・' from replace('・' || note || '・', '・平面・', '・')) WHERE source = 'osm' AND note ~ '(^|・)平面(・|$)'`,
+  // V72：公式の臨時・仮設の補足から読み取りの説明（「仮設の記載なし」「料金は不明」など）を外す（運営者の指摘 2026-12・lib/noteClean.ts と同じ）
+  `UPDATE spots SET note = regexp_replace(regexp_replace(note, '[。、]?[^。、・（）()]{0,12}(・[^。、・（）()]{0,12})?(記載|記述|言及|明記)(は|が)?(なし|無し|ない|されていない|ありません)|[。、]?[^。、・（）()]{0,12}(は|が)不明', '', 'g'), '・{2,}', '・', 'g')
+     WHERE source = 'official_temp' AND note ~ '(記載|記述|言及|明記)(は|が)?(なし|無し|ない|されていない|ありません)|(は|が)不明'`];
 
 export type Param = string | number | null;
 /** SQL を実行して行を返す（プレースホルダは $1, $2 …） */

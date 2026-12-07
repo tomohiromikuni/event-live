@@ -1,4 +1,5 @@
 'use client';
+import { cleanNote } from '@/lib/noteClean';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { createPortal } from 'react-dom';
@@ -251,7 +252,7 @@ export default function EventLive(p: Props) {
     else if (placed(s) && distBase) { const d = distM(distBase, [s.lat, s.lng]); out.push({ text: level === 'vague' ? (d < 150 ? t('会場付近') : t('会場付近から約{d}', { d: fmtD(d) })) : d < 100 ? t('会場のすぐ近く') : t('会場から約{d}', { d: fmtD(d) }), dist: true }); }
     // 「・」で区切る（かっこの中の「・」では切らない）
     const parts: string[] = []; let cur = '', depth = 0;
-    for (const ch of s.note) { if ('（('.includes(ch)) depth++; if ('）)'.includes(ch)) depth = Math.max(0, depth - 1); if (ch === '・' && !depth) { parts.push(cur.trim()); cur = ''; } else cur += ch; }
+    for (const ch of (s.source === 'official_temp' ? cleanNote(s.note) : s.note)) { if ('（('.includes(ch)) depth++; if ('）)'.includes(ch)) depth = Math.max(0, depth - 1); if (ch === '・' && !depth) { parts.push(cur.trim()); cur = ''; } else cur += ch; }
     parts.push(cur.trim());
     for (const part of parts) {
       if (!part || /^会場から/.test(part) || /（公式・/.test(part) || /^来場者が現地から/.test(part) || /^位置はガイドマップからの推定/.test(part)) continue;
