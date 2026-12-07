@@ -267,7 +267,7 @@ export async function fetchFacilities(center: Geo, o: { patient?: boolean; ring?
     const where = `会場から${direction(center, p)}へ${roundDist(dist)}`;
     const name = (t['name:ja'] || t.name || (['c', 'u', 'd'].includes(shop) ? t['brand:ja'] || t.brand : '') || '').trim();
     const notes = cat === 'parking' ? [
-      { 'multi-storey': '立体', underground: '地下', surface: '平面' }[t.parking ?? ''] ?? '',
+      { 'multi-storey': '立体', underground: '地下' }[t.parking ?? ''] ?? '',
       t.fee === 'yes' && !chargeText(t['charge:ja'] || t.charge) ? '有料' : t.fee === 'no' ? '無料' : '',
       chargeText(t['charge:ja'] || t.charge),
       parkingScale(t),
