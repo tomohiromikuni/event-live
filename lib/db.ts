@@ -648,7 +648,14 @@ const MIGRATIONS: (string | ((q: Q) => Promise<void>))[] = [SCHEMA, V2, V3, V4, 
   `ALTER TABLE events ADD COLUMN IF NOT EXISTS loc_src TEXT NOT NULL DEFAULT '';
    ALTER TABLE events ADD COLUMN IF NOT EXISTS loc_at BIGINT NOT NULL DEFAULT 0`,
   // V65：警察の交通規制のお知らせにだけ載っているイベントの公式サイトを探した時刻（運営者の依頼 2026-12：積極的に掲載する）
-  `ALTER TABLE police_events ADD COLUMN IF NOT EXISTS searched_at BIGINT NOT NULL DEFAULT 0`];
+  `ALTER TABLE police_events ADD COLUMN IF NOT EXISTS searched_at BIGINT NOT NULL DEFAULT 0`,
+  // V66：公式の臨時・仮設の出典（読んだページ・PDFのURL）と確認した時刻（運営者の判断 2026-12：名前だけでは不安なので出典を出す）。
+  // すでにある分は出典のページが分からないので、イベントの公式サイト（無ければ情報元）と、最後に読んだ時刻を入れておく（前日の読み直しで正確な出典に入れ替わる）
+  `ALTER TABLE spots ADD COLUMN IF NOT EXISTS src_url TEXT NOT NULL DEFAULT '';
+   ALTER TABLE spots ADD COLUMN IF NOT EXISTS src_at BIGINT NOT NULL DEFAULT 0;
+   UPDATE spots s SET src_url = CASE WHEN s.note LIKE '%ガイドマップ%' THEN '' WHEN e.official_url <> '' THEN e.official_url ELSE e.source_url END,
+     src_at = GREATEST(e.temp_at, e.temp_search_at)
+     FROM events e WHERE e.id = s.event_id AND s.source = 'official_temp' AND s.src_at = 0`];
 
 export type Param = string | number | null;
 /** SQL を実行して行を返す（プレースホルダは $1, $2 …） */

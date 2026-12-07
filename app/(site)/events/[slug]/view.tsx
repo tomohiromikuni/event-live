@@ -404,7 +404,7 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
         initialReports={reports} serverNow={nowMs} postable={postable} postBlockedReason={blocked}
         official={{ parking: e.parking_info, shuttle: hide.has('shuttle') ? '' : e.shuttle_info, traffic: e.traffic_info, toilet: hide.has('toilet') ? '' : e.toilet_info, food: e.food_info }} hide={[...hide]}
         share={!e.is_sample && e.published ? { eventName: e.name, base, path: eventPath, tags: liveTags } : undefined}
-        pins={pins} lang={lang} spotNames={en?.spots} staff={staffNow} />
+        pins={pins} lang={lang} spotNames={en?.spots} staff={staffNow} officialUrl={e.official_url} />
 
       {/* ガイドマップの受け付け（案B・運営者の依頼 2026-12：独立させて「みんなに伝える」の上に。ガイドマップから置いた施設がまだ無いときだけ） */}
       {lang === 'ja' && !e.is_sample && e.published && !spots.some((s) => s.source === 'guide') && (

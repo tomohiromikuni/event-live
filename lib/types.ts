@@ -41,7 +41,9 @@ export type EventCard = EventRow & { genre_name: string; genre_icon: string; gen
 
 export type Spot = { id: number; event_id: number; category_id: number; name: string; note: string; lat: number; lng: number; sort: number; generic?: number;
   /** 出どころ：'' = 手で登録、'osm' = OpenStreetMap から自動取得 */
-  source?: string };
+  source?: string;
+  /** 公式の臨時・仮設の出典（読んだページ・PDFのURL）と確認した時刻（2026-12） */
+  src_url?: string; src_at?: number };
 
 export type Report = {
   id: number; event_id: number; spot_id: number; value: string; label: string; level: number;

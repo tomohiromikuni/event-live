@@ -576,6 +576,10 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .tc-name { flex: 1; min-width: 0; }
 .tc-name .spot-name { display: block; font-weight: 800; font-size: 15px; }
 .tc-sub { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: 12px; color: #6b647a; font-weight: 700; }
+.src-line { display: block; font-size: 11px; color: #8a8296; font-weight: 600; margin-top: 2px; word-break: break-all; }
+.src-line.in-sheet { font-size: 12px; margin-top: 6px; }
+.src-line.in-sheet a { color: #4f46e5; text-decoration: underline; }
+.src-line .src-hint { display: block; font-size: 11px; color: #a09aab; margin-top: 1px; }
 .tc-arrow { color: #6b647a; font-weight: 900; font-size: 18px; }
 .tc-more { display: block; width: 100%; padding: 9px; border: 0; border-top: 1.5px solid var(--border); background: none; font: inherit; font-weight: 800; font-size: 13px; color: #6d28d9; cursor: pointer; }
 .tc-off { margin-top: 8px; font-size: 14px; line-height: 1.6; background: #f6f3ff; border-radius: 10px; padding: 8px 10px; }

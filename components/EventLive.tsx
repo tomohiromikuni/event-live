@@ -55,6 +55,8 @@ type Props = {
   hide?: string[];
   /** 公認ページの現地スタッフの入力（地点ごとの最新・3時間以内） */
   staff?: Record<number, StaffNow>;
+  /** イベントの公式サイト（臨時・仮設の出典が公式サイトなら「公式サイト」と書くため） */
+  officialUrl?: string;
   /** 現地情報を投稿した直後に出す共有（サンプル・非公開イベントでは出さない） */
   share?: { eventName: string; base: string; path: string; tags: string[] };
 };
@@ -94,6 +96,21 @@ function originTag(s: Spot, catSlug: string | undefined, pin?: { yes: number }, 
   }
   if (s.source === 'user') return (pin?.yes ?? 1) >= 2 ? { text: t('{n}人が確認', { n: pin!.yes }), cls: 'user ok' } : { text: t('1人の報告'), cls: 'user' };
   return null;
+}
+
+/** 公式の臨時・仮設の出典（読んだページ・PDF）と確認した日（2026-12：名前だけでは不安なので出す） */
+function srcOf(s: Spot, officialUrl = ''): { host: string; url: string; date: string } | null {
+  if (s.source !== 'official_temp') return null;
+  const url = s.src_url ?? '';
+  const hostOf = (u: string) => { try { return u ? new URL(u).hostname.replace(/^www\./, '') : ''; } catch { return ''; } };
+  const h = hostOf(url);
+  if (!h && !/ガイドマップ/.test(s.note)) return null;
+  // 分かりやすい言葉を添える（ドメイン名だけでは分かりにくいため）
+  const kind = !h ? '' : h === hostOf(officialUrl) ? '公式サイト' : /police|keishicho|kenkei/.test(h) ? '警察' : /\.lg\.jp$|^(www\.)?(city|town|vill|pref)\./.test(h) ? '自治体' : '';
+  const host = !h ? 'ガイドマップ' : kind ? `${kind}（${h}）` : h;
+  const at = Number(s.src_at) || 0;
+  const d = at ? new Date(at + 9 * 3600_000) : null;
+  return { host, url: h ? url : '', date: d ? `${d.getUTCMonth() + 1}/${d.getUTCDate()}` : '' };
 }
 
 function escapeHtml(s: string) {
@@ -704,7 +721,8 @@ export default function EventLive(p: Props) {
             <button key={s.id} id={`spot-${s.id}`} className={`tc-row spot-item ${temp ? 'temp-row' : ''} ${highlight === s.id ? 'highlight' : ''}`} onClick={() => setSelected(s.id)}>
               <span className="tc-name"><span className="spot-name">{!temp && (() => { const tg = originTag(s, catById.get(s.category_id)?.slug, pins[s.id], t); return tg ? <span className={`origin-tag ${tg.cls}`}>{tg.text}</span> : null; })()}{nearestId === s.id && <span className="origin-tag nearest">{t('いちばん近い')}</span>}{nameParts(s).title}</span>
                 {latest && <span className="tc-sub">{when(s, latest)}{latest.mine && <span className="mine-tag">{t('あなたの投稿')}</span>}</span>}
-                <Chips s={s} none={!latest} />{staffBadge(s.id)}</span>
+                <Chips s={s} none={!latest} />{staffBadge(s.id)}
+                {temp && (() => { const src = srcOf(s, p.officialUrl); return src ? <span className="src-line">{lang === 'ja' ? `出典：${src.host}${src.date ? `・${src.date} 確認` : ''}` : `Source: ${src.host}${src.date ? ` (${src.date})` : ''}`}</span> : null; })()}</span>
               {latest && pill(latest)}<span className="tc-arrow" aria-hidden>›</span>
             </button>
           );
@@ -837,6 +855,13 @@ export default function EventLive(p: Props) {
                 {nameParts(sel).title !== t(selCat.name) && <div className="muted small sheet-kind"><KindIcon kind="category" slug={selCat.slug} emoji={selCat.icon} size={15} strokeWidth={2.4} />{t(selCat.name)}</div>}
                 <h3>{nameParts(sel).title === t(selCat.name) && <KindIcon kind="category" slug={selCat.slug} emoji={selCat.icon} size={20} strokeWidth={2.4} />}{nameParts(sel).title}</h3>
                 <Chips s={sel} className="in-sheet" />
+                {(() => {
+                  const src = srcOf(sel, p.officialUrl);
+                  if (!src) return null;
+                  const label = lang === 'ja' ? `出典：${src.host}${src.date ? `・${src.date} 確認` : ''}` : `Source: ${src.host}${src.date ? ` (${src.date})` : ''}`;
+                  return <div className="src-line in-sheet">{src.url ? <a href={src.url} target="_blank" rel="noopener noreferrer">{label} ↗</a> : label}
+                    {lang === 'ja' && <span className="src-hint">当日の変更は公式の案内でご確認ください</span>}</div>;
+                })()}
               </div>
               {p.geo && !sel.generic && (sel.lat || sel.lng) ? (
                 <a className="go-round" href={`https://www.google.com/maps/dir/?api=1&destination=${sel.lat.toFixed(6)}%2C${sel.lng.toFixed(6)}`} target="_blank" rel="noopener noreferrer"

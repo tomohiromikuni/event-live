@@ -20,7 +20,7 @@ import { addSpend, BLOCKED_DOMAINS, costYen, discoverSettings, monthSpend, parse
  */
 export const TEMP_SOURCE = 'official_temp';
 type Kind = 'toilet' | 'parking' | 'shuttle';
-export type TempItem = { kind: Kind; name: string; note: string; is_place?: boolean };
+export type TempItem = { kind: Kind; name: string; note: string; is_place?: boolean; /** 読んだページ・PDFのURL（出典として一覧に出す・2026-12） */ src?: string };
 
 /** 場所の名前ではないもの（屋台の料理・催しの名前など）。AI がまちがえて臨時駐車場・仮設トイレとして読んだものを外す（2026-12：「カニ汁」が臨時駐車場に入った） */
 export const NOT_PLACE_RE = /(汁|鍋|焼き|そば|うどん|丼|ラーメン|カレー|弁当|ぜんざい|甘酒|おでん|販売|抽選|ステージ|ショー|ライブ|体験|コーナー|ブース|屋台|出店|キッチンカー|グルメ)/;
@@ -102,7 +102,8 @@ export async function saveTempItems(tq: Q, eventId: number, items: TempItem[], f
     if (it.kind === 'parking' && /タクシー/.test(name)) continue; // タクシー乗り場は駐車場ではない
     if (it.kind !== 'shuttle' && notPlaceName(name)) continue; // 料理・催しの名前は場所ではない
     const ext = `temp:${it.kind}:${norm(name)}`;
-    if (have.has(ext)) continue;
+    // すでにあるものは、読み直したときに出典と確認した日だけ新しくする
+    if (have.has(ext)) { await tq('UPDATE spots SET src_url = $1, src_at = $2 WHERE event_id = $3 AND ext_id = $4', [it.src ?? '', Date.now(), eventId, ext]); continue; }
     have.add(ext);
     let tried = false;
     const pos = (it.kind !== 'shuttle' && center ? await findFacilityByName(center, name, it.kind).catch(() => null) : null)
@@ -114,8 +115,8 @@ export async function saveTempItems(tq: Q, eventId: number, items: TempItem[], f
     // 公式が案内する常設の駐車場・トイレは「臨時」と書かない（オレンジの臨時にしない）
     const label = /常設/.test(it.note) ? ({ toilet: 'トイレ', parking: '駐車場', shuttle: 'シャトルバス乗り場' } as const)[it.kind] : KIND_LABEL[it.kind];
     const note = [`${label}（公式・${from}）`, clip(it.note, it.kind === 'shuttle' ? 110 : 60), pos ? '位置は名前からの目安' : '地図の位置は未確認'].filter(Boolean).join('・');
-    await tq(`INSERT INTO spots (event_id, category_id, name, note, lat, lng, sort, generic, source, ext_id) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-      [eventId, catId, name, note.slice(0, it.kind === 'shuttle' ? 200 : 140), pos?.[0] ?? 0, pos?.[1] ?? 0, -50 + i, pos ? 0 : 1, TEMP_SOURCE, ext]);
+    await tq(`INSERT INTO spots (event_id, category_id, name, note, lat, lng, sort, generic, source, ext_id, src_url, src_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+      [eventId, catId, name, note.slice(0, it.kind === 'shuttle' ? 200 : 140), pos?.[0] ?? 0, pos?.[1] ?? 0, -50 + i, pos ? 0 : 1, TEMP_SOURCE, ext, it.src ?? '', Date.now()]);
     added++;
     if (pos) onMap++;
   }
@@ -128,8 +129,8 @@ const SCHEMA = {
     items: {
       type: 'array',
       items: {
-        type: 'object', additionalProperties: false, required: ['kind', 'name', 'note', 'is_place'],
-        properties: { kind: { type: 'string', enum: ['toilet', 'parking', 'shuttle'] }, name: { type: 'string' }, note: { type: 'string' }, is_place: { type: 'boolean' } },
+        type: 'object', additionalProperties: false, required: ['kind', 'name', 'note', 'is_place', 'src'],
+        properties: { kind: { type: 'string', enum: ['toilet', 'parking', 'shuttle'] }, name: { type: 'string' }, note: { type: 'string' }, is_place: { type: 'boolean' }, src: { type: 'string' } },
       },
     },
   },
@@ -142,6 +143,7 @@ const SYSTEM = `あなたはイベントの公式ページから、イベント�
 - note は台数・料金・使える時間など書かれている補足だけを40字以内で（無ければ空文字）。読み取りの説明・疑問・本文の引用は書かない。開催日と合わない日付の案内（別の日のもの）は入れない。
 - シャトルバス（shuttle）の note は、書かれていれば次の順で：「行き先：○○／運行：9:00〜21:00・約10分おき／所要：約15分／料金：大人300円」（運行の間隔・始発と最終・所要時間・料金・行き先。書かれていない項目は入れない。数字を推測しない）。乗り場が複数あれば、乗り場ごとに1件ずつ。
 - 公式が来場者に案内している常設の駐車場（「お車の方は○○駐車場をご利用ください」）も入れてよい。その場合 note に「常設」と書く。臨時・仮設のものは name か note に「臨時」「仮設」の言葉を残す。
+- src は、その場所が書かれていたページの URL（本文の【】の中の URL、または PDF の URL）をそのまま1つ。
 - 場所の名前が無いもの（「臨時駐車場あり」だけ）、別のイベント・別の年のものは入れない。推測しない。無ければ items は空配列。`;
 
 let client: Anthropic | null = null;
@@ -207,10 +209,11 @@ async function readTempItems(name: string, urls: string[], directPdfs: string[] 
   if (!texts.length && !directPdfs.length) return { items: [], hash: '', same: false };
   // 公式サイトにリンクされたアクセス・会場案内などのPDF（最大2つ・各4MBまで）も一緒に読む。メモリ上で読むだけで保存しない
   const docs: { type: 'document'; source: { type: 'base64'; media_type: 'application/pdf'; data: string } }[] = [];
+  const docUrls: string[] = [];
   for (const u of pdfs.slice(0, 3)) {
     if (docs.length >= 2) break;
     const f = await fetchBinary(u, 4_000_000).catch(() => null);
-    if (f && f.data.length > 5 && f.data.toString('ascii', 0, 5) === '%PDF-') docs.push({ type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: f.data.toString('base64') } });
+    if (f && f.data.length > 5 && f.data.toString('ascii', 0, 5) === '%PDF-') { docs.push({ type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: f.data.toString('base64') } }); docUrls.push(u); }
   }
   // 中身の指紋（ページの文章＋PDF）。前と同じなら AI に読ませない（費用0円）
   const h = createHash('sha256');
@@ -224,14 +227,17 @@ async function readTempItems(name: string, urls: string[], directPdfs: string[] 
   const res = await client.beta.messages.create({
     model: collectModel(), max_tokens: 2000,
     system: [{ type: 'text', text: SYSTEM, cache_control: { type: 'ephemeral' } }],
-    messages: [{ role: 'user', content: [...docs, { type: 'text', text: `イベント名：${name}${docs.length ? `\n（上のPDF${docs.length}つは公式サイトにリンクされていた案内です。同じ基準で読んでください）` : ''}\n\n${texts.join('\n\n').slice(0, 20_000)}` }] }],
+    messages: [{ role: 'user', content: [...docs, { type: 'text', text: `イベント名：${name}${docs.length ? `\n（上のPDF${docs.length}つは公式サイトにリンクされていた案内です。同じ基準で読んでください。PDFの URL は順に ${docUrls.map((u, i) => `PDF${i + 1}：${u}`).join('、')}）` : ''}\n\n${texts.join('\n\n').slice(0, 20_000)}` }] }],
     output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA as unknown as Record<string, unknown> } },
   } as Anthropic.Beta.Messages.MessageCreateParamsNonStreaming);
   const input = res.usage.input_tokens + (res.usage.cache_read_input_tokens ?? 0) + (res.usage.cache_creation_input_tokens ?? 0);
   await addSpend(costYen({ searches: 0, input, output: res.usage.output_tokens }));
   if (res.stop_reason === 'refusal') return { items: [], hash, same: false };
   const got = JSON.parse(res.content.map((b) => (b.type === 'text' ? b.text : '')).join('')) as { items?: TempItem[] };
-  return { items: (got.items ?? []).filter((x) => x && x.name?.trim() && x.is_place !== false), hash, same: false }; // AI が「場所ではない」としたものは入れない
+  // 出典の URL は、実際に読んだページ・PDF のどれかだけ（AI が作った URL は使わない。合わなければ最初に読んだページ）
+  const readUrls = [...texts.map((t) => t.match(/^【(https?:[^】]+)】/)?.[1] ?? '').filter(Boolean), ...docUrls];
+  const fix = (u?: string) => (u && readUrls.includes(u.trim()) ? u.trim() : readUrls[0] ?? '');
+  return { items: (got.items ?? []).filter((x) => x && x.name?.trim() && x.is_place !== false).map((x) => ({ ...x, src: fix(x.src) })), hash, same: false }; // AI が「場所ではない」としたものは入れない
 }
 
 /**
