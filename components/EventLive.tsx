@@ -640,7 +640,7 @@ export default function EventLive(p: Props) {
                   <b>{rel(best.created_at, now)}</b>
                 </span>
               ) : best ? <span className="et-val multi old"><i style={{ background: '#94a3b8' }} /><b>⚠️ {rel(best.created_at, now)}</b></span>
-                : <span className="et-val none">{t('投稿なし')}</span>}
+                : null /* タブの「投稿なし」も出さない（2026-12：投稿があるときだけ状況を出す） */}
             </button>
           );
         })}
@@ -791,17 +791,20 @@ export default function EventLive(p: Props) {
             )}
             {(() => {
               const traffic = tp.id === 'parking' ? p.official?.traffic?.trim() ?? '' : '';
-              if (!official && !traffic) return null; // 公式の案内が無いときは枠ごと出さない
-              const long = official.length + traffic.length > 70;
+              // 「臨時駐車場あり」のような一言だけの案内は、上のオレンジの一覧と同じ内容なので出さない（2026-12）
+              const trivial = temps.length > 0 && official.replace(/[\s。、・]/g, '').length <= 12 && /臨時|仮設|特設|シャトル|あり|有り|あります/.test(official);
+              const officialText = trivial ? '' : official;
+              if (!officialText && !traffic) return null; // 公式の案内が無いときは枠ごと出さない
+              const long = officialText.length + traffic.length > 70;
               const body = (
                 <>
-                  <div style={{ whiteSpace: 'pre-wrap' }}>{official || <span className="none">{t('未確認')}</span>}</div>
+                  <div style={{ whiteSpace: 'pre-wrap' }}>{officialText || <span className="none">{t('未確認')}</span>}</div>
                   {traffic && <div className="tc-traffic">{t('🚧 交通規制：')}{traffic}</div>}
                 </>
               );
               return long ? (
                 <details className="tc-off">
-                  <summary><span className="src-tag official">{t('公式情報')}</span><span className="tc-off-preview">{official.slice(0, 34)}…</span><span className="tc-off-more">{t('続きを見る')}</span></summary>
+                  <summary><span className="src-tag official">{t('公式情報')}</span><span className="tc-off-preview">{officialText.slice(0, 34)}…</span><span className="tc-off-more">{t('続きを見る')}</span></summary>
                   {body}
                 </details>
               ) : (

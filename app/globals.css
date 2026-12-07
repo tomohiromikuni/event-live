@@ -1073,8 +1073,8 @@ details.tc-off[open] > summary { margin-bottom: 4px; }
 .footer-links { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 12px; margin: 0 0 14px; }
 .footer-links a { display: block; padding: 7px 0; font-size: 13px; font-weight: 800; color: var(--ink); text-decoration: none; border-bottom: 1px solid var(--border); }
 .footer-note { font-size: 11px; line-height: 1.65; margin: 0 0 12px !important; }
-.footer-langs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 12px; margin: 0 0 10px !important; }
-.footer-langs a { color: var(--muted); text-decoration: none; font-weight: 700; }
+.footer-langs { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; font-size: 12px; margin: 0 0 10px !important; }
+.footer-langs a { color: var(--muted); text-decoration: none; font-weight: 700; display: inline-block; padding: 9px 4px; } /* 指で押しやすい高さ（約36px・2026-12） */
 .footer-langs a.on { color: var(--ink); text-decoration: underline; }
 .footer-copy { font-size: 11px; margin: 0 !important; }
 @media (min-width: 720px) { .footer-links { grid-template-columns: repeat(4, 1fr); } }
