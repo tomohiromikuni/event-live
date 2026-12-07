@@ -124,6 +124,10 @@ function escapeHtml(s: string) {
 export default function EventLive(p: Props) {
   const lang: Lang = p.lang ?? 'ja';
   const t = useMemo(() => makeT(lang), [lang]);
+  // Google マップのリンク：iPhone・iPad は同じタブで開く（新しいタブだとアプリに渡らず、Google の「アプリを開く」画面が出るため・2026-12）
+  const [ios, setIos] = useState(false);
+  useEffect(() => { setIos(/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)); }, []);
+  const gmapTarget = ios ? {} : { target: '_blank' };
   const rel = (ts: number, n: number) => (lang !== 'ja' ? relTimeL(ts, n, lang) : relTime(ts, n));
   const lab = (l: string) => trLabel(l, lang);
   const nm = (x: string) => trAuto(p.spotNames?.[x] ?? x, lang);
@@ -872,7 +876,7 @@ export default function EventLive(p: Props) {
                 })()}
               </div>
               {p.geo && !sel.generic && (sel.lat || sel.lng) ? (
-                <a className="go-round" href={`https://www.google.com/maps/dir/?api=1&destination=${sel.lat.toFixed(6)}%2C${sel.lng.toFixed(6)}`} target="_blank" rel="noopener noreferrer"
+                <a className="go-round" href={`https://www.google.com/maps/dir/?api=1&destination=${sel.lat.toFixed(6)}%2C${sel.lng.toFixed(6)}`} {...gmapTarget} rel="noopener noreferrer"
                   aria-label={t(sel.source === 'guide' ? '📍 この辺りへ行く' : '📍 ここへ行く')}>
                   <span className="go-round-i" aria-hidden>
                     {/* 一般的な「道順」の形（Google のロゴは使わない：非公式のため・ブランドの利用ルール） */}
@@ -883,7 +887,7 @@ export default function EventLive(p: Props) {
             </div>
             {sel.source === 'official_temp' && (sel.generic || !(sel.lat || sel.lng)) && (
               // 位置が未確認の公式の臨時・仮設・乗り場：名前と市町村で Google マップを検索するだけ（リンクのみ・0円・位置は保存しない・2026-12）
-              <a className="gmap-search" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${sel.name} ${p.area ?? ''}`.trim())}`} target="_blank" rel="noopener noreferrer">
+              <a className="gmap-search" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${sel.name} ${p.area ?? ''}`.trim())}`} {...gmapTarget} rel="noopener noreferrer">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden><circle cx="10.5" cy="10.5" r="6" /><path d="m15 15 5.5 5.5" /></svg>
                 {t('Googleマップで場所を確認')}
               </a>
