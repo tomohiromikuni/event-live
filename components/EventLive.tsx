@@ -726,10 +726,10 @@ export default function EventLive(p: Props) {
           return (
             <button key={s.id} id={`spot-${s.id}`} className={`tc-row spot-item ${temp ? 'temp-row' : ''} ${highlight === s.id ? 'highlight' : ''}`} onClick={() => setSelected(s.id)}>
               <span className="tc-name"><span className="spot-name">{!temp && (() => { const tg = originTag(s, catById.get(s.category_id)?.slug, pins[s.id], t); return tg ? <span className={`origin-tag ${tg.cls}`}>{tg.text}</span> : null; })()}{nearestId === s.id && <span className="origin-tag nearest">{t('いちばん近い')}</span>}{nameParts(s).title}</span>
-                {latest && <span className="tc-sub">{when(s, latest)}{latest.mine && <span className="mine-tag">{t('あなたの投稿')}</span>}</span>}
                 <Chips s={s} />{/* 「投稿なし」は出さない（運営者の依頼 2026-12：くり返しで読みにくい） */}{staffBadge(s.id)}
                 {temp && (() => { const src = srcOf(s, p.officialUrl); return src ? <span className="src-line">{lang === 'ja' ? `出典：${src.host}${src.date ? `・${src.date} 確認` : ''}` : `Source: ${src.host}${src.date ? ` (${src.date})` : ''}`}</span> : null; })()}</span>
-              {latest && pill(latest)}<span className="tc-arrow" aria-hidden>›</span>
+              {/* 投稿があっても行の高さを変えない（運営者の依頼 2026-12）：状況の札の下に小さく「何分前」だけ。「1人の投稿」「あなたの投稿」はシートで */}
+              {latest && <span className="tc-st">{pill(latest)}<small className={`tc-ago ${statusBySpot.get(s.id)?.stale ? 'old' : ''}`}>{statusBySpot.get(s.id)?.stale ? '⚠️ ' : ''}{rel(latest.created_at, now)}</small></span>}<span className="tc-arrow" aria-hidden>›</span>
             </button>
           );
         };
