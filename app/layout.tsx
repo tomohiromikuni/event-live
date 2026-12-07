@@ -9,7 +9,8 @@ import { SITE_DESCRIPTION, SITE_NAME, SITE_NAME_KANA, UNOFFICIAL, siteUrl } from
 const OG_IMAGE = { url: '/og.png', width: 1200, height: 630, alt: `${SITE_NAME}（${SITE_NAME_KANA}）イベントの「今」がわかる。` };
 const TAG = UNOFFICIAL ? '【非公式】' : '';
 export const metadata: Metadata = {
-  title: { default: `${SITE_NAME}（${SITE_NAME_KANA}）${TAG}｜全国のイベント情報と現地のリアルタイム状況`, template: `%s｜${SITE_NAME}${TAG}` },
+  // サービス名のカナ「イベナウ！」にそろえる（CLAUDE.md の表記の決まり・2026-12）。外国語版は各ページで英字の EVENOW を使う
+  title: { default: `${SITE_NAME_KANA}（${SITE_NAME}）｜イベント会場の駐車場・トイレの混雑が「今」わかる${TAG}`, template: `%s｜${SITE_NAME_KANA}${TAG}` },
   description: `${UNOFFICIAL ? '非公式・' : ''}${SITE_DESCRIPTION}`,
   metadataBase: new URL(siteUrl()),
   // SNS 共有用の画像（1200×630）。元データは docs/og-image.html

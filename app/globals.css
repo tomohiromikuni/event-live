@@ -452,6 +452,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
 
 /* ヘッダーのボタン群 */
 .header-actions { display: flex; gap: 8px; align-items: center; }
+/* 長い言語（ベトナム語の「Không chính thức」）で探すボタンが画面の外へ出ないように（2026-12） */
+.unofficial-tag { max-width: 9em; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 400px) { html[lang=vi] .unofficial-tag { white-space: normal; line-height: 1.1; max-width: 5.5em; text-align: center; } }
 .header-me { font-size: 13px; }
 
 /* 投稿完了パネル */
