@@ -110,7 +110,7 @@ export const draftsFor = (day: string) => (isDayOff(day) ? 5 : 2);
 const METRO_PREFS = ['東京都', '神奈川県', '埼玉県', '千葉県', '大阪府', '京都府', '兵庫県', '愛知県', '福岡県'];
 const hourJST = () => new Date(Date.now() + 9 * 3600_000).getUTCHours();
 
-type Scored = { e: Ev; score: number };
+type Scored = { e: Ev; score: number; strong: boolean };
 async function scoreEvents(list: Ev[]): Promise<Scored[]> {
   if (!list.length) return [];
   const ids = list.map((e) => e.id);
@@ -129,6 +129,7 @@ async function scoreEvents(list: Ev[]): Promise<Scored[]> {
     const car = !!(e.parking_info?.trim() || e.shuttle_info?.trim() || (temp.get(e.id) ?? 0) > 0);
     return {
       e,
+      strong: big.has(e.id) || !!e.police, // 「強い」イベント＝大型（交通規制・特別・名簿で「大」）
       score: (big.has(e.id) ? 200 : 0) + (e.police ? 50 : 0) + (METRO_PREFS.includes(e.prefecture) ? 30 : 0) + Math.min(30, (temp.get(e.id) ?? 0) * 10) + topics(e).length * 5 + Math.min(40, views.get(e.id) ?? 0)
         + (yearEnd ? 120 : 0) + (car ? 40 : 0) + (days <= 7 ? 40 : days <= 14 ? 15 : 0) - (days > 30 ? 50 : 0),
     };
@@ -144,6 +145,10 @@ export async function buildDrafts(opts: { liveMinUsers: number; liveGapMin: numb
   const limit = draftsFor(today);
   let left = limit - made.length;
   const madeToday = made.filter((m) => m.kind === 'today').length;
+  // 平日は「強い」イベント（大型）が無ければ当日・前日の案内は作らない（運営者の判断・2026-12：弱いイベントの下書きはいらない）。
+  // 前日案内は「明日」が平日かどうかで決める（土曜の前日＝金曜の夕方は、土曜のイベントなので作る）
+  const weekdayOkFor = (day: string) => (x: Scored) => isDayOff(day) || x.strong;
+  const weekdayOk = (x: Scored) => (h < 12 ? weekdayOkFor(today) : weekdayOkFor(tomorrow))(x);
 
   // 中止・延期（数に入れない。終了していないもの。必ず管理者が確認してから投稿）
   for (const e of await q<Ev>(`${EV_SELECT} AND e.status IN ('canceled', 'postponed') AND e.end_date >= $1`, [today])) {
@@ -180,7 +185,7 @@ export async function buildDrafts(opts: { liveMinUsers: number; liveGapMin: numb
       const recent = new Set((await q<{ event_id: number }>(`SELECT event_id FROM sns_posts WHERE kind = 'today' AND created_at >= $1`, [Date.now() - 7 * 86400_000])).map((r) => r.event_id));
       const cands = (await q<Ev>(`${EV_SELECT} AND e.status = 'scheduled' AND e.start_date <= $1 AND e.end_date >= $1
         AND e.end_date::date - e.start_date::date <= 14`, [today])).filter((e) => !recent.has(e.id));
-      for (const { e } of (await scoreEvents(cands)).slice(0, room)) {
+      for (const { e } of (await scoreEvents(cands)).filter(weekdayOk).slice(0, room)) {
         out.push({ event_id: e.id, kind: 'today', text: todayText(e, e.start_date < today), dedupe_key: `today:${e.id}:${today}`, snapshot: '' });
         left--;
       }
@@ -190,7 +195,7 @@ export async function buildDrafts(opts: { liveMinUsers: number; liveGapMin: numb
   // 前日案内（夕方）：明日から始まるもの
   if (left > 0 && h >= 15 && h < 21) {
     const cands = await q<Ev>(`${EV_SELECT} AND e.status = 'scheduled' AND e.start_date = $1`, [tomorrow]);
-    for (const { e } of (await scoreEvents(cands)).slice(0, left)) {
+    for (const { e } of (await scoreEvents(cands)).filter(weekdayOk).slice(0, left)) {
       out.push({ event_id: e.id, kind: 'pre', text: preText(e), dedupe_key: `pre:${e.id}:${e.start_date}`, snapshot: '' });
     }
   }
