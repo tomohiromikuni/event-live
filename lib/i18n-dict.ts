@@ -161,6 +161,7 @@ export const DICT: Record<string, [zh: string, ko: string]> = {
   "📍 Go here (Google Maps)": ["📍 前往这里（Google 地图）", "📍 여기로 가기 (Google 지도)"],
   "📍 Go near here (Google Maps)": ["📍 前往这附近（Google 地图）", "📍 이 근처로 가기 (Google 지도)"],
   "Check on Google Maps": ["在 Google 地图中确认位置", "Google 지도에서 위치 확인"],
+  "Guide map": ["导览图", "가이드 맵"],
   " (not official)": ["（非官方信息）", " (공식 정보 아님)"],
   "only 1 report so far": ["目前只有1人报告", "아직 1명의 제보입니다"],
   "{n} confirmed it is here": ["{n}人确认「这里有」", "{n}명이 '여기 있어요'라고 확인"],

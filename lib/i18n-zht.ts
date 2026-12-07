@@ -153,6 +153,7 @@ export const ZHT: Record<string, string> = {
  "📍 Go here (Google Maps)": "📍 前往這裡（Google 地圖）",
  "📍 Go near here (Google Maps)": "📍 前往這附近（Google 地圖）",
  "Check on Google Maps": "在 Google 地圖中確認位置",
+ "Guide map": "導覽圖",
  " (not official)": "（非官方資訊）",
  "only 1 report so far": "目前只有1人報告",
  "{n} confirmed it is here": "{n}人確認「這裡有」",

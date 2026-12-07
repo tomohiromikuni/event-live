@@ -101,19 +101,21 @@ function originTag(s: Spot, catSlug: string | undefined, pin?: { yes: number }, 
 }
 
 /** 公式の臨時・仮設の出典（読んだページ・PDF）と確認した日（2026-12：名前だけでは不安なので出す） */
-function srcOf(s: Spot, officialUrl = ''): { host: string; url: string; date: string } | null {
+function srcOf(s: Spot, officialUrl = ''): { host: string; url: string; date: string; guide?: boolean } | null {
   if (s.source !== 'official_temp') return null;
   const hostOf = (u: string) => { try { return u ? new URL(u).hostname.replace(/^www\./, '') : ''; } catch { return ''; } };
   // 出典のページが記録されていないもの（古いデータ）は、イベントの公式サイトを出典にする。それも無ければ取り込んだときの書き方（「公式・自治体・主催者のページ」）
   const guide = /ガイドマップ/.test(s.note);
-  const url = s.src_url || (guide ? '' : officialUrl);
+  // ガイドマップは、地図が載っていたページ（記録が無い古いものは公式サイト）へのリンクにする（2026-12）
+  const url = s.src_url || officialUrl;
   const h = hostOf(url);
-  if (!h && !guide) { const from = s.note.match(/（(?:常設・)?公式・([^）]+)）/)?.[1]; return from ? { host: from, url: '', date: '' } : null; }
+  const at = Number(s.src_at) || 0;
+  const d = at ? new Date(at + 9 * 3600_000) : null;
+  if (guide) return { host: 'ガイドマップ', url: h ? url : '', date: d ? `${d.getUTCMonth() + 1}/${d.getUTCDate()}` : '', guide: true };
+  if (!h) { const from = s.note.match(/（(?:常設・)?公式・([^）]+)）/)?.[1]; return from ? { host: from, url: '', date: '' } : null; }
   // 分かりやすい言葉を添える（ドメイン名だけでは分かりにくいため）
   const kind = !h ? '' : h === hostOf(officialUrl) ? '公式サイト' : /police|keishicho|kenkei/.test(h) ? '警察' : /\.lg\.jp$|^(www\.)?(city|town|vill|pref)\./.test(h) ? '自治体' : '';
   const host = !h ? 'ガイドマップ' : kind ? `${kind}（${h}）` : h;
-  const at = Number(s.src_at) || 0;
-  const d = at ? new Date(at + 9 * 3600_000) : null;
   return { host, url: h ? url : '', date: d ? `${d.getUTCMonth() + 1}/${d.getUTCDate()}` : '' };
 }
 
@@ -870,6 +872,9 @@ export default function EventLive(p: Props) {
                   if (!src) return null;
                   const label = lang === 'ja' ? `出典：${src.host}${src.date ? `・${src.date} 確認` : ''}` : `Source: ${src.host}${src.date ? ` (${src.date})` : ''}`;
                   // 出典の URL をそのまま文字のリンクで（どのページか分かるように・運営者の依頼 2026-12）
+                  // ガイドマップは「出典：ガイドマップ🔗」の文字そのものをリンクに（運営者の依頼 2026-12）
+                  if (src.guide) return <div className="src-line in-sheet">{lang === 'ja' ? '出典：' : 'Source: '}{src.url ? <a href={src.url} target="_blank" rel="noopener noreferrer">{t('ガイドマップ')}🔗</a> : t('ガイドマップ')}{src.date ? (lang === 'ja' ? `・${src.date} 確認` : ` (${src.date})`) : ''}
+                    {lang === 'ja' && <span className="src-hint">当日の変更は公式の案内でご確認ください</span>}</div>;
                   return <div className="src-line in-sheet">{label}
                     {src.url && <a className="src-url" href={src.url} target="_blank" rel="noopener noreferrer">{(() => { try { return decodeURI(src.url); } catch { return src.url; } })()}</a>}
                     {lang === 'ja' && <span className="src-hint">当日の変更は公式の案内でご確認ください</span>}</div>;

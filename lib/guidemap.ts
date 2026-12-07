@@ -279,24 +279,27 @@ export async function importGuideMap(tq: Q, eventId: number, given?: GuideGiven)
   }
   const pages = given ? [] : [ev.official_url, ev.source_url].filter((u, i, a) => u && /^https?:/.test(u) && a.indexOf(u) === i);
   const images: string[] = [];
+  // 地図の画像・PDFが載っていたページ（出典として「ガイドマップ🔗」からこのページを開く・2026-12）
+  const pageOf = new Map<string, string>();
+  const note = (img: string, page: string) => { if (!pageOf.has(img)) pageOf.set(img, page); };
   // 管理画面から渡されたもの：アップロードはそのまま、URLは画像・PDFならそのまま、ページならその中の地図の画像を探す
   if (given?.upload) images.push('upload:');
   if (given?.url && /^https?:\/\//.test(given.url)) {
     if (/\.(png|jpe?g|gif|webp|pdf)(\?|$)/i.test(new URL(given.url).pathname)) images.push(given.url);
     else {
       const html = await fetchHtml(given.url).catch(() => null);
-      if (html) for (const u of findMapImages(html, given.url, true)) if (!images.includes(u)) images.push(u);
+      if (html) for (const u of findMapImages(html, given.url, true)) { note(u, given.url); if (!images.includes(u)) images.push(u); }
     }
   }
   for (const page of pages) {
     const html = await fetchHtml(page).catch(() => null);
     if (!html) continue;
-    for (const u of findMapImages(html, page)) if (!images.includes(u)) images.push(u);
+    for (const u of findMapImages(html, page)) { note(u, page); if (!images.includes(u)) images.push(u); }
     // 公式ページに地図が無ければ、同じサイト内の「地図・会場・アクセス・ユニバーサルマップ」のページも見る（1段だけ）
     if (images.length < MAX_IMAGES) {
       for (const sub of findMapPages(html, page, 2)) {
         const h2 = await fetchHtml(sub).catch(() => null);
-        if (h2) for (const u of findMapImages(h2, sub, true)) if (!images.includes(u)) images.push(u);
+        if (h2) for (const u of findMapImages(h2, sub, true)) { note(u, sub); if (!images.includes(u)) images.push(u); }
         if (images.length >= MAX_IMAGES) break;
       }
     }
@@ -315,7 +318,7 @@ export async function importGuideMap(tq: Q, eventId: number, given?: GuideGiven)
     for (const u of found) {
       if (/\.(png|jpe?g|gif|webp|pdf)(\?|$)/i.test(new URL(u).pathname)) { if (!images.includes(u) && !more.includes(u)) more.push(u); continue; }
       const h = await fetchHtml(u).catch(() => null);
-      if (h) for (const x of findMapImages(h, u, true)) if (!images.includes(x) && !more.includes(x)) more.push(x);
+      if (h) for (const x of findMapImages(h, u, true)) { note(x, u); if (!images.includes(x) && !more.includes(x)) more.push(x); }
       if (more.length >= MAX_IMAGES) break;
     }
     if (!searched) searched = found.length ? `（公式サイト内を検索して ${found.length}件のページを確認）` : '（公式サイト内も検索しましたが見つかりませんでした）';
@@ -355,7 +358,7 @@ export async function importGuideMap(tq: Q, eventId: number, given?: GuideGiven)
       const p = await locateLandmark(lm.name.trim(), ev, center);
       if (p) pairs.push({ name: lm.name, px: (lm.x / 100) * size.w, py: (lm.y / 100) * size.h, lat: p[0], lng: p[1] });
     }
-    if (pairs.length < 3) { reasons.push(`位置の分かる目印が足りませんでした（${pairs.length}か所）`); unplaced.push(...read.facilities.map((f) => ({ ...f, src: /^https?:/.test(url) ? url : '' }))); continue; }
+    if (pairs.length < 3) { reasons.push(`位置の分かる目印が足りませんでした（${pairs.length}か所）`); unplaced.push(...read.facilities.map((f) => ({ ...f, src: pageOf.get(url) ?? (/^https?:/.test(url) ? url : '') }))); continue; }
     // 食い違いの大きい目印を1つずつ外して、なお3つ以上残れば計算し直す
     let fit = fitSimilarity(pairs, center);
     while (pairs.length > 3 && Math.max(...fit.err) > MAX_ONE_M) {
@@ -363,7 +366,7 @@ export async function importGuideMap(tq: Q, eventId: number, given?: GuideGiven)
       fit = fitSimilarity(pairs, center);
     }
     if (fit.rms > MAX_RMS_M || Math.max(...fit.err) > MAX_ONE_M || fit.metersPerPx < 0.02 || fit.metersPerPx > 50) {
-      reasons.push(`位置合わせの誤差が大きいため使いませんでした（約${Math.round(fit.rms)}m）`); unplaced.push(...read.facilities.map((f) => ({ ...f, src: /^https?:/.test(url) ? url : '' }))); continue;
+      reasons.push(`位置合わせの誤差が大きいため使いませんでした（約${Math.round(fit.rms)}m）`); unplaced.push(...read.facilities.map((f) => ({ ...f, src: pageOf.get(url) ?? (/^https?:/.test(url) ? url : '') }))); continue;
     }
     // 新しいガイドマップを読めたので、前のガイドマップから置いた施設（来場者の投稿が無いもの）は入れ替える
     await tq(`DELETE FROM spots s WHERE s.event_id = $1 AND s.source = 'guide' AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.spot_id = s.id)`, [eventId]);

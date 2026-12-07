@@ -155,6 +155,7 @@ export const MORE: Record<'vi', Record<string, string>> = {
     "{x} status": "Tình hình {x}",
     "📍 Go here (Google Maps)": "📍 Đi đến đây (Google Maps)",
     "Check on Google Maps": "Xem vị trí trên Google Maps",
+    "Guide map": "Bản đồ hướng dẫn",
     "📍 Go near here (Google Maps)": "📍 Đi đến gần đây (Google Maps)",
     " (not official)": " (không chính thức)",
     "only 1 report so far": "mới có 1 người báo cáo",
