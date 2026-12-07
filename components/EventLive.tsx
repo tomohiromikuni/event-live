@@ -249,6 +249,8 @@ export default function EventLive(p: Props) {
     parts.push(cur.trim());
     for (const part of parts) {
       if (!part || /^会場から/.test(part) || /（公式・/.test(part) || /^来場者が現地から/.test(part) || /^位置はガイドマップからの推定/.test(part)) continue;
+      // 地図データの駐車場は、運営会社の名前（タイムズ24 など）を出さない（運営者の依頼 2026-12）。種類の札（コインパーキング）の見分けにだけ使う
+      if (s.source === 'osm' && catById.get(s.category_id)?.slug === 'parking' && !/^(立体|地下|有料|無料|料金：|規模：|車いす|位置)/.test(part)) continue;
       const x = part.replace(/^位置は名前からの目安$/, '位置は目安').replace(/^規模：(大|中|小)（約(\d+)台）$/, '約$2台').replace(/^規模：(大|中|小)（目安）$/, '$1規模');
       // 車いす・おむつ替えは印を付けて見つけやすく（地図データに書かれているものだけ）
       const mark = x === '車いす対応' ? '♿ ' : x === 'おむつ替え台' ? '🍼 ' : '';

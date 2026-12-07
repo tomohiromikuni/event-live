@@ -271,7 +271,7 @@ export async function fetchFacilities(center: Geo, o: { patient?: boolean; ring?
       t.fee === 'yes' && !chargeText(t['charge:ja'] || t.charge) ? '有料' : t.fee === 'no' ? '無料' : '',
       chargeText(t['charge:ja'] || t.charge),
       parkingScale(t),
-      (t.operator ?? '').slice(0, 20),
+      t.operator ? `運営：${t.operator.slice(0, 20)}` : '', // 画面には出さない（コインパーキングの見分け用・2026-12）
       name ? where : '',
     ] : [
       shop === 'c' ? 'コンビニのトイレ（お店の判断で使えないことがあります）' : shop === 's' ? '駅のトイレ（改札の中のことがあります）'
