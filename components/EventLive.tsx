@@ -727,7 +727,7 @@ export default function EventLive(p: Props) {
             <button key={s.id} id={`spot-${s.id}`} className={`tc-row spot-item ${temp ? 'temp-row' : ''} ${highlight === s.id ? 'highlight' : ''}`} onClick={() => setSelected(s.id)}>
               <span className="tc-name"><span className="spot-name">{!temp && (() => { const tg = originTag(s, catById.get(s.category_id)?.slug, pins[s.id], t); return tg ? <span className={`origin-tag ${tg.cls}`}>{tg.text}</span> : null; })()}{nearestId === s.id && <span className="origin-tag nearest">{t('いちばん近い')}</span>}{nameParts(s).title}</span>
                 {latest && <span className="tc-sub">{when(s, latest)}{latest.mine && <span className="mine-tag">{t('あなたの投稿')}</span>}</span>}
-                <Chips s={s} none={!latest} />{staffBadge(s.id)}
+                <Chips s={s} />{/* 「投稿なし」は出さない（運営者の依頼 2026-12：くり返しで読みにくい） */}{staffBadge(s.id)}
                 {temp && (() => { const src = srcOf(s, p.officialUrl); return src ? <span className="src-line">{lang === 'ja' ? `出典：${src.host}${src.date ? `・${src.date} 確認` : ''}` : `Source: ${src.host}${src.date ? ` (${src.date})` : ''}`}</span> : null; })()}</span>
               {latest && pill(latest)}<span className="tc-arrow" aria-hidden>›</span>
             </button>
@@ -740,7 +740,7 @@ export default function EventLive(p: Props) {
             <div className="tc-head">
               <span className="tc-icon">{cat && <KindIcon kind="category" slug={cat.slug} emoji={cat.icon} size={20} />}</span>
               <h3>{t(tp.title)}</h3>
-              {single ? pill(singleLatest) : spots.length > 1 ? <span className="muted small" style={{ fontWeight: 800 }}>{t('{n}か所', { n: spots.length })}</span> : null}
+              {single ? (singleLatest ? pill(singleLatest) : null) : spots.length > 1 ? <span className="muted small" style={{ fontWeight: 800 }}>{t('{n}か所', { n: spots.length })}</span> : null}
             </div>
             {single && staff[single.id] && <div style={{ padding: '0 10px' }}>{staffBadge(single.id)}</div>}
             {single && singleLatest && (
