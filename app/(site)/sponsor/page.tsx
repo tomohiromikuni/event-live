@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { SITE_NAME } from '@/lib/site';
 
-export const metadata: Metadata = {
+export const metadata: Metadata = { alternates: { canonical: '/sponsor' },
   title: '協賛・掲載パートナー募集',
   description: 'イベナウ！（非公式）は、イベント当日の駐車場・トイレ・シャトルバスの混雑を共有するサービスです。地域のお店や企業との協賛・掲載パートナーを、これから検討しています。',
 };

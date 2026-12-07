@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { SITE_NAME } from '@/lib/site';
 
-export const metadata: Metadata = { title: '利用規約', description: `${SITE_NAME}（イベナウ！）の利用規約です。` };
+export const metadata: Metadata = { alternates: { canonical: '/terms' }, title: '利用規約', description: `${SITE_NAME}（イベナウ！）の利用規約です。` };
 
 /** 利用規約（運営方針に合わせた最小限の内容。変えるときは制定日・改定日を更新する） */
 export default function Terms() {

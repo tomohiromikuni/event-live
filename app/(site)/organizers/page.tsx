@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { SITE_NAME } from '@/lib/site';
 
-export const metadata: Metadata = {
+export const metadata: Metadata = { alternates: { canonical: '/organizers' },
   title: '主催者・関係者の方へ',
   description: `${SITE_NAME}（イベナウ！）を主催者・会場の方が使う方法。まだ載っていないイベントの掲載、QRコードの配布、掲載の訂正・停止、公認ページ（駐車場の現地スタッフ入力・駐車場だけの表示）について。導入費・利用料は無料（現在）。`,
 };

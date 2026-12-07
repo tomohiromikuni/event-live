@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { SITE_NAME } from '@/lib/site';
 
-export const metadata: Metadata = { title: 'プライバシーポリシー', description: `${SITE_NAME}（イベナウ！）での情報の取り扱いについてです。` };
+export const metadata: Metadata = { alternates: { canonical: '/privacy' }, title: 'プライバシーポリシー', description: `${SITE_NAME}（イベナウ！）での情報の取り扱いについてです。` };
 
 /** プライバシーポリシー（実際の作りに合わせて書く。作りを変えたらここも直す） */
 export default function Privacy() {

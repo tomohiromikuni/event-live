@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { SITE_NAME, UNOFFICIAL } from '@/lib/site';
 
-export const metadata: Metadata = { title: 'イベナウ！について', description: 'イベナウ！（EVENOW）は、イベント会場の駐車場・トイレ・シャトルバスの混雑を来場者どうしで共有する、主催者とは関係のない非公式の情報サービスです。個人情報を集めない作り・運営会社（ワイドリンク株式会社）について。' };
+export const metadata: Metadata = { alternates: { canonical: '/about' }, title: 'イベナウ！について', description: 'イベナウ！（EVENOW）は、イベント会場の駐車場・トイレ・シャトルバスの混雑を来場者どうしで共有する、主催者とは関係のない非公式の情報サービスです。個人情報を集めない作り・運営会社（ワイドリンク株式会社）について。' };
 
 import { THEMES } from '@/lib/themes';
 
