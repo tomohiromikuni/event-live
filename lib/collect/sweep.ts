@@ -59,7 +59,8 @@ export async function submitMonthlySweep(force = false): Promise<string | null> 
 /**
  * 年末年始の先回り（運営者の判断・2026-12：初詣・カウントダウンは「○○ 駐車場」「○○ 初詣 混雑」の検索がいちばん多い時期。早めに拾う）。
  * 毎年2回：①12月1日以降に、参拝者の多い全国の寺社・初日の出・十日えびす・年末のカウントダウンライブと大都市圏のカウントダウンを名指しで探す（約70通り・約350円）
- * ②12月20日以降に、①でまだ掲載できていない寺社・行事だけを探し直す（交通規制・臨時駐車場の案内は20日ごろに出ることが多いため）。
+ * ②12月17日以降に、全国の都道府県ごとの初詣・大都市圏のカウントダウンと、①でまだ掲載できていない寺社・行事を一斉に探す（約100通り・約500円）。
+ *   今年の案内が出そろうころで、なおかつ年末の検索が増える前に公開・登録が間に合う日（運営者の判断・2026-12）。
  * 見つけた公式ページは、ふつうのまとめ探しより先に読み取る。月の上限金額を超えそうなら送らない（余裕があるときだけ）。
  */
 // [都道府県, 名前, 何を探すか（省略＝初詣）]
@@ -99,14 +100,19 @@ async function newYearTargets(today: string, to: string, onlyMissing: boolean): 
     }
     out.push({ pref: s.pref, theme: s.theme, from: today, to, max: 2, indoor: s.indoor });
   }
-  if (!onlyMissing) out.push(...METRO.map((pref) => ({ pref, theme: '大きなカウントダウン・年越しイベント・カウントダウンライブ', from: today, to, max: 4, indoor: true })));
+  out.push(...METRO.map((pref) => ({ pref, theme: '大きなカウントダウン・年越しイベント・カウントダウンライブ', from: today, to, max: 4, indoor: true })));
+  if (onlyMissing) {
+    // 2回目：今年の初詣の案内が出そろうころに、全国の都道府県ごとに初詣をもう一度（1回目のころは去年の案内のままのページが多く、外れていたため）
+    const { prefs } = await discoverSettings();
+    out.push(...prefs.map((pref) => ({ pref, theme: '初詣（参拝者が多く、交通規制・臨時駐車場の案内がある寺社）', from: today, to, max: METRO.includes(pref) ? 12 : 8 })));
+  }
   return out;
 }
 
 export async function submitNewYearSweep(): Promise<string | null> {
   const today = todayJST(), year = today.slice(0, 4), md = today.slice(5);
   if (md < '12-01') return null;
-  const round = md >= '12-20' ? `${year}-2` : year; // ①12/1〜 ②12/20〜（まだ掲載できていないものだけ）
+  const round = md >= '12-17' ? `${year}-2` : year; // ①12/1〜 ②12/17〜（全国の初詣・カウントダウンをもう一度＋まだ掲載できていない寺社）
   const done = await getSetting('sweep_newyear', '');
   if (done === round || done === `${year}-2`) return null;
   if ((await getSetting('sweep_batch', '')) !== '') return null; // ほかのまとめ探しの受け取り待ち
@@ -126,7 +132,7 @@ export async function submitNewYearSweep(): Promise<string | null> {
   await setSetting('sweep_batch', batch.id);
   await setSetting('sweep_bonus', '-1000'); // 見つけたものは、ふつうのまとめ探しより先に読み取る
   await setSetting('sweep_targets', JSON.stringify(targets.map((t) => [t.pref, t.theme])));
-  const m = `年末年始（初詣・カウントダウン・カウントダウンライブ）の先回り${round === year ? '' : '（2回目：まだ掲載できていないもの）'}を送りました（${targets.length}通り・見積もり約${est}円・結果は24時間以内）`;
+  const m = `年末年始（初詣・カウントダウン・カウントダウンライブ）の先回り${round === year ? '' : '（2回目：全国の初詣の一斉検索）'}を送りました（${targets.length}通り・見積もり約${est}円・結果は24時間以内）`;
   await addLog(m);
   return m;
 }
