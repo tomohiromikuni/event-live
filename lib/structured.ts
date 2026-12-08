@@ -35,7 +35,7 @@ const clip = (s: string, n: number) => {
   return `${end > n * 0.5 ? cut.slice(0, end + 1) : cut}…`;
 };
 
-type FaqEv = { name: string; parking_info: string; shuttle_info: string; traffic_info: string; toilet_info: string; crowd_info?: string };
+type FaqEv = { name: string; parking_info: string; shuttle_info: string; traffic_info: string; toilet_info: string; crowd_info?: string; venue_name?: string; address?: string; prefecture?: string; city?: string; start_date?: string; end_date?: string };
 export type Faq = { q: string; a: string };
 
 /** よくある質問（イベント名＋駐車場・トイレ・シャトルバス・交通規制・混雑で調べた人への短い答え） */
@@ -44,6 +44,13 @@ export function eventFaq(ev: FaqEv, spots: Spot[], cats: Category[], summary: { 
   const temps = (k: string) => spots.filter((s) => slug.get(s.category_id) === k && s.source === 'official_temp' && !/常設/.test(s.note));
   const out: Faq[] = [];
   const n = ev.name;
+  // 会場名（「会場名＋駐車場」「イベント名＋会場・場所」で調べた人向け・2026-12）。場所を並べた名前・長い名前は使わない
+  const v = ev.venue_name && ev.venue_name.length <= 25 && !/[、,，/／]|ほか|各所|市内|町内|一帯|など/.test(ev.venue_name) ? ev.venue_name : '';
+  const where = `${ev.prefecture ?? ''}${ev.city ?? ''}`;
+  if (v || ev.address?.trim()) out.push({
+    q: `${n}の会場・場所はどこですか？`,
+    a: `${v ? `会場は${v}` : '開催場所は'}（${ev.address?.trim() ? clip(ev.address, 60) : where}）です。${ev.start_date ? `開催日は${ev.start_date.replaceAll('-', '/')}${ev.end_date && ev.end_date !== ev.start_date ? `〜${ev.end_date.replaceAll('-', '/')}` : ''}です。` : ''}会場の近くの駐車場・トイレはこのページの地図で確認できます。`,
+  });
   const pkTemp = temps('parking');
   out.push({
     q: `${n}に臨時駐車場はありますか？`,
@@ -52,11 +59,11 @@ export function eventFaq(ev: FaqEv, spots: Spot[], cats: Category[], summary: { 
       : ev.parking_info.trim() ? `公式の駐車場の案内：${clip(ev.parking_info, 160)}` : '公式の臨時駐車場の案内は、まだ確認できていません。最新の情報は公式サイトをご確認ください。',
   });
   const permPk = (summary?.parking ?? []).find((x) => /常設の駐車場/.test(x));
-  if (permPk) out.push({ q: `${n}の会場の近くに駐車場はありますか？`, a: `${permPk}料金・台数は地図の一覧で確認できます。` });
-  if (!hide.has('toilet') && summary?.toilet.length) out.push({ q: `${n}のトイレはどこにありますか？`, a: summary.toilet.join('') });
+  if (permPk) out.push({ q: v ? `${v}の近くに駐車場はありますか？（${n}）` : `${n}の会場の近くに駐車場はありますか？`, a: `${permPk}料金・台数は地図の一覧で確認できます。` });
+  if (!hide.has('toilet') && summary?.toilet.length) out.push({ q: `${n}のトイレはどこにありますか？${v ? `（${v}周辺）` : ''}`, a: summary.toilet.join('') });
   if (!hide.has('shuttle') && ev.shuttle_info.trim()) out.push({ q: `${n}のシャトルバスは出ますか？`, a: `公式の案内：${clip(ev.shuttle_info, 200)}` });
   if (ev.traffic_info.trim()) out.push({ q: `${n}の交通規制はありますか？`, a: `公式の案内：${clip(ev.traffic_info, 160)}` });
-  if (ev.crowd_info?.trim()) out.push({ q: `${n}が混みやすい時間は？`, a: `主催者の案内：${clip(ev.crowd_info, 120)}` });
+  if (ev.crowd_info?.trim()) out.push({ q: `${n}の混雑予想・混みやすい時間は？`, a: `主催者の案内：${clip(ev.crowd_info, 120)}` });
   out.push({
     q: `${n}の駐車場・トイレの混雑状況はわかりますか？`,
     a: `開催中は、来場者が投稿した駐車場・トイレの「空いている・混んでいる」を、このページでリアルタイムに確認できます（登録不要・無料）。現地にいる方はワンタップで投稿できます。`,

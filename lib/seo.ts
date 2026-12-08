@@ -24,7 +24,9 @@ export function eventTitle(e: EventCard, f?: Facts) {
   const hasShuttle = !hide.includes('shuttle') && (!!e.shuttle_info?.trim() || !!f?.shuttle);
   const hasTraffic = !!e.traffic_info?.trim();
   const topics = [f?.tempParking ? '臨時駐車場' : '駐車場', ...(hasShuttle ? ['シャトルバス'] : []), ...(hide.includes('toilet') ? [] : ['トイレ']), ...(hasTraffic ? ['交通規制'] : [])];
-  return `${eventYearName(e)} ${topics.join('・')}と混雑状況`;
+  // 会場名でも引っかかるよう、短くて1か所の会場名なら最後に添える（運営者の依頼 2026-12・切れても大事な言葉は前にある）
+  const v = e.venue_name && e.venue_name.length <= 15 && !/[、,，/／]|ほか|各所|市内|町内|一帯|など/.test(e.venue_name) && !e.name.includes(e.venue_name) ? e.venue_name : '';
+  return `${eventYearName(e)} ${topics.join('・')}と混雑状況${v ? `（${v}）` : ''}`;
 }
 
 /**

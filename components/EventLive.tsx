@@ -35,6 +35,8 @@ type Props = {
   venueLevel?: 'sure' | 'vague' | 'none';
   /** 会場の位置を前回の開催から参考にしたとき（2026-12） */
   venuePrev?: boolean;
+  /** 一覧の見出し「○○周辺の駐車場」に使う会場名（1か所の名前のときだけ・2026-12） */
+  venueName?: string;
   categories: Category[];
   spots: Spot[];
   shapes: MapShape[];
@@ -728,6 +730,8 @@ export default function EventLive(p: Props) {
         const shown = open ? sorted : sorted.slice(0, 3);
         const tempTitle = tp.id === 'toilet' ? '仮設トイレ（公式の案内）' : tp.id === 'shuttle' ? 'シャトルバス乗り場（公式の案内）' : '臨時駐車場（公式の案内）';
         const usualTitle = tp.id === 'toilet' ? 'ふだんのトイレ' : tp.id === 'shuttle' ? 'そのほかの乗り場' : 'ふだんの駐車場';
+        // 「会場名＋駐車場」で引っかかるよう、日本語版は「○○周辺の駐車場」と書く（運営者の依頼 2026-12）
+        const usualLabel = lang === 'ja' && p.venueName && level !== 'none' && tp.id !== 'shuttle' ? `${p.venueName}周辺の${tp.id === 'toilet' ? 'トイレ' : '駐車場'}` : t(usualTitle);
         const row = (s: Spot, temp = false) => {
           const latest = latestBySpot.get(s.id);
           return (
@@ -775,7 +779,7 @@ export default function EventLive(p: Props) {
                   <>
                     <div className="tc-sec temp">🟧 {t(tempTitle)} {t('{n}か所', { n: temps.length })}<small>{t('イベント当日だけ')}</small></div>
                     {temps.map((s) => row(s, true))}
-                    {sorted.length > 0 && <div className="tc-sec">{t(usualTitle)} {t('{n}か所', { n: sorted.length })}{(me || distBase) && <small>{t('（近い順）')}</small>}</div>}
+                    {sorted.length > 0 && <div className="tc-sec">{usualLabel} {t('{n}か所', { n: sorted.length })}{(me || distBase) && <small>{t('（近い順）')}</small>}</div>}
                   </>
                 )}
                 {shown.map((s) => row(s))}

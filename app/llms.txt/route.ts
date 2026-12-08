@@ -12,8 +12,12 @@ export const dynamic = 'force-dynamic';
 export async function GET() {
   const base = siteUrl();
   const today = todayJST();
-  const evs = await q<{ slug: string; name: string; start_date: string; end_date: string; prefecture: string; city: string }>(
-    `SELECT slug, name, start_date, end_date, prefecture, city FROM events
+  // 会場名と、公式の臨時駐車場・仮設トイレの数も書く（AI検索が「○○の駐車場は？」に答えやすいように・2026-12）
+  const evs = await q<{ slug: string; name: string; start_date: string; end_date: string; prefecture: string; city: string; venue_name: string; tp: number; tt: number }>(
+    `SELECT slug, name, start_date, end_date, prefecture, city, venue_name,
+       (SELECT COUNT(*)::int FROM spots s JOIN spot_categories c ON c.id = s.category_id WHERE s.event_id = events.id AND s.source = 'official_temp' AND c.slug = 'parking' AND s.note NOT LIKE '%常設%') AS tp,
+       (SELECT COUNT(*)::int FROM spots s JOIN spot_categories c ON c.id = s.category_id WHERE s.event_id = events.id AND s.source = 'official_temp' AND c.slug = 'toilet' AND s.note NOT LIKE '%常設%') AS tt
+     FROM events
      WHERE published = 1 AND is_sample = 0 AND end_date >= $1 ORDER BY start_date ASC, id ASC LIMIT 300`, [today]).catch(() => []);
   const d = (s: string) => s.replaceAll('-', '/');
   const lines = [
@@ -32,7 +36,11 @@ export async function GET() {
     `- [利用規約](${base}/terms) / [プライバシーポリシー](${base}/privacy)`,
     '',
     `## 開催中・これからのイベント（${evs.length}件）`,
-    ...evs.map((e) => `- [${e.name}](${base}/events/${e.slug}): ${d(e.start_date)}${e.end_date !== e.start_date ? `〜${d(e.end_date)}` : ''}・${e.prefecture}${e.city}の駐車場・トイレ・混雑状況`),
+    ...evs.map((e) => {
+      const v = e.venue_name && e.venue_name.length <= 25 && !/[、,，/／]|ほか|各所|市内|町内|一帯|など/.test(e.venue_name) ? `・会場：${e.venue_name}` : '';
+      const temp = [e.tp && `公式の臨時駐車場${e.tp}か所`, e.tt && `仮設トイレ${e.tt}か所`].filter(Boolean).join('・');
+      return `- [${e.name}](${base}/events/${e.slug}): ${d(e.start_date)}${e.end_date !== e.start_date ? `〜${d(e.end_date)}` : ''}・${e.prefecture}${e.city}${v}。駐車場・トイレの場所と当日の混雑状況${temp ? `（${temp}）` : ''}`;
+    }),
     '',
   ];
   return new Response(lines.join('\n'), { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=3600' } });
