@@ -128,11 +128,11 @@ export function distToRing(p: Geo, ring: Geo[]): number {
 export const RING_MARGIN_M = 300;
 
 /** 全国の抽出データから、名前が一致するトイレ・駐車場を探す（会場から3km以内）。公式が案内する駐車場の位置合わせに使う */
-export async function findFacilityByName(center: Geo, name: string, kind: 'toilet' | 'parking'): Promise<Geo | null> {
+export async function findFacilityByName(center: Geo, name: string, kind: 'toilet' | 'parking', radius = 3000): Promise<Geo | null> {
   const n = (s: string) => s.normalize('NFKC').replace(/[\s・()（）「」]/g, '').toLowerCase();
   const want = n(name).replace(/(臨時|仮設|特設)/g, '');
   if (want.length < 3) return null;
-  const els = await fromTiles(center, undefined, 3000).catch(() => null);
+  const els = await fromTiles(center, undefined, radius).catch(() => null);
   if (!els) return null;
   const amen = kind === 'toilet' ? 'toilets' : 'parking';
   // 施設の名前の部分（「○○小学校グラウンド」「○○小学校 第2駐車場」→「○○小学校」）でも比べる（2026-12：臨時駐車場を地図にのせる割合を上げる）

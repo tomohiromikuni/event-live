@@ -251,12 +251,12 @@ export type GuideGiven = { upload?: { name: string; type: string; data: Buffer }
 
 export async function importGuideMap(tq: Q, eventId: number, given?: GuideGiven): Promise<GuideResult> {
   if (!extractorReady()) return { ok: false, message: 'ANTHROPIC_API_KEY が未設定のため、ガイドマップの読み取りはできません' };
-  const ev = (await tq<{ name: string; prefecture: string; city: string; venue_name: string; address: string; lat: number; lng: number; map_mode: string; official_url: string; source_url: string; start_date: string; end_date: string; guide_at: number; guide_hash: string }>(
-    'SELECT name, prefecture, city, venue_name, address, lat, lng, map_mode, official_url, source_url, start_date, end_date, guide_at, guide_hash FROM events WHERE id = $1', [eventId]))[0];
+  const ev = (await tq<{ name: string; prefecture: string; city: string; venue_name: string; address: string; lat: number; lng: number; map_mode: string; official_url: string; source_url: string; start_date: string; end_date: string; guide_at: number; guide_hash: string; final_day: string }>(
+    'SELECT name, prefecture, city, venue_name, address, lat, lng, map_mode, official_url, source_url, start_date, end_date, guide_at, guide_hash, final_day FROM events WHERE id = $1', [eventId]))[0];
   if (!ev) return { ok: false, message: 'イベントが見つかりません' };
   // 自動で探すのは「集めたとき」と「開催の前日」の2回だけ（運営者の判断・2026-12。ガイドマップは直前に出ることが多い）。管理画面・来場者から渡されたときはいつでも
   if (!given) {
-    if (!tempDue(ev.start_date, Number(ev.guide_at), todayJST())) return { ok: true, added: 0, message: '' };
+    if (!tempDue(ev.start_date, Number(ev.guide_at), todayJST(), ev.final_day)) return { ok: true, added: 0, message: '' };
     await tq('UPDATE events SET guide_at = $1 WHERE id = $2', [Date.now(), eventId]);
   }
   // 開催の年（年をまたぐイベントは両方）。図やファイル名にほかの年が書かれていたら、前年などの古い地図として使わない

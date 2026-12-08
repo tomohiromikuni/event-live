@@ -9,7 +9,7 @@ import { enrichOfficialInfo } from './collect/enrich';
 import { importVenueArea } from './venueArea';
 import { LONG_SQL, yearEndSql, yearEndWindow } from './priority';
 import { BIG_EVENT_SQL, importTempFacilities, relocateTempItems, searchTempFacilities, TEMP_SEARCH_DAYS } from './tempFacilities';
-import { isFinalWindow, tempDue } from './tempSchedule';
+import { assignFinalDays, FINAL_EARLIEST, isFinalWindow, tempDue } from './tempSchedule';
 import { addDays } from './dates';
 import { ensureVenue } from './venueLocate';
 
@@ -109,12 +109,12 @@ export async function searchTempPending(): Promise<{ id: number; name: string; m
   const today = todayJST();
   // 公式の臨時駐車場はいちばん大事な情報：①前日のもの ②まだ一度も調べていないもの ③開催が近い順。
   // 調べるのは「集めたとき」と「前日」だけ（tempDue）。前日は、すでに臨時の情報があっても追加・変更を探す
-  const rows = await q<{ id: number; name: string; start_date: string; temp_search_at: number; has_temp: boolean }>(`SELECT e.id, e.name, e.start_date, e.temp_search_at,
+  const rows = await q<{ id: number; name: string; start_date: string; final_day: string; temp_search_at: number; has_temp: boolean }>(`SELECT e.id, e.name, e.start_date, e.final_day, e.temp_search_at,
       EXISTS (SELECT 1 FROM spots s WHERE s.event_id = e.id AND s.source = 'official_temp') AS has_temp
     FROM events e WHERE e.end_date >= $1 AND e.start_date <= $2 AND e.is_sample = 0 AND ${BIG_EVENT_SQL}
     ORDER BY (e.start_date <= $3) DESC, e.police DESC, (e.temp_search_at = 0) DESC, e.start_date, e.temp_search_at LIMIT 300`,
-    [today, addDays(today, TEMP_SEARCH_DAYS), addDays(today, 1)]);
-  const e = rows.filter((r) => (!r.has_temp || isFinalWindow(r.start_date, today)) && tempDue(r.start_date, Number(r.temp_search_at), today));
+    [today, addDays(today, TEMP_SEARCH_DAYS), addDays(today, FINAL_EARLIEST)]);
+  const e = rows.filter((r) => (!r.has_temp || isFinalWindow(r.start_date, today, r.final_day)) && tempDue(r.start_date, Number(r.temp_search_at), today, r.final_day));
   if (!e[0]) return null;
   let message = await searchTempFacilities(e[0].id).catch((err) => `失敗：${err instanceof Error ? err.message : err}`);
   if (/追加しました/.test(message)) {
@@ -154,13 +154,45 @@ export async function refreshOsmStale(budgetMs = 20_000, max = 8): Promise<{ id:
   return out;
 }
 
+/**
+ * 最終確認の日を決める（運営者の判断・2026-12・1時間に1回・0円）：これから5日以内に始まるイベントを大きい順に、
+ * 前日に入りきるなら前日、いっぱいなら2日前、3日前…（最大5日前）。大型ほど直前に調べ、小さいものほど早めに済ませる。
+ * 大きさ＝大型（交通規制・特別・名簿で「大」）＞ 警察 ＞ 公開中 ＞ 直近7日の閲覧数。すでに最終確認を済ませたものは動かさない。
+ */
+export async function planFinalDays(force = false): Promise<number> {
+  const { getSetting, setSetting } = await import('./collect/run');
+  if (!force && Date.now() - (Number(await getSetting('final_plan_at', '0')) || 0) < 3600_000) return 0;
+  await setSetting('final_plan_at', String(Date.now()));
+  const today = todayJST();
+  const rows = await q<{ id: number; start_date: string; final_day: string; temp_at: number; size: number }>(`SELECT e.id, e.start_date, e.final_day, e.temp_at,
+      ((${BIG_EVENT_SQL})::int * 100000 + e.police * 50000 + e.published * 10000
+        + LEAST(9999, COALESCE((SELECT SUM(v.views) FROM event_views v WHERE v.event_id = e.id AND v.day >= $3), 0)))::int AS size
+    FROM events e WHERE e.start_date > $1 AND e.start_date <= $2 AND e.is_sample = 0 AND e.status <> 'canceled'`,
+    [today, addDays(today, 1 + 5), addDays(today, -7)]);
+  const dayStart = (d: string) => Date.parse(`${d}T00:00:00+09:00`);
+  const plan = assignFinalDays(rows.map((r) => {
+    const f = r.final_day || addDays(r.start_date, -1);
+    // 最終確認の日が今日以前で、その日以降に調べ済み＝確定（動かさない）
+    const done = f <= today && Number(r.temp_at) >= dayStart(f) ? f : undefined;
+    return { id: r.id, start: r.start_date, size: Number(r.size), done };
+  }), today);
+  let n = 0;
+  for (const r of rows) {
+    const d = plan.get(r.id);
+    if (d && d !== r.final_day) { await q('UPDATE events SET final_day = $1 WHERE id = $2', [d, r.id]); n++; }
+  }
+  return n;
+}
+
 export async function refreshFinalPending(): Promise<{ id: number; name: string; message: string } | null> {
   const today = todayJST();
-  // 前日のイベント（その日まだ読み直していないもの）。大型イベントが重なって前日に回りきらなかったものは、当日の朝に（2026-12）
-  const rows = await q<{ id: number; name: string; start_date: string; temp_at: number }>(`SELECT id, name, start_date, temp_at FROM events e
-    WHERE start_date IN ($1, $2) AND is_sample = 0 ORDER BY (start_date = $1) DESC, ${BIG_EVENT_SQL} DESC, published DESC, temp_at LIMIT 400`, [addDays(today, 1), today]);
-  const yesterdayStart = Date.parse(`${addDays(today, -1)}T00:00:00+09:00`);
-  const e = rows.find((r) => r.start_date === today ? Number(r.temp_at) > 0 && Number(r.temp_at) < yesterdayStart : tempDue(r.start_date, Number(r.temp_at), today));
+  // 最終確認の日が来たイベント（ふつうは前日。大型イベントが重なる日は小さいものほど早めに＝planFinalDays）。
+  // 開催が近い順 → 大きい順。回りきらなかったものは当日の朝まで続ける（2026-12）
+  await planFinalDays().catch(() => null);
+  const rows = await q<{ id: number; name: string; start_date: string; final_day: string; temp_at: number }>(`SELECT id, name, start_date, final_day, temp_at FROM events e
+    WHERE start_date >= $1 AND start_date <= $2 AND is_sample = 0 AND status <> 'canceled'
+    ORDER BY start_date, ${BIG_EVENT_SQL} DESC, published DESC, temp_at LIMIT 600`, [today, addDays(today, FINAL_EARLIEST)]);
+  const e = rows.find((r) => tempDue(r.start_date, Number(r.temp_at), today, r.final_day));
   if (!e) return null;
   const msgs: string[] = [];
   // 当日に臨む前の精査（運営者の判断・2026-12）：①会場の位置 ②公式の案内文 ③臨時駐車場・仮設トイレ・乗り場 ④ガイドマップ ⑤位置合わせ ⑥公開の判断

@@ -680,7 +680,9 @@ const MIGRATIONS: (string | ((q: Q) => Promise<void>))[] = [SCHEMA, V2, V3, V4, 
      FROM events e, spot_categories c
      WHERE e.id = s.event_id AND c.id = s.category_id AND s.source = 'official_temp' AND s.generic = 0 AND c.slug IN ('parking', 'toilet')
        AND (e.lat <> 0 OR e.lng <> 0)
-       AND sqrt(power((s.lat - e.lat) * 111000, 2) + power((s.lng - e.lng) * 111000 * cos(radians(e.lat)), 2)) > 1500`];
+       AND sqrt(power((s.lat - e.lat) * 111000, 2) + power((s.lng - e.lng) * 111000 * cos(radians(e.lat)), 2)) > 1500`,
+  // V74：最終確認の日（大型イベントが重なる日は、小さいものほど早めに・lib/tempSchedule.ts の assignFinalDays）
+  `ALTER TABLE events ADD COLUMN IF NOT EXISTS final_day TEXT NOT NULL DEFAULT ''`];
 
 export type Param = string | number | null;
 /** SQL を実行して行を返す（プレースホルダは $1, $2 …） */

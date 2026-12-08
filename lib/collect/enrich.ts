@@ -91,13 +91,13 @@ export async function gatherOfficialTexts(urls: string[]): Promise<{ texts: stri
 let client: Anthropic | null = null;
 
 export async function enrichOfficialInfo(eventId: number): Promise<string> {
-  const ev = await one<Info & { name: string; official_url: string; source_url: string; enrich_at: number; start_date: string; enrich_hash: string }>(
-    'SELECT name, official_url, source_url, enrich_at, enrich_hash, start_date, parking_info, shuttle_info, traffic_info, toilet_info, crowd_info, city, address FROM events WHERE id = $1', [eventId]);
+  const ev = await one<Info & { name: string; official_url: string; source_url: string; enrich_at: number; start_date: string; enrich_hash: string; final_day: string }>(
+    'SELECT name, official_url, source_url, enrich_at, enrich_hash, start_date, final_day, parking_info, shuttle_info, traffic_info, toilet_info, crowd_info, city, address FROM events WHERE id = $1', [eventId]);
   if (!ev) return '';
   const empty = FIELDS.filter((f) => !ev[f]?.trim());
   if (!empty.length) return '';
   // 読むのは「集めたとき」と「開催の前日」（交通規制・臨時駐車場の案内は直前に出ることが多い）。それ以外は30日に1回まで
-  if (!tempDue(ev.start_date, Number(ev.enrich_at), todayJST()) && Date.now() - ev.enrich_at < 30 * 86400_000) return '';
+  if (!tempDue(ev.start_date, Number(ev.enrich_at), todayJST(), ev.final_day) && Date.now() - ev.enrich_at < 30 * 86400_000) return '';
   if (!extractorReady()) return '';
   const { budgetYen } = await discoverSettings();
   if ((await monthSpend()) + 3 > budgetYen) return '公式情報の補完：今月の上限金額に達したため見送りました';

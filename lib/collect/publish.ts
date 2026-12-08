@@ -1,6 +1,7 @@
 import 'server-only';
 import { one, q, tx, type Q } from '../db';
 import { todayJST } from '../dates';
+import { finalDayOf } from '../tempSchedule';
 import { PREFECTURES } from '../prefectures';
 import { enableSimpleMode } from '../simple';
 import type { Extracted } from './extract';
@@ -93,11 +94,23 @@ export async function tryAutoPublish(candidateId: number, isDuplicate: boolean):
  * 駐車場もトイレも取れないイベントは公開しない（運営者の判断 2026-12：公式の案内文や交通規制だけでは出さない）。
  * 来場者のピン・かんたん表示の決まった項目は数えない。
  */
+/** 最終確認のあとに公開を続けるのに要る、駐車場とトイレの合計（これ以下は非公開） */
+export const FINAL_MIN_SPOTS = 5;
 export async function hasUsefulInfo(eventId: number): Promise<boolean> {
   // 会場の位置が本当に分からないもの（loc_src = 'none'）は出さない（運営者の判断・2026-12：公式の臨時の案内が一覧にあっても）
   const r = await one<{ spots: number }>(`SELECT COUNT(*)::int AS spots FROM spots s JOIN spot_categories c ON c.id = s.category_id
       WHERE s.event_id = $1 AND NOT EXISTS (SELECT 1 FROM events e WHERE e.id = s.event_id AND e.loc_src = 'none') AND (s.generic = 0 OR s.source = 'official_temp') AND s.source <> 'user' AND c.slug IN ('toilet', 'parking')`, [eventId]);
-  return !!r && r.spots > 0;
+  if (!r || r.spots <= 0) return false;
+  // 直前の最終確認を済ませても、駐車場とトイレが合わせて5か所以下のものは出さない（運営者の判断・2026-12：当日に役に立たないため。公認・かんたん表示は除く）
+  if (r.spots <= FINAL_MIN_SPOTS) {
+    const e = await one<{ start_date: string; final_day: string; temp_at: number; official: number; map_mode: string }>(
+      'SELECT start_date, final_day, temp_at, official, map_mode FROM events WHERE id = $1', [eventId]);
+    if (e && !e.official && e.map_mode !== 'simple') {
+      const f = finalDayOf(e.start_date, e.final_day), today = todayJST();
+      if (today >= f && Number(e.temp_at) >= Date.parse(`${f}T00:00:00+09:00`)) return false;
+    }
+  }
+  return true;
 }
 
 /** 自動で作ったイベントの公開・非公開を、載せられる情報の有無で決める（自動作成したもので、まだ終わっていないものだけ） */

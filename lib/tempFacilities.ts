@@ -51,21 +51,34 @@ const norm = (s: string) => s.normalize('NFKC').replace(/[\s・()（）「」]/g
  * それより遠い位置は「地図の位置は未確認」にもどす（一覧には公式の案内として残る）。シャトルバスの乗り場は駅など遠いことが多いので対象外。
  */
 export const TEMP_MAX_M = 1500;
-const tooFar = (kind: string, center: [number, number] | null, pos: [number, number] | null) =>
-  !!pos && !!center && kind !== 'shuttle' && distanceM(center, pos) > TEMP_MAX_M;
+/**
+ * ただし、シャトルバスのある大型イベント（花火大会・フェスなど）は、臨時駐車場から会場までシャトルバスで行くことが多く、
+ * 駐車場が会場から遠いのが正しいので、10kmまで地図に置く（運営者の依頼 2026-12）。遠い位置は、地図データの同じ名前の駐車場か、
+ * 施設名の検索で見つかったものだけ（名前の部分一致＝会場の近くで探す方法は3kmまで）。
+ */
+export const TEMP_WIDE_M = 10_000;
+export async function tempReach(eventId: number): Promise<number> {
+  const r = await one<{ wide: boolean }>(`SELECT (${BIG_EVENT_SQL} AND (btrim(e.shuttle_info) <> '' OR EXISTS (SELECT 1 FROM spots s JOIN spot_categories c ON c.id = s.category_id
+      WHERE s.event_id = e.id AND s.source = 'official_temp' AND c.slug = 'shuttle'))) AS wide FROM events e WHERE e.id = $1`, [eventId]).catch(() => null);
+  return r?.wide ? TEMP_WIDE_M : TEMP_MAX_M;
+}
+const tooFar = (kind: string, center: [number, number] | null, pos: [number, number] | null, maxM = TEMP_MAX_M) =>
+  !!pos && !!center && kind !== 'shuttle' && distanceM(center, pos) > maxM;
 /** 会場から遠すぎる位置に置かれた臨時駐車場・仮設トイレを「位置未確認」にもどす（会場の位置が直ったときにも効く） */
 export async function unplaceFarTemps(eventId: number): Promise<number> {
+  const maxM = await tempReach(eventId);
   const r = await q<{ id: number }>(`UPDATE spots s SET generic = 1, lat = 0, lng = 0, note = regexp_replace(s.note, '位置は[^・]*', '地図の位置は未確認')
     FROM events e, spot_categories c
     WHERE s.event_id = $1 AND e.id = s.event_id AND c.id = s.category_id AND s.source = $2 AND s.generic = 0 AND c.slug IN ('parking', 'toilet')
       AND (e.lat <> 0 OR e.lng <> 0)
       AND sqrt(power((s.lat - e.lat) * 111000, 2) + power((s.lng - e.lng) * 111000 * cos(radians(e.lat)), 2)) > $3
-    RETURNING s.id`, [eventId, TEMP_SOURCE, TEMP_MAX_M]);
+    RETURNING s.id`, [eventId, TEMP_SOURCE, maxM]);
   return r.length;
 }
 
-/** 名前（「○○小学校グラウンド」など）から位置を探す。会場から3km以内で見つかったときだけ */
-export async function locateByName(name: string, ev: { prefecture: string; city: string }, center: [number, number] | null): Promise<[number, number] | null> {
+/** 名前（「○○小学校グラウンド」など）から位置を探す。会場から3km以内（シャトルバスのある大型イベントは maxM まで）で見つかったときだけ */
+export async function locateByName(name: string, ev: { prefecture: string; city: string }, center: [number, number] | null, maxM = 3000): Promise<[number, number] | null> {
+  const lim = Math.max(3000, maxM);
   if (!center || !(center[0] || center[1])) return null;
   // 「第1駐車場」のような名前だけでは場所が分からないので、施設らしい名前のときだけ探す
   // 「開成小学校(P13)」「P1」などの番号・かっこ書きは外して探す
@@ -91,7 +104,7 @@ export async function locateByName(name: string, ev: { prefecture: string; city:
     const hits = res?.ok ? ((await res.json().catch(() => [])) as { lat: string; lon: string }[]) : [];
     for (const h of hits) {
       const p: [number, number] = [Number(h.lat), Number(h.lon)];
-      if (distanceM(center, p) <= 3000) return p;
+      if (distanceM(center, p) <= lim) return p;
     }
   }
   // 地図データ（OpenStreetMap）に無いときは、国土地理院の地名検索（学校・公共施設の名前も入っている・0円）
@@ -100,7 +113,7 @@ export async function locateByName(name: string, ev: { prefecture: string; city:
       { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(8000), cache: 'no-store' }).catch(() => null);
     const hits = res?.ok ? ((await res.json().catch(() => [])) as { geometry: { coordinates: [number, number] }; properties: { title: string } }[]) : [];
     // 名前がそのまま入っているものだけ（住所の一部だけが合ったものは使わない）
-    const hit = hits.find((h) => norm(h.properties.title).includes(norm(v)) && distanceM(center, [h.geometry.coordinates[1], h.geometry.coordinates[0]]) <= 3000);
+    const hit = hits.find((h) => norm(h.properties.title).includes(norm(v)) && distanceM(center, [h.geometry.coordinates[1], h.geometry.coordinates[0]]) <= lim);
     if (hit) return [hit.geometry.coordinates[1], hit.geometry.coordinates[0]];
   }
   return null;
@@ -119,6 +132,7 @@ export async function saveTempItems(tq: Q, eventId: number, items: TempItem[], f
   if (!ev) return { added: 0, onMap: 0 };
   const cats = new Map((await tq<{ id: number; slug: string }>("SELECT id, slug FROM spot_categories WHERE slug IN ('toilet', 'parking', 'shuttle')")).map((c) => [c.slug, c.id]));
   const have = new Set((await tq<{ ext_id: string }>('SELECT ext_id FROM spots WHERE event_id = $1 AND source = $2', [eventId, TEMP_SOURCE])).map((r) => r.ext_id));
+  const reach = await tempReach(eventId);
   const center: [number, number] | null = ev.lat || ev.lng ? [ev.lat, ev.lng] : null;
   let added = 0, onMap = 0;
   const t0 = Date.now();
@@ -140,10 +154,10 @@ export async function saveTempItems(tq: Q, eventId: number, items: TempItem[], f
     }
     have.add(ext);
     let tried = false;
-    const pos0 = (it.kind !== 'shuttle' && center ? await findFacilityByName(center, name, it.kind).catch(() => null) : null)
+    const pos0 = (it.kind !== 'shuttle' && center ? await findFacilityByName(center, name, it.kind, Math.max(3000, reach)).catch(() => null) : null)
       ?? (it.kind === 'shuttle' && center ? await findStopByName(center, name).catch(() => null) : null)
-      ?? ((tried = !!center && Date.now() - t0 < 25_000) ? await locateByName(name, ev, center).catch(() => null) : null); // 時間がかかりすぎないよう25秒まで（残りは定期実行で探し直す）
-    const pos = tooFar(it.kind, center, pos0) ? null : pos0; // 会場から1.5kmより遠い位置は使わない（別の同じような名前の場所のことが多い）
+      ?? ((tried = !!center && Date.now() - t0 < 25_000) ? await locateByName(name, ev, center, reach).catch(() => null) : null); // 時間がかかりすぎないよう25秒まで（残りは定期実行で探し直す）
+    const pos = tooFar(it.kind, center, pos0, reach) ? null : pos0; // 会場から1.5km（シャトルのある大型は10km）より遠い位置は使わない（別の同じような名前の場所のことが多い）
     // 場所らしい言葉が無く、地図でも見つからない名前は、場所ではないとみて入れない（「カニ汁」のような読みまちがいを防ぐ・2026-12）
     if (!pos && tried && it.kind !== 'shuttle' && noPlaceWord(name)) continue;
     // シャトルバスは運行の間隔・時間・料金・行き先まで残す（長め）。ほかは短く
@@ -201,16 +215,17 @@ export async function relocateTempItems(eventId: number): Promise<number> {
   let n = 0, asked = 0;
   const t0 = Date.now();
   await unplaceFarTemps(eventId).catch(() => 0);
+  const reach = await tempReach(eventId);
   for (const r of rows) {
     // ①地図データ（OpenStreetMap の抜き出し）で同じ名前のトイレ・駐車場 ②無ければ施設の名前（学校・公園・駅など）から探す
     // （Nominatim の負担を抑えて1回3件まで・0円。2026-12：臨時駐車場・仮設トイレも②で探す）
     // シャトルバスの乗り場：①同じ名前の臨時駐車場（駐車場から出るシャトルが多い）②地図データの駅・バス停（運営者の依頼・2026-12・0円）
     const lot = r.slug === 'shuttle' ? sameNameLot(r.name, lots) : null;
     const stop = r.slug === 'shuttle' && !lot ? await findStopByName([ev.lat, ev.lng], r.name).catch(() => null) : null;
-    const osm = r.slug === 'shuttle' ? null : await findFacilityByName([ev.lat, ev.lng], r.name, r.slug as 'toilet' | 'parking').catch(() => null);
+    const osm = r.slug === 'shuttle' ? null : await findFacilityByName([ev.lat, ev.lng], r.name, r.slug as 'toilet' | 'parking', Math.max(3000, reach)).catch(() => null);
     const ask = !lot && !stop && !osm && asked < 6 && Date.now() - t0 < 20_000;
-    const pos0 = lot ?? stop ?? osm ?? (ask ? (asked++, await locateByName(r.name, ev, [ev.lat, ev.lng]).catch(() => null)) : null);
-    const pos = tooFar(r.slug, [ev.lat, ev.lng], pos0) ? null : pos0;
+    const pos0 = lot ?? stop ?? osm ?? (ask ? (asked++, await locateByName(r.name, ev, [ev.lat, ev.lng], reach).catch(() => null)) : null);
+    const pos = tooFar(r.slug, [ev.lat, ev.lng], pos0, reach) ? null : pos0;
     if (!pos) {
       // 場所らしい言葉が無く、地図でも見つからないものは、場所ではないとみて外す（来場者の投稿があるものは残す・2026-12）
       if (ask && r.slug !== 'shuttle' && (notPlaceName(r.name) || noPlaceWord(r.name)))
@@ -225,11 +240,11 @@ export async function relocateTempItems(eventId: number): Promise<number> {
 }
 
 export async function importTempFacilities(eventId: number): Promise<string> {
-  const ev = await one<{ name: string; official_url: string; source_url: string; start_date: string; temp_at: number; temp_hash: string }>(
-    'SELECT name, official_url, source_url, start_date, temp_at, temp_hash FROM events WHERE id = $1', [eventId]);
+  const ev = await one<{ name: string; official_url: string; source_url: string; start_date: string; temp_at: number; temp_hash: string; final_day: string }>(
+    'SELECT name, official_url, source_url, start_date, temp_at, temp_hash, final_day FROM events WHERE id = $1', [eventId]);
   if (!ev || !extractorReady()) return '';
   // 調べるのは「集めたとき」と「開催の前日」だけ
-  if (!tempDue(ev.start_date, Number(ev.temp_at), todayJST())) return '';
+  if (!tempDue(ev.start_date, Number(ev.temp_at), todayJST(), ev.final_day)) return '';
   const { budgetYen } = await discoverSettings();
   if ((await monthSpend()) + 8 > budgetYen) return '';
   await q('UPDATE events SET temp_at = $1 WHERE id = $2', [Date.now(), eventId]);
@@ -294,15 +309,15 @@ const TEMP_WORDS = /(臨時|仮設|駐車場|パーキング|トイレ|シャト
 export const TEMP_SEARCH_DAYS = 60;
 
 export async function searchTempFacilities(eventId: number): Promise<string> {
-  const ev = await one<{ name: string; prefecture: string; city: string; start_date: string; end_date: string; official_url: string; source_url: string; temp_search_at: number; big: boolean }>(
-    `SELECT name, prefecture, city, start_date, end_date, official_url, source_url, temp_search_at, ${BIG_EVENT_SQL} AS big FROM events e WHERE id = $1`, [eventId]);
+  const ev = await one<{ name: string; prefecture: string; city: string; start_date: string; end_date: string; official_url: string; source_url: string; temp_search_at: number; big: boolean; final_day: string }>(
+    `SELECT name, prefecture, city, start_date, end_date, official_url, source_url, temp_search_at, final_day, ${BIG_EVENT_SQL} AS big FROM events e WHERE id = $1`, [eventId]);
   if (!ev || !extractorReady()) return '';
   // いちばん高い作業（1回 約5円）なので、大きいイベント（警察の交通規制・特別・名簿で「大」）だけ（運営者の判断・2026-11：大型イベントの情報を厚く）
   if (!ev.big) return '';
   const today = todayJST();
   if (ev.end_date < today || ev.start_date > addDays(today, TEMP_SEARCH_DAYS)) return '';
-  if (!tempDue(ev.start_date, Number(ev.temp_search_at), today)) return '';
-  const final = isFinalWindow(ev.start_date, today);
+  if (!tempDue(ev.start_date, Number(ev.temp_search_at), today, ev.final_day)) return '';
+  const final = isFinalWindow(ev.start_date, today, ev.final_day);
   const [{ n }] = await q<{ n: number }>('SELECT COUNT(*)::int AS n FROM spots WHERE event_id = $1 AND source = $2', [eventId, TEMP_SOURCE]);
   if (n > 0 && !final) return ''; // 前日・当日は、すでにあっても追加・変更を探す
   const { budgetYen } = await discoverSettings();
