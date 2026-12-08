@@ -45,10 +45,14 @@ export function eventDescription(e: EventCard, f?: Facts) {
     f.toilet - f.tempToilet > 0 && `トイレ${f.toilet - f.tempToilet}か所`,
   ].filter(Boolean).join('・') : '';
   const fact = e.parking_info?.trim() ? `駐車場：${clip(e.parking_info, 30)}` : e.shuttle_info?.trim() ? `シャトルバス：${clip(e.shuttle_info, 30)}` : '';
+  // 先頭に「イベント名の駐車場・トイレ・混雑」：検索した言葉が説明文の最初で太字になり、選ばれやすい（運営者の依頼 2026-12）
+  const hideT = (e.hide_cats ?? '').includes('toilet');
+  const lead = `${e.name}の${f?.tempParking ? '臨時駐車場' : '駐車場'}${hideT ? '' : '・トイレ'}・混雑状況。`;
   return [
+    lead,
     `${fmtRange(e.start_date, e.end_date)}・${place}。`,
     counts && `${counts}の場所を地図で確認できます。`,
     fact && `${fact}。`,
-    (e.hide_cats ?? '').includes('toilet') ? '当日は駐車場の混雑がリアルタイムにわかります。' : '当日は来場者の投稿で、駐車場・トイレの混雑がリアルタイムにわかります。',
+    (e.hide_cats ?? '').includes('toilet') ? '当日は駐車場の混雑がリアルタイムにわかります。' : '当日は来場者の投稿で混雑がリアルタイムにわかります。',
   ].filter(Boolean).join('');
 }
