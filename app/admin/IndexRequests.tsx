@@ -9,7 +9,7 @@ import { markIndexRequested } from './actions';
 /**
  * Google に登録をお願いするページ（毎日3件・運営者の判断 2026-12）。
  * Search Console の「URL検査」に貼り、「インデックス登録をリクエスト」を押してもらう（Google の API は求人・ライブ配信専用で使えないため手作業）。
- * 選び方：公開中・終わっていない・開催が30日以内のうち、年末年始のもの → 大きいイベント → 開催が近い順。押したものは30日間出さない。
+ * 選び方：公開中・終わっていない・開催が45日以内のうち、まだ3日以上先のもの（当日に検索で上がっているように・2026-12）→ 年末年始 → 大きいイベント → 開催が近い順。押したものは30日間出さない。
  */
 export default async function IndexRequests() {
   const today = todayJST();
@@ -17,7 +17,7 @@ export default async function IndexRequests() {
   const recent = new Set(Object.entries(done).filter(([, d]) => d >= addDays(today, -30)).map(([s]) => s));
   const rows = (await q<{ slug: string; name: string; start_date: string; big: boolean }>(`SELECT e.slug, e.name, e.start_date, ${BIG_EVENT_SQL} AS big FROM events e
     WHERE e.published = 1 AND e.is_sample = 0 AND e.end_date >= $1 AND e.start_date <= $2
-    ORDER BY ${yearEndSql('$3', '$4')} DESC, ${BIG_EVENT_SQL} DESC, e.start_date LIMIT 40`, [today, addDays(today, 30), ...yearEndWindow(today)]).catch(() => [])).filter((r) => !recent.has(r.slug)).slice(0, 3);
+    ORDER BY (e.start_date >= $5) DESC, ${yearEndSql('$3', '$4')} DESC, ${BIG_EVENT_SQL} DESC, e.start_date LIMIT 60`, [today, addDays(today, 45), ...yearEndWindow(today), addDays(today, 3)]).catch(() => [])).filter((r) => !recent.has(r.slug)).slice(0, 3);
   if (!rows.length) return null;
   const base = siteUrl();
   return (

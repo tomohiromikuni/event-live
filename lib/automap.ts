@@ -156,12 +156,24 @@ export async function refreshOsmStale(budgetMs = 20_000, max = 8): Promise<{ id:
 
 export async function refreshFinalPending(): Promise<{ id: number; name: string; message: string } | null> {
   const today = todayJST();
-  // 前日のイベントだけ（その日まだ読み直していないもの）
-  const rows = await q<{ id: number; name: string; start_date: string; temp_at: number }>(`SELECT id, name, start_date, temp_at FROM events
-    WHERE start_date = $1 AND is_sample = 0 ORDER BY police DESC, temp_at LIMIT 300`, [addDays(today, 1)]);
-  const e = rows.find((r) => tempDue(r.start_date, Number(r.temp_at), today));
+  // 前日のイベント（その日まだ読み直していないもの）。大型イベントが重なって前日に回りきらなかったものは、当日の朝に（2026-12）
+  const rows = await q<{ id: number; name: string; start_date: string; temp_at: number }>(`SELECT id, name, start_date, temp_at FROM events e
+    WHERE start_date IN ($1, $2) AND is_sample = 0 ORDER BY (start_date = $1) DESC, ${BIG_EVENT_SQL} DESC, published DESC, temp_at LIMIT 400`, [addDays(today, 1), today]);
+  const yesterdayStart = Date.parse(`${addDays(today, -1)}T00:00:00+09:00`);
+  const e = rows.find((r) => r.start_date === today ? Number(r.temp_at) > 0 && Number(r.temp_at) < yesterdayStart : tempDue(r.start_date, Number(r.temp_at), today));
   if (!e) return null;
   const msgs: string[] = [];
+  // 当日に臨む前の精査（運営者の判断・2026-12）：①会場の位置 ②公式の案内文 ③臨時駐車場・仮設トイレ・乗り場 ④ガイドマップ ⑤位置合わせ ⑥公開の判断
+  try {
+    const before = await mapFingerprint(e.id).catch(() => '');
+    const v = await ensureVenue(e.id, { force: true });
+    if (v.changed) {
+      msgs.push(v.message);
+      await importOsmFacilities(q, e.id).catch(() => null);
+      await importVenueArea(q, e.id).then((m) => (m ? importOsmFacilities(q, e.id) : null)).catch(() => null);
+      await touchIfMapChanged(e.id, before).catch(() => {});
+    }
+  } catch { /* 前の位置のまま */ }
   try { const m = await enrichOfficialInfo(e.id); if (m) msgs.push(m); } catch (err) { msgs.push(`案内文の読み直しに失敗：${err instanceof Error ? err.message : err}`); }
   try { const m = await importTempFacilities(e.id); if (m) msgs.push(m); } catch (err) { msgs.push(`臨時・仮設の読み直しに失敗：${err instanceof Error ? err.message : err}`); }
   // ガイドマップも前日に探し直す（今年の地図だけ・前と同じ地図なら読まない＝0円）

@@ -1,13 +1,13 @@
 import 'server-only';
 import Anthropic from '@anthropic-ai/sdk';
 import { one, q } from '../db';
-import { addDays, todayJST } from '../dates';
+import { todayJST } from '../dates';
 import { extractorReady } from './extract';
 import { getSetting, setSetting } from './run';
-import { addLog, addSpend, costYen, discoverSettings, monthSpend, parseRanked, queuePage, searchParams, SEARCH_DAYS, METRO, themeGroupsFor, type Target } from './discover';
+import { addLog, addSpend, costYen, discoverSettings, monthSpend, parseRanked, queuePage, searchParams, METRO, themeGroupsFor, type Target } from './discover';
 
 /**
- * まとめ探し（月2回）：対象の都道府県 × その地域・季節のテーマのグループ（`themeGroupsFor`・12月なら3つ＝約140通り）を、Message Batches API でまとめて検索する。
+ * まとめ探し（月1回・毎月16日）：対象の都道府県 × その地域・季節のテーマのグループ（`themeGroupsFor`・16日なので来月の分も・最大5つ）を、Message Batches API でまとめて検索する。
  * - バッチは AI の利用料が半額（Web検索の料金は同じ）。結果は最大24時間以内に返る → 次の定期実行で受け取る。
  * - 受け取った公式ページの URL は一覧（sweep_queue）に入れ、定期実行のたびに少しずつ取得して「AI整理待ち」へ（実行時間の上限に収めるため）。
  * - 月の上限金額（管理画面で設定）を超えそうなら送らない。
@@ -19,21 +19,25 @@ let client: Anthropic | null = null;
 
 /** まとめ探しの回の印（例：2026-11-b＝11月の後半） */
 // 月1回（運営者の判断・2026-11：大きいイベントはまとめサイトの名簿と警察の照合で見つけるので、AIの Web 検索のまとめ探しは抜けを補う程度）
-export const sweepKey = (d = todayJST()) => d.slice(0, 7);
+// 2026-12 見直し（運営者の判断：イベントの前に登録し、当日に検索で上がっているように）：毎月16日に、今月の後半と来月いっぱいを探す。
+// 月初めに今月だけを探すと、来月の初めのイベントが開催の直前まで見つからなかったため。各イベントは開催の2〜6週間前に見つかる
+export const sweepKey = (d = todayJST()) => `${d.slice(0, 7)}h`;
+const SWEEP_DAY = 16;
+/** 来月の末日 */
+const endOfNextMonth = (d: string) => { const y = Number(d.slice(0, 4)), m = Number(d.slice(5, 7)); return new Date(Date.UTC(y, m + 1, 0)).toISOString().slice(0, 10); };
 
 async function plan(): Promise<Target[]> {
-  // 都道府県 × テーマのグループごとに1回（例：12月はクリスマス・年の瀬・初詣の3回）。期間は今日から6週間
+  // 都道府県 × テーマのグループごとに1回（16日なので今月の分＋来月の分・最大5回）。期間は来月の末日まで
   // 大都市圏は1回で挙げる数を多く（12件・ほかは8件）
-  const today = todayJST(), to = addDays(today, SEARCH_DAYS);
+  const today = todayJST(), to = endOfNextMonth(today);
   const { prefs } = await discoverSettings();
   return prefs.flatMap((pref) => themeGroupsFor(pref, today).map((g) => ({ pref, theme: g.join('・'), from: today, to, max: METRO.includes(pref) ? 12 : 8 })));
 }
 
 /** 今月のまとめ探しを送る（送っていなければ）。上限金額を超えそうなら送らない */
 export async function submitMonthlySweep(force = false): Promise<string | null> {
-  // 月2回（1〜15日・16日〜月末）。季節の移り変わりに遅れないように
   const month = sweepKey();
-  if (!force && (await getSetting('sweep_month', '')) === month) return null;
+  if (!force && (Number(todayJST().slice(8, 10)) < SWEEP_DAY || (await getSetting('sweep_month', '')) === month)) return null;
   if ((await getSetting('sweep_batch', '')) !== '') return null; // 前のバッチの受け取り待ち
   const targets = await plan();
   const { budgetYen } = await discoverSettings();
@@ -59,7 +63,7 @@ export async function submitMonthlySweep(force = false): Promise<string | null> 
 /**
  * 年末年始の先回り（運営者の判断・2026-12：初詣・カウントダウンは「○○ 駐車場」「○○ 初詣 混雑」の検索がいちばん多い時期。早めに拾う）。
  * 毎年2回：①12月1日以降に、参拝者の多い全国の寺社・初日の出・十日えびす・年末のカウントダウンライブと大都市圏のカウントダウンを名指しで探す（約70通り・約350円）
- * ②12月17日以降に、全国の都道府県ごとの初詣・大都市圏のカウントダウンと、①でまだ掲載できていない寺社・行事を一斉に探す（約100通り・約500円）。
+ * ②12月17日以降に、大都市圏のカウントダウンと、①でまだ掲載できていない寺社・行事を探し直す（全国の都道府県ごとの初詣は12月16日のまとめ探しで一斉に探す）。
  *   今年の案内が出そろうころで、なおかつ年末の検索が増える前に公開・登録が間に合う日（運営者の判断・2026-12）。
  * 見つけた公式ページは、ふつうのまとめ探しより先に読み取る。月の上限金額を超えそうなら送らない（余裕があるときだけ）。
  */
@@ -101,11 +105,7 @@ async function newYearTargets(today: string, to: string, onlyMissing: boolean): 
     out.push({ pref: s.pref, theme: s.theme, from: today, to, max: 2, indoor: s.indoor });
   }
   out.push(...METRO.map((pref) => ({ pref, theme: '大きなカウントダウン・年越しイベント・カウントダウンライブ', from: today, to, max: 4, indoor: true })));
-  if (onlyMissing) {
-    // 2回目：今年の初詣の案内が出そろうころに、全国の都道府県ごとに初詣をもう一度（1回目のころは去年の案内のままのページが多く、外れていたため）
-    const { prefs } = await discoverSettings();
-    out.push(...prefs.map((pref) => ({ pref, theme: '初詣（参拝者が多く、交通規制・臨時駐車場の案内がある寺社）', from: today, to, max: METRO.includes(pref) ? 12 : 8 })));
-  }
+  // 全国の都道府県ごとの初詣は、12月16日のまとめ探し（来月＝1月の初詣も探す）で一斉に探す
   return out;
 }
 
@@ -132,7 +132,7 @@ export async function submitNewYearSweep(): Promise<string | null> {
   await setSetting('sweep_batch', batch.id);
   await setSetting('sweep_bonus', '-1000'); // 見つけたものは、ふつうのまとめ探しより先に読み取る
   await setSetting('sweep_targets', JSON.stringify(targets.map((t) => [t.pref, t.theme])));
-  const m = `年末年始（初詣・カウントダウン・カウントダウンライブ）の先回り${round === year ? '' : '（2回目：全国の初詣の一斉検索）'}を送りました（${targets.length}通り・見積もり約${est}円・結果は24時間以内）`;
+  const m = `年末年始（初詣・カウントダウン・カウントダウンライブ）の先回り${round === year ? '' : '（2回目：まだ掲載できていないもの）'}を送りました（${targets.length}通り・見積もり約${est}円・結果は24時間以内）`;
   await addLog(m);
   return m;
 }

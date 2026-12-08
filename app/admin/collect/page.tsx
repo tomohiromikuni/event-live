@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { one, q } from '@/lib/db';
 import { getSetting } from '@/lib/collect/run';
+import { todayJST } from '@/lib/dates';
 import { collectModel } from '@/lib/collect/extract';
 import { runCollectNow, runDiscoverNow, runSweepNow, saveDiscoverSettings, setAutoPublish, setCollectEnabled } from '../collect-actions';
 import { sweepStatus, sweepKey } from '@/lib/collect/sweep';
@@ -56,9 +57,9 @@ export default async function CollectPage({ searchParams }: { searchParams: Prom
       <div className="panel">
         <h2>AIで探す（情報源の登録は不要）</h2>
         <div className="small" style={{ margin: '0 0 8px', padding: '8px 10px', background: '#f6f3ff', borderRadius: 10 }}>
-          <strong>まとめ探し（月1回・自動）</strong>：対象の都道府県 × 季節のテーマを全部まとめて検索します（{ds.prefs.length * 2}通り・見積もり約{ds.prefs.length * 2 * 5}円）。
-          毎月はじめの定期実行で送り、翌日までに結果を受け取って読み込みます。<br />
-          今月（月1回・抜けを補う程度）：{sw.month === sweepKey() ? (sw.pending ? '送信済み・結果待ち' : '済み') : '未送信（次の定期実行で送ります）'}
+          <strong>まとめ探し（月1回・自動）</strong>：対象の都道府県 × 今月の後半と来月の季節のテーマを全部まとめて検索します（約{ds.prefs.length * 4}通り・見積もり約{ds.prefs.length * 4 * 5}円）。
+          毎月16日の定期実行で送り、翌日までに結果を受け取って読み込みます（イベントの2〜6週間前に掲載し、当日までに検索に出るように）。<br />
+          今月（月1回・16日）：{sw.month === sweepKey() ? (sw.pending ? '送信済み・結果待ち' : '済み') : (Number(todayJST().slice(8, 10)) < 16 ? '16日に送ります' : '未送信（次の定期実行で送ります）')}
           ・取得待ち {sw.new}件・読み込み済み {sw.queued}件
           ・<strong>今月の使用額 約{Math.round(sw.spend)}円 ／ 上限 {ds.budgetYen}円</strong>
           <form action={runSweepNow} style={{ marginTop: 6 }}><button className="btn sm ghost">まとめ探しを今すぐ送る</button></form>
