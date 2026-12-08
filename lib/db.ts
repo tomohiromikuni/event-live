@@ -674,7 +674,13 @@ const MIGRATIONS: (string | ((q: Q) => Promise<void>))[] = [SCHEMA, V2, V3, V4, 
   `UPDATE spots SET note = trim(both '・' from replace('・' || note || '・', '・平面・', '・')) WHERE source = 'osm' AND note ~ '(^|・)平面(・|$)'`,
   // V72：公式の臨時・仮設の補足から読み取りの説明（「仮設の記載なし」「料金は不明」など）を外す（運営者の指摘 2026-12・lib/noteClean.ts と同じ）
   `UPDATE spots SET note = regexp_replace(regexp_replace(note, '[。、]?[^。、・（）()]{0,12}(・[^。、・（）()]{0,12})?(記載|記述|言及|明記)(は|が)?(なし|無し|ない|されていない|ありません)|[。、]?[^。、・（）()]{0,12}(は|が)不明', '', 'g'), '・{2,}', '・', 'g')
-     WHERE source = 'official_temp' AND note ~ '(記載|記述|言及|明記)(は|が)?(なし|無し|ない|されていない|ありません)|(は|が)不明'`];
+     WHERE source = 'official_temp' AND note ~ '(記載|記述|言及|明記)(は|が)?(なし|無し|ない|されていない|ありません)|(は|が)不明'`,
+  // V73：会場から1.5kmより遠くに置かれた公式の臨時駐車場・仮設トイレは「位置未確認」にもどす（運営者の指摘 2026-12：同じような名前の別の場所に置かれていた・lib/tempFacilities.ts の TEMP_MAX_M）
+  `UPDATE spots s SET generic = 1, lat = 0, lng = 0, note = regexp_replace(s.note, '位置は[^・]*', '地図の位置は未確認')
+     FROM events e, spot_categories c
+     WHERE e.id = s.event_id AND c.id = s.category_id AND s.source = 'official_temp' AND s.generic = 0 AND c.slug IN ('parking', 'toilet')
+       AND (e.lat <> 0 OR e.lng <> 0)
+       AND sqrt(power((s.lat - e.lat) * 111000, 2) + power((s.lng - e.lng) * 111000 * cos(radians(e.lat)), 2)) > 1500`];
 
 export type Param = string | number | null;
 /** SQL を実行して行を返す（プレースホルダは $1, $2 …） */

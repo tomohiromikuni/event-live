@@ -45,6 +45,25 @@ const NOMINATIM = process.env.NOMINATIM_URL || 'https://nominatim.openstreetmap.
 const UA = `EVENOW-bot/1.0 (+${process.env.NEXT_PUBLIC_SITE_URL || 'https://www.evenow.jp'}/about)`;
 const norm = (s: string) => s.normalize('NFKC').replace(/[\s・()（）「」]/g, '').toLowerCase();
 
+/**
+ * 公式の臨時駐車場・仮設トイレを地図に置くのは、会場から1.5km以内だけ（運営者の判断 2026-12：
+ * 2km離れた所に置かれていたのは、同じような名前の別の場所だった。離れた臨時駐車場は来場者の役にも立たない）。
+ * それより遠い位置は「地図の位置は未確認」にもどす（一覧には公式の案内として残る）。シャトルバスの乗り場は駅など遠いことが多いので対象外。
+ */
+export const TEMP_MAX_M = 1500;
+const tooFar = (kind: string, center: [number, number] | null, pos: [number, number] | null) =>
+  !!pos && !!center && kind !== 'shuttle' && distanceM(center, pos) > TEMP_MAX_M;
+/** 会場から遠すぎる位置に置かれた臨時駐車場・仮設トイレを「位置未確認」にもどす（会場の位置が直ったときにも効く） */
+export async function unplaceFarTemps(eventId: number): Promise<number> {
+  const r = await q<{ id: number }>(`UPDATE spots s SET generic = 1, lat = 0, lng = 0, note = regexp_replace(s.note, '位置は[^・]*', '地図の位置は未確認')
+    FROM events e, spot_categories c
+    WHERE s.event_id = $1 AND e.id = s.event_id AND c.id = s.category_id AND s.source = $2 AND s.generic = 0 AND c.slug IN ('parking', 'toilet')
+      AND (e.lat <> 0 OR e.lng <> 0)
+      AND sqrt(power((s.lat - e.lat) * 111000, 2) + power((s.lng - e.lng) * 111000 * cos(radians(e.lat)), 2)) > $3
+    RETURNING s.id`, [eventId, TEMP_SOURCE, TEMP_MAX_M]);
+  return r.length;
+}
+
 /** 名前（「○○小学校グラウンド」など）から位置を探す。会場から3km以内で見つかったときだけ */
 export async function locateByName(name: string, ev: { prefecture: string; city: string }, center: [number, number] | null): Promise<[number, number] | null> {
   if (!center || !(center[0] || center[1])) return null;
@@ -121,9 +140,10 @@ export async function saveTempItems(tq: Q, eventId: number, items: TempItem[], f
     }
     have.add(ext);
     let tried = false;
-    const pos = (it.kind !== 'shuttle' && center ? await findFacilityByName(center, name, it.kind).catch(() => null) : null)
+    const pos0 = (it.kind !== 'shuttle' && center ? await findFacilityByName(center, name, it.kind).catch(() => null) : null)
       ?? (it.kind === 'shuttle' && center ? await findStopByName(center, name).catch(() => null) : null)
       ?? ((tried = !!center && Date.now() - t0 < 25_000) ? await locateByName(name, ev, center).catch(() => null) : null); // 時間がかかりすぎないよう25秒まで（残りは定期実行で探し直す）
+    const pos = tooFar(it.kind, center, pos0) ? null : pos0; // 会場から1.5kmより遠い位置は使わない（別の同じような名前の場所のことが多い）
     // 場所らしい言葉が無く、地図でも見つからない名前は、場所ではないとみて入れない（「カニ汁」のような読みまちがいを防ぐ・2026-12）
     if (!pos && tried && it.kind !== 'shuttle' && noPlaceWord(name)) continue;
     // シャトルバスは運行の間隔・時間・料金・行き先まで残す（長め）。ほかは短く
@@ -180,6 +200,7 @@ export async function relocateTempItems(eventId: number): Promise<number> {
     WHERE s.event_id = $1 AND s.source = $2 AND s.generic = 0 AND c.slug = 'parking'`, [eventId, TEMP_SOURCE]);
   let n = 0, asked = 0;
   const t0 = Date.now();
+  await unplaceFarTemps(eventId).catch(() => 0);
   for (const r of rows) {
     // ①地図データ（OpenStreetMap の抜き出し）で同じ名前のトイレ・駐車場 ②無ければ施設の名前（学校・公園・駅など）から探す
     // （Nominatim の負担を抑えて1回3件まで・0円。2026-12：臨時駐車場・仮設トイレも②で探す）
@@ -188,7 +209,8 @@ export async function relocateTempItems(eventId: number): Promise<number> {
     const stop = r.slug === 'shuttle' && !lot ? await findStopByName([ev.lat, ev.lng], r.name).catch(() => null) : null;
     const osm = r.slug === 'shuttle' ? null : await findFacilityByName([ev.lat, ev.lng], r.name, r.slug as 'toilet' | 'parking').catch(() => null);
     const ask = !lot && !stop && !osm && asked < 6 && Date.now() - t0 < 20_000;
-    const pos = lot ?? stop ?? osm ?? (ask ? (asked++, await locateByName(r.name, ev, [ev.lat, ev.lng]).catch(() => null)) : null);
+    const pos0 = lot ?? stop ?? osm ?? (ask ? (asked++, await locateByName(r.name, ev, [ev.lat, ev.lng]).catch(() => null)) : null);
+    const pos = tooFar(r.slug, [ev.lat, ev.lng], pos0) ? null : pos0;
     if (!pos) {
       // 場所らしい言葉が無く、地図でも見つからないものは、場所ではないとみて外す（来場者の投稿があるものは残す・2026-12）
       if (ask && r.slug !== 'shuttle' && (notPlaceName(r.name) || noPlaceWord(r.name)))
