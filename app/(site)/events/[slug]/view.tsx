@@ -12,7 +12,7 @@ import { StatusBadges } from '@/components/EventCard';
 import { cardFacts, prevEditionNow, eventCategories, eventShapes, eventSpots, getEventBySlug, latestSpotStatuses, listGenres, recentReports, redirectedSlug, searchEvents } from '@/lib/queries';
 import { fmtRange, isEnded, isOngoing } from '@/lib/dates';
 import { levelColor } from '@/lib/freshness';
-import EndedEvent from '@/components/EndedEvent';
+import EndedEvent, { endedSpots } from '@/components/EndedEvent';
 import { eventDescription, eventTitle } from '@/lib/seo';
 import { INFO_FIELDS } from '@/lib/prefectures';
 import type { EventCard } from '@/lib/types';
@@ -68,6 +68,17 @@ export async function eventMetadata(slug: string, lang: Lang): Promise<Metadata>
   if (isEnded(e.end_date)) {
     const title = e.name;
     // 終了したイベント：一度きりのものは検索エンジンから外す。毎年開催のものは翌年に備えてURLの評価を残す
+    // 毎年開催：「○○ 駐車場」で次回の前にも見つかるように、前回の駐車場・トイレの情報を残したページとして出す（2026-12）
+    if (e.recurring && e.published && !e.is_sample) {
+      const sp = await endedSpots(e).catch(() => []);
+      const tp = sp.filter((s) => s.temp && s.slug === 'parking').length, tt = sp.filter((s) => s.temp && s.slug === 'toilet').length;
+      const base = nameVariants(e.name)[0] ?? e.name;
+      if (sp.length) return {
+        title: `${base} 駐車場・トイレ（前回の情報）`,
+        description: `${base}の駐車場・トイレ。前回（${fmtRange(e.start_date, e.end_date)}）の${[tp ? `臨時駐車場${tp}か所` : '', tt ? `仮設トイレ${tt}か所` : ''].filter(Boolean).join('・') || '周辺の駐車場・トイレ'}を参考に載せています。次回の日程が決まり次第、当日の混雑状況とあわせて更新します。`,
+        alternates: { canonical: `/events/${e.slug}`, languages },
+      };
+    }
     return {
       title, description: `${e.name}（${fmtRange(e.start_date, e.end_date)}）は終了しました。`,
       alternates: { canonical: `/events/${e.slug}`, languages },

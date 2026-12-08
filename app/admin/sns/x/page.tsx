@@ -6,6 +6,12 @@ import { snsSettings } from '@/lib/sns/settings';
 import { todayJST } from '@/lib/dates';
 import { GenerateButton, SnsDraft } from '@/components/admin/SnsDraft';
 import { saveSnsSettings } from '../../sns-actions';
+import { BIG_EVENT_SQL } from '@/lib/tempFacilities';
+import { nameVariants } from '@/lib/searchWords';
+import { siteUrl } from '@/lib/site';
+
+/** X で「○○ 駐車場・トイレ・混雑」を探す画面（新しい順）。困っている人にイベナウのページを手で返信する用（0円・自動の返信はしない） */
+const xSearchUrl = (name: string) => `https://x.com/search?f=live&q=${encodeURIComponent(`${(nameVariants(name)[1] ?? nameVariants(name)[0] ?? name).replace(/\s+/g, ' ')} (駐車場 OR トイレ OR 混雑 OR 渋滞 OR シャトル)`)}`;
 
 export const dynamic = 'force-dynamic';
 
@@ -23,6 +29,10 @@ export default async function SnsXPage() {
   const ready = xReady();
   const s = await snsSettings();
   const dayStart = Date.parse(`${todayJST()}T00:00:00+09:00`);
+  // 今日・明日の大型イベント（開催中を先に）：X で困っている人を探す（運営者の判断・2026-12：アクセスを増やす・0円）
+  const reach = await q<{ slug: string; name: string; start_date: string; big: boolean }>(`SELECT e.slug, e.name, e.start_date, ${BIG_EVENT_SQL} AS big FROM events e
+    WHERE e.published = 1 AND e.is_sample = 0 AND e.status = 'scheduled' AND e.start_date <= $2 AND e.end_date >= $1 AND e.end_date::date - e.start_date::date <= 14
+    ORDER BY ${BIG_EVENT_SQL} DESC, e.start_date, e.name LIMIT 12`, [todayJST(), todayJST()]).catch(() => []);
   const [pending, history, [{ today }]] = await Promise.all([
     q<Row>(`SELECT p.*, e.name FROM sns_posts p JOIN events e ON e.id = p.event_id WHERE p.status IN ('draft', 'failed') ORDER BY p.created_at DESC LIMIT 50`),
     q<Row>(`SELECT p.*, e.name FROM sns_posts p JOIN events e ON e.id = p.event_id WHERE p.status IN ('posted', 'canceled') ORDER BY p.updated_at DESC LIMIT 50`),
@@ -39,6 +49,23 @@ export default async function SnsXPage() {
         下書きは<strong>平日2件・土日祝と年末年始は5件まで、イベナウが自動で選んで</strong>作ります（朝＝当日案内・開催中、夕方＝前日案内、現地の投稿があればそれを優先。大都市圏・公式の臨時の案内があるもの・よく見られているものを先に）。長さは X の無料アカウントで投稿できる長さ（280）より短く作ります。<strong>自動投稿は下の設定でONにしたときだけ</strong>行います（初期はOFF）。投稿文は決まった型で作り、実際のデータ以外は入りません。
         URL付きの投稿は X API の利用料金が1件 約$0.20 かかります。<strong>ふだんは「X で投稿する（0円）」</strong>を使ってください（X の投稿画面が開くので、ポストを押すだけ。料金はかかりません）。
       </p>
+      {reach.length > 0 && (
+        <div className="panel" style={{ marginTop: 0 }}>
+          <strong>🔎 今日のイベントで困っている人を X で探す（0円）</strong>
+          <p className="muted small" style={{ margin: '4px 0 8px' }}>
+            「○○ 駐車場・トイレ・混雑」の投稿を新しい順に開きます。困っている人がいたら、イベナウのページのリンクを<strong>手で</strong>返信してください（自動の返信はしません。同じ文の連投は X の規約違反になるので、1人ずつ一言添えて）。
+          </p>
+          <ul style={{ margin: 0, paddingLeft: 18 }}>
+            {reach.map((r) => (
+              <li key={r.slug} style={{ margin: '4px 0' }}>
+                {r.big && <span className="badge" style={{ background: '#e8344e', color: '#fff', marginRight: 4 }}>大型</span>}
+                <a href={xSearchUrl(r.name)} target="_blank" rel="noopener noreferrer" style={{ fontWeight: 700 }}>{r.name}</a>
+                <span className="muted small">　ページ：{siteUrl()}/events/{r.slug}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {!ready && (
         <div className="cand-match">
           X API（有料）の認証情報は未設定です（自動投稿はできません）。下書きの「<strong>X で投稿する（0円）</strong>」から、料金なしで投稿できます。
