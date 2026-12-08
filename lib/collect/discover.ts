@@ -131,7 +131,7 @@ export async function ensureSource() {
   return r.id;
 }
 
-export type Target = { pref: string; theme: string; from: string; to: string; max?: number };
+export type Target = { pref: string; theme: string; from: string; to: string; max?: number; indoor?: boolean };
 
 /** 検索の依頼（毎日の探索・まとめ探しで共通） */
 export function searchParams(t: Target): Anthropic.MessageCreateParamsNonStreaming {
@@ -149,7 +149,7 @@ export function searchParams(t: Target): Anthropic.MessageCreateParamsNonStreami
 - 今年（${t.from.slice(0, 4)}年）以降の開催情報が載っているページだけ。過去の開催報告は除く。
 - **大きなイベントだけ・大きい順に**：目安は来場者がおおむね1万人以上、または県外からも人が集まる有名なもの（全国的に知られた花火大会・祭り・初詣の寺社、観光の目玉になっているもの）。それより小さいものは挙げない。
 - **小さな地域の行事は挙げない**（町内会・自治会・公民館・学校・保育園の行事、地区の小さなお祭りなど、駐車場やトイレが混むほど人が集まらないもの）。
-- **屋内のドーム・アリーナ・ホールのコンサートやライブは挙げない**（フェスを探すときも、屋外の会場で開かれるものだけ）。出演者・タイムテーブルの情報は不要（会場・日程・公式サイトだけ）。
+${t.indoor ? '- 年末のカウントダウンライブ・年越しフェスは、ドーム・アリーナ・展示場など屋内の大きな会場のものも挙げてよい（数万人が集まり、駐車場・シャトルバス・終演後の駅が混むもの）。' : '- **屋内のドーム・アリーナ・ホールのコンサートやライブは挙げない**（フェスを探すときも、屋外の会場で開かれるものだけ）。'}出演者・タイムテーブルの情報は不要（会場・日程・公式サイトだけ）。
 - 最大${t.max ?? 8}件。見つからなければ「なし」とだけ答える。
 最後に、大きい順に1行に1件ずつ「URL<タブ>イベント名<タブ>規模」の形で書いてください。規模は「大」（全国・地方で有名・来場者数万人以上）か「中」（県内で有名・1万人前後）のどちらか（説明は不要）。`,
     }],

@@ -57,39 +57,76 @@ export async function submitMonthlySweep(force = false): Promise<string | null> 
 }
 
 /**
- * 年末年始の先回り（運営者の判断・2026-12：初詣・カウントダウンは「○○ 駐車場」「○○ 初詣 混雑」の検索がいちばん多い時期）。
- * 毎年12月15日以降に1回だけ、参拝者の多い全国の寺社と大都市圏のカウントダウンを名指しで探す（約40通り・約200円）。
- * 見つけた公式ページは、ふつうのまとめ探しより先に読み取る。
+ * 年末年始の先回り（運営者の判断・2026-12：初詣・カウントダウンは「○○ 駐車場」「○○ 初詣 混雑」の検索がいちばん多い時期。早めに拾う）。
+ * 毎年2回：①12月1日以降に、参拝者の多い全国の寺社・初日の出・十日えびす・年末のカウントダウンライブと大都市圏のカウントダウンを名指しで探す（約70通り・約350円）
+ * ②12月20日以降に、①でまだ掲載できていない寺社・行事だけを探し直す（交通規制・臨時駐車場の案内は20日ごろに出ることが多いため）。
+ * 見つけた公式ページは、ふつうのまとめ探しより先に読み取る。月の上限金額を超えそうなら送らない（余裕があるときだけ）。
  */
-const NEW_YEAR_SPOTS: [string, string][] = [
+// [都道府県, 名前, 何を探すか（省略＝初詣）]
+const NEW_YEAR_SPOTS: [string, string, string?][] = [
   ['北海道', '北海道神宮'], ['宮城県', '大崎八幡宮'], ['宮城県', '鹽竈神社'], ['茨城県', '笠間稲荷神社'], ['茨城県', '鹿島神宮'], ['栃木県', '日光東照宮'],
-  ['埼玉県', '武蔵一宮 氷川神社（大宮）'], ['千葉県', '成田山新勝寺'], ['千葉県', '香取神宮'], ['東京都', '明治神宮'], ['東京都', '浅草寺'], ['東京都', '西新井大師'],
-  ['東京都', '高尾山薬王院'], ['東京都', '神田明神'], ['神奈川県', '川崎大師'], ['神奈川県', '鶴岡八幡宮'], ['神奈川県', '寒川神社'], ['神奈川県', '箱根神社'],
-  ['長野県', '善光寺'], ['愛知県', '熱田神宮'], ['愛知県', '豊川稲荷'], ['愛知県', '大須観音'], ['三重県', '伊勢神宮'], ['京都府', '伏見稲荷大社'],
-  ['京都府', '八坂神社'], ['京都府', '平安神宮'], ['大阪府', '住吉大社'], ['大阪府', '大阪天満宮'], ['兵庫県', '生田神社'], ['兵庫県', '西宮神社'],
-  ['奈良県', '春日大社'], ['島根県', '出雲大社'], ['広島県', '厳島神社'], ['福岡県', '太宰府天満宮'], ['福岡県', '宮地嶽神社'], ['福岡県', '筥崎宮'],
-  ['大分県', '宇佐神宮'], ['熊本県', '加藤神社'], ['鹿児島県', '霧島神宮'], ['沖縄県', '波上宮'],
+  ['栃木県', '佐野厄除け大師'], ['埼玉県', '武蔵一宮 氷川神社（大宮）'], ['埼玉県', '川越大師 喜多院'], ['千葉県', '成田山新勝寺'], ['千葉県', '香取神宮'],
+  ['東京都', '明治神宮'], ['東京都', '浅草寺'], ['東京都', '西新井大師'], ['東京都', '高尾山薬王院'], ['東京都', '神田明神'], ['東京都', '柴又帝釈天'],
+  ['神奈川県', '川崎大師'], ['神奈川県', '鶴岡八幡宮'], ['神奈川県', '寒川神社'], ['神奈川県', '箱根神社'], ['長野県', '善光寺'], ['静岡県', '三嶋大社'],
+  ['愛知県', '熱田神宮'], ['愛知県', '豊川稲荷'], ['愛知県', '大須観音'], ['岐阜県', '千代保稲荷神社（おちょぼさん）'], ['三重県', '伊勢神宮'], ['三重県', '多度大社'],
+  ['京都府', '伏見稲荷大社'], ['京都府', '八坂神社'], ['京都府', '平安神宮'], ['京都府', '北野天満宮'], ['大阪府', '住吉大社'], ['大阪府', '大阪天満宮'],
+  ['大阪府', '四天王寺'], ['大阪府', '成田山不動尊（寝屋川）'], ['兵庫県', '生田神社'], ['兵庫県', '西宮神社'], ['兵庫県', '中山寺'], ['奈良県', '春日大社'],
+  ['奈良県', '大神神社'], ['和歌山県', '熊野那智大社'], ['岡山県', '最上稲荷'], ['島根県', '出雲大社'], ['広島県', '厳島神社'], ['香川県', '金刀比羅宮'],
+  ['福岡県', '太宰府天満宮'], ['福岡県', '宮地嶽神社'], ['福岡県', '筥崎宮'], ['大分県', '宇佐神宮'], ['熊本県', '加藤神社'], ['鹿児島県', '霧島神宮'], ['沖縄県', '波上宮'],
+  // 初日の出（交通規制・臨時駐車場が出る名所）
+  ['千葉県', '犬吠埼', '初日の出（交通規制・臨時駐車場）'], ['神奈川県', '江の島', '初日の出（交通規制・臨時駐車場）'], ['東京都', '高尾山', '初日の出（臨時のケーブルカー・駐車場）'],
+  // 十日えびす（1月9〜11日・数十万人）
+  ['大阪府', '今宮戎神社', '十日戎'], ['兵庫県', '西宮神社', '十日えびす・開門神事'], ['京都府', '京都ゑびす神社', '十日ゑびす'], ['福岡県', '十日恵比須神社', '正月大祭'],
 ];
+// 年末のカウントダウンライブ・年越しフェス（屋内の大きな会場も対象・運営者の依頼 2026-12）
+const COUNTDOWN_LIVES: [string, string][] = [
+  ['千葉県', 'COUNTDOWN JAPAN（幕張メッセ）'], ['大阪府', 'FM802 RADIO CRAZY（インテックス大阪）'],
+];
+const coreName = (n: string) => n.replace(/（.*?）/g, '').trim().split(/\s+/).pop() ?? n;
+
+async function newYearTargets(today: string, to: string, onlyMissing: boolean): Promise<Target[]> {
+  const year = today.slice(0, 4);
+  const spots = NEW_YEAR_SPOTS.map(([pref, name, what]) => ({ pref, name, theme: `${name}の${what ?? '初詣（交通規制・臨時駐車場・参拝の案内）'}`, indoor: false }))
+    .concat(COUNTDOWN_LIVES.map(([pref, name]) => ({ pref, name, theme: `${name} ${year}年末の開催（駐車場・シャトルバス・アクセスの案内）`, indoor: true })));
+  const out: Target[] = [];
+  for (const s of spots) {
+    if (onlyMissing) {
+      // すでに掲載している（同じ都道府県で名前・会場名に含まれ、年末年始に開かれる）ものは探さない
+      const w = `%${coreName(s.name)}%`;
+      const hit = await one(`SELECT 1 FROM events WHERE prefecture = $1 AND (name LIKE $2 OR venue_name LIKE $2)
+        AND end_date >= $3 AND start_date <= $4 LIMIT 1`, [s.pref, w, `${year}-12-20`, `${Number(year) + 1}-01-15`]);
+      if (hit) continue;
+    }
+    out.push({ pref: s.pref, theme: s.theme, from: today, to, max: 2, indoor: s.indoor });
+  }
+  if (!onlyMissing) out.push(...METRO.map((pref) => ({ pref, theme: '大きなカウントダウン・年越しイベント・カウントダウンライブ', from: today, to, max: 4, indoor: true })));
+  return out;
+}
+
 export async function submitNewYearSweep(): Promise<string | null> {
-  const today = todayJST(), year = today.slice(0, 4);
-  if (today.slice(5) < '12-15') return null;
-  if ((await getSetting('sweep_newyear', '')) === year) return null;
+  const today = todayJST(), year = today.slice(0, 4), md = today.slice(5);
+  if (md < '12-01') return null;
+  const round = md >= '12-20' ? `${year}-2` : year; // ①12/1〜 ②12/20〜（まだ掲載できていないものだけ）
+  const done = await getSetting('sweep_newyear', '');
+  if (done === round || done === `${year}-2`) return null;
   if ((await getSetting('sweep_batch', '')) !== '') return null; // ほかのまとめ探しの受け取り待ち
-  const to = `${Number(year) + 1}-01-15`;
-  const targets: Target[] = [
-    ...NEW_YEAR_SPOTS.map(([pref, name]) => ({ pref, theme: `${name}の初詣（交通規制・臨時駐車場・参拝の案内）`, from: today, to, max: 2 })),
-    ...METRO.map((pref) => ({ pref, theme: '大きなカウントダウン・年越しイベント', from: today, to, max: 4 })),
-  ];
+  const targets = await newYearTargets(today, `${Number(year) + 1}-01-15`, round !== year && done === year); // 1回目を送れていなければ全部
+  if (!targets.length) { await setSetting('sweep_newyear', round); return null; }
   const { budgetYen } = await discoverSettings();
   const est = targets.length * EST_YEN_PER_REQUEST;
-  if ((await monthSpend()) + est > budgetYen) { await setSetting('sweep_newyear', year); const m = `年末年始の先回りを送りませんでした：見積もり約${est}円が今月の上限（${budgetYen}円）を超えるため`; await addLog(m); return m; }
+  if ((await monthSpend()) + est > budgetYen) {
+    // 余裕が無ければ送らない。1日1回だけ記録して、上限を上げたら次の定期実行で送る
+    const key = `newyear_skip_${today}`;
+    if (!(await getSetting(key, ''))) { await setSetting(key, '1'); await addLog(`年末年始の先回りを送れません：見積もり約${est}円が今月の上限（${budgetYen}円）を超えるため（上限を上げると次の定期実行で送ります）`); }
+    return null;
+  }
   client ??= new Anthropic();
   const batch = await client.messages.batches.create({ requests: targets.map((t, i) => ({ custom_id: `s${i}`, params: searchParams(t) })) });
-  await setSetting('sweep_newyear', year);
+  await setSetting('sweep_newyear', round);
   await setSetting('sweep_batch', batch.id);
   await setSetting('sweep_bonus', '-1000'); // 見つけたものは、ふつうのまとめ探しより先に読み取る
   await setSetting('sweep_targets', JSON.stringify(targets.map((t) => [t.pref, t.theme])));
-  const m = `年末年始（初詣・カウントダウン）の先回りを送りました（${targets.length}通り・見積もり約${est}円・結果は24時間以内）`;
+  const m = `年末年始（初詣・カウントダウン・カウントダウンライブ）の先回り${round === year ? '' : '（2回目：まだ掲載できていないもの）'}を送りました（${targets.length}通り・見積もり約${est}円・結果は24時間以内）`;
   await addLog(m);
   return m;
 }
