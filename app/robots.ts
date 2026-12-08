@@ -3,7 +3,11 @@ import { siteUrl } from '@/lib/site';
 
 export default function robots(): MetadataRoute.Robots {
   return {
-    rules: [{ userAgent: '*', allow: '/', disallow: ['/admin', '/admin-login', '/api/', '/staff/'] }],
+    // AI検索（ChatGPT・Claude・Perplexity・Gemini など）のクローラーにも、はっきり許可を書く（2026-12）
+    rules: [
+      { userAgent: '*', allow: '/', disallow: ['/admin', '/admin-login', '/api/', '/staff/'] },
+      { userAgent: ['GPTBot', 'OAI-SearchBot', 'ChatGPT-User', 'ClaudeBot', 'Claude-SearchBot', 'Claude-User', 'PerplexityBot', 'Perplexity-User', 'Google-Extended', 'Applebot-Extended', 'Bingbot'], allow: ['/', '/llms.txt'], disallow: ['/admin', '/admin-login', '/api/', '/staff/'] },
+    ],
     sitemap: `${siteUrl()}/sitemap.xml`,
   };
 }

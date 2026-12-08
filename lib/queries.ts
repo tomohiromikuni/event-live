@@ -1,4 +1,5 @@
 import 'server-only';
+import { bigrams, looseMatch, strictWords } from './searchWords';
 import { cache } from 'react';
 import { consensus } from './consensus';
 import { one, q, type Param } from './db';
@@ -42,7 +43,17 @@ export type SearchParams = { q?: string; genre?: string; pref?: string; when?: s
 export const HIDE_SAMPLES = !!process.env.VERCEL && process.env.SHOW_SAMPLES !== '1';
 const NO_SAMPLE = HIDE_SAMPLES ? ' AND e.is_sample = 0' : '';
 
-export function searchEvents(p: SearchParams): Promise<EventCard[]> {
+export async function searchEvents(p: SearchParams): Promise<EventCard[]> {
+  // 「○○ 駐車場」「○○の混雑」などの言葉は外して名前で探し、無ければ2文字の切れ端でゆるく探す（運営者の依頼 2026-12）
+  const words = p.q?.trim() ? strictWords(p.q) : [];
+  const hit = await searchEventsBy(p, words, false);
+  if (hit.length || !words.length) return hit;
+  const norm = (s: string) => s.normalize('NFKC').toLowerCase().replace(/\s+/g, '');
+  const cands = await searchEventsBy({ ...p, limit: 300 }, words, true);
+  return cands.filter((e) => looseMatch(norm(`${e.name}${e.venue_name}${e.city}${e.prefecture}`), words.map(norm))).slice(0, p.limit ?? 50);
+}
+
+function searchEventsBy(p: SearchParams, words: string[], loose: boolean): Promise<EventCard[]> {
   const where: string[] = ['e.published = 1' + NO_SAMPLE];
   const args: Param[] = [];
   const arg = (v: Param) => { args.push(v); return `$${args.length}`; };
@@ -56,13 +67,11 @@ export function searchEvents(p: SearchParams): Promise<EventCard[]> {
   if (p.when === 'upcoming') where.push(`e.start_date > ${arg(today)}`);
   if (p.when === 'near') where.push(`e.start_date <= ${arg(addDays(today, NEAR_DAYS))}`);
   if (p.when === 'later') where.push(`e.start_date > ${arg(addDays(today, NEAR_DAYS))}`);
-  if (p.q) {
-    // 将来的には全文検索（pg_trgm / 外部検索エンジン）に置き換える
-    for (const word of p.q.trim().split(/\s+/).slice(0, 5)) {
-      const w = arg(`%${word.replace(/[\\%_]/g, (c) => '\\' + c)}%`);
-      where.push(`(e.name ILIKE ${w} OR e.venue_name ILIKE ${w} OR e.city ILIKE ${w} OR e.prefecture ILIKE ${w} OR e.summary ILIKE ${w})`);
-    }
-  }
+  const like = (word: string) => arg(`%${word.replace(/[\\%_]/g, (c) => '\\' + c)}%`);
+  const col = (w: string) => `(e.name ILIKE ${w} OR e.venue_name ILIKE ${w} OR e.city ILIKE ${w} OR e.prefecture ILIKE ${w} OR e.summary ILIKE ${w})`;
+  if (words.length && !loose) for (const word of words) where.push(col(like(word)));
+  // ゆるい照合の候補：どれかの2文字の切れ端を含むもの（最後の絞り込みは searchEvents で）
+  if (words.length && loose) { const bg = [...new Set(words.flatMap(bigrams))].slice(0, 12); if (bg.length) where.push(`(${bg.map((b) => col(like(b))).join(' OR ')})`); }
   if (p.genre) where.push(`g.slug = ${arg(p.genre)}`);
   if (p.pref) where.push(`e.prefecture = ${arg(p.pref)}`);
   return q<EventCard>(`${CARD_SELECT} WHERE ${where.join(' AND ')}

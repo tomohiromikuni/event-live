@@ -3,6 +3,7 @@ import { nearOrder } from './queries';
 import { q } from './db';
 import { todayJST, isOngoing } from './dates';
 import { prefEn, prefName, type Lang } from './i18n';
+import { looseMatch, strictWords } from './searchWords';
 
 /**
  * 検索欄の予測候補。開催中・これからの公開イベント（サンプルは除く）を1分だけ覚えておき、
@@ -36,21 +37,24 @@ export async function suggestEvents(input: string, limit = 8, lang: Lang = 'ja')
       ORDER BY ${nearOrder()} LIMIT 1000`, [todayJST()]);
     cache = { at: Date.now(), rows };
   }
-  const words = input.trim().split(/\s+/).map(normKana).filter(Boolean).slice(0, 4);
-  const scored = cache.rows.map((r, idx) => {
+  // 「駐車場」「混雑」などの言葉は外して名前で探す。見つからなければゆるく（2文字の切れ端）探す（2026-12）
+  const words = input.trim() ? strictWords(input).map(normKana).filter(Boolean).slice(0, 4) : [];
+  const run = (loose: boolean) => cache!.rows.map((r, idx) => {
     // どの言語の名前・地名でも探せる（訳した名前をすべて含める）
     const all = trOf(r);
     const mine = all[lang] ?? {};
     const name = mine.name ? normKana(mine.name) : normKana(r.name);
     const hay = normKana(r.name) + normKana(r.city) + normKana(r.prefecture) + normKana(r.venue_name) + normKana(prefEn(r.prefecture) + prefName(r.prefecture, 'ko'))
       + normKana(Object.values(all).flatMap((x) => [x.name, x.city, x.venue_name]).filter(Boolean).join(''));
-    if (words.some((w) => !hay.includes(w))) return null;
+    if (loose ? !looseMatch(hay, words) : words.some((w) => !hay.includes(w))) return null;
     const ongoing = isOngoing(r.start_date, r.end_date);
     const prefix = words.length > 0 && name.startsWith(words[0]);
     // 開催中でも、何か月も続く長期開催のものは優先しない（直近のイベントを先に）。同じ点数なら直近の順（SQL の並び）
     const long = (Date.parse(r.end_date) - Date.parse(r.start_date)) / 86400_000 > 30;
     return { r, ongoing, idx, score: (ongoing && !long ? 0 : 2) + (prefix ? 0 : 1) };
   }).filter((x): x is { r: Row; ongoing: boolean; idx: number; score: number } => !!x);
+  let scored = run(false);
+  if (!scored.length && words.length) scored = run(true);
   scored.sort((a, b) => a.score - b.score || a.idx - b.idx);
   return scored.slice(0, limit).map(({ r, ongoing }) => {
     const en = lang !== 'ja' ? trOf(r)[lang] ?? null : null;

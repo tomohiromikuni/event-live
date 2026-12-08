@@ -1,4 +1,5 @@
 import { dedupeSpots } from '@/lib/dedupe';
+import { nameVariants } from '@/lib/searchWords';
 import { after } from 'next/server';
 import Link from 'next/link';
 import { notFound, permanentRedirect } from 'next/navigation';
@@ -112,6 +113,8 @@ function eventJsonLd(e: EventCard, url: string, o: { description: string; placeN
     '@type': 'Event',
     '@id': `${url}#event`,
     name: e.name,
+    // 名前の言い換え（回数・年・「大会」を外したもの）：一部の名前で調べた人・AI検索にも当たるように（2026-12）
+    ...(nameVariants(e.name).length ? { alternateName: nameVariants(e.name) } : {}),
     startDate: e.start_date,
     endDate: e.end_date,
     eventStatus: status,
