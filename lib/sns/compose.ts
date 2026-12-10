@@ -147,10 +147,8 @@ export async function buildDrafts(opts: { liveMinUsers: number; liveGapMin: numb
   const limit = draftsFor(today);
   let left = limit - made.length;
   const madeToday = made.filter((m) => m.kind === 'today').length;
-  // 平日は「強い」イベント（大型）が無ければ当日・前日の案内は作らない（運営者の判断・2026-12：弱いイベントの下書きはいらない）。
-  // 前日案内は「明日」が平日かどうかで決める（土曜の前日＝金曜の夕方は、土曜のイベントなので作る）
-  const weekdayOkFor = (day: string) => (x: Scored) => isDayOff(day) || x.strong;
-  const weekdayOk = (x: Scored) => (h < 12 ? weekdayOkFor(today) : weekdayOkFor(tomorrow))(x);
+  // 平日も当日・前日の案内を作る（運営者の依頼 2026-12：X の運用を毎日続けるため。前は平日は大型イベントだけだった）。
+  // 数は平日2件まで（大型は数えない）のまま、点数の高い順に選ぶ
 
   // 中止・延期（数に入れない。終了していないもの。必ず管理者が確認してから投稿）
   for (const e of await q<Ev>(`${EV_SELECT} AND e.status IN ('canceled', 'postponed') AND e.end_date >= $1`, [today])) {
@@ -189,7 +187,7 @@ export async function buildDrafts(opts: { liveMinUsers: number; liveGapMin: numb
       const recent = new Set((await q<{ event_id: number }>(`SELECT event_id FROM sns_posts WHERE kind = 'today' AND created_at >= $1`, [Date.now() - 7 * 86400_000])).map((r) => r.event_id));
       const cands = (await q<Ev>(`${EV_SELECT} AND e.status = 'scheduled' AND e.start_date <= $1 AND e.end_date >= $1
         AND e.end_date::date - e.start_date::date <= 14`, [today])).filter((e) => !recent.has(e.id));
-      for (const { e, strong } of (await scoreEvents(cands)).filter(weekdayOk)) {
+      for (const { e, strong } of (await scoreEvents(cands))) {
         if (!strong && room <= 0) continue;
         out.push({ event_id: e.id, kind: 'today', text: todayText(e, e.start_date < today), dedupe_key: `today:${e.id}:${today}`, snapshot: '' });
         if (!strong) { left--; room--; }
@@ -200,7 +198,7 @@ export async function buildDrafts(opts: { liveMinUsers: number; liveGapMin: numb
   // 前日案内（夕方）：明日から始まるもの
   if (h >= 15 && h < 21) {
     const cands = await q<Ev>(`${EV_SELECT} AND e.status = 'scheduled' AND e.start_date = $1`, [tomorrow]);
-    for (const { e, strong } of (await scoreEvents(cands)).filter(weekdayOk)) {
+    for (const { e, strong } of (await scoreEvents(cands))) {
       if (!strong && left <= 0) continue;
       out.push({ event_id: e.id, kind: 'pre', text: preText(e), dedupe_key: `pre:${e.id}:${e.start_date}`, snapshot: '' });
       if (!strong) left--;
