@@ -1507,3 +1507,22 @@ details.tc-off[open] > summary { margin-bottom: 4px; }
 .ended-sec li .nm { font-weight: 700; }
 .ended-sec li .ds { color: var(--muted, #777); font-size: 12px; margin-left: auto; }
 .ended-sec li .nt { width: 100%; color: #555; font-size: 12px; }
+
+/* 都道府県のページ・年末年始の特集（2026-12） */
+.crumbs { margin: 12px 0 0; }
+.crumbs a { text-decoration: underline; }
+.area-region-h { font-size: 15px; margin: 0 0 8px; }
+.area-prefs { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.area-prefs li a, .area-prefs li > span { display: inline-flex; align-items: center; gap: 4px; padding: 6px 10px; border-radius: 999px; border: 1px solid var(--line, #e5e7eb); font-size: 14px; min-height: 36px; }
+.area-prefs li > span { opacity: .55; }
+.area-venues { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.area-venues a { text-decoration: underline; font-size: 14px; }
+.ny-jump { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 4px; }
+.ny-jump a { padding: 4px 9px; border-radius: 999px; background: #fff3e0; color: #b45309; font-size: 13px; font-weight: 700; }
+.ny-list { list-style: none; padding: 0; margin: 0; }
+.ny-list li { display: flex; flex-direction: column; gap: 2px; padding: 9px 0; border-bottom: 1px solid var(--line, #eee); }
+.ny-list li a strong { text-decoration: underline; }
+.ny-pref { scroll-margin-top: 70px; }
+.home-areas { display: flex; flex-wrap: wrap; gap: 8px 14px; justify-content: center; margin: 10px 0 0; font-size: 14px; }
+.home-areas a { text-decoration: underline; }
+.home-areas a.ny { font-weight: 700; color: #1a1530; background: #ffd43b; padding: 6px 12px; border-radius: 999px; text-decoration: none; }

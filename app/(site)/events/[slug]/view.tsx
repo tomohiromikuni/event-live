@@ -14,7 +14,7 @@ import { fmtRange, isEnded, isOngoing } from '@/lib/dates';
 import { levelColor } from '@/lib/freshness';
 import EndedEvent, { endedSpots } from '@/components/EndedEvent';
 import { eventDescription, eventTitle } from '@/lib/seo';
-import { INFO_FIELDS } from '@/lib/prefectures';
+import { INFO_FIELDS, PREFECTURES } from '@/lib/prefectures';
 import type { EventCard } from '@/lib/types';
 import { siteUrl } from '@/lib/site';
 import ShareBlock from '@/components/ShareBlock';
@@ -27,6 +27,8 @@ import { themeFor } from '@/lib/themes';
 import { crowdSummary } from '@/lib/summary';
 import { eventFaq, facilitiesJsonLd, faqJsonLd, ldScript, webPageJsonLd } from '@/lib/structured';
 import { goodVenueName, MIN_VENUE_SPOTS, venuePath } from '@/lib/venues';
+import { areaPath, newYearSeason, NEWYEAR_PATH } from '@/lib/areas';
+import { spanDays, yearEndWindow } from '@/lib/priority';
 import { pinStats, pinVisible } from '@/lib/pins';
 import ViewBeacon from '@/components/ViewBeacon';
 import { eventTag, hashtagsFor, type TagContext } from '@/lib/hashtags';
@@ -108,7 +110,8 @@ export async function eventMetadata(slug: string, lang: Lang): Promise<Metadata>
 /** パンくずリスト（検索結果に「EVENOW › イベント名」と出るための構造化データ） */
 function breadcrumbJsonLd(e: EventCard, url: string, venue?: { name: string; url: string } | null) {
   // 会場ページがあるときは「イベナウ！ › ○○の駐車場・トイレ（会場） › イベント」（2026-12）
-  const items = [{ name: 'イベナウ！', item: `${siteUrl()}/` }, ...(venue ? [{ name: `${venue.name}の駐車場・トイレ`, item: venue.url }] : []), { name: e.name, item: url }];
+  // 都道府県のページを間に入れる（サイトの中のリンクを増やす・2026-12）
+  const items = [{ name: 'イベナウ！', item: `${siteUrl()}/` }, ...(PREFECTURES.includes(e.prefecture) ? [{ name: `${e.prefecture}のイベント`, item: `${siteUrl()}${areaPath(e.prefecture)}` }] : []), ...(venue ? [{ name: `${venue.name}の駐車場・トイレ`, item: venue.url }] : []), { name: e.name, item: url }];
   return {
     '@context': 'https://schema.org',
     '@type': 'BreadcrumbList',
@@ -279,6 +282,8 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
   const venueLevel: 'sure' | 'vague' | 'none' = shapes.some((sh) => sh.style === 'venue') && goodVenueName(raw?.venue_name ?? '') ? 'sure'
     : (raw?.venue_name || raw?.address) && raw?.loc_src !== 'none' && (e.lat || e.lng) ? 'vague' : 'none';
   const venueOk = !isEn && goodVenueName(raw?.venue_name ?? '') && spots.filter((s) => s.source === 'osm' && !s.generic).length >= MIN_VENUE_SPOTS;
+  // 年末年始の特集に載るイベントか（12/20〜1/10 に重なり、30日を超える長いものではない＝lib/areas.ts の newYearEvents と同じ）
+  const inNewYear = (() => { const [a, b] = yearEndWindow(todayJST()); return e.start_date <= b && e.end_date >= a && spanDays(e.start_date, e.end_date) <= 31; })();
   // 検索エンジン・AI検索向け（2026-12）：よくある質問（日本語版・載っているデータだけ）と構造化データ
   const pageUrl = `${siteUrl()}${eventPath}`;
   const faq = !isEn && !e.is_sample ? eventFaq(e, spots, categories, summary, hide) : [];
@@ -505,6 +510,12 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
         ) : !e.image_url && theme?.credit ? (
           <p className="photo-credit">{isEn ? tx('Top photo is for illustration only · ') : '上部の写真はイメージです・'}<a href={theme.credit.page} target="_blank" rel="noopener noreferrer">{theme.credit.artist}</a>／{theme.credit.license}</p>
         ) : null}
+        {/* 都道府県のページへのリンク（パンくずと同じ並び・日本語版だけ・2026-12） */}
+        {!isEn && PREFECTURES.includes(e.prefecture) && (
+          <p className="crumbs"><Link href="/">イベナウ！</Link> ＞ <Link href={areaPath(e.prefecture)}>{e.prefecture}のイベント</Link>
+            {venueOk && <> ＞ <Link href={venuePath(raw!.prefecture, raw!.venue_name)}>{raw!.venue_name}</Link></>}
+            {newYearSeason() && inNewYear && <> ・ <Link href={`${NEWYEAR_PATH}#${encodeURIComponent(e.prefecture)}`}>年末年始の特集</Link></>}</p>
+        )}
         {!isEn && Number(raw?.updated_at) > 0 && <p>このページの情報の更新：{new Date(Number(raw!.updated_at) + 9 * 3600_000).toISOString().slice(0, 10).replaceAll('-', '/')}</p>}
         {lang !== 'ja' && (
         <p>

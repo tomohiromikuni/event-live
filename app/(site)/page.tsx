@@ -9,6 +9,7 @@ import SearchSuggest from '@/components/SearchSuggest';
 import KindIcon from '@/components/Icon';
 import { ldScript, orgJsonLd, siteJsonLd } from '@/lib/structured';
 import type { EventCard as EventCardT } from '@/lib/types';
+import { newYearSeason, NEWYEAR_PATH } from '@/lib/areas';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = {
@@ -73,6 +74,7 @@ export default async function Home() {
   const facts = await cardFacts(featured.map((e) => e.id)).catch(() => new Map<number, CardFacts>());
   const now = Date.now();
   const examples = pickExamples([...featured, ...upcoming]);
+  const nySeason = newYearSeason();
 
   return (
     <div className="container hero-wrap home">
@@ -90,6 +92,11 @@ export default async function Home() {
           <button className="btn pop home-search-btn" type="submit">🔍 探す</button>
         </form>
         {examples.length > 0 && <p className="home-examples">例：{examples.map((x) => <Link key={x} href={`/search?q=${encodeURIComponent(x)}`}>{x}</Link>)}</p>}
+        {/* 都道府県・年末年始の特集への入り口（1行だけ・一覧はトップに置かない・2026-12） */}
+        <p className="home-areas">
+          {nySeason && <Link href={NEWYEAR_PATH} className="ny">🎍 初詣・カウントダウンの駐車場・交通規制</Link>}
+          <Link href="/areas">都道府県から探す →</Link>
+        </p>
       </section>
 
       <FavList />

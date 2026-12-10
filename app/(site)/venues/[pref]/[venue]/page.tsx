@@ -9,6 +9,7 @@ import { distM } from '@/lib/fromMe';
 import type { Spot } from '@/lib/types';
 import { facilitiesJsonLd, ldScript } from '@/lib/structured';
 import { siteUrl } from '@/lib/site';
+import { areaPath } from '@/lib/areas';
 
 export const dynamic = 'force-dynamic';
 
@@ -52,14 +53,15 @@ export default async function VenuePage({ params }: P) {
       geo: { '@type': 'GeoCoordinates', latitude: d.lat, longitude: d.lng } },
     { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
       { '@type': 'ListItem', position: 1, name: 'イベナウ！', item: `${siteUrl()}/` },
-      { '@type': 'ListItem', position: 2, name: `${d.venue}の駐車場・トイレ`, item: url },
+      { '@type': 'ListItem', position: 2, name: `${d.pref}のイベント`, item: `${siteUrl()}${areaPath(d.pref)}` },
+      { '@type': 'ListItem', position: 3, name: `${d.venue}の駐車場・トイレ`, item: url },
     ] },
     facilitiesJsonLd(d.venue, url, [...list('parking'), ...list('toilet')], cats, center),
   ].filter(Boolean);
   return (
     <div className="container venue-page" style={{ maxWidth: 760 }}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ldScript(ld) }} />
-      <p className="muted small" style={{ margin: '12px 0 0' }}>{d.pref}{d.city}</p>
+      <p className="muted small crumbs"><Link href="/">イベナウ！</Link> ＞ <Link href={areaPath(d.pref)}>{d.pref}のイベント</Link> ＞ {d.city || d.venue}</p>
       <h1 className="page-title" style={{ marginTop: 4 }}>{d.venue}の駐車場・トイレ</h1>
       {summary && (
         <section className="topic-card info-card crowd-summary">

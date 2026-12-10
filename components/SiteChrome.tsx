@@ -56,7 +56,7 @@ export async function SiteFooter() {
   const links: [string, string][] = ja ? [
     ['/about', 'イベナウ！について'], ['/contact', 'お問い合わせ'],
     ['/terms', '利用規約'], ['/privacy', 'プライバシーポリシー'],
-    ['/organizers', '主催者・関係者の方へ'], ['/me', 'あなたの貢献実績'],
+    ['/areas', '都道府県から探す'], ['/organizers', '主催者・関係者の方へ'], ['/me', 'あなたの貢献実績'],
     ['/sponsor', '協賛・掲載パートナー募集'],
     ['/about#operator', '運営情報'],
   ] : [

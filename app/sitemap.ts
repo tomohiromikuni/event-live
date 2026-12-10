@@ -4,6 +4,7 @@ import { siteUrl } from '@/lib/site';
 import { todayJST } from '@/lib/dates';
 import { FOREIGN, lp } from '@/lib/i18n';
 import { venueList, venuePath } from '@/lib/venues';
+import { areaCounts, areaPath, newYearEvents, newYearSeason, NEWYEAR_PATH } from '@/lib/areas';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,6 +21,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const translated = await q<{ slug: string; lang: string; updated_at: number }>(`SELECT e.slug, t.lang, e.updated_at FROM events e JOIN event_i18n t ON t.event_id = e.id
     WHERE e.published = 1 AND e.is_sample = 0 AND e.end_date >= $1`, [todayJST()]).catch(() => []);
   const venues = await venueList();
+  // 都道府県のページ（載っているイベントがある県だけ）と年末年始の特集（時期の中で、載っているものがあるとき）・2026-12
+  const [areas, ny] = await Promise.all([areaCounts(), newYearSeason() ? newYearEvents().then((r) => r.length) : Promise.resolve(0)]);
   return [
     { url: `${base}/`, changeFrequency: 'hourly', priority: 1 },
     { url: `${base}/about`, changeFrequency: 'monthly', priority: 0.3 },
@@ -28,6 +31,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${base}/privacy`, changeFrequency: 'yearly', priority: 0.1 },
     { url: `${base}/sponsor`, changeFrequency: 'monthly', priority: 0.2 },
     ...events.map((e) => ({ url: `${base}/events/${e.slug}`, lastModified: new Date(e.updated_at), changeFrequency: 'hourly' as const, priority: 0.8 })),
+    { url: `${base}/areas`, changeFrequency: 'daily' as const, priority: 0.6 },
+    ...[...areas.keys()].map((p) => ({ url: `${base}${areaPath(p)}`, changeFrequency: 'daily' as const, priority: 0.7 })),
+    ...(ny ? [{ url: `${base}${NEWYEAR_PATH}`, changeFrequency: 'daily' as const, priority: 0.8 }] : []),
     // 会場ページ（会場名＋駐車場・トイレ）
     ...venues.map((v) => ({ url: `${base}${venuePath(v.pref, v.venue)}`, changeFrequency: 'weekly' as const, priority: 0.6 })),
     // 外国語版（英語・中国語・韓国語。イベントは訳のあるものだけ）

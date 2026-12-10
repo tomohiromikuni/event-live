@@ -1,0 +1,41 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { areaCounts, areaPath, newYearSeason, NEWYEAR_PATH } from '@/lib/areas';
+import { REGIONS } from '@/lib/prefectures';
+import { ldScript } from '@/lib/structured';
+import { siteUrl } from '@/lib/site';
+
+export const dynamic = 'force-dynamic';
+export const metadata: Metadata = {
+  title: '都道府県から探す イベントの駐車場・トイレ・混雑状況',
+  description: '全国の都道府県ごとに、開催中・これから開かれるイベントの駐車場・トイレ・シャトルバスの場所と、来場者が投稿する当日の混雑状況を確認できます。',
+  alternates: { canonical: '/areas' },
+};
+
+/** 都道府県の一覧（掲載中のイベントがある県だけリンク） */
+export default async function AreasPage() {
+  const counts = await areaCounts();
+  const ld = { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'イベナウ！', item: `${siteUrl()}/` },
+    { '@type': 'ListItem', position: 2, name: '都道府県から探す', item: `${siteUrl()}/areas` },
+  ] };
+  return (
+    <div className="container" style={{ maxWidth: 760 }}>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ldScript(ld) }} />
+      <h1 className="page-title">都道府県から探す</h1>
+      <p className="muted small">開催中・これから開かれるイベントの駐車場・トイレの情報がある都道府県です。</p>
+      {newYearSeason() && <p><Link className="home-more" href={NEWYEAR_PATH}>🎍 年末年始（初詣・カウントダウン）の駐車場・交通規制 →</Link></p>}
+      {REGIONS.map((r) => (
+        <section key={r.name} className="section area-region">
+          <h2 className="area-region-h">{r.name}</h2>
+          <ul className="area-prefs">
+            {r.prefs.map((p) => {
+              const n = counts.get(p) ?? 0;
+              return <li key={p}>{n ? <Link href={areaPath(p)}>{p}<span className="count-badge">{n}</span></Link> : <span className="muted">{p}</span>}</li>;
+            })}
+          </ul>
+        </section>
+      ))}
+    </div>
+  );
+}
