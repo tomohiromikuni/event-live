@@ -42,6 +42,11 @@ export default async function AdminEvents({ searchParams }: { searchParams: Prom
     FROM events e JOIN genres g ON g.id = e.genre_id WHERE e.name ILIKE $1
     ORDER BY ${SORTS[sort]} LIMIT 200`, [`%${kw}%`, sinceDay, sinceMs]);
 
+  // 本当の件数（一覧は200件までしか出さないため・運営者の指摘 2026-12：「200件」で止まって見えていた）
+  const counts = await q<{ n_all: number; pub: number; live: number }>(`SELECT COUNT(*)::int AS n_all,
+      COUNT(*) FILTER (WHERE e.published = 1)::int AS pub,
+      COUNT(*) FILTER (WHERE e.published = 1 AND e.end_date >= $2)::int AS live
+    FROM events e WHERE e.name ILIKE $1 AND e.is_sample = 0`, [`%${kw}%`, todayJST()]).then((r) => r[0]).catch(() => null);
   const total = rows.reduce((t, r) => ({ views: t.views + r.views, visitors: t.visitors + r.visitors, posts: t.posts + r.posts }), { views: 0, visitors: 0, posts: 0 });
   const pending = await pendingCounts();
   const todo = [
@@ -73,7 +78,8 @@ export default async function AdminEvents({ searchParams }: { searchParams: Prom
       )}
       <IndexRequests />
       <div className="admin-head">
-        <h1>イベント <span className="muted">{rows.length}件</span></h1>
+        <h1>イベント <span className="muted">{counts ? `全${counts.n_all.toLocaleString('ja-JP')}件（公開中 ${counts.pub.toLocaleString('ja-JP')}件・うち開催中／これから ${counts.live.toLocaleString('ja-JP')}件）` : `${rows.length}件`}</span></h1>
+        {counts && counts.n_all > rows.length && <p className="muted small" style={{ margin: 0, width: '100%' }}>一覧は{rows.length}件まで表示しています（イベント名で絞り込めます）。</p>}
         <form>
           <input className="input" name="q" defaultValue={kw} placeholder="イベント名で絞り込み" aria-label="イベント名で絞り込み" />
           {period.key !== '7' && <input type="hidden" name="p" value={period.key} />}
