@@ -35,6 +35,14 @@ const clip = (s: string, n: number) => {
   return `${end > n * 0.5 ? cut.slice(0, end + 1) : cut}…`;
 };
 
+/** 公式の臨時・仮設の補足から、台数・料金などの短い中身だけ（種類の前置き・位置の話は外す） */
+const shortNote = (note: string) => cleanNote(note).replace(/^[^（・]*（[^）]*）・?/, '').replace(/・?(地図の)?位置は[^・。]*/g, '').replace(/^[・。]|[・。]$/g, '').trim();
+/** 「A（約300台・無料）・B など7か所」。補足は25字まで・最大5か所 */
+const listTemps = (xs: Spot[]) => xs.slice(0, 5).map((s) => {
+  const t = shortNote(s.note);
+  return t && t.length <= 25 ? `${label(s)}（${t}）` : label(s);
+}).join('・') + (xs.length > 5 ? ` など${xs.length}か所` : '');
+
 type FaqEv = { name: string; parking_info: string; shuttle_info: string; traffic_info: string; toilet_info: string; crowd_info?: string; venue_name?: string; address?: string; prefecture?: string; city?: string; start_date?: string; end_date?: string };
 export type Faq = { q: string; a: string };
 
@@ -52,16 +60,21 @@ export function eventFaq(ev: FaqEv, spots: Spot[], cats: Category[], summary: { 
     a: `${v ? `会場は${v}` : '開催場所は'}（${ev.address?.trim() ? clip(ev.address, 60) : where}）です。${ev.start_date ? `開催日は${ev.start_date.replaceAll('-', '/')}${ev.end_date && ev.end_date !== ev.start_date ? `〜${ev.end_date.replaceAll('-', '/')}` : ''}です。` : ''}会場の近くの駐車場・トイレはこのページの地図で確認できます。`,
   });
   const pkTemp = temps('parking');
+  const pkInfo = ev.parking_info.trim() ? clip(ev.parking_info, pkTemp.length ? 100 : 160) : '';
   out.push({
     q: `${n}に臨時駐車場はありますか？`,
     a: pkTemp.length
-      ? `公式の案内では、臨時駐車場として${pkTemp.slice(0, 5).map(label).join('・')}${pkTemp.length > 5 ? ` など${pkTemp.length}か所` : ''}が案内されています。場所はこのページの地図と一覧で確認できます。`
-      : ev.parking_info.trim() ? `公式の駐車場の案内：${clip(ev.parking_info, 160)}` : '公式の臨時駐車場の案内は、まだ確認できていません。最新の情報は公式サイトをご確認ください。',
+      ? `公式の案内では、臨時駐車場として${listTemps(pkTemp)}が案内されています。${pkInfo && !/^臨時駐車場(あり|有り)。?$/.test(pkInfo) ? `公式の駐車場の案内：${pkInfo}${/[。…！]$/.test(pkInfo) ? '' : '。'}` : ''}場所はこのページの地図と一覧で確認できます。`
+      : pkInfo ? `公式の駐車場の案内：${pkInfo}` : '公式の臨時駐車場の案内は、まだ確認できていません。最新の情報は公式サイトをご確認ください。',
   });
   const permPk = (summary?.parking ?? []).find((x) => /常設の駐車場/.test(x));
   if (permPk) out.push({ q: v ? `${v}の近くに駐車場はありますか？（${n}）` : `${n}の会場の近くに駐車場はありますか？`, a: `${permPk}料金・台数は地図の一覧で確認できます。` });
+  const tlTemp = hide.has('toilet') ? [] : temps('toilet');
+  if (tlTemp.length) out.push({ q: `${n}に仮設トイレはありますか？`, a: `公式の案内では、仮設トイレとして${listTemps(tlTemp)}が案内されています。場所はこのページの地図と一覧で確認できます。` });
   if (!hide.has('toilet') && summary?.toilet.length) out.push({ q: `${n}のトイレはどこにありますか？${v ? `（${v}周辺）` : ''}`, a: summary.toilet.join('') });
+  const stops = hide.has('shuttle') ? [] : temps('shuttle');
   if (!hide.has('shuttle') && ev.shuttle_info.trim()) out.push({ q: `${n}のシャトルバスは出ますか？`, a: `公式の案内：${clip(ev.shuttle_info, 200)}` });
+  else if (stops.length) out.push({ q: `${n}のシャトルバスは出ますか？`, a: `公式の案内では、シャトルバスの乗り場として${listTemps(stops)}が案内されています。運行の時間は公式サイトでご確認ください。` });
   if (ev.traffic_info.trim()) out.push({ q: `${n}の交通規制はありますか？`, a: `公式の案内：${clip(ev.traffic_info, 160)}` });
   if (ev.crowd_info?.trim()) out.push({ q: `${n}の混雑予想・混みやすい時間は？`, a: `主催者の案内：${clip(ev.crowd_info, 120)}` });
   out.push({
