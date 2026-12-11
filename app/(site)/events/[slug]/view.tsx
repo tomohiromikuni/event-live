@@ -464,7 +464,7 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
             <span className="mc-tx"><h2>{t('開催概要')}</h2><small>{isEn ? tx('Dates, venue, access and source') : '日時・会場・アクセス・情報元'}</small></span>
             <span className="mc-go" aria-hidden data-open={isEn ? '▾' : '開く ▾'} data-close={isEn ? '▴' : '閉じる ▴'} />
           </summary>
-          <div className="mc-body info-card">{overview}</div>
+          <div className="mc-body info-card" data-nosnippet="">{overview}</div>
         </details>
         {/* 駐車場・トイレのまとめ（日本語版だけ。載っているデータだけで作る文章＝「イベント名＋駐車場／トイレ」で調べた人への答え） */}
         {!isEn && (summary || faq.length > 0) && (

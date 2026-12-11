@@ -65,7 +65,8 @@ export function eventDescription(e: EventCard, f?: Facts) {
   const fact = e.parking_info?.trim() ? `駐車場：${clip(e.parking_info, 30)}` : e.shuttle_info?.trim() ? `シャトルバス：${clip(e.shuttle_info, 30)}` : '';
   // 先頭に「イベント名の駐車場・トイレ・混雑」：検索した言葉が説明文の最初で太字になり、選ばれやすい（運営者の依頼 2026-12）
   const hideT = (e.hide_cats ?? '').includes('toilet');
-  const lead = `${e.name}の${f?.tempParking ? '臨時駐車場' : '駐車場'}${hideT ? '' : '・トイレ'}・混雑状況。`;
+  // 「混雑状況がわかるサイト」と一目で伝わるように、サービス名も添える（運営者の依頼 2026-12）
+  const lead = `${e.name}の${f?.tempParking ? '臨時駐車場' : '駐車場'}${hideT ? '' : '・トイレ'}の混雑状況がわかる「イベナウ！」。`;
   return [
     lead,
     `${fmtRange(e.start_date, e.end_date)}・${place}。`,
