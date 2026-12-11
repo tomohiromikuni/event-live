@@ -19,6 +19,22 @@ type Facts = { parking: number; toilet: number; shuttle: number; tempParking: nu
  * 「臨時駐車場」は公式の臨時駐車場が載っているときだけ（無ければ「駐車場」）。
  * 交通規制は案内が載っているときだけ入れる（無いのに入れると、探している人を誤解させるため）。
  */
+/**
+ * タイトル用の短い名前（運営者の報告 2026-12：「MARUNOUCHI BRIGHT HOLIDAY「ハリー・ポッター」丸の内を彩る…」のように
+ * 長い名前だと、検索結果で「駐車場・トイレ」まで届かずに切れていた）。20字を超える名前は、かっこ・副題の前で切る。
+ * 画面の見出し（h1）・説明文は元の名前のまま。
+ */
+export function titleName(name: string): string {
+  const n = name.trim();
+  if (n.length <= 20) return n;
+  const cut = n.split(/[「『【〈《（(～〜]|\s[-–—―ー~]\s|\s*[―—]\s*/)[0].trim();
+  const base = cut.length >= 6 ? cut : n;
+  // 幅で切る（英数字は全角の半分くらいの幅）。全角でおよそ24字まで
+  let w = 0, i = 0;
+  for (; i < base.length; i++) { w += /[\x20-\x7e]/.test(base[i]) ? 0.55 : 1; if (w > 24) break; }
+  return i < base.length ? `${base.slice(0, i).trim()}…` : base;
+}
+
 export function eventTitle(e: EventCard, f?: Facts) {
   const hide = e.hide_cats ?? '';
   const hasShuttle = !hide.includes('shuttle') && (!!e.shuttle_info?.trim() || !!f?.shuttle);
@@ -26,7 +42,7 @@ export function eventTitle(e: EventCard, f?: Facts) {
   const topics = [f?.tempParking ? '臨時駐車場' : '駐車場', ...(hasShuttle ? ['シャトルバス'] : []), ...(hide.includes('toilet') ? [] : ['トイレ']), ...(hasTraffic ? ['交通規制'] : [])];
   // 会場名でも引っかかるよう、短くて1か所の会場名なら最後に添える（運営者の依頼 2026-12・切れても大事な言葉は前にある）
   const v = e.venue_name && e.venue_name.length <= 15 && !/[、,，/／]|ほか|各所|市内|町内|一帯|など/.test(e.venue_name) && !e.name.includes(e.venue_name) ? e.venue_name : '';
-  return `${eventYearName(e)} ${topics.join('・')}と混雑状況${v ? `（${v}）` : ''}`;
+  return `${eventYearName({ name: titleName(e.name), start_date: e.start_date })} ${topics.join('・')}と混雑状況${v ? `（${v}）` : ''}`;
 }
 
 /**
