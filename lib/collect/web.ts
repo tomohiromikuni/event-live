@@ -59,9 +59,17 @@ export async function robotsAllows(url: string): Promise<boolean> {
   const path = u.pathname + u.search;
   let best: { allow: boolean; path: string } | null = null;
   for (const r of entry.rules) {
-    if (r.path && path.startsWith(r.path) && (!best || r.path.length > best.path.length || (r.path.length === best.path.length && r.allow))) best = r;
+    if (r.path && robotsMatch(r.path, path) && (!best || r.path.length > best.path.length || (r.path.length === best.path.length && r.allow))) best = r;
   }
   return best ? best.allow : true;
+}
+
+/** robots.txt の1行の決まり（* と末尾の $ に対応）がこのパスに当てはまるか */
+export function robotsMatch(rule: string, path: string): boolean {
+  if (!/[*$]/.test(rule)) return path.startsWith(rule);
+  const end = rule.endsWith('$');
+  const body = (end ? rule.slice(0, -1) : rule).split('*').map((x) => x.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*');
+  return new RegExp(`^${body}${end ? '$' : ''}`).test(path);
 }
 
 export function parseRobots(txt: string) {
@@ -77,7 +85,8 @@ export function parseRobots(txt: string) {
       cur.agents.push(val.toLowerCase());
       lastWasAgent = true;
     } else if ((key === 'allow' || key === 'disallow') && cur) {
-      if (val) cur.rules.push({ allow: key === 'allow', path: val.replace(/\*.*$/, '') });
+      // * は「何でも」、末尾の $ は「ここで終わり」（2026-12 修正：前は * 以降を切り捨てていたため「Disallow: /*/search」がサイト全体の禁止になり、JAPAN 47 GO の一覧を読まなくなっていた）
+      if (val) cur.rules.push({ allow: key === 'allow', path: val });
       lastWasAgent = false;
     } else {
       lastWasAgent = false;
