@@ -1092,7 +1092,7 @@ details.tc-off[open] > summary { margin-bottom: 4px; }
 .ai-budget.warn .ai-bar i { background: #ef4444; }
 /* 地図の全画面表示 */
 .map-card.map-top .live-map { position: relative; isolation: isolate; } /* 地図の中のボタン・拡大縮小が、上に固定したタブより手前に出ないように */
-.map-full-btn { position: absolute; left: 56px; top: 10px; z-index: 900; background: #fff; color: var(--ink); border: 2.5px solid var(--ink); box-shadow: 0 2px 0 var(--ink); border-radius: 12px; font-size: 13px; font-weight: 900; padding: 5px 11px; cursor: pointer; }
+.map-full-btn { position: absolute; left: 10px; top: 10px; z-index: 900; background: #fff; color: var(--ink); border: 2.5px solid var(--ink); box-shadow: 0 2px 0 var(--ink); border-radius: 12px; font-size: 13px; font-weight: 900; padding: 5px 11px; cursor: pointer; }
 .map-card.map-top.full { position: fixed; inset: 0; z-index: 2600; margin: 0; border-radius: 0; border: 0; display: flex; flex-direction: column; background: #fff; }
 .map-card.map-top.full .live-map { flex: 1; display: flex; flex-direction: column; }
 .map-card.map-top.full .live-map .map { flex: 1; height: auto; max-height: none; min-height: 0; }

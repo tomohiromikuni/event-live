@@ -75,7 +75,7 @@ export default function LeafletMap(props: Props) {
           ...(cbRef.current.shapes ?? []).flatMap((s) => s.coords),
         ];
         // keyboard: false … タップで地図にフォーカスが移ると、iPhone の Safari が地図の位置へページを勝手にスクロールするため
-        map = lib.map(el.current, { minZoom: 5, maxZoom: 18, zoomSnap: 0.25, zoomDelta: 0.5, zoomControl: !cbRef.current.mini, keyboard: false,
+        map = lib.map(el.current, { minZoom: 5, maxZoom: 18, zoomSnap: 0.25, zoomDelta: 0.5, zoomControl: false, keyboard: false,
           ...(cbRef.current.still ? { dragging: false, touchZoom: false, scrollWheelZoom: false, doubleClickZoom: false, boxZoom: false, keyboard: false } : {}) });
         map.attributionControl.setPrefix(false);
         lib.tileLayer(GSI_TILE, { maxZoom: 18, maxNativeZoom: 18, attribution: cbRef.current.still ? GSI_ATTR_SHORT : GSI_ATTR }).addTo(map);
