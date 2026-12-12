@@ -3,7 +3,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { q } from '../db';
 import { addDays, todayJST } from '../dates';
 import { PREFECTURES } from '../prefectures';
-import { fetchHtml, fetchText } from './web';
+import { fetchHtml, fetchText, whyNotFetched } from './web';
 import { collectModel, extractorReady } from './extract';
 import { addLog, addSpend, costYen, discoverSettings, METRO, monthSpend } from './discover';
 import { getSetting, setSetting } from './run';
@@ -37,7 +37,7 @@ async function sitemapStep(): Promise<string> {
   let cursor = Number(await getSetting('portal_sitemap_cursor', '0')) || 0;
   if (!pages.length || cursor === 0) {
     const idx = await fetchText(INDEX);
-    if (!idx) return 'まとめサイトの一覧を読めませんでした（robots.txt で禁止、または取得の失敗）';
+    if (!idx) return `まとめサイトの一覧を読めませんでした：${await whyNotFetched(INDEX).catch(() => '理由不明')}`;
     pages = [...idx.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => decode(m[1])).filter((u) => /contentType=event/.test(u) && /lang=ja/.test(u));
     await setSetting('portal_sitemap_pages', JSON.stringify(pages));
     cursor = 0;

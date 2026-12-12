@@ -140,6 +140,21 @@ export async function fetchText(url: string): Promise<string | null> {
   return r.status === 200 ? r.body : null;
 }
 
+/** 取れなかった理由を短く（点検用・2026-12：「robots.txt で禁止、または取得の失敗」だけでは直し方が分からなかったため） */
+export async function whyNotFetched(url: string): Promise<string> {
+  const u = new URL(url);
+  try {
+    const r = await rawFetch(`${u.origin}/robots.txt`);
+    if (r.status === 401 || r.status === 403) return `robots.txt を見せてもらえません（HTTP ${r.status}＝アクセスを断られている）`;
+    if (!(await robotsAllows(url))) return 'robots.txt で禁止されています（読まないのが正しい状態）';
+  } catch (e) { return `robots.txt を取れません（${e instanceof Error ? e.message : e}）`; }
+  try {
+    const r = await rawFetch(url);
+    if (r.status !== 200) return `HTTP ${r.status}${r.status === 404 ? '（一覧のURLが変わった）' : r.status === 403 || r.status === 429 ? '（アクセスを断られている）' : ''}`;
+    return '取れました（一時的な失敗）';
+  } catch (e) { return `取得の失敗（${e instanceof Error ? e.message : e}）`; }
+}
+
 /** robots.txt を守って HTML をそのまま取る（ガイドマップの画像を探すため）。禁止なら null */
 export async function fetchHtml(url: string): Promise<string | null> {
   if (!(await robotsAllows(url))) return null;
