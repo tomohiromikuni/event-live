@@ -15,6 +15,14 @@ export const maxDuration = 60;
 type Run = { id: number; trigger: string; started_at: number; finished_at: number; fetched: number; changed: number; extracted: number;
   new_candidates: number; duplicates: number; errors: number; input_tokens: number; output_tokens: number; log: string };
 
+/** 定期実行（15分ごと）の各処理（app/api/cron/tick/route.ts の JOBS と同じ鍵）。間隔は分 */
+const TICK_JOBS: [string, string, number][] = [
+  ['automap', '会場マップの自動作成（毎回）', 15], ['collect', '自動収集（公式サイトの読み取り→公開）', 30], ['discover', 'AIで探す・まとめ探し', 30],
+  ['portal', 'まとめサイトの名簿', 15], ['police', '警察の交通規制のお知らせ', 30], ['police_search', '警察だけに載っているイベントを探す', 30],
+  ['temp_search', '臨時駐車場のWeb検索', 15], ['temp_final', '前日の最終確認', 15], ['translate', '翻訳', 30],
+  ['health', '点検（1日1回）', 1440], ['indexnow', 'IndexNow', 60],
+];
+
 const fmt = (t: number) => new Date(t).toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 
 export default async function CollectPage({ searchParams }: { searchParams: Promise<{ ran?: string; automap?: string; discovered?: string; saved?: string }> }) {
@@ -34,6 +42,9 @@ export default async function CollectPage({ searchParams }: { searchParams: Prom
       (SELECT COUNT(*)::int FROM crawl_pages WHERE status = 'failed') AS failed_pages,
       (SELECT COUNT(*)::int FROM event_candidates WHERE status = 'pending') AS candidates`),
   ]);
+  // 定期実行の各処理が最後に動いた時刻と結果（どこで止まっているか分かるように・運営者の依頼 2026-12）
+  const tick = await Promise.all(TICK_JOBS.map(async ([key, label, every]) => ({ key, label, every,
+    at: Number(await getSetting(`tick_last_${key}`, '0')) || 0, msg: await getSetting(`tick_msg_${key}`, '') })));
   const keyOk = !!process.env.ANTHROPIC_API_KEY;
   const model = collectModel();
   const last = runs[0];
@@ -45,6 +56,24 @@ export default async function CollectPage({ searchParams }: { searchParams: Prom
       {automap && <div className="flash" style={{ whiteSpace: 'pre-wrap' }}>🗺️ {automap}</div>}
       {discovered && <div className="flash">🔎 {discovered}</div>}
       {saved && <div className="flash">✅ {saved}</div>}
+      <div className="panel">
+        <h2>定期実行の様子（15分ごと）</h2>
+        <p className="muted small" style={{ marginTop: 0 }}>各処理が最後に動いた時刻（日本時間）と結果。間隔の3倍以上たっているものは赤で出します（止まっている目安）。</p>
+        <table className="table small">
+          <tbody>
+            {tick.map((j) => {
+              const late = !j.at || Date.now() - j.at > j.every * 3 * 60_000;
+              return (
+                <tr key={j.key}>
+                  <td style={{ whiteSpace: 'nowrap' }}>{j.label}</td>
+                  <td style={{ whiteSpace: 'nowrap', color: late ? '#c92a2a' : undefined, fontWeight: late ? 700 : undefined }}>{j.at ? fmt(j.at) : 'まだ'}{late ? ' ⚠️' : ''}</td>
+                  <td className="muted" style={{ wordBreak: 'break-all' }}>{j.msg.slice(0, 160)}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
       <div className="panel">
         <h2>自動公開：{autoPub ? 'ON' : 'OFF'}</h2>
         <p className="muted small" style={{ marginTop: 0 }}>

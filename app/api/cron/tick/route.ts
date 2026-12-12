@@ -82,9 +82,16 @@ export async function POST(req: Request) {
   try { out.sns = await runSnsCron(); } catch (e) { out.sns = { error: e instanceof Error ? e.message : String(e) }; }
   try { const m = await notifySnsDrafts(); if (m) out.snsMail = m; } catch { /* 知らせは無くてもよい */ }
   const started = Date.now();
+  // 自動収集が後回しにされ続けないように（2026-12：地図の処理が毎回30秒を超えると、収集・名簿が何日も動かないことがあった）。
+  // 自動収集・名簿・AIで探すのどれかが2時間以上動いていなければ、この回は地図の処理を飛ばしてそちらを先に回す
+  const starved = (await Promise.all(['collect', 'portal', 'discover'].map(async (k) => Number(await getSetting(`tick_last_${k}`, '0')) || 0)))
+    .some((t) => started - t > 2 * 3600_000);
+  if (starved) out.starved = true;
   // 会場マップの自動作成は毎回1件（地図ができないとイベントを公開できないため、いちばん優先）
+  if (!starved) {
   await setSetting('tick_last_automap', String(started));
   try { out.automap = await autoMapPending(1); } catch (e) { out.automap = { error: e instanceof Error ? e.message : String(e) }; }
+  await setSetting('tick_msg_automap', `${Math.round((Date.now() - started) / 1000)}秒 ${JSON.stringify(out.automap ?? null)}`.slice(0, 300)).catch(() => {});
   // 全国の地図データが新しくなっていれば、開催中のイベントから順にトイレ・駐車場を入れ直す（AI を使わない・0円・20秒まで）
   try { const r = await refreshOsmStale(Math.max(0, 25_000 - (Date.now() - started))); if (r.length) out.osmRefresh = r; } catch (e) { out.osmRefresh = { error: e instanceof Error ? e.message : String(e) }; }
   // 会場の位置の点検（0円・AIなし）：まだ調べていないイベントが残っていれば毎回少しずつ（10秒まで）。
@@ -94,6 +101,7 @@ export async function POST(req: Request) {
       const r = await checkVenuePending(Math.min(10_000, 35_000 - (Date.now() - started)));
       if (r.length) { out.venueCheck = r; await setSetting('tick_last_venue_check', String(Date.now())); await setSetting('tick_msg_venue_check', JSON.stringify(r).slice(0, 300)).catch(() => {}); }
     } catch (e) { out.venueCheck = { error: e instanceof Error ? e.message : String(e) }; }
+  }
   }
   const now = Date.now();
   // 時間が残っていれば（60秒の制限の手前まで）、ほかの重い処理を1つ
@@ -106,7 +114,8 @@ export async function POST(req: Request) {
     for (const j of JOBS) {
       if (done.includes(j.key)) continue;
       const last = Number(await getSetting(`tick_last_${j.key}`, '0')) || 0;
-      const late = t - last - j.everyMin * 60_000;
+      // 後回しにされていた収集の処理は、この回いちばん先に
+      const late = t - last - j.everyMin * 60_000 + (starved && ['collect', 'portal', 'discover'].includes(j.key) ? 365 * 86400_000 : 0);
       if (late >= 0 && late >= overdue) { pick = j; overdue = late; }
     }
     if (!pick) break;
