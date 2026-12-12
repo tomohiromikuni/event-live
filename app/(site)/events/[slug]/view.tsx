@@ -314,6 +314,9 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
             if (has) rows.push({ key, icon: INFO_ICON[key] ?? '・', label: t(def.label), value: fieldValue(e, key, lang) });
             else missing.push(t(def.label));
           }
+          // 呼び名（回数・年・「大会」を外した名前）を見える形で（運営者の依頼 2026-12：「名前の一部＋駐車場」の Google 検索にも当たるように・日本語版のみ）
+          const aka = lang === 'ja' ? nameVariants(e.name) : [];
+          if (aka.length) rows.push({ key: 'aka', icon: '🔖', label: '呼び名', value: aka.join('、') });
           // 「開催予定」（通常）の行は出さない（運営者の依頼 2026-12）。中止・延期のときだけ知らせる
           if (e.status !== 'scheduled') rows.push({ key: 'status', icon: '⚠️', label: t('開催状況'), value: <>{t(e.status === 'canceled' ? '中止' : e.status === 'postponed' ? '延期' : '開催予定')}{e.status_note && `（${e.status_note}）`}</> });
           return (
