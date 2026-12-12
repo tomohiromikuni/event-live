@@ -43,8 +43,11 @@ export async function submitMonthlySweep(force = false): Promise<string | null> 
   const { budgetYen } = await discoverSettings();
   const est = targets.length * EST_YEN_PER_REQUEST;
   if ((await monthSpend()) + est > budgetYen) {
-    await setSetting('sweep_month', month);
-    const m = `まとめ探しを送りませんでした：見積もり約${est}円が今月の上限（${budgetYen}円）を超えるため（対象の都道府県を絞るか、上限を上げてください）`;
+    // 「今月は済み」にしない（2026-12 修正：上限を上げても今月分が送られなかった）。1日1回だけ記録して、上限を上げたら次の定期実行で送る
+    const key = `sweep_skip_${todayJST()}`;
+    if (await getSetting(key, '')) return null;
+    await setSetting(key, '1');
+    const m = `まとめ探しを送れません：見積もり約${est}円が今月の上限（${budgetYen}円）を超えるため（上限を上げると次の定期実行で送ります）`;
     await addLog(m);
     return m;
   }

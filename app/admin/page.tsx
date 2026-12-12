@@ -112,6 +112,9 @@ export default async function AdminEvents({ searchParams }: { searchParams: Prom
         <p className="admin-fresh">
           <span>🆕 今日の新規 <strong>{fresh.n}</strong>件{fresh.n ? `（公開 ${fresh.pub}件）` : ''}</span>
           <span className="muted small">最後に取得：{fresh.last ? fmtAt(Number(fresh.last)) : 'なし'}</span>
+          {fresh.last && Date.now() - Number(fresh.last) > 2 * 86400e3 && (
+            <span className="small" style={{ color: '#c92a2a', fontWeight: 700 }}>⚠️ {Math.floor((Date.now() - Number(fresh.last)) / 86400e3)}日間、新しいイベントが入っていません（AIの上限金額・自動収集の記録を確認）</span>
+          )}
           <Link className={`btn sm${onlyNew ? '' : ' ghost'}`} href={link({ n: onlyNew ? undefined : 'today' })}>{onlyNew ? 'すべて表示に戻す' : '今日の新規だけ表示'}</Link>
         </p>
       )}
