@@ -6,7 +6,7 @@ import IndexRequests from './IndexRequests';
 
 type Row = { id: number; slug: string; name: string; start_date: string; end_date: string; prefecture: string; status: string;
   is_sample: number; published: number; auto_published: number; genre: string; spots: number; flags: number;
-  views: number; visitors: number; posts: number };
+  views: number; visitors: number; posts: number; created_at: string };
 
 /** 集計期間 */
 const PERIODS = [
@@ -21,7 +21,14 @@ const SORTS = {
   views: 'views DESC, visitors DESC, e.start_date DESC',
   posts: 'posts DESC, views DESC, e.start_date DESC',
 } as const;
-type SP = { q?: string; reset?: string; p?: string; s?: string };
+type SP = { q?: string; reset?: string; p?: string; s?: string; n?: string };
+
+/** 取得した時刻（日本時間「12/12 09:15」） */
+const fmtAt = (ms: number) => {
+  const d = new Date(ms + 9 * 3600e3);
+  const z = (x: number) => String(x).padStart(2, '0');
+  return `${d.getUTCMonth() + 1}/${d.getUTCDate()} ${z(d.getUTCHours())}:${z(d.getUTCMinutes())}`;
+};
 
 export default async function AdminEvents({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
@@ -31,6 +38,9 @@ export default async function AdminEvents({ searchParams }: { searchParams: Prom
   // 期間の始まり（日本時間の0時）。全期間は制限なし
   const sinceDay = period.days ? addDays(todayJST(), -(period.days - 1)) : '0000-00-00';
   const sinceMs = period.days ? Date.parse(`${sinceDay}T00:00:00+09:00`) : 0;
+  // 今日（日本時間の0時から）新しく取得したイベントだけ（運営者の依頼 2026-12：自動収集が動いているか分かるように）
+  const todayMs = Date.parse(`${todayJST()}T00:00:00+09:00`);
+  const onlyNew = sp.n === 'today';
 
   const rows = await q<Row>(`SELECT e.id, e.slug, e.name, e.start_date, e.end_date, e.prefecture, e.status, e.is_sample, e.published, e.auto_published,
       g.name AS genre,
@@ -38,9 +48,15 @@ export default async function AdminEvents({ searchParams }: { searchParams: Prom
       (SELECT COUNT(*)::int FROM report_flags f JOIN reports r ON r.id = f.report_id WHERE r.event_id = e.id AND f.resolved = 0) AS flags,
       COALESCE((SELECT SUM(v.views)::int FROM event_views v WHERE v.event_id = e.id AND v.day >= $2), 0) AS views,
       COALESCE((SELECT SUM(v.visitors)::int FROM event_views v WHERE v.event_id = e.id AND v.day >= $2), 0) AS visitors,
-      (SELECT COUNT(*)::int FROM reports r WHERE r.event_id = e.id AND r.hidden = 0 AND r.created_at >= $3) AS posts
-    FROM events e JOIN genres g ON g.id = e.genre_id WHERE e.name ILIKE $1
-    ORDER BY ${SORTS[sort]} LIMIT 200`, [`%${kw}%`, sinceDay, sinceMs]);
+      (SELECT COUNT(*)::int FROM reports r WHERE r.event_id = e.id AND r.hidden = 0 AND r.created_at >= $3) AS posts,
+      e.created_at
+    FROM events e JOIN genres g ON g.id = e.genre_id WHERE e.name ILIKE $1 ${onlyNew ? 'AND e.created_at >= $4' : ''}
+    ORDER BY ${onlyNew ? 'e.created_at DESC' : SORTS[sort]} LIMIT 200`, onlyNew ? [`%${kw}%`, sinceDay, sinceMs, todayMs] : [`%${kw}%`, sinceDay, sinceMs]);
+
+  // 今日の新規の件数と、いちばん新しい取得の時刻
+  const fresh = await q<{ n: number; last: string | null; pub: number }>(`SELECT COUNT(*) FILTER (WHERE created_at >= $1)::int AS n,
+      COUNT(*) FILTER (WHERE created_at >= $1 AND published = 1)::int AS pub,
+      MAX(created_at)::text AS last FROM events WHERE is_sample = 0`, [todayMs]).then((r) => r[0]).catch(() => null);
 
   // 本当の件数（一覧は200件までしか出さないため・運営者の指摘 2026-12：「200件」で止まって見えていた）
   const counts = await q<{ n_all: number; pub: number; live: number }>(`SELECT COUNT(*)::int AS n_all,
@@ -56,7 +72,7 @@ export default async function AdminEvents({ searchParams }: { searchParams: Prom
 
   const link = (patch: Partial<SP>) => {
     const p = new URLSearchParams();
-    const next = { q: kw || undefined, p: period.key === '7' ? undefined : period.key, s: sort === 'date' ? undefined : sort, ...patch };
+    const next = { q: kw || undefined, n: onlyNew ? 'today' : undefined, p: period.key === '7' ? undefined : period.key, s: sort === 'date' ? undefined : sort, ...patch };
     for (const [k, v] of Object.entries(next)) if (v) p.set(k, v);
     const qs = p.toString();
     return qs ? `/admin?${qs}` : '/admin';
@@ -84,12 +100,21 @@ export default async function AdminEvents({ searchParams }: { searchParams: Prom
           <input className="input" name="q" defaultValue={kw} placeholder="イベント名で絞り込み" aria-label="イベント名で絞り込み" />
           {period.key !== '7' && <input type="hidden" name="p" value={period.key} />}
           {sort !== 'date' && <input type="hidden" name="s" value={sort} />}
+          {onlyNew && <input type="hidden" name="n" value="today" />}
         </form>
         <div className="admin-head-actions">
           <Link className="btn ghost sm" href="/admin/import">下書きを貼り付け</Link>
           <Link className="btn sm" href="/admin/events/new">＋ 新規登録</Link>
         </div>
       </div>
+
+      {fresh && (
+        <p className="admin-fresh">
+          <span>🆕 今日の新規 <strong>{fresh.n}</strong>件{fresh.n ? `（公開 ${fresh.pub}件）` : ''}</span>
+          <span className="muted small">最後に取得：{fresh.last ? fmtAt(Number(fresh.last)) : 'なし'}</span>
+          <Link className={`btn sm${onlyNew ? '' : ' ghost'}`} href={link({ n: onlyNew ? undefined : 'today' })}>{onlyNew ? 'すべて表示に戻す' : '今日の新規だけ表示'}</Link>
+        </p>
+      )}
 
       <div className="admin-stats">
         <nav className="seg" aria-label="集計期間">
@@ -118,6 +143,7 @@ export default async function AdminEvents({ searchParams }: { searchParams: Prom
             </tr>
           </thead>
           <tbody>
+            {onlyNew && rows.length === 0 && <tr><td colSpan={9} className="muted">今日（0時から）新しく取得したイベントはまだありません。</td></tr>}
             {rows.map((r) => (
               <tr key={r.id}>
                 <td>
@@ -126,7 +152,8 @@ export default async function AdminEvents({ searchParams }: { searchParams: Prom
                   {r.auto_published ? <span className="tag" title="自動で集めて作ったイベント">{r.published ? '自動' : '自動・情報待ち'}</span> : null}
                   {isEnded(r.end_date) ? <span className="tag" title="公開ページでは「終了しました」の案内だけを表示しています">終了</span> : null}
                   {!r.published && <span className="tag">非公開</span>}
-                  <div className="muted small">{r.genre}</div>
+                  <div className="muted small">{r.genre}<span title="イベナウに取り込んだ時刻（日本時間）">・取得 {fmtAt(Number(r.created_at))}</span>
+                    {Number(r.created_at) >= todayMs ? <span className="tag new">今日の新規</span> : null}</div>
                 </td>
                 <td style={{ whiteSpace: 'nowrap' }}>{fmtRange(r.start_date, r.end_date)}</td>
                 <td>{{ scheduled: '開催予定', canceled: '中止', postponed: '延期' }[r.status]}</td>

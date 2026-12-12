@@ -498,6 +498,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 
 /* 管理画面：閲覧・投稿の集計 */
 .admin-stats { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin-bottom: 12px; font-size: 13px; }
+.admin-fresh { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 0 0 10px; font-size: 13px; }
+.tag.new { background: #e6f7ee; color: #12734a; }
 .admin-stats strong { font-size: 16px; margin-left: 2px; }
 .admin .seg { display: inline-flex; border: 1px solid #d1d5db; border-radius: 6px; overflow: hidden; background: #fff; }
 .admin .seg a { padding: 5px 12px; color: #374151 !important; font-size: 13px; border-left: 1px solid #e5e7eb; text-decoration: none !important; }
