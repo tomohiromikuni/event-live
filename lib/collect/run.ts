@@ -92,13 +92,15 @@ export async function runCollect(trigger: 'cron' | 'manual') {
         const { events, usage } = await extractEvents(p, today);
         stats.extracted++; stats.input_tokens += usage.input; stats.output_tokens += usage.output;
         const src = await one<{ trust: string; prefecture: string }>('SELECT trust, prefecture FROM sources WHERE id = $1', [p.source_id]);
+        // ページごとに、AIが見つけたイベントがどうなったかを記録（2026-12：取り込めない理由が見えなかったため）
+        const pc = { bad: 0, ended: 0, not: 0, fresh: 0, dup: 0 };
         for (const raw of events) {
           const e = clean(raw, src?.prefecture ?? '');
-          if (!e) continue;
-          if (e.end_date && e.end_date < today) continue; // すでに終わったイベントは候補にしない
-          if (notTarget(e.name)) continue; // 混雑の可能性が低い種類（展示・講座・式典など）は候補にもしない（運営者の判断）
+          if (!e) { pc.bad++; continue; }
+          if (e.end_date && e.end_date < today) { pc.ended++; continue; } // すでに終わったイベントは候補にしない
+          if (notTarget(e.name)) { pc.not++; continue; } // 混雑の可能性が低い種類（展示・講座・式典など）は候補にもしない（運営者の判断）
           const r = await saveCandidate(e, { pageId: p.id, sourceId: p.source_id, url: p.url, trust: src?.trust ?? 'other', mapLinks: JSON.parse(p.links || '[]') });
-          if (r.kind === 'new') stats.new_candidates++; else if (r.kind === 'duplicate') stats.duplicates++;
+          if (r.kind === 'new') { stats.new_candidates++; pc.fresh++; } else if (r.kind === 'duplicate') { stats.duplicates++; pc.dup++; }
           // 承認を待たずに公開（条件を満たすものだけ。会場マップは定期実行で自動作成）
           if (r.id) {
             const pub = await tryAutoPublish(r.id, r.kind === 'duplicate').catch((err) => String(err));
@@ -109,6 +111,7 @@ export async function runCollect(trigger: 'cron' | 'manual') {
             }
           }
         }
+        log.push(`「${(p.title || p.url).slice(0, 40)}」：イベント ${events.length}件${events.length ? `（新規 ${pc.fresh}・掲載済みと同じ ${pc.dup}・終わった ${pc.ended}・対象外 ${pc.not}・日付や場所が足りない ${pc.bad}）` : '（日付の書かれたイベントが無い）'}`);
         await q("UPDATE crawl_pages SET status = 'done', extracted_at = $1, error = '' WHERE id = $2", [Date.now(), p.id]);
       } catch (e) {
         stats.errors++; log.push(`AI整理エラー ${p.url}: ${msg(e)}`);

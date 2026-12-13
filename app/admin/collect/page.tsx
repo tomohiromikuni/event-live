@@ -69,7 +69,7 @@ export default async function CollectPage({ searchParams }: { searchParams: Prom
                 <tr key={j.key}>
                   <td style={{ whiteSpace: 'nowrap' }}>{j.label}</td>
                   <td style={{ whiteSpace: 'nowrap', color: late ? '#c92a2a' : undefined, fontWeight: late ? 700 : undefined }}>{j.at ? fmt(j.at) : 'まだ'}{late ? ' ⚠️' : ''}</td>
-                  <td className="muted" style={{ wordBreak: 'break-all' }}>{j.msg.slice(0, 160)}</td>
+                  <td className="muted" style={{ wordBreak: 'break-all' }}>{j.msg.slice(0, 600)}</td>
                 </tr>
               );
             })}

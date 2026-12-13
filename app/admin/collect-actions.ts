@@ -72,14 +72,14 @@ export async function runPipelineNow() {
   const started = Date.now();
   const rec = async (key: string, v: unknown) => {
     await setSetting(`tick_last_${key}`, String(Date.now()));
-    await setSetting(`tick_msg_${key}`, `（手動）${JSON.stringify(v)}`.slice(0, 300));
+    await setSetting(`tick_msg_${key}`, `（手動）${JSON.stringify(v)}`.slice(0, 600));
   };
   try { await rec('portal', await portalStep()); } catch (e) { await rec('portal', String(e)); }
   if (Date.now() - started < 40_000) {
     try { const d = await drainSweepQueue(); await rec('discover', { sweep: `公式ページ ${d.queued}件をAI整理待ちへ`, 残り: d.done ? 'なし' : 'あり' }); } catch (e) { await rec('discover', String(e)); }
   }
   if (Date.now() - started < 45_000) {
-    try { const r = await runCollect('manual'); await rec('collect', { extracted: r.extracted, new_candidates: r.new_candidates, published: r.published, created: r.created, errors: r.errors }); } catch (e) { await rec('collect', String(e)); }
+    try { const r = await runCollect('manual'); await rec('collect', { 読んだ: r.extracted, 新規: r.new_candidates, 掲載済みと同じ: r.duplicates, 公開: r.published, 地図待ち: r.created, エラー: r.errors, log: r.log.filter((l) => !l.startsWith('巡回の時期')) }); } catch (e) { await rec('collect', String(e)); }
   }
   revalidatePath('/admin/collect');
   revalidatePath('/admin');
