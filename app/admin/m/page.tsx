@@ -74,8 +74,11 @@ export default async function AdminMobile() {
   return (
     <div className="admin-m">
       <header className="am-head">
-        <a href="/" className="am-logo"><BubbleMark size={34} />イベナウ！</a>
-        <span className="am-meta">管理・今日<br />v{APP_VERSION}・{hm(Date.now())}</span>
+        <div className="am-brand">
+          <a href="/" className="am-logo"><BubbleMark size={34} />イベナウ！</a>
+          <span className="am-pill">管理ページ</span>
+        </div>
+        <span className="am-meta">v{APP_VERSION}</span>
       </header>
 
       {live.length > 0 && <section className="am-card am-live">
@@ -98,6 +101,7 @@ export default async function AdminMobile() {
       </section>}
 
       <section className="am-card">
+        <p className="am-time">🕒 {hm(Date.now())} 時点の今日の数字</p>
         <a href="/admin/m/views" className="am-tap am-block">
           <div className="am-row"><span className="am-label">👀 閲覧数</span><b>{num(v?.views ?? 0)}<small>回</small></b></div>
           <p className="am-sub">見た人 <b>{num(v?.visitors ?? 0)}</b>人</p>
