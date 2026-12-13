@@ -8,7 +8,7 @@ import { todayJST } from '@/lib/dates';
 import { runCollect, setSetting } from '@/lib/collect/run';
 import { runDiscover } from '@/lib/collect/discover';
 import { collectSweepResults, drainSweepQueue, submitMonthlySweep } from '@/lib/collect/sweep';
-import { portalStep } from '@/lib/collect/portal';
+import { portalStep, searchNoUrlStep } from '@/lib/collect/portal';
 import type { Extracted } from '@/lib/collect/extract';
 import { enableSimpleMode, syncSimpleItems } from '@/lib/simple';
 import { mergeColumns } from '@/lib/collect/merge';
@@ -66,21 +66,42 @@ export async function runCollectNow() {
   redirect('/admin/collect?ran=1');
 }
 
-/** 名簿 → 公式サイトの取得 → AI整理・公開 を、定期実行を待たずに今すぐ1回ずつ（運営者の依頼 2026-12・1回 約1分以内） */
+/**
+ * 名簿 → 公式サイトの取得 → AI整理・公開 を、定期実行を待たずに今すぐ（運営者の依頼 2026-12）。
+ * 1回押すと、約50秒のあいだ「名前から公式サイトを検索 → 読み取り」を入るだけ何件もくり返す（検索の1日20件の上限はそのまま）。
+ */
 export async function runPipelineNow() {
   await requireAdmin();
   const started = Date.now();
+  const left = () => 48_000 - (Date.now() - started);
   const rec = async (key: string, v: unknown) => {
     await setSetting(`tick_last_${key}`, String(Date.now()));
-    await setSetting(`tick_msg_${key}`, `（手動）${JSON.stringify(v)}`.slice(0, 600));
+    await setSetting(`tick_msg_${key}`, `（手動）${JSON.stringify(v)}`.slice(0, 900));
   };
-  try { await rec('portal', await portalStep()); } catch (e) { await rec('portal', String(e)); }
-  if (Date.now() - started < 40_000) {
-    try { const d = await drainSweepQueue(); await rec('discover', { sweep: `公式ページ ${d.queued}件をAI整理待ちへ`, 残り: d.done ? 'なし' : 'あり' }); } catch (e) { await rec('discover', String(e)); }
+  const portalMsgs: string[] = [];
+  const total = { 読んだ: 0, 新規: 0, 掲載済みと同じ: 0, 公開: 0, 地図待ち: 0, エラー: 0 };
+  const logs: string[] = [];
+  let queued = 0;
+  for (let round = 0; left() > 15_000; round++) {
+    let progressed = false;
+    try {
+      const m = round === 0 ? (await portalStep()).message : await searchNoUrlStep();
+      if (m) { portalMsgs.push(m); progressed = round > 0 || /検索/.test(m); }
+    } catch (e) { portalMsgs.push(String(e)); }
+    if (left() < 8_000) break;
+    try { const d = await drainSweepQueue(); queued += d.queued; if (d.queued) progressed = true; } catch { /* 次へ */ }
+    if (left() < 8_000) break;
+    try {
+      const r = await runCollect('manual');
+      total.読んだ += r.extracted; total.新規 += r.new_candidates; total.掲載済みと同じ += r.duplicates; total.公開 += r.published; total.地図待ち += r.created; total.エラー += r.errors;
+      logs.push(...r.log.filter((l) => !l.startsWith('巡回の時期')));
+      if (r.extracted) progressed = true;
+    } catch (e) { logs.push(String(e)); }
+    if (!progressed && round > 0) break; // 進めるものが無くなった（検索の上限・対象なし）
   }
-  if (Date.now() - started < 45_000) {
-    try { const r = await runCollect('manual'); await rec('collect', { 読んだ: r.extracted, 新規: r.new_candidates, 掲載済みと同じ: r.duplicates, 公開: r.published, 地図待ち: r.created, エラー: r.errors, log: r.log.filter((l) => !l.startsWith('巡回の時期')) }); } catch (e) { await rec('collect', String(e)); }
-  }
+  await rec('portal', portalMsgs.join(' ／ ') || '作業なし');
+  await rec('discover', `公式ページ ${queued}件をAI整理待ちへ`);
+  await rec('collect', { ...total, log: [...new Set(logs)] });
   revalidatePath('/admin/collect');
   revalidatePath('/admin');
   redirect('/admin/collect?ran=1');

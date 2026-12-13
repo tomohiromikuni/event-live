@@ -228,7 +228,7 @@ async function queueStep(): Promise<string> {
  * 名前・県・市町村を指定して AI の Web 検索で探し、見つけた公式ページを「AI整理待ち」へ（1回1件・約5円・1日20件まで・月の上限の内側）。
  * 大 → 警察 → 開催が近い順。期間が3日以上で大型でないもの・すでに掲載中のものは探さない。
  */
-async function searchNoUrlStep(): Promise<string> {
+export async function searchNoUrlStep(): Promise<string> {
   if (!extractorReady()) return '';
   const today = todayJST();
   const day = await getSetting('portal_search_day', '');
