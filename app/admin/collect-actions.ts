@@ -7,7 +7,8 @@ import { PREFECTURES } from '@/lib/prefectures';
 import { todayJST } from '@/lib/dates';
 import { runCollect, setSetting } from '@/lib/collect/run';
 import { runDiscover } from '@/lib/collect/discover';
-import { collectSweepResults, submitMonthlySweep } from '@/lib/collect/sweep';
+import { collectSweepResults, drainSweepQueue, submitMonthlySweep } from '@/lib/collect/sweep';
+import { portalStep } from '@/lib/collect/portal';
 import type { Extracted } from '@/lib/collect/extract';
 import { enableSimpleMode, syncSimpleItems } from '@/lib/simple';
 import { mergeColumns } from '@/lib/collect/merge';
@@ -62,6 +63,26 @@ export async function runCollectNow() {
   await runCollect('manual');
   revalidatePath('/admin/collect');
   revalidatePath('/admin/candidates');
+  redirect('/admin/collect?ran=1');
+}
+
+/** 名簿 → 公式サイトの取得 → AI整理・公開 を、定期実行を待たずに今すぐ1回ずつ（運営者の依頼 2026-12・1回 約1分以内） */
+export async function runPipelineNow() {
+  await requireAdmin();
+  const started = Date.now();
+  const rec = async (key: string, v: unknown) => {
+    await setSetting(`tick_last_${key}`, String(Date.now()));
+    await setSetting(`tick_msg_${key}`, `（手動）${JSON.stringify(v)}`.slice(0, 300));
+  };
+  try { await rec('portal', await portalStep()); } catch (e) { await rec('portal', String(e)); }
+  if (Date.now() - started < 40_000) {
+    try { const d = await drainSweepQueue(); await rec('discover', { sweep: `公式ページ ${d.queued}件をAI整理待ちへ`, 残り: d.done ? 'なし' : 'あり' }); } catch (e) { await rec('discover', String(e)); }
+  }
+  if (Date.now() - started < 45_000) {
+    try { const r = await runCollect('manual'); await rec('collect', { extracted: r.extracted, new_candidates: r.new_candidates, published: r.published, created: r.created, errors: r.errors }); } catch (e) { await rec('collect', String(e)); }
+  }
+  revalidatePath('/admin/collect');
+  revalidatePath('/admin');
   redirect('/admin/collect?ran=1');
 }
 

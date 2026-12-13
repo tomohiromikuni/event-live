@@ -3,7 +3,7 @@ import { one, q } from '@/lib/db';
 import { getSetting } from '@/lib/collect/run';
 import { todayJST } from '@/lib/dates';
 import { collectModel } from '@/lib/collect/extract';
-import { runCollectNow, runDiscoverNow, runSweepNow, saveDiscoverSettings, setAutoPublish, setCollectEnabled } from '../collect-actions';
+import { runCollectNow, runDiscoverNow, runPipelineNow, runSweepNow, saveDiscoverSettings, setAutoPublish, setCollectEnabled } from '../collect-actions';
 import { sweepStatus, sweepKey } from '@/lib/collect/sweep';
 import { discoverSettings, nextTarget, seasonThemes } from '@/lib/collect/discover';
 import { PREFECTURES } from '@/lib/prefectures';
@@ -59,6 +59,7 @@ export default async function CollectPage({ searchParams }: { searchParams: Prom
       <div className="panel">
         <h2>定期実行の様子（15分ごと）</h2>
         <p className="muted small" style={{ marginTop: 0 }}>各処理が最後に動いた時刻（日本時間）と結果。間隔の3倍以上たっているものは赤で出します（止まっている目安）。</p>
+        <form action={runPipelineNow} style={{ margin: '0 0 10px' }}><button className="btn sm">▶ 収集を今すぐ進める（名簿 → 公式サイト → 取り込み・約1分）</button></form>
         <table className="table small">
           <tbody>
             {tick.map((j) => {
