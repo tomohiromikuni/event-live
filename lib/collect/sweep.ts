@@ -34,6 +34,12 @@ async function plan(): Promise<Target[]> {
   return prefs.flatMap((pref) => themeGroupsFor(pref, today).map((g) => ({ pref, theme: g.join('・'), from: today, to, max: METRO.includes(pref) ? 12 : 8 })));
 }
 
+/** 今月のまとめ探しをまだ送っていなければ、その見積もり（円）。ほかの検索はこの分を残して使う（2026-12：16日のまとめ探しを優先） */
+export async function sweepReserveYen(): Promise<number> {
+  if ((await getSetting('sweep_month', '')) === sweepKey()) return 0;
+  return (await plan()).length * EST_YEN_PER_REQUEST;
+}
+
 /** 今月のまとめ探しを送る（送っていなければ）。上限金額を超えそうなら送らない */
 export async function submitMonthlySweep(force = false): Promise<string | null> {
   const month = sweepKey();

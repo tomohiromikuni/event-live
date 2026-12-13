@@ -8,6 +8,7 @@ import { fetchPage } from './web';
 import { collectModel, extractorReady } from './extract';
 import { addLog, addSpend, BLOCKED_DOMAINS, costYen, discoverSettings, monthSpend, parseUrls, queuePage, searchOfficialPages } from './discover';
 import { notTarget } from './publish';
+import { sweepReserveYen } from './sweep';
 
 /**
  * 都道府県警察の「交通規制のお知らせ」との照合（運営者の判断・2026-11：精度を上げる）。
@@ -174,7 +175,7 @@ async function searchStep(): Promise<string> {
   for (const r of rows) { if (r === row) break; await q('UPDATE police_events SET searched_at = $1 WHERE id = $2', [Date.now(), r.id]); }
   if (!row) return '';
   const { budgetYen } = await discoverSettings();
-  if ((await monthSpend()) + 8 > budgetYen) return '';
+  if ((await monthSpend()) + 8 + (await sweepReserveYen()) > budgetYen) return ''; // 16日のまとめ探しの分は残す
   await q('UPDATE police_events SET searched_at = $1 WHERE id = $2', [Date.now(), row.id]); // 失敗しても同じものを繰り返さない
   const { urls, usage } = await searchOfficialPages({ pref: row.pref, theme: `${row.name}${row.place ? `（${row.place}）` : ''}`, from: today, to: row.end_date || row.start_date, max: 2 });
   await addSpend(costYen(usage));

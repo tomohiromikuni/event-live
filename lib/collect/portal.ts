@@ -7,6 +7,8 @@ import { fetchHtml, fetchText, whyNotFetched } from './web';
 import { collectModel, extractorReady } from './extract';
 import { addLog, addSpend, costYen, discoverSettings, METRO, monthSpend, queuePage, searchOfficialPages } from './discover';
 import { sameName } from './police';
+import { sweepReserveYen } from './sweep';
+import { yearEndWindow } from '../priority';
 import { getSetting, setSetting } from './run';
 import { notTarget } from './publish';
 
@@ -235,11 +237,14 @@ export async function searchNoUrlStep(): Promise<string> {
   const count = day === today ? Number(await getSetting('portal_search_count', '0')) || 0 : 0;
   if (count >= SEARCH_PER_DAY) return '';
   const { budgetYen } = await discoverSettings();
+  const reserve = await sweepReserveYen(); // 16日のまとめ探しの分は残す
   if ((await monthSpend()) + 8 > budgetYen) return '';
+  if ((await monthSpend()) + 8 + reserve > budgetYen) return `名前からの公式サイトの検索は休み中：16日のまとめ探しの分（約${Math.round(reserve)}円）を残すため（月の上限金額を上げると再開）`;
+  const [ny1, ny2] = yearEndWindow(today);
   const rows = await q<{ slug: string; name: string; pref: string; city: string; size: string; police: number; start_date: string; end_date: string }>(
     `SELECT slug, name, pref, city, size, police, start_date, end_date FROM portal_events
       WHERE status = 'nourl' AND start_date <> '' AND start_date <= $2 AND end_date >= $1
-      ORDER BY (size = '大') DESC, police DESC, start_date LIMIT 20`, [today, addDays(today, WINDOW_DAYS)]);
+      ORDER BY (start_date <= $4 AND end_date >= $3) DESC, (size = '大') DESC, police DESC, start_date LIMIT 20`, [today, addDays(today, WINDOW_DAYS), ny1, ny2]);
   for (const r of rows) {
     const multiDay = (Date.parse(r.end_date) - Date.parse(r.start_date)) / 86400_000 >= 2;
     const listed = (await q<{ name: string }>(`SELECT name FROM events WHERE prefecture = $1 AND end_date >= $2`, [r.pref, today])).some((e) => sameName(e.name, r.name));
