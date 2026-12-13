@@ -5,6 +5,7 @@ import { BIG_EVENT_SQL } from '@/lib/tempFacilities';
 import { yearEndSql, yearEndWindow } from '@/lib/priority';
 import { siteUrl } from '@/lib/site';
 import { markIndexRequested } from './actions';
+import CopyButton from '@/components/admin/CopyButton';
 
 /**
  * Google に登録をお願いするページ（毎日3件・運営者の判断 2026-12）。
@@ -24,13 +25,14 @@ export default async function IndexRequests() {
     <div className="panel small" style={{ margin: '8px 0 12px' }}>
       <strong>🔎 今日 Google に登録をお願いするページ（3件）</strong>
       <p className="muted small" style={{ margin: '4px 0 6px' }}>
-        <a href="https://search.google.com/search-console" target="_blank" rel="noopener noreferrer">Search Console</a> の上の「URL検査」に URL を貼る →「インデックス登録をリクエスト」を押す → 下の「済み」を押す（30日間は出しません）。
+        <a href="https://search.google.com/search-console" target="_blank" rel="noopener noreferrer">Search Console</a> の上の「URL検査」に URL を貼る（「📋 コピー」で写せます） →「インデックス登録をリクエスト」を押す → 下の「済み」を押す（30日間は出しません）。
       </p>
       {rows.map((r) => (
         <form key={r.slug} action={markIndexRequested} style={{ display: 'flex', gap: 8, alignItems: 'center', margin: '4px 0', flexWrap: 'wrap' }}>
           <input type="hidden" name="slug" value={r.slug} />
           <span style={{ fontWeight: 800 }}>{r.big ? '⭐ ' : ''}{r.name}</span>
           <input readOnly value={`${base}/events/${r.slug}`} style={{ flex: '1 1 260px', fontSize: 12 }} />
+          <CopyButton text={`${base}/events/${r.slug}`} />
           <button type="submit" className="btn small">済み</button>
         </form>
       ))}
