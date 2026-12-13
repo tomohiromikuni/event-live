@@ -14,7 +14,16 @@ export function tickText(key: string, raw: string): { text: string; ok: boolean 
   const m = s.match(/^(\d+)秒 /);
   if (m) { secs = m[1]; s = s.slice(m[0].length); }
   let v: unknown = s;
-  try { v = JSON.parse(s); } catch { /* 文のまま */ }
+  try { v = JSON.parse(s); } catch {
+    // 途中で切れた JSON（前は300字で保存していた）からも、数字の項目だけ拾って読める文にする
+    if (s.startsWith('{')) {
+      const o: Obj = {};
+      for (const [, k, n] of s.matchAll(/"([^"]+)":(-?\d+)/g)) o[k] = Number(n);
+      const st = s.match(/"settled":\{([^}]*)\}/);
+      if (st) { const so: Obj = {}; for (const [, k, n] of st[1].matchAll(/"([^"]+)":(-?\d+)/g)) so[k] = Number(n); o.settled = so; }
+      if (Object.keys(o).length) v = o;
+    }
+  }
   let text = '';
   const items = (a: unknown[]) => a.map((x) => { const o = x as Obj; return `「${str(o.name).slice(0, 24)}」${o.message ? `：${str(o.message).slice(0, 60)}` : o.lang ? `（${str(o.lang)}）` : o.found !== undefined ? `：${num(o.found)}件` : ''}`; }).join('・');
 

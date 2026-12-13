@@ -10,6 +10,7 @@ import { tickText } from '@/lib/tickText';
 import { revalidatePath } from 'next/cache';
 import { requireAdmin } from '@/lib/admin';
 import { xIntent } from '@/lib/share';
+import { BubbleMark } from '@/components/Logo';
 
 async function liveDone(f: FormData) {
   'use server';
@@ -80,7 +81,7 @@ export default async function AdminMobile() {
   return (
     <div className="admin-m">
       <header className="am-head">
-        <a href="/" className="am-logo">イベナウ<span>！</span></a>
+        <a href="/" className="am-logo"><BubbleMark size={34} />イベナウ！</a>
         <span className="am-meta">管理・今日<br />v{APP_VERSION}・{hm(Date.now())}</span>
       </header>
 
@@ -138,12 +139,12 @@ export default async function AdminMobile() {
         <p className="am-sub">今日の新規 <b>{fresh?.n ?? 0}</b>件{fresh?.n ? `（公開 ${fresh.pub}件）` : ''}</p>
         <p className="am-sub">最後に取得 {lastNew ? hm(lastNew) : 'なし'}</p>
         {!ok && <ul className="am-list">{problems.map((p) => <li key={p}>{p}</li>)}</ul>}
-        {(sw?.pending || (sw && sw.new > 0) || lastCollectAt > 0) && <div className="am-now">
-          <p className="am-now-t">いまの様子</p>
+        {(sw?.pending || (sw && sw.new > 0) || lastCollectAt > 0) && <details className="am-now">
+          <summary className="am-now-t">いまの様子 ▼</summary>
           {sw?.pending && <p>⏳ まとめ探し：AI が公式サイトを探しています<br /><small>結果待ち・数時間〜1日</small></p>}
           {sw && sw.new > 0 && <p>📄 読み取り待ちのページ {sw.new}件<br /><small>15分ごとに少しずつ読みます</small></p>}
           {lastCollectAt > 0 && <p>🕒 最後の自動収集（{hm(lastCollectAt)}）<br /><small>{lastLine}</small></p>}
-        </div>}
+        </details>}
         {!ok && <a href="/admin/m/pc?to=/admin/collect" className="am-link">収集状況を開く（パソコン版）›</a>}
       </section>
 

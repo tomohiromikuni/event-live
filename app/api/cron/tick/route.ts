@@ -124,7 +124,7 @@ export async function POST(req: Request) {
     await setSetting(`tick_last_${pick.key}`, String(t)); // 失敗しても同じ処理で止まり続けないよう、先に記録
     try { out[pick.key] = await pick.run(); } catch (e) { out[pick.key] = { error: e instanceof Error ? e.message : String(e) }; }
     // 点検用に、最後の結果を短く残す
-    await setSetting(`tick_msg_${pick.key}`, JSON.stringify(out[pick.key] ?? null).slice(0, 300)).catch(() => {});
+    await setSetting(`tick_msg_${pick.key}`, JSON.stringify(out[pick.key] ?? null).slice(0, 2000)).catch(() => {});
   }
   return NextResponse.json({ ok: true, job: done.join(',') || null, ...out });
 }
