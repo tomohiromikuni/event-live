@@ -1779,3 +1779,5 @@ details.tc-off[open] > summary { margin-bottom: 4px; }
 .admin:has(.admin-m) .admin-main { padding: calc(14px + env(safe-area-inset-top, 0px)) 16px 28px; }
 .admin-m .am-head { margin: 6px 4px 14px; }
 @media (max-width: 340px) { .admin:has(.admin-m) .admin-main { padding-left: 12px; padding-right: 12px; } }
+/* スマホ管理：「管理ページ」の丸枠は白地に黒枠（運営者の依頼 2026-12） */
+.am-pill { background: #fff; color: var(--ink); border: 1.5px solid var(--ink); }
