@@ -3,6 +3,7 @@ import { isAdmin, requireAdmin } from '@/lib/admin';
 import { pendingCounts } from '@/lib/admin-data';
 import { logout } from './actions';
 import AdminNav from './AdminNav';
+import SessionKeeper from './SessionKeeper';
 import Link from 'next/link';
 import { discoverSettings, monthSpend } from '@/lib/collect/discover';
 import { collectProblems } from '@/lib/collectHealth';
@@ -23,6 +24,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const left = Math.max(0, budgetYen - spend), pct = budgetYen ? Math.min(100, Math.round((spend / budgetYen) * 100)) : 100;
   return (
     <div className="admin">
+      <SessionKeeper />
       <Suspense fallback={<nav className="admin-nav" />}>
         <AdminNav flags={counts.flags} removals={counts.removals} inquiries={counts.inquiries} candidates={counts.candidates} logout={logout} />
       </Suspense>
