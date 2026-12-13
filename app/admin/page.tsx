@@ -1,4 +1,6 @@
 import Link from 'next/link';
+import { cookies, headers } from 'next/headers';
+import { redirect } from 'next/navigation';
 import { q } from '@/lib/db';
 import { addDays, fmtRange, isEnded, todayJST } from '@/lib/dates';
 import { pendingCounts } from '@/lib/admin-data';
@@ -31,6 +33,9 @@ const fmtAt = (ms: number) => {
 };
 
 export default async function AdminEvents({ searchParams }: { searchParams: Promise<SP> }) {
+  // スマホで開いたら、見るだけのスマホ用ページへ（「パソコン版を開く」を押した端末は1日そのまま）
+  const ua = (await headers()).get('user-agent') ?? '';
+  if (/iPhone|iPod|Android.+Mobile/.test(ua) && !(await cookies()).get('evenow_pc')) redirect('/admin/m');
   const sp = await searchParams;
   const kw = sp.q ?? '';
   const period = PERIODS.find((x) => x.key === sp.p) ?? PERIODS[1];

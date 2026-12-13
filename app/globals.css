@@ -1532,3 +1532,25 @@ details.tc-off[open] > summary { margin-bottom: 4px; }
 .home-areas { display: flex; flex-wrap: wrap; gap: 8px 14px; justify-content: center; margin: 10px 0 0; font-size: 14px; }
 .home-areas a { text-decoration: underline; }
 .home-areas a.ny { font-weight: 700; color: #1a1530; background: #ffd43b; padding: 6px 12px; border-radius: 999px; text-decoration: none; }
+
+/* スマホ用の管理ページ（/admin/m）：メニュー・費用の帯は出さない */
+.admin:has(.admin-m) .admin-nav, .admin:has(.admin-m) .ai-budget, .admin:has(.admin-m) .collect-alert { display: none; }
+.admin:has(.admin-m) .admin-main { padding: 12px 14px 32px; max-width: 520px; margin: 0 auto; }
+.admin-m { font-size: 16px; }
+.am-head { display: flex; justify-content: space-between; align-items: baseline; margin: 4px 2px 12px; }
+.am-head strong { font-size: 20px; }
+.am-head span { font-size: 12px; color: #6b7280; }
+.am-card { background: #fff; border: 1px solid #e5e7eb; border-radius: 14px; padding: 14px 16px; margin-bottom: 12px; }
+.am-card.am-ok { border-color: #86d3a8; background: #f2fbf6; }
+.am-card.am-ng { border-color: #f1a7a7; background: #fff4f4; }
+.am-row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-weight: 700; }
+.am-row b { font-size: 28px; font-weight: 900; }
+.am-row b small { font-size: 14px; margin-left: 2px; }
+.am-sub { margin: 2px 0 10px; font-size: 13px; color: #6b7280; }
+.am-sub:last-child { margin-bottom: 0; }
+.am-list { margin: 6px 0 8px; padding-left: 18px; font-size: 14px; color: #b42318; }
+.admin-main a.am-tap { color: inherit; padding: 8px 0; text-decoration: none; }
+.am-tap + .am-tap { border-top: 1px solid #f0f0f0; }
+.am-alert { color: #d92d20; }
+.am-link, .am-foot a { font-size: 14px; }
+.am-foot { text-align: center; margin-top: 16px; }
