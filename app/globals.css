@@ -1775,3 +1775,7 @@ details.tc-off[open] > summary { margin-bottom: 4px; }
 /* スマホ管理：タップした行に下線が出ないように（パソコン版のリンクの下線を外す・2026-12） */
 .admin-m a, .admin-m a:hover, .admin-m a:active { text-decoration: none !important; }
 .admin-m a.am-tap:active, .admin-m a.am-block:active { opacity: .6; }
+/* スマホ管理：ヘッダーを少し下げる・カードの左右に余白（運営者の依頼 2026-12） */
+.admin:has(.admin-m) .admin-main { padding: calc(14px + env(safe-area-inset-top, 0px)) 16px 28px; }
+.admin-m .am-head { margin: 6px 4px 14px; }
+@media (max-width: 340px) { .admin:has(.admin-m) .admin-main { padding-left: 12px; padding-right: 12px; } }
