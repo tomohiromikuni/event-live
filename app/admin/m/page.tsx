@@ -106,17 +106,18 @@ export default async function AdminMobile() {
       </section>}
 
       <section className="am-card am-xday">
-        <div className="am-row"><span className="am-label">📣 本日の投稿（X）</span><b>{xDrafts.length}<small>件</small></b></div>
-        <p className="am-sub">{xDrafts.length ? '押すと文面入りの X が開きます（0円）。投稿したら「投稿した」を。' : '今は投稿待ちの下書きはありません（朝6時・夕方15時ごろに自動でできます）'}</p>
-        {xPosted > 0 && <p className="am-sub">✅ 今日 {xPosted}件 投稿済み</p>}
+        <div className="am-xhead"><span className="am-label">📣 本日の投稿（X）</span><span className="am-xcount">{xDrafts.length ? `${xDrafts.length}件` : 'なし'}{xPosted > 0 && <small>・済 {xPosted}</small>}</span></div>
+        {xDrafts.length === 0 && <p className="am-sub">朝6時・夕方15時ごろに自動でできます</p>}
         {xDrafts.map((d) => (
-          <div key={d.id} className="am-live-item">
-            <p className="am-iname"><span className="am-kind">{KIND_LABEL[d.kind] ?? d.kind}</span>{d.name}</p>
-            <details className="am-xprev"><summary>文面を見る ▼</summary><p className="am-live-text">{d.text}</p></details>
-            <a href={xIntent(d.text)} target="_blank" rel="noopener" className="am-btn am-btn-x">X で投稿する</a>
-            <div className="am-live-acts">
-              <form action={liveDone}><input type="hidden" name="id" value={d.id} /><input type="hidden" name="to" value="posted" /><button className="am-mini">投稿した</button></form>
-              <form action={liveDone}><input type="hidden" name="id" value={d.id} /><input type="hidden" name="to" value="canceled" /><button className="am-mini am-mini-ghost">出さない</button></form>
+          <div key={d.id} className="am-xrow">
+            <details className="am-xd">
+              <summary><span className="am-kind">{KIND_LABEL[d.kind] ?? d.kind}</span><span className="am-xname">{d.name}</span></summary>
+              <p className="am-live-text">{d.text}</p>
+            </details>
+            <div className="am-xacts">
+              <a href={xIntent(d.text)} target="_blank" rel="noopener" className="am-xbtn">X で投稿</a>
+              <form action={liveDone}><input type="hidden" name="id" value={d.id} /><input type="hidden" name="to" value="posted" /><button className="am-xmini" title="投稿した">済</button></form>
+              <form action={liveDone}><input type="hidden" name="id" value={d.id} /><input type="hidden" name="to" value="canceled" /><button className="am-xmini am-mini-ghost" title="出さない">×</button></form>
             </div>
           </div>
         ))}

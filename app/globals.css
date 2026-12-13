@@ -1784,3 +1784,19 @@ details.tc-off[open] > summary { margin-bottom: 4px; }
 /* スマホ管理：本日の投稿（X）（2026-12） */
 .am-kind { display: inline-block; margin-right: 6px; font-size: 11.5px; font-weight: 900; color: #fff; background: var(--ink); border-radius: 6px; padding: 1px 6px; vertical-align: 1px; }
 .am-xday .am-live-item:first-of-type { margin-top: 8px; }
+/* スマホ管理：本日の投稿（X）をコンパクトに（1件1〜2行・ボタンは横一列・2026-12） */
+.am-xhead { display: flex; justify-content: space-between; align-items: center; }
+.am-xcount { font-weight: 900; font-size: 15px; white-space: nowrap; }
+.am-xcount small { font-weight: 700; color: var(--muted); font-size: 12px; }
+.am-xday .am-sub { margin: 2px 0 0; }
+.am-xrow { margin-top: 8px; padding-top: 8px; border-top: 1.5px dashed var(--border); }
+.am-xd > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 700; min-width: 0; }
+.am-xd > summary::-webkit-details-marker { display: none; }
+.am-xname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; }
+.am-xd > summary::after { content: '文面 ▾'; flex: none; font-size: 11.5px; color: var(--muted); }
+.am-xd[open] > summary::after { content: '閉じる ▴'; }
+.am-xd[open] .am-live-text { margin: 6px 0 0; }
+.am-xacts { display: flex; gap: 6px; margin-top: 6px; }
+.admin-main a.am-xbtn { flex: 1; display: flex; align-items: center; justify-content: center; height: 36px; border-radius: 10px; background: #000; color: #fff; font-weight: 900; font-size: 13.5px; }
+.am-xmini { width: 44px; height: 36px; border-radius: 10px; border: 1.5px solid var(--ink); background: #fff; font-weight: 900; font-size: 13px; font-family: inherit; color: var(--ink); }
+.am-xmini.am-mini-ghost { border-color: var(--border); color: var(--muted); }
