@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { APP_VERSION, BUILD_SHA } from '@/lib/version';
+import { APP_VERSION } from '@/lib/version';
 import { usePathname, useSearchParams } from 'next/navigation';
 
 type Item = { href: string; label: string; count?: number; match: (path: string, flagged: boolean) => boolean };
@@ -35,7 +35,7 @@ export default function AdminNav({ flags, removals, inquiries, candidates = 0, l
   return (
     <nav className="admin-nav" aria-label="管理メニュー">
       <Link href="/admin" className="admin-brand">EVENOW 管理</Link>
-      <span className="admin-ver" title="イベナウのバージョン（本番のコミット）">v{APP_VERSION}{BUILD_SHA ? `（${BUILD_SHA}）` : ''}</span>
+      <span className="admin-ver" title="イベナウのバージョン">v{APP_VERSION}</span>
       <div className="admin-nav-group">{main.map(link)}</div>
       <details className="admin-nav-more" open={more.some((it) => it.match(path, flagged)) || undefined}>
         <summary>その他</summary>
