@@ -5,7 +5,8 @@ import { addDays, todayJST } from '../dates';
 import { PREFECTURES } from '../prefectures';
 import { fetchHtml, fetchText, whyNotFetched } from './web';
 import { collectModel, extractorReady } from './extract';
-import { addLog, addSpend, costYen, discoverSettings, METRO, monthSpend } from './discover';
+import { addLog, addSpend, costYen, discoverSettings, METRO, monthSpend, queuePage, searchOfficialPages } from './discover';
+import { sameName } from './police';
 import { getSetting, setSetting } from './run';
 import { notTarget } from './publish';
 
@@ -26,6 +27,7 @@ const WINDOW_DAYS = 60;
 const SITEMAP_PER_CALL = 8;  // 1回の呼び出しで読むサイトマップのページ数
 const DETAIL_PER_CALL = 12;  // 1回の呼び出しで読む詳細ページの数（1.5秒に1回）
 const SIZE_BATCH = 50;       // AIで大きさを判定する件数（1回）
+const SEARCH_PER_DAY = 20;   // 公式サイトのURLが無い大・中を、名前から AI の Web 検索で探す1日の上限（1件 約5円＝1日 約100円まで）
 
 const decode = (s: string) => s.replace(/&amp;/g, '&');
 
@@ -218,7 +220,45 @@ async function queueStep(): Promise<string> {
   }
   // 公式サイトのURLが無い大・中は、読み取れないので待たせない（名簿には残る＝警察の照合には使う）
   const nu = await q("UPDATE portal_events SET status = 'nourl' WHERE status = 'sized' AND official_url = '' RETURNING slug");
-  return [n ? `公式サイトの読み取りへ ${n}件` : '', nu.length ? `⚠️公式サイトのURLが無く読めない ${nu.length}件` : ''].filter(Boolean).join('・');
+  return [n ? `公式サイトの読み取りへ ${n}件` : '', nu.length ? `公式サイトのURLが無い ${nu.length}件（名前から検索へ）` : ''].filter(Boolean).join('・');
+}
+
+/**
+ * ⑤ 公式サイトのURLが名簿に無い大・中（2026-12：まとめサイトの詳細ページから公式サイトのリンクが無くなった）を、
+ * 名前・県・市町村を指定して AI の Web 検索で探し、見つけた公式ページを「AI整理待ち」へ（1回1件・約5円・1日20件まで・月の上限の内側）。
+ * 大 → 警察 → 開催が近い順。期間が3日以上で大型でないもの・すでに掲載中のものは探さない。
+ */
+async function searchNoUrlStep(): Promise<string> {
+  if (!extractorReady()) return '';
+  const today = todayJST();
+  const day = await getSetting('portal_search_day', '');
+  const count = day === today ? Number(await getSetting('portal_search_count', '0')) || 0 : 0;
+  if (count >= SEARCH_PER_DAY) return '';
+  const { budgetYen } = await discoverSettings();
+  if ((await monthSpend()) + 8 > budgetYen) return '';
+  const rows = await q<{ slug: string; name: string; pref: string; city: string; size: string; police: number; start_date: string; end_date: string }>(
+    `SELECT slug, name, pref, city, size, police, start_date, end_date FROM portal_events
+      WHERE status = 'nourl' AND start_date <> '' AND start_date <= $2 AND end_date >= $1
+      ORDER BY (size = '大') DESC, police DESC, start_date LIMIT 20`, [today, addDays(today, WINDOW_DAYS)]);
+  for (const r of rows) {
+    const multiDay = (Date.parse(r.end_date) - Date.parse(r.start_date)) / 86400_000 >= 2;
+    const listed = (await q<{ name: string }>(`SELECT name FROM events WHERE prefecture = $1 AND end_date >= $2`, [r.pref, today])).some((e) => sameName(e.name, r.name));
+    if (notTarget(r.name) || listed || (multiDay && r.size !== '大' && !r.police)) {
+      await q("UPDATE portal_events SET status = $1, updated_at = $2 WHERE slug = $3", [listed ? 'listed' : 'skip', Date.now(), r.slug]);
+      continue;
+    }
+    await q("UPDATE portal_events SET status = 'searched', updated_at = $1 WHERE slug = $2", [Date.now(), r.slug]); // 失敗しても同じものを繰り返さない
+    await setSetting('portal_search_day', today);
+    await setSetting('portal_search_count', String(count + 1));
+    const { urls, usage } = await searchOfficialPages({ pref: r.pref, theme: `${r.name}${r.city ? `（${r.city}）` : ''}`, from: today, to: r.end_date || r.start_date, max: 2 });
+    await addSpend(costYen(usage));
+    let queued = 0;
+    for (const url of urls.slice(0, 3)) if ((await queuePage(url).catch(() => 'blocked')) === 'queued') queued++;
+    const m = `名簿の「${r.name}」（${r.pref}・${r.size}）の公式サイトを検索：${urls.length}件を発見 → ${queued}件をAI整理待ちへ・約${Math.round(costYen(usage))}円`;
+    await addLog(m);
+    return m;
+  }
+  return '';
 }
 
 /** 定期実行の1回分（tick から）：①→②→③→④ を時間の許す範囲で */
@@ -230,8 +270,9 @@ export async function portalStep(): Promise<{ done: boolean; message: string }> 
   if (Date.now() - started < 20_000) { try { const m = await detailStep(); if (m) msgs.push(m); } catch (e) { msgs.push(`詳細：${e instanceof Error ? e.message : e}`); } }
   if (Date.now() - started < 40_000) { try { const m = await sizeStep(); if (m) msgs.push(m); } catch (e) { msgs.push(`判定：${e instanceof Error ? e.message : e}`); } }
   try { const m = await queueStep(); if (m) msgs.push(m); } catch (e) { msgs.push(`列：${e instanceof Error ? e.message : e}`); }
+  if (Date.now() - started < 40_000) { try { const m = await searchNoUrlStep(); if (m) msgs.push(m); } catch (e) { msgs.push(`公式サイトの検索：${e instanceof Error ? e.message : e}`); } }
   const message = msgs.join(' ／ ');
-  if (/読み取りへ|大きさの判定|URLが無く/.test(message)) await addLog(`まとめサイト：${message}`);
+  if (/読み取りへ|大きさの判定|URLが無い|公式サイトを検索/.test(message)) await addLog(`まとめサイト：${message}`);
   return { done: !msgs.length, message };
 }
 

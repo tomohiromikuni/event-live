@@ -411,6 +411,7 @@ button[aria-busy="true"] { opacity: .75; cursor: wait; }
 
 .admin-nav { width: 200px; flex: none; position: sticky; top: 0; height: 100vh; overflow-y: auto; background: #fff; border-right: 1px solid var(--border); display: flex; flex-direction: column; padding: 16px 10px; gap: 4px; }
 .admin-brand { font-weight: 700; padding: 0 10px 12px; color: var(--text); }
+.admin-ver { font-size: 11px; color: var(--muted, #888); padding: 0 10px 8px; white-space: nowrap; }
 .admin-nav-group { display: flex; flex-direction: column; gap: 2px; padding-bottom: 8px; margin-bottom: 4px; border-bottom: 1px solid #f3f4f6; }
 .admin-nav-group a { display: flex; align-items: center; height: 34px; padding: 0 10px; border-radius: 6px; color: #374151; }
 .admin-nav-group a:hover { background: #f9fafb; }
@@ -445,6 +446,7 @@ button[aria-busy="true"] { opacity: .75; cursor: wait; }
   .admin { flex-direction: column; }
   .admin-nav { width: auto; height: auto; position: static; flex-direction: row; align-items: center; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--border); padding: 8px 10px; }
   .admin-brand { padding: 0 8px 0 4px; white-space: nowrap; }
+  .admin-ver { padding: 0 8px 0 0; }
   .admin-nav-group { flex-direction: row; border: 0; padding: 0; margin: 0; }
   .admin-nav-group a { white-space: nowrap; }
   .admin-nav-foot { flex-direction: row; margin: 0 0 0 8px; white-space: nowrap; }
