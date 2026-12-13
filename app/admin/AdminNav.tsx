@@ -1,6 +1,5 @@
 'use client';
 import Link from 'next/link';
-import { APP_VERSION } from '@/lib/version';
 import { usePathname, useSearchParams } from 'next/navigation';
 
 type Item = { href: string; label: string; count?: number; match: (path: string, flagged: boolean) => boolean };
@@ -39,7 +38,6 @@ export default function AdminNav({ flags, removals, inquiries, candidates = 0, l
     <nav className="admin-nav" aria-label="管理メニュー">
       <div className="admin-brand-row">
         <Link href="/admin" className="admin-brand">EVENOW 管理</Link>
-        <span className="admin-ver" title="イベナウのバージョン">v{APP_VERSION}</span>
       </div>
       <div className="admin-nav-group">{main.map(link)}</div>
       <details className="admin-nav-more" open={moreOn || undefined}>
