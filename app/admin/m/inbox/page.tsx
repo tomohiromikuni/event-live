@@ -4,6 +4,7 @@ import { q } from '@/lib/db';
 import { requireAdmin } from '@/lib/admin';
 import { resolveRemoval } from '@/lib/removal';
 import { replyLinks } from '@/lib/replyMail';
+import MHead from '../MHead';
 
 export const dynamic = 'force-dynamic';
 
@@ -34,7 +35,7 @@ export default async function Inbox({ searchParams }: { searchParams: Promise<{ 
     WHERE i.status = 'new' AND i.kind ${removal ? "= 'removal'" : "<> 'removal'"} ORDER BY i.created_at DESC LIMIT 50`);
   return (
     <div className="admin-m">
-      <header className="am-head"><Link href="/admin/m">← 戻る</Link><strong>{removal ? '🗑 削除依頼' : '✉️ 問い合わせ'}（未対応 {rows.length}件）</strong></header>
+      <MHead /><p className="am-backrow"><Link href="/admin/m" className="am-back">‹ 戻る</Link><strong>{removal ? '🗑 削除依頼' : '✉️ 問い合わせ'}（未対応 {rows.length}件）</strong></p>
       {rows.length === 0 && <p className="am-card">未対応はありません 🎉</p>}
       {rows.map((r) => {
         const needsPc = !removal && (!!r.request || /開催場所|公認/.test(r.reason));

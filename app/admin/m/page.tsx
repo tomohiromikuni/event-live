@@ -3,7 +3,7 @@ import { addDays, todayJST } from '@/lib/dates';
 import { pendingCounts } from '@/lib/admin-data';
 import { collectProblems } from '@/lib/collectHealth';
 import { getSetting } from '@/lib/collect/run';
-import { APP_VERSION } from '@/lib/version';
+import MHead from './MHead';
 import { sweepStatus } from '@/lib/collect/sweep';
 import { tickText } from '@/lib/tickText';
 import { revalidatePath } from 'next/cache';
@@ -77,13 +77,7 @@ export default async function AdminMobile() {
 
   return (
     <div className="admin-m">
-      <header className="am-head">
-        <div className="am-brand">
-          <a href="/" className="am-logo"><BubbleMark size={34} />イベナウ！</a>
-          <span className="am-pill">管理ページ</span>
-        </div>
-        <span className="am-meta">v{APP_VERSION}</span>
-      </header>
+      <MHead />
 
       {live.length > 0 && <section className="am-card am-live">
         <p className="am-live-t">🔥 いま現地の投稿があります</p>

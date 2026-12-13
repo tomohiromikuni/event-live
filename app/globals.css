@@ -1809,3 +1809,7 @@ html:has(.admin-m), html:has(.admin-m) body { overscroll-behavior-y: contain; }
 .am-ptr.busy .am-ptr-i { animation: am-spin .8s linear infinite; }
 @keyframes am-spin { to { transform: rotate(360deg); } }
 .am-ptr-hint { color: #8a8398; font-size: 12px; }
+/* スマホ管理：下のページは共通ヘッダー（バージョン入り）の下に「‹ 戻る」と題 */
+.am-backrow { display: flex; align-items: center; gap: 10px; margin: -4px 4px 12px; }
+.am-backrow strong { font-size: 16px; font-weight: 900; }
+.admin-m .am-meta { display: inline-block; padding: 3px 8px; border-radius: 999px; background: var(--ink); color: #fff; font-weight: 700; font-size: 11.5px; line-height: 1.2; }
