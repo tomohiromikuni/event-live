@@ -103,6 +103,7 @@ export default async function AdminEvents({ searchParams }: { searchParams: Prom
           {onlyNew && <input type="hidden" name="n" value="today" />}
         </form>
         <div className="admin-head-actions">
+          <Link className="btn ghost sm" href="/admin/collect">📡 収集状況</Link>
           <Link className="btn ghost sm" href="/admin/import">下書きを貼り付け</Link>
           <Link className="btn sm" href="/admin/events/new">＋ 新規登録</Link>
         </div>
@@ -115,6 +116,7 @@ export default async function AdminEvents({ searchParams }: { searchParams: Prom
           {fresh.last && Date.now() - Number(fresh.last) > 2 * 86400e3 && (
             <span className="small" style={{ color: '#c92a2a', fontWeight: 700 }}>⚠️ {Math.floor((Date.now() - Number(fresh.last)) / 86400e3)}日間、新しいイベントが入っていません（AIの上限金額・自動収集の記録を確認）</span>
           )}
+          <Link className="btn ghost sm" href="/admin/collect">収集状況を見る →</Link>
           <Link className={`btn sm${onlyNew ? '' : ' ghost'}`} href={link({ n: onlyNew ? undefined : 'today' })}>{onlyNew ? 'すべて表示に戻す' : '今日の新規だけ表示'}</Link>
         </p>
       )}
