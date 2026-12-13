@@ -1824,3 +1824,5 @@ html:has(.admin-m), html:has(.admin-m) body { overscroll-behavior-y: contain; }
 .admin-topbar .ai-budget { flex: 1; min-width: 0; margin: 0; }
 .admin-topver { flex: none; padding: 4px 10px; border-radius: 999px; background: #1b1530; color: #fff; font-size: 13px; font-weight: 700; white-space: nowrap; }
 .admin:has(.admin-m) .admin-topbar { display: none; }
+/* 下のページ：ロゴの位置に「‹ 戻る」（運営者の依頼 2026-12：下のページにロゴはいらない） */
+.admin-main a.am-back-top { font-size: 18px; font-weight: 900; color: var(--brand); padding: 6px 0; }
