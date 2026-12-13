@@ -7,7 +7,6 @@ import SessionKeeper from './SessionKeeper';
 import Link from 'next/link';
 import { discoverSettings, monthSpend } from '@/lib/collect/discover';
 import { collectProblems } from '@/lib/collectHealth';
-import { APP_VERSION } from '@/lib/version';
 
 export const dynamic = 'force-dynamic';
 // 未ログインのときはタイトルにも管理画面と出さない（「ページが見つかりません」と同じ表示にする）
@@ -30,13 +29,10 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         <AdminNav flags={counts.flags} removals={counts.removals} inquiries={counts.inquiries} candidates={counts.candidates} logout={logout} />
       </Suspense>
       <main className="admin-main">
-        <div className="admin-topbar">
         <Link href="/admin/collect" className={`ai-budget ${pct >= 90 ? 'warn' : ''}`} title="AIで探す・読み取り・翻訳・ガイドマップの今月の費用の目安。上限を超えるとAIは自動で止まります（設定は「収集した候補」の画面）">
           <span>🤖 AIの費用（今月）<strong>約{Math.round(spend).toLocaleString()}円</strong> ／ 上限 {budgetYen.toLocaleString()}円 ・ 残り <strong>{Math.round(left).toLocaleString()}円</strong></span>
           <span className="ai-bar"><i style={{ width: `${pct}%` }} /></span>
         </Link>
-        <span className="admin-topver" title="イベナウのバージョン">v{APP_VERSION}</span>
-        </div>
         {problems.length > 0 && (
           <div className="collect-alert" role="alert">
             <strong>⚠️ 自動収集に問題があります</strong>

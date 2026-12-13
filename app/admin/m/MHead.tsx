@@ -1,8 +1,7 @@
 import Link from 'next/link';
-import { APP_VERSION } from '@/lib/version';
 import { BubbleMark } from '@/components/Logo';
 
-/** スマホ管理の共通ヘッダー。ホームはロゴ＋「管理ページ」＋バージョン、下のページはロゴの代わりに「‹ 戻る」＋バージョン */
+/** スマホ管理の共通ヘッダー。ホームはロゴ＋「管理ページ」、下のページはロゴの代わりに「‹ 戻る」（バージョンはフッター＝layout.tsx） */
 export default function MHead({ back }: { back?: boolean }) {
   return (
     <header className="am-head">
@@ -14,7 +13,6 @@ export default function MHead({ back }: { back?: boolean }) {
           <span className="am-pill">管理ページ</span>
         </div>
       )}
-      <span className="am-meta">v{APP_VERSION}</span>
     </header>
   );
 }
