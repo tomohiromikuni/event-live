@@ -7,6 +7,18 @@ import { getSetting } from '@/lib/collect/run';
 import { APP_VERSION } from '@/lib/version';
 import { sweepStatus } from '@/lib/collect/sweep';
 import { tickText } from '@/lib/tickText';
+import { revalidatePath } from 'next/cache';
+import { requireAdmin } from '@/lib/admin';
+import { xIntent } from '@/lib/share';
+
+async function liveDone(f: FormData) {
+  'use server';
+  await requireAdmin();
+  const now = Date.now();
+  await q(`UPDATE sns_posts SET status = $1, posted_at = CASE WHEN $1 = 'posted' THEN $2 ELSE posted_at END, updated_at = $2 WHERE id = $3 AND status = 'draft'`,
+    [f.get('to') === 'posted' ? 'posted' : 'canceled', now, Number(f.get('id'))]);
+  revalidatePath('/admin', 'layout');
+}
 
 export const dynamic = 'force-dynamic';
 
@@ -59,6 +71,9 @@ export default async function AdminMobile() {
   const lastCollectAt = Number(await getSetting('tick_last_collect', '0')) || 0;
   const diff = vPrev?.views ? Math.round(((v?.views ?? 0) / vPrev.views - 1) * 100) : null;
 
+  // 「現地の投稿」の X の下書き（1時間で消える・運営者の判断 2026-12 案A：スマホのいちばん上に出す）
+  const live = await q<{ id: number; text: string; name: string; created_at: number }>(`SELECT p.id, p.text, e.name, p.created_at FROM sns_posts p JOIN events e ON e.id = p.event_id
+    WHERE p.status = 'draft' AND p.kind = 'live' ORDER BY p.created_at DESC LIMIT 5`).catch(() => []);
   const num = (n: number) => n.toLocaleString('ja-JP');
   const lastLine = lastCollect.length > 110 ? `${lastCollect.slice(0, 110)}…` : lastCollect;
 
@@ -68,6 +83,25 @@ export default async function AdminMobile() {
         <a href="/" className="am-logo">イベナウ<span>！</span></a>
         <span className="am-meta">管理・今日<br />v{APP_VERSION}・{hm(Date.now())}</span>
       </header>
+
+      {live.length > 0 && <section className="am-card am-live">
+        <p className="am-live-t">🔥 いま現地の投稿があります</p>
+        <p className="am-sub">X で知らせましょう（0円）。下書きは1時間で消えます。</p>
+        {live.map((d) => {
+          const left = Math.max(0, 60 - Math.floor((Date.now() - Number(d.created_at)) / 60000));
+          return (
+            <div key={d.id} className="am-live-item">
+              <p className="am-iname">{d.name}<small>　あと約{left}分</small></p>
+              <p className="am-live-text">{d.text}</p>
+              <a href={xIntent(d.text)} target="_blank" rel="noopener" className="am-btn am-btn-x">X で投稿する</a>
+              <div className="am-live-acts">
+                <form action={liveDone}><input type="hidden" name="id" value={d.id} /><input type="hidden" name="to" value="posted" /><button className="am-mini">投稿した</button></form>
+                <form action={liveDone}><input type="hidden" name="id" value={d.id} /><input type="hidden" name="to" value="canceled" /><button className="am-mini am-mini-ghost">出さない</button></form>
+              </div>
+            </div>
+          );
+        })}
+      </section>}
 
       <section className="am-card">
         <details className="am-more">

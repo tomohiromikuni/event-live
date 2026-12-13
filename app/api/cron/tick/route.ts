@@ -4,7 +4,7 @@ import { runSnsCron } from '@/lib/sns/auto';
 import { collectStep, discoverStep, healthStep } from '@/lib/collect/cronSteps';
 import { portalStep, portalStats } from '@/lib/collect/portal';
 import { policeSearchStep, policeStep, policeStats } from '@/lib/collect/police';
-import { notifySnsDrafts } from '@/lib/sns/notify';
+import { notifyLiveDrafts, notifySnsDrafts } from '@/lib/sns/notify';
 import { checkVenuePending, autoMapPending, refreshFinalPending, refreshOsmStale, relocatePending, retryOsmPending, searchTempPending } from '@/lib/automap';
 import { translatePending } from '@/lib/translate';
 import { pingIndexNow } from '@/lib/indexnow';
@@ -81,6 +81,7 @@ export async function POST(req: Request) {
   const out: Record<string, unknown> = {};
   try { out.sns = await runSnsCron(); } catch (e) { out.sns = { error: e instanceof Error ? e.message : String(e) }; }
   try { const m = await notifySnsDrafts(); if (m) out.snsMail = m; } catch { /* 知らせは無くてもよい */ }
+  try { const m = await notifyLiveDrafts(); if (m) out.snsLive = m; } catch { /* 知らせは無くてもよい */ }
   const started = Date.now();
   // 自動収集が後回しにされ続けないように（2026-12：地図の処理が毎回30秒を超えると、収集・名簿が何日も動かないことがあった）。
   // 自動収集・名簿・AIで探すのどれかが2時間以上動いていなければ、この回は地図の処理を飛ばしてそちらを先に回す

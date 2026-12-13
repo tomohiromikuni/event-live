@@ -7,7 +7,7 @@ import { todayJST } from '../dates';
 
 /**
  * X の投稿待ちの下書きを、1日2回メールで知らせる（0円のまま手間を減らす：X API の自動投稿は有料のため）。
- * 朝（7〜10時）は当日案内・現地の投稿、夕方（17〜20時）は前日案内。メールのリンクを押すと、文面入りの X の投稿画面が開く。
+ * 朝（7〜10時）は当日案内、夕方（17〜20時）は前日案内。メールのリンクを押すと、文面入りの X の投稿画面が開く。
  * RESEND_API_KEY と CONTACT_EMAIL があるときだけ。同じ時間帯には1回だけ送る。
  */
 export async function notifySnsDrafts(): Promise<string> {
@@ -18,7 +18,7 @@ export async function notifySnsDrafts(): Promise<string> {
   if (!slot) return '';
   const mark = `${todayJST()}:${slot}`;
   if ((await getSetting('sns_notify_slot', '')) === mark) return '';
-  const kinds = slot === 'am' ? ['today', 'live'] : ['pre'];
+  const kinds = slot === 'am' ? ['today'] : ['pre']; // 現地の投稿は notifyLiveDrafts がすぐ知らせる
   const drafts = await q<{ id: number; kind: string; text: string; name: string }>(`SELECT p.id, p.kind, p.text, e.name FROM sns_posts p JOIN events e ON e.id = p.event_id
     WHERE p.status = 'draft' AND p.kind IN ($1, $2) ORDER BY p.created_at LIMIT 10`, [kinds[0], kinds[1] ?? kinds[0]]);
   await setSetting('sns_notify_slot', mark); // 下書きが無くても、この時間帯はもう見ない
@@ -35,4 +35,29 @@ export async function notifySnsDrafts(): Promise<string> {
     signal: AbortSignal.timeout(15000),
   }).catch(() => null);
   return res?.ok ? `メールで${drafts.length}件を知らせました` : 'メールの送信に失敗';
+}
+
+/**
+ * 「現地の投稿」の下書きができたら、すぐメールで知らせる（運営者の判断 2026-12・案B：1時間で消えるため、朝夕のまとめでは間に合わない）。
+ * まだ知らせていない下書きだけ（`sns_live_notified`＝知らせた最後の作成時刻）。0円。
+ */
+export async function notifyLiveDrafts(): Promise<string> {
+  const to = process.env.CONTACT_EMAIL, key = process.env.RESEND_API_KEY;
+  if (!to || !key) return '';
+  const since = Number(await getSetting('sns_live_notified', '0')) || 0;
+  const drafts = await q<{ id: number; text: string; name: string; created_at: number }>(`SELECT p.id, p.text, e.name, p.created_at FROM sns_posts p JOIN events e ON e.id = p.event_id
+    WHERE p.status = 'draft' AND p.kind = 'live' AND p.created_at > $1 ORDER BY p.created_at LIMIT 5`, [since]);
+  if (!drafts.length) return '';
+  await setSetting('sns_live_notified', String(Math.max(...drafts.map((d) => Number(d.created_at)))));
+  const body = drafts.map((d, i) => `■${i + 1}. ${d.name}\n${d.text}\n▶ X で投稿する（押すと文面入りで開きます）：\n${xIntent(d.text)}`).join('\n\n');
+  const res = await fetch('https://api.resend.com/emails', {
+    method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      from: process.env.CONTACT_FROM || `${SITE_NAME} <onboarding@resend.dev>`, to: [to],
+      subject: `【${SITE_NAME}】🔥 現地の投稿あり：${drafts[0].name}${drafts.length > 1 ? ` ほか${drafts.length - 1}件` : ''}（1時間以内に X へ）`,
+      text: `来場者の投稿がそろいました。1時間で下書きが消えるので、早めに X へどうぞ（料金はかかりません）。\n\n${body}\n\nスマホの管理ページ（投稿済みにする）：${siteUrl()}/admin/m`,
+    }),
+    signal: AbortSignal.timeout(15000),
+  }).catch(() => null);
+  return res?.ok ? `現地の投稿を${drafts.length}件メールで知らせました` : '現地の投稿のメールに失敗';
 }
