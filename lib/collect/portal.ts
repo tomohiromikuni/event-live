@@ -11,6 +11,7 @@ import { sweepReserveYen } from './sweep';
 import { yearEndWindow } from '../priority';
 import { getSetting, setSetting } from './run';
 import { notTarget } from './publish';
+import { isLongRun } from '../priority';
 
 /**
  * まとめサイト（JAPAN 47 GO・日本観光振興協会）を「どんな大きなイベントがあるか」の下調べ名簿として使う（運営者の判断・2026-11）。
@@ -152,7 +153,7 @@ async function detailStep(): Promise<string> {
     const official = findOfficialUrl(a, html ?? '');
     if (!official) nourl++;
     let status = 'fetched';
-    if (notTarget(a.name) || !PREFECTURES.includes(pref)) status = 'skip';
+    if (notTarget(a.name) || !PREFECTURES.includes(pref) || isLongRun(start, end)) status = 'skip'; // 期間の長いもの（31日超）は読みに行かない（運営者の判断 2026-12）
     else if (!start || end < today || start > until) status = 'later'; // まだ先・終わった・日付不明（日付が近づいたら③の対象へ）
     await q(`UPDATE portal_events SET name = $1, pref = $2, city = $3, start_date = $4, end_date = $5, category = $6, official_url = $7, status = $8, updated_at = $9 WHERE slug = $10`,
       [a.name.slice(0, 120), pref, (a.city?.label ?? '').slice(0, 40), start, end, [a.categoryTag?.text1, a.categoryTag?.text2].filter(Boolean).join('／').slice(0, 60), official, status, Date.now(), r.slug]);

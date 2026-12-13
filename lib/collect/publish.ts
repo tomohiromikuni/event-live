@@ -2,6 +2,7 @@ import 'server-only';
 import { one, q, tx, type Q } from '../db';
 import { todayJST } from '../dates';
 import { finalDayOf } from '../tempSchedule';
+import { isLongRun } from '../priority';
 import { PREFECTURES } from '../prefectures';
 import { enableSimpleMode } from '../simple';
 import type { Extracted } from './extract';
@@ -67,6 +68,8 @@ export function autoPublishBlocker(d: Extracted, isDuplicate: boolean): string |
   // 混雑（駐車場・トイレ）の共有に向かない種類は自動公開しない（候補に残すので、必要なら手で承認できる）
   if (NOT_CROWD_RE.test(d.name)) return '混雑の共有に向かない種類（展示・講座・式典など）';
   if (SMALL_LOCAL_RE.test(d.name)) return '小さな地域の行事（町内会・公民館・学校など）';
+  // 期間の長いもの（31日超・初詣の期間を除く）は作らない（運営者の判断 2026-12）
+  if (isLongRun(d.start_date, end)) return '期間が長い（31日超）';
   return null;
 }
 
@@ -115,10 +118,11 @@ export async function hasUsefulInfo(eventId: number): Promise<boolean> {
 
 /** 自動で作ったイベントの公開・非公開を、載せられる情報の有無で決める（自動作成したもので、まだ終わっていないものだけ） */
 export async function settleAutoPublish(eventId: number): Promise<'published' | 'hidden' | null> {
-  const ev = await one<{ auto_published: number; published: number; end_date: string; name: string }>('SELECT auto_published, published, end_date, name FROM events WHERE id = $1', [eventId]);
+  const ev = await one<{ auto_published: number; published: number; start_date: string; end_date: string; name: string }>('SELECT auto_published, published, start_date, end_date, name FROM events WHERE id = $1', [eventId]);
   if (!ev || !ev.auto_published || ev.end_date < todayJST()) return null;
   // 掲載しない種類（展示・講座・小さな地域の行事など）は、情報があっても公開しない
-  const ok = !notTarget(ev.name) && await hasUsefulInfo(eventId);
+  // 期間の長いもの（31日超・初詣の期間を除く）も公開しない（運営者の判断 2026-12）
+  const ok = !notTarget(ev.name) && !isLongRun(ev.start_date, ev.end_date) && await hasUsefulInfo(eventId);
   if (ok && !ev.published) { await q('UPDATE events SET published = 1, updated_at = $1 WHERE id = $2', [Date.now(), eventId]); return 'published'; }
   if (!ok && ev.published) { await q('UPDATE events SET published = 0, updated_at = $1 WHERE id = $2', [Date.now(), eventId]); return 'hidden'; }
   return null;

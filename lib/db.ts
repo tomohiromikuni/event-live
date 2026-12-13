@@ -696,7 +696,14 @@ const MIGRATIONS: (string | ((q: Q) => Promise<void>))[] = [SCHEMA, V2, V3, V4, 
        AND end_date::date - start_date::date > 330 AND (start_date::date + interval '1 year')::date <= end_date::date
        AND end_date::date - (start_date::date + interval '1 year')::date <= 100`,
   // V79：V78 の前の版（ずらしたあとの期間を見ていなかった）が先に動いた場合に、本当に長い開催の DOGO ART を元に戻す（2026-12）
-  `UPDATE events SET start_date = '2025-10-10' WHERE slug = 'ev-mx13yxx0080' AND start_date = '2026-10-10' AND end_date = '2027-02-28'`];
+  `UPDATE events SET start_date = '2025-10-10' WHERE slug = 'ev-mx13yxx0080' AND start_date = '2026-10-10' AND end_date = '2027-02-28'`,
+  // V80：期間の長いもの（31日超・元日をふくむ60日以内の初詣の期間は除く）で自動で作ったものは公開しない（運営者の判断 2026-12・lib/priority.ts の isLongRun と同じ。公認・手で作ったものは残す）
+  `UPDATE events SET published = 0, updated_at = (extract(epoch from now()) * 1000)::bigint
+     WHERE auto_published = 1 AND published = 1 AND official = 0
+       AND start_date ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' AND end_date ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+       AND (end_date::date - start_date::date + 1) > 31
+       AND NOT ((end_date::date - start_date::date + 1) <= 60
+         AND (to_char(start_date::date, 'MM-DD') > to_char(end_date::date, 'MM-DD') OR to_char(start_date::date, 'MM-DD') = '01-01'))`];
 
 export type Param = string | number | null;
 /** SQL を実行して行を返す（プレースホルダは $1, $2 …） */

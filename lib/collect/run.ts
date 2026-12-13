@@ -6,6 +6,7 @@ import { fetchFeed, fetchPage } from './web';
 import { extractEvents, extractorReady, type Extracted } from './extract';
 import { confidence, datesOverlap, fingerprint, similarity } from './dedupe';
 import { notTarget, settleAutoPublish, tryAutoPublish } from './publish';
+import { isLongRun } from '../priority';
 
 /**
  * 自動収集の1回分。Vercel の実行時間に収まるよう、1回で扱う件数を絞り、残りは次回へ回す。
@@ -98,7 +99,8 @@ export async function runCollect(trigger: 'cron' | 'manual') {
           const e = clean(raw, src?.prefecture ?? '');
           if (!e) { pc.bad++; continue; }
           if (e.end_date && e.end_date < today) { pc.ended++; continue; } // すでに終わったイベントは候補にしない
-          if (notTarget(e.name)) { pc.not++; continue; } // 混雑の可能性が低い種類（展示・講座・式典など）は候補にもしない（運営者の判断）
+          if (notTarget(e.name) || isLongRun(e.start_date, e.end_date)) { pc.not++; continue; } // 期間の長いもの（31日超）も候補にしない（運営者の判断 2026-12）
+          if (false) { pc.not++; continue; } // 混雑の可能性が低い種類（展示・講座・式典など）は候補にもしない（運営者の判断）
           const r = await saveCandidate(e, { pageId: p.id, sourceId: p.source_id, url: p.url, trust: src?.trust ?? 'other', mapLinks: JSON.parse(p.links || '[]') });
           if (r.kind === 'new') { stats.new_candidates++; pc.fresh++; } else if (r.kind === 'duplicate') { stats.duplicates++; pc.dup++; }
           // 承認を待たずに公開（条件を満たすものだけ。会場マップは定期実行で自動作成）
