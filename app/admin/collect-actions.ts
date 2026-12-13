@@ -86,7 +86,7 @@ export async function runPipelineNow() {
     let progressed = false;
     try {
       const m = round === 0 ? (await portalStep()).message : await searchNoUrlStep();
-      if (m) { portalMsgs.push(m); progressed = round > 0 || /検索/.test(m); }
+      if (m) { portalMsgs.push(m); progressed = /公式サイトを検索：/.test(m); }
     } catch (e) { portalMsgs.push(String(e)); }
     if (left() < 8_000) break;
     try { const d = await drainSweepQueue(); queued += d.queued; if (d.queued) progressed = true; } catch { /* 次へ */ }

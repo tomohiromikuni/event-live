@@ -29,7 +29,7 @@ const WINDOW_DAYS = 60;
 const SITEMAP_PER_CALL = 8;  // 1回の呼び出しで読むサイトマップのページ数
 const DETAIL_PER_CALL = 12;  // 1回の呼び出しで読む詳細ページの数（1.5秒に1回）
 const SIZE_BATCH = 50;       // AIで大きさを判定する件数（1回）
-const SEARCH_PER_DAY = 20;   // 公式サイトのURLが無い大・中を、名前から AI の Web 検索で探す1日の上限（1件 約5円＝1日 約100円まで）
+const SEARCH_PER_DAY = 50;   // 公式サイトのURLが無い大・中を、名前から AI の Web 検索で探す1日の上限（1件 約5円＝1日 約250円まで・止まっていた分を早く取り戻すため 2026-12 に20から上げた）
 
 const decode = (s: string) => s.replace(/&amp;/g, '&');
 
@@ -237,6 +237,10 @@ export async function searchNoUrlStep(): Promise<string> {
   const count = day === today ? Number(await getSetting('portal_search_count', '0')) || 0 : 0;
   if (count >= SEARCH_PER_DAY) return '';
   const { budgetYen } = await discoverSettings();
+  // まとめ探しの結果を先に取り込む（同じイベントを名前で検索してお金を二重に使わないため・2026-12）
+  if (await getSetting('sweep_batch', '')) return '名前からの公式サイトの検索は、まとめ探しの結果が届くまで待っています';
+  const sweepLeft = (await q<{ n: number }>("SELECT COUNT(*)::int AS n FROM sweep_queue WHERE status = 'new' AND theme NOT LIKE 'まとめサイト%'"))[0]?.n ?? 0;
+  if (sweepLeft > 0) return `名前からの公式サイトの検索は、まとめ探しで見つけたページ（残り ${sweepLeft}件）を読み終えるまで待っています`;
   const reserve = await sweepReserveYen(); // 16日のまとめ探しの分は残す
   if ((await monthSpend()) + 8 > budgetYen) return '';
   if ((await monthSpend()) + 8 + reserve > budgetYen) return `名前からの公式サイトの検索は休み中：16日のまとめ探しの分（約${Math.round(reserve)}円）を残すため（月の上限金額を上げると再開）`;
