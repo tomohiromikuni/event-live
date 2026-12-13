@@ -50,13 +50,6 @@ export default async function AdminMobile() {
     pendingCounts(),
     collectProblems().catch(() => [] as string[]),
   ]);
-  // タップで開く内わけ（0のものは出さない）
-  const [viewList, postList] = await Promise.all([
-    q<{ slug: string; name: string; n: number; m: number }>(`SELECT e.slug, e.name, v.views AS n, v.visitors AS m FROM event_views v JOIN events e ON e.id = v.event_id
-      WHERE v.day = $1 AND v.views > 0 ORDER BY v.views DESC, v.visitors DESC LIMIT 30`, [today]),
-    q<{ slug: string; name: string; n: number; last: number }>(`SELECT e.slug, e.name, COUNT(*)::int AS n, MAX(r.created_at) AS last FROM reports r JOIN events e ON e.id = r.event_id
-      WHERE r.hidden = 0 AND r.ip_hash <> 'seed' AND r.created_at >= $1 GROUP BY e.id ORDER BY n DESC, last DESC LIMIT 30`, [todayMs]),
-  ]);
   // 定期実行が止まっていないか（自動収集・名簿・AIで探すのどれかが3時間以上動いていない）
   const jobs: [string, string][] = [['collect', '自動収集'], ['portal', 'まとめサイトの名簿'], ['discover', 'AIで探す']];
   for (const [k, label] of jobs) {
@@ -105,33 +98,17 @@ export default async function AdminMobile() {
       </section>}
 
       <section className="am-card">
-        <details className="am-more">
-          <summary>
-            <div className="am-row"><span className="am-label">👀 閲覧数</span><b>{num(v?.views ?? 0)}<small>回</small></b></div>
-            <p className="am-sub">見た人 <b>{num(v?.visitors ?? 0)}</b>人</p>
-            {vPrev?.views ? <p className="am-sub">先週の同じ曜日 {num(vPrev.views)}回{diff !== null && <span className={diff >= 0 ? 'am-up' : 'am-down'}>（{diff >= 0 ? '+' : ''}{diff}%）</span>}</p> : null}
-            {viewList.length > 0 && <span className="am-hint">どこが見られた？ ▼</span>}
-          </summary>
-          {viewList.length > 0 && <ol className="am-items">{viewList.map((r) => (
-            <li key={r.slug}><a href={`/events/${r.slug}`} target="_blank" rel="noopener">
-              <span className="am-iname">{r.name}</span>
-              <span className="am-inum">{r.n}回・{r.m}人<i>ページへ ›</i></span>
-            </a></li>
-          ))}</ol>}
-        </details>
-        <details className="am-more">
-          <summary>
-            <div className="am-row"><span className="am-label">✍️ 投稿数</span><b>{posts?.n ?? 0}<small>件</small></b></div>
-            <p className="am-sub">{posts?.last ? `最後の投稿 ${ago(Number(posts.last))}` : '今日の投稿はまだありません'}</p>
-            {postList.length > 0 && <span className="am-hint">どこに投稿された？ ▼</span>}
-          </summary>
-          {postList.length > 0 && <ol className="am-items">{postList.map((r) => (
-            <li key={r.slug}><a href={`/events/${r.slug}`} target="_blank" rel="noopener">
-              <span className="am-iname">{r.name}</span>
-              <span className="am-inum">{r.n}件・{ago(Number(r.last))}<i>ページへ ›</i></span>
-            </a></li>
-          ))}</ol>}
-        </details>
+        <a href="/admin/m/views" className="am-tap am-block">
+          <div className="am-row"><span className="am-label">👀 閲覧数</span><b>{num(v?.views ?? 0)}<small>回</small></b></div>
+          <p className="am-sub">見た人 <b>{num(v?.visitors ?? 0)}</b>人</p>
+          {vPrev?.views ? <p className="am-sub">先週の同じ曜日 {num(vPrev.views)}回{diff !== null && <span className={diff >= 0 ? 'am-up' : 'am-down'}>（{diff >= 0 ? '+' : ''}{diff}%）</span>}</p> : null}
+          {(v?.views ?? 0) > 0 && <span className="am-hint">どこが見られた？ ›</span>}
+        </a>
+        <a href="/admin/m/posts" className="am-tap am-block">
+          <div className="am-row"><span className="am-label">✍️ 投稿数</span><b>{posts?.n ?? 0}<small>件</small></b></div>
+          <p className="am-sub">{posts?.last ? `最後の投稿 ${ago(Number(posts.last))}` : '今日の投稿はまだありません'}</p>
+          {(posts?.n ?? 0) > 0 && <span className="am-hint">投稿を見る・X に出す ›</span>}
+        </a>
       </section>
 
       <section className={`am-card ${ok ? 'am-ok' : 'am-ng'}`}>

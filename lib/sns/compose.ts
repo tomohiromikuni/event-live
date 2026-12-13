@@ -219,3 +219,33 @@ export async function saveDrafts(drafts: Draft[]) {
   }
   return n;
 }
+
+/**
+ * スマホの管理ページから「投稿を X にもっていく」ための文面（運営者の依頼 2026-12）。自動の下書き（2人以上・30分以内）を待たずに、運営者が見て出す用。
+ * 直近 hours 時間の投稿を地点ごとに最新1件ずつ（意見が割れている地点は出さない）。保存はしない（X の投稿画面に入れるだけ）。
+ */
+export async function manualLiveText(eventId: number, hours = 2): Promise<{ text: string; count: number } | null> {
+  const e = (await q<Ev>(`${EV_SELECT} AND e.id = $1`, [eventId]))[0];
+  if (!e) return null;
+  const reps = await q<Rep>(`SELECT r.spot_id, s.name AS spot_name, r.value, r.label, r.level, r.created_at, r.client_id FROM reports r JOIN spots s ON s.id = r.spot_id
+    WHERE r.event_id = $1 AND r.hidden = 0 AND r.ip_hash <> 'seed' AND r.created_at >= $2 ORDER BY r.created_at DESC`, [eventId, Date.now() - hours * 3600_000]);
+  if (!reps.length) return null;
+  const bySpot = new Map<number, Rep[]>();
+  for (const r of reps) (bySpot.get(r.spot_id) ?? bySpot.set(r.spot_id, []).get(r.spot_id)!).push(r);
+  const items: Rep[] = [];
+  for (const list of bySpot.values()) {
+    const latest = list[0];
+    // 直近30分に違う答えが混ざっていれば出さない（誤った情報を広めないため）
+    const recent = list.filter((r) => Number(r.created_at) >= Number(latest.created_at) - FRESH_MIN * 60_000);
+    if (new Set(recent.map((r) => r.label)).size > 1) continue;
+    items.push(latest);
+  }
+  if (!items.length) return null;
+  items.sort((a, b) => Number(b.created_at) - Number(a.created_at));
+  const lines = [
+    `【${e.name}｜現地の投稿 ${clockTime(Number(items[0].created_at))}時点】`,
+    `来場者の投稿${reps.length}件より（公式発表ではありません）`,
+    ...items.map((r) => `・${r.spot_name}：${r.label}（${clockTime(Number(r.created_at))}）`),
+  ];
+  return { text: post(lines, link(e, 'x_manual_live'), tags(e, 'live')), count: reps.length };
+}
