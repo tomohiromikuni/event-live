@@ -228,7 +228,7 @@ export default async function Analytics({ searchParams }: { searchParams: Promis
           <tbody>{daily.map((d) => <tr key={d.day}><td className="small">{d.day.slice(5).replace('-', '/')}</td><td>{d.views}</td><td>{d.visitors}</td><td>{d.posts}</td></tr>)}</tbody>
         </table></div>
       </div>
-      <p className="muted small">イベントごとの詳しい数字は <Link href="/admin" style={{ textDecoration: 'underline' }}>イベント一覧</Link>、SNSの数字は <Link href="/admin/sns" style={{ textDecoration: 'underline' }}>SNS・シェア</Link> にあります。</p>
+      <p className="muted small">イベントごとの詳しい数字は <Link href="/admin/events" style={{ textDecoration: 'underline' }}>イベント一覧</Link>、SNSの数字は <Link href="/admin/sns" style={{ textDecoration: 'underline' }}>SNS・シェア</Link> にあります。</p>
     </>
   );
 }

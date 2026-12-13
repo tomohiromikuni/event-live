@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import PendingButton from '@/components/PendingButton';
+import { tickText } from '@/lib/tickText';
 import { one, q } from '@/lib/db';
 import { getSetting } from '@/lib/collect/run';
 import { todayJST } from '@/lib/dates';
@@ -59,17 +60,18 @@ export default async function CollectPage({ searchParams }: { searchParams: Prom
       {saved && <div className="flash">✅ {saved}</div>}
       <div className="panel">
         <h2>定期実行の様子（15分ごと）</h2>
-        <p className="muted small" style={{ marginTop: 0 }}>各処理が最後に動いた時刻（日本時間）と結果。間隔の3倍以上たっているものは赤で出します（止まっている目安）。</p>
+        <p className="muted small" style={{ marginTop: 0 }}>🟢 動いている　🟠 動いたが気になる結果（エラーなど）　🔴 しばらく動いていない（間隔の3倍以上）</p>
         <form action={runPipelineNow} style={{ margin: '0 0 10px' }}><PendingButton pending="実行中…（約1分・このままお待ちください）">▶ 収集を今すぐ進める（名簿 → 公式サイト → 取り込み・約1分）</PendingButton></form>
         <table className="table small">
           <tbody>
             {tick.map((j) => {
               const late = !j.at || Date.now() - j.at > j.every * 3 * 60_000;
+              const r = tickText(j.key, j.msg);
               return (
                 <tr key={j.key}>
-                  <td style={{ whiteSpace: 'nowrap' }}>{j.label}</td>
-                  <td style={{ whiteSpace: 'nowrap', color: late ? '#c92a2a' : undefined, fontWeight: late ? 700 : undefined }}>{j.at ? fmt(j.at) : 'まだ'}{late ? ' ⚠️' : ''}</td>
-                  <td className="muted" style={{ wordBreak: 'break-all' }}>{j.msg.slice(0, 900)}</td>
+                  <td style={{ whiteSpace: 'nowrap' }}>{late ? '🔴' : r.ok ? '🟢' : '🟠'} {j.label}</td>
+                  <td style={{ whiteSpace: 'nowrap', color: late ? '#c92a2a' : undefined, fontWeight: late ? 700 : undefined }}>{j.at ? fmt(j.at) : 'まだ'}{late ? '（止まっています）' : ''}</td>
+                  <td style={{ wordBreak: 'break-word', color: r.ok ? '#4b5563' : '#b42318' }}>{r.text.slice(0, 600)}</td>
                 </tr>
               );
             })}

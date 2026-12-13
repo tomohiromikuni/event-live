@@ -111,7 +111,7 @@ export async function deleteEvent(f: FormData) {
   await requireAdmin();
   await q('DELETE FROM events WHERE id = $1', [n(f, 'id')]);
   revalidatePath('/', 'layout');
-  redirect('/admin');
+  redirect('/admin/events');
 }
 
 /** サンプルイベントを削除して、今日を基準にした日程で作り直す（デモ用） */
@@ -119,7 +119,7 @@ export async function resetSamples() {
   await requireAdmin();
   await tx((tq) => seedSamples(tq));
   revalidatePath('/', 'layout');
-  redirect('/admin?reset=1');
+  redirect('/admin/events?reset=1');
 }
 
 // ---------- 地点 ----------
