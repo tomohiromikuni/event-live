@@ -1739,3 +1739,31 @@ details.tc-off[open] > summary { margin-bottom: 4px; }
 /* スマホ管理：中身が短いと縦並びの中で幅が縮んでいた（margin: auto のため）→ いつも画面の幅いっぱいに（2026-12） */
 .admin:has(.admin-m) .admin-main { width: 100%; box-sizing: border-box; align-self: center; }
 .admin-main a.am-btn { white-space: nowrap; padding: 0 8px; }
+/* ===== スマホ管理：スマホの幅に合わせて詰める（運営者の依頼 2026-12） ===== */
+.admin:has(.admin-m) .admin-main { max-width: 560px; padding: 8px 10px 28px; }
+.admin-m .am-head { margin: 2px 2px 10px; gap: 8px; }
+.admin-main a.am-logo { font-size: clamp(18px, 5.4vw, 22px); gap: 6px; white-space: nowrap; }
+.admin-main a.am-logo svg { width: clamp(26px, 8vw, 34px); height: auto; }
+.am-meta { font-size: 11.5px; white-space: nowrap; }
+.admin-m .am-card { padding: 12px 14px; margin-bottom: 10px; border-radius: 16px; box-shadow: 2px 2px 0 var(--ink); }
+.am-label { font-size: clamp(15px, 4.4vw, 17px); white-space: nowrap; }
+.admin-m .am-row { gap: 8px; }
+.admin-m .am-row b { font-size: clamp(26px, 8.5vw, 34px); white-space: nowrap; }
+.admin-m .am-row b small { font-size: 13px; }
+.admin-m .am-sub { font-size: 13.5px; }
+.admin-main a.am-tap { padding: 8px 0; }
+.admin-m .am-hint { margin-top: 6px; padding: 3px 10px; }
+.admin-m .am-more + .am-more, .admin-m .am-tap + .am-tap { margin-top: 8px; padding-top: 10px; }
+.am-now { margin-top: 8px; padding: 8px 10px; }
+.admin-m .am-list { padding-left: 16px; font-size: 13.5px; margin: 6px 0; }
+.am-btns { gap: 8px; }
+.admin-main a.am-btn { height: 46px; font-size: 14.5px; border-radius: 14px; }
+.am-h1 { font-size: 18px; }
+.admin-m .am-items { gap: 6px; }
+.admin-main .am-items li a { padding: 8px 10px; }
+.am-live-text { font-size: 13px; padding: 8px 10px; }
+.am-reps li { font-size: 13.5px; }
+@media (max-width: 340px) {
+  .am-label small { display: none; }
+  .am-meta { font-size: 10.5px; }
+}
