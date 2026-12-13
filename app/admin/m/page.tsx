@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import { one, q } from '@/lib/db';
 import { addDays, todayJST } from '@/lib/dates';
 import { pendingCounts } from '@/lib/admin-data';
@@ -158,9 +157,9 @@ export default async function AdminMobile() {
       </section>
 
       <div className="am-btns">
-        <Link href="/admin/m" className="am-btn">↻ 更新</Link>
         <a href="/" className="am-btn am-btn-pink">イベナウのトップへ</a>
       </div>
+      <p className="am-foot am-ptr-hint">↓ 画面の上で下に引くと更新</p>
       <p className="am-foot"><a href="/admin/m/pc">パソコン版を開く</a></p>
     </div>
   );

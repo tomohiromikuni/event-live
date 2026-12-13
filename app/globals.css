@@ -1800,3 +1800,12 @@ details.tc-off[open] > summary { margin-bottom: 4px; }
 .admin-main a.am-xbtn { flex: 1; display: flex; align-items: center; justify-content: center; height: 36px; border-radius: 10px; background: #000; color: #fff; font-weight: 900; font-size: 13.5px; }
 .am-xmini { width: 44px; height: 36px; border-radius: 10px; border: 1.5px solid var(--ink); background: #fff; font-weight: 900; font-size: 13px; font-family: inherit; color: var(--ink); }
 .am-xmini.am-mini-ghost { border-color: var(--border); color: var(--muted); }
+
+/* スマホ管理：下に引いて更新（ボタンの代わり・ブラウザの引っぱり更新は止めて二重にしない） */
+html:has(.admin-m), html:has(.admin-m) body { overscroll-behavior-y: contain; }
+.am-ptr { position: fixed; top: 0; left: 50%; z-index: 50; display: flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 999px; background: #fff; border: var(--pop-border, 2px solid #1b1530); box-shadow: 2px 2px 0 #1b1530; color: #1b1530; font-size: 13px; font-weight: 700; opacity: 0; pointer-events: none; transition: opacity .15s; }
+.am-ptr.on { opacity: 1; }
+.am-ptr-i { display: inline-block; font-size: 16px; color: #e0245e; }
+.am-ptr.busy .am-ptr-i { animation: am-spin .8s linear infinite; }
+@keyframes am-spin { to { transform: rotate(360deg); } }
+.am-ptr-hint { color: #8a8398; font-size: 12px; }
