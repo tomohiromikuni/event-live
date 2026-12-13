@@ -35,6 +35,13 @@ export default async function AdminMobile() {
     pendingCounts(),
     collectProblems().catch(() => [] as string[]),
   ]);
+  // タップで開く内わけ（0のものは出さない）
+  const [viewList, postList] = await Promise.all([
+    q<{ slug: string; name: string; n: number; m: number }>(`SELECT e.slug, e.name, v.views AS n, v.visitors AS m FROM event_views v JOIN events e ON e.id = v.event_id
+      WHERE v.day = $1 AND v.views > 0 ORDER BY v.views DESC, v.visitors DESC LIMIT 30`, [today]),
+    q<{ slug: string; name: string; n: number; last: number }>(`SELECT e.slug, e.name, COUNT(*)::int AS n, MAX(r.created_at) AS last FROM reports r JOIN events e ON e.id = r.event_id
+      WHERE r.hidden = 0 AND r.ip_hash <> 'seed' AND r.created_at >= $1 GROUP BY e.id ORDER BY n DESC, last DESC LIMIT 30`, [todayMs]),
+  ]);
   // 定期実行が止まっていないか（自動収集・名簿・AIで探すのどれかが3時間以上動いていない）
   const jobs: [string, string][] = [['collect', '自動収集'], ['portal', 'まとめサイトの名簿'], ['discover', 'AIで探す']];
   for (const [k, label] of jobs) {
@@ -51,11 +58,27 @@ export default async function AdminMobile() {
       <header className="am-head"><strong>イベナウ！ 今日</strong><span>v{APP_VERSION}・{hm(Date.now())} 時点</span></header>
 
       <section className="am-card">
-        <div className="am-row"><span>👀 閲覧数</span><b>{(v?.views ?? 0).toLocaleString('ja-JP')}</b></div>
-        <p className="am-sub">見た人 {(v?.visitors ?? 0).toLocaleString('ja-JP')}人
-          {vPrev?.views ? `・先週の同じ曜日（1日分）${vPrev.views.toLocaleString('ja-JP')}${diff !== null ? `（${diff >= 0 ? '+' : ''}${diff}%）` : ''}` : ''}</p>
-        <div className="am-row"><span>✍️ 投稿数</span><b>{posts?.n ?? 0}<small>件</small></b></div>
-        <p className="am-sub">{posts?.last ? `最後の投稿 ${ago(Number(posts.last))}` : '今日の投稿はまだありません'}</p>
+        <details className="am-more">
+          <summary>
+            <div className="am-row"><span>👀 閲覧数</span><b>{(v?.views ?? 0).toLocaleString('ja-JP')}</b></div>
+            <p className="am-sub">見た人 {(v?.visitors ?? 0).toLocaleString('ja-JP')}人
+              {vPrev?.views ? `・先週の同じ曜日（1日分）${vPrev.views.toLocaleString('ja-JP')}${diff !== null ? `（${diff >= 0 ? '+' : ''}${diff}%）` : ''}` : ''}
+              {viewList.length > 0 && <span className="am-hint">　▼ どこが見られた？</span>}</p>
+          </summary>
+          {viewList.length > 0 && <ol className="am-items">{viewList.map((r) => (
+            <li key={r.slug}><a href={`/events/${r.slug}`} target="_blank" rel="noopener">{r.name}</a><b>{r.n}<small>回・{r.m}人</small></b></li>
+          ))}</ol>}
+        </details>
+        <details className="am-more">
+          <summary>
+            <div className="am-row"><span>✍️ 投稿数</span><b>{posts?.n ?? 0}<small>件</small></b></div>
+            <p className="am-sub">{posts?.last ? `最後の投稿 ${ago(Number(posts.last))}` : '今日の投稿はまだありません'}
+              {postList.length > 0 && <span className="am-hint">　▼ どこに投稿？</span>}</p>
+          </summary>
+          {postList.length > 0 && <ol className="am-items">{postList.map((r) => (
+            <li key={r.slug}><a href={`/events/${r.slug}`} target="_blank" rel="noopener">{r.name}</a><b>{r.n}<small>件・{ago(Number(r.last))}</small></b></li>
+          ))}</ol>}
+        </details>
       </section>
 
       <section className={`am-card ${ok ? 'am-ok' : 'am-ng'}`}>
@@ -66,8 +89,8 @@ export default async function AdminMobile() {
       </section>
 
       <section className="am-card">
-        <a href="/admin/m/pc?to=/admin/inquiries" className="am-row am-tap"><span>✉️ 問い合わせ 未対応</span><b className={counts.inquiries ? 'am-alert' : ''}>{counts.inquiries}<small>件</small> →</b></a>
-        <a href="/admin/m/pc?to=/admin/removals" className="am-row am-tap"><span>🗑 削除依頼 未対応</span><b className={counts.removals ? 'am-alert' : ''}>{counts.removals}<small>件</small> →</b></a>
+        <a href="/admin/m/inbox" className="am-row am-tap"><span>✉️ 問い合わせ 未対応</span><b className={counts.inquiries ? 'am-alert' : ''}>{counts.inquiries}<small>件</small> →</b></a>
+        <a href="/admin/m/inbox?k=removal" className="am-row am-tap"><span>🗑 削除依頼 未対応</span><b className={counts.removals ? 'am-alert' : ''}>{counts.removals}<small>件</small> →</b></a>
       </section>
 
       <p className="am-foot"><Link href="/admin/m">↻ 更新</Link>　<a href="/admin/m/pc">パソコン版を開く</a></p>

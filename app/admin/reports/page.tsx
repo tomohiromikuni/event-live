@@ -1,12 +1,14 @@
 import Link from 'next/link';
+import Pager, { PER_PAGE, pageOf } from '../Pager';
 import { q, type Param } from '@/lib/db';
 import { moderateReport } from '../actions';
 
 type Row = { id: number; label: string; level: number; created_at: number; hidden: number; flag_count: number; client_id: string;
   spot: string; event: string; event_id: number; open_flags: number; reasons: string | null };
 
-export default async function AdminReports({ searchParams }: { searchParams: Promise<{ event?: string; flagged?: string }> }) {
+export default async function AdminReports({ searchParams }: { searchParams: Promise<{ event?: string; flagged?: string; pg?: string }> }) {
   const sp = await searchParams;
+  const pg = pageOf(sp.pg);
   const where = ['1 = 1'];
   const args: Param[] = [];
   if (sp.event && /^\d+$/.test(sp.event)) { args.push(Number(sp.event)); where.push(`r.event_id = $${args.length}`); }
@@ -15,15 +17,18 @@ export default async function AdminReports({ searchParams }: { searchParams: Pro
       (SELECT COUNT(*)::int FROM report_flags f WHERE f.report_id = r.id AND f.resolved = 0) AS open_flags,
       (SELECT string_agg(NULLIF(f.reason, ''), ' / ') FROM report_flags f WHERE f.report_id = r.id) AS reasons
     FROM reports r JOIN spots s ON s.id = r.spot_id JOIN events e ON e.id = r.event_id
-    WHERE ${where.join(' AND ')} ORDER BY r.created_at DESC LIMIT 300`, args);
+    WHERE ${where.join(' AND ')} ORDER BY r.created_at DESC LIMIT ${PER_PAGE} OFFSET ${(pg - 1) * PER_PAGE}`, args);
+  const listTotal = (await q<{ n: number }>(`SELECT COUNT(*)::int AS n FROM reports r WHERE ${where.join(' AND ')}`, args))[0]?.n ?? 0;
+  const pageHref = (n: number) => `/admin/reports?${new URLSearchParams({ ...(sp.event ? { event: sp.event } : {}), ...(sp.flagged ? { flagged: '1' } : {}), ...(n > 1 ? { pg: String(n) } : {}) })}`;
 
   return (
     <>
       <div className="section-head">
-        <h2>{sp.flagged ? '通報された投稿' : '投稿一覧'}（{rows.length}件）</h2>
+        <h2>{sp.flagged ? '通報された投稿' : '投稿一覧'}（{listTotal}件）</h2>
         {(sp.event || sp.flagged) && <Link href="/admin/reports">すべて表示</Link>}
       </div>
       <p className="muted small">通報が3件に達した投稿は自動で非表示になります。投稿者はブラウザ単位の匿名IDで表示しています。</p>
+      <Pager page={pg} total={listTotal} href={pageHref} />
       <div className="table-wrap">
         <table className="table">
           <thead><tr><th>投稿時刻</th><th>イベント／地点</th><th>内容</th><th>投稿者ID</th><th>通報</th><th>操作</th></tr></thead>
@@ -57,6 +62,7 @@ export default async function AdminReports({ searchParams }: { searchParams: Pro
           </tbody>
         </table>
       </div>
+      <Pager page={pg} total={listTotal} href={pageHref} />
     </>
   );
 }

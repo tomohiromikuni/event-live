@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import Pager, { PER_PAGE, pageOf } from '../Pager';
 import { q } from '@/lib/db';
 import { ApproveForm } from '@/components/admin/CollectForms';
 import { mergeCandidate, rejectCandidate } from '../collect-actions';
@@ -18,13 +19,16 @@ const FIELDS: [keyof Extracted, string][] = [
 ];
 const STATUS: Record<string, string> = { scheduled: '開催予定', canceled: '中止', postponed: '延期', unknown: '未確認' };
 
-export default async function CandidatesPage({ searchParams }: { searchParams: Promise<{ all?: string }> }) {
-  const { all } = await searchParams;
+export default async function CandidatesPage({ searchParams }: { searchParams: Promise<{ all?: string; pg?: string }> }) {
+  const { all, pg: pgRaw } = await searchParams;
+  const pg = pageOf(pgRaw);
   // 開いたときにも、既存のイベントと同じ候補を自動でまとめる（空欄だけ埋める。違う回・別の場所は残す）
   await settlePendingCandidates().catch(() => null);
   const rows = await q<Row>(`SELECT c.*, e.name AS match_name, e.start_date AS match_start, e.end_date AS match_end
     FROM event_candidates c LEFT JOIN events e ON e.id = c.match_event_id
-    ${all ? '' : "WHERE c.status = 'pending'"} ORDER BY c.status = 'pending' DESC, c.confidence DESC, c.id DESC LIMIT 100`);
+    ${all ? '' : "WHERE c.status = 'pending'"} ORDER BY c.status = 'pending' DESC, c.confidence DESC, c.id DESC LIMIT ${PER_PAGE} OFFSET ${(pg - 1) * PER_PAGE}`);
+  const listTotal = (await q<{ n: number }>(`SELECT COUNT(*)::int AS n FROM event_candidates c ${all ? '' : "WHERE c.status = 'pending'"}`))[0]?.n ?? 0;
+  const pageHref = (n: number) => `/admin/candidates?${new URLSearchParams({ ...(all ? { all: '1' } : {}), ...(n > 1 ? { pg: String(n) } : {}) })}`;
   // 既存のイベントと同じ可能性がある候補は、いまの掲載内容と見比べる
   const matchIds = [...new Set(rows.filter((r) => r.status === 'pending' && r.match_event_id).map((r) => r.match_event_id!))];
   const evs = matchIds.length
@@ -34,9 +38,10 @@ export default async function CandidatesPage({ searchParams }: { searchParams: P
   return (
     <>
       <div className="section-head">
-        <h1 className="admin-title" style={{ margin: 0 }}>{all ? '候補（すべて）' : '確認が必要な候補'}（{rows.length}件）</h1>
+        <h1 className="admin-title" style={{ margin: 0 }}>{all ? '候補（すべて）' : '確認が必要な候補'}（{listTotal}件）</h1>
         <Link href={all ? '/admin/candidates' : '/admin/candidates?all=1'}>{all ? '確認待ちだけ表示' : '処理済みも表示'}</Link>
       </div>
+      <Pager page={pg} total={listTotal} href={pageHref} />
       <p className="muted small">
         AIが情報源から抜き出した内容です。<strong>「未確認」の項目は推測で埋めていません。</strong>情報元のページで内容を確かめてから承認してください。
         承認すると<strong>非公開</strong>のイベントができます（会場マップを作ってから公開）。
@@ -101,6 +106,7 @@ export default async function CandidatesPage({ searchParams }: { searchParams: P
           </div>
         );
       })}
+      <Pager page={pg} total={listTotal} href={pageHref} />
     </>
   );
 }

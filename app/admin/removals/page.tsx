@@ -1,7 +1,7 @@
 import Link from 'next/link';
-import { revalidatePath } from 'next/cache';
+import Pager, { PER_PAGE, pageOf } from '../Pager';
 import { q } from '@/lib/db';
-import { requireAdmin } from '@/lib/admin';
+import { resolveRemoval } from '@/lib/removal';
 
 type Row = {
   id: number; event_id: number | null; event_name: string; reason: string; relation: string; message: string;
@@ -17,53 +17,28 @@ const TABS = [
 
 const RESOLUTION_LABEL: Record<string, string> = { unpublished: '掲載を停止した', kept: '掲載を続けた' };
 
-/**
- * 対応する。同じイベントへの未対応の依頼は、まとめて同じ対応にする。
- * unpublish: イベントを非公開にして対応済み（データは残るので、編集画面からいつでも公開に戻せる）
- * keep: 掲載は続けたまま対応済み（内容を確認し、停止しないと判断した場合）
- * reopen: 未対応に戻す（イベントの公開状態は変えない）
- */
-async function resolve(f: FormData, action: 'unpublish' | 'keep' | 'reopen') {
-  await requireAdmin();
-  const id = Number(f.get('id'));
-  const [row] = await q<{ event_id: number | null }>(`SELECT event_id FROM inquiries WHERE id = $1 AND kind = 'removal'`, [id]);
-  if (!row) return;
-  const now = Date.now();
-  if (action === 'reopen') {
-    await q(`UPDATE inquiries SET status = 'new', resolution = '', resolved_at = NULL WHERE id = $1`, [id]);
-  } else {
-    const resolution = action === 'unpublish' ? 'unpublished' : 'kept';
-    if (action === 'unpublish' && row.event_id) {
-      await q('UPDATE events SET published = 0, updated_at = $2 WHERE id = $1', [row.event_id, now]);
-    }
-    if (row.event_id) {
-      await q(`UPDATE inquiries SET status = 'done', resolution = $2, resolved_at = $3
-        WHERE kind = 'removal' AND (id = $1 OR (event_id = $4 AND status = 'new'))`, [id, resolution, now, row.event_id]);
-    } else {
-      await q(`UPDATE inquiries SET status = 'done', resolution = $2, resolved_at = $3 WHERE id = $1`, [id, resolution, now]);
-    }
-  }
-  revalidatePath('/', 'layout');
-}
 // ボタンごとに別の処理を割り当てる（押したボタンの種類を確実に受け取るため）
-async function unpublishAction(f: FormData) { 'use server'; await resolve(f, 'unpublish'); }
-async function keepAction(f: FormData) { 'use server'; await resolve(f, 'keep'); }
-async function reopenAction(f: FormData) { 'use server'; await resolve(f, 'reopen'); }
+async function unpublishAction(f: FormData) { 'use server'; await resolveRemoval(f, 'unpublish'); }
+async function keepAction(f: FormData) { 'use server'; await resolveRemoval(f, 'keep'); }
+async function reopenAction(f: FormData) { 'use server'; await resolveRemoval(f, 'reopen'); }
 
-export default async function Removals({ searchParams }: { searchParams: Promise<{ t?: string }> }) {
+export default async function Removals({ searchParams }: { searchParams: Promise<{ t?: string; pg?: string }> }) {
   const sp = await searchParams;
+  const pg = pageOf(sp.pg);
   const tab = TABS.find((x) => x.key === sp.t) ?? TABS[0];
   const where = tab.key === 'all' ? '' : `AND i.status = '${tab.key}'`;
   const rows = await q<Row>(`SELECT i.*, e.slug, e.published,
       (SELECT COUNT(*)::int FROM inquiries j WHERE j.kind = 'removal' AND j.event_id = i.event_id) AS same_event
     FROM inquiries i LEFT JOIN events e ON e.id = i.event_id
-    WHERE i.kind = 'removal' ${where} ORDER BY i.created_at DESC LIMIT 200`);
+    WHERE i.kind = 'removal' ${where} ORDER BY i.created_at DESC LIMIT ${PER_PAGE} OFFSET ${(pg - 1) * PER_PAGE}`);
+  const listTotal = (await q<{ n: number }>(`SELECT COUNT(*)::int AS n FROM inquiries i WHERE i.kind = 'removal' ${where}`))[0]?.n ?? 0;
+  const pageHref = (n: number) => `/admin/removals?${new URLSearchParams({ ...(tab.key !== 'new' ? { t: tab.key } : {}), ...(n > 1 ? { pg: String(n) } : {}) })}`;
   const fmt = (ms: number) => new Date(ms).toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 
   return (
     <>
       <div className="admin-head">
-        <h1>削除依頼 <span className="muted">{rows.length}件</span> <Link href="/admin/inquiries" className="small" style={{ fontWeight: 600, marginLeft: 8 }}>問い合わせへ →</Link></h1>
+        <h1>削除依頼 <span className="muted">{listTotal}件</span> <Link href="/admin/inquiries" className="small" style={{ fontWeight: 600, marginLeft: 8 }}>問い合わせへ →</Link></h1>
         <nav className="seg" aria-label="表示する依頼">
           {TABS.map((x) => (
             <Link key={x.key} href={x.key === 'new' ? '/admin/removals' : `/admin/removals?t=${x.key}`} className={x.key === tab.key ? 'on' : undefined}
@@ -125,6 +100,7 @@ export default async function Removals({ searchParams }: { searchParams: Promise
           ))}
         </div>
       )}
+      <Pager page={pg} total={listTotal} href={pageHref} />
     </>
   );
 }
