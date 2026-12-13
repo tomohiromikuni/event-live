@@ -1696,3 +1696,14 @@ details.tc-off[open] > summary { margin-bottom: 4px; }
 .admin-main a.am-btn-pink { background: var(--brand); color: #fff; }
 .admin-m .am-foot { margin-top: 14px; }
 .admin-m .am-foot a { color: var(--muted); font-size: 13px; }
+/* スマホ：問い合わせへの返信（メールアプリで開く） */
+.am-reply { margin-top: 10px; }
+.am-reply > summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: center; height: 46px; border-radius: 14px; border: var(--pop-border); box-shadow: 2px 2px 0 var(--ink); background: var(--brand); color: #fff; font-weight: 900; }
+.am-reply > summary::-webkit-details-marker { display: none; }
+.am-reply[open] > summary { background: #fff; color: var(--ink); }
+.am-reply .am-sub { margin: 10px 0 6px; }
+.am-reply-list { display: flex; flex-direction: column; gap: 8px; }
+.admin-main a.am-reply-btn { display: block; padding: 12px 14px; border-radius: 14px; border: 1.5px solid var(--border); background: var(--bg); color: var(--ink); font-weight: 700; text-decoration: none; }
+.admin-main a.am-reply-btn::after { content: ' ›'; color: var(--brand); }
+.admin-m .am-msg { background: var(--bg); }
+.admin-m .am-acts .btn { height: 44px; border-radius: 14px; }

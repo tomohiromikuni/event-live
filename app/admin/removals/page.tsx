@@ -2,6 +2,7 @@ import Link from 'next/link';
 import Pager, { PER_PAGE, pageOf } from '../Pager';
 import { q } from '@/lib/db';
 import { resolveRemoval } from '@/lib/removal';
+import { replyLinks } from '@/lib/replyMail';
 
 type Row = {
   id: number; event_id: number | null; event_name: string; reason: string; relation: string; message: string;
@@ -81,6 +82,7 @@ export default async function Removals({ searchParams }: { searchParams: Promise
                 <dt>ご関係</dt><dd>{r.relation || '—'}</dd>
                 {r.message && <><dt>内容</dt><dd style={{ whiteSpace: 'pre-wrap' }}>{r.message}</dd></>}
                 <dt>連絡先</dt><dd>{r.name || '（お名前なし）'}・<a href={`mailto:${r.email}`}>{r.email}</a></dd>
+                {r.email && <><dt>返信</dt><dd style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>{replyLinks({ ...r, kind: 'removal' }).map((l) => <a key={l.label} href={l.href} className="btn sm ghost">{l.label}</a>)}</dd></>}
               </dl>
 
               <form action={keepAction} className="removal-actions">

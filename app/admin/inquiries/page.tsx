@@ -4,6 +4,7 @@ import { q } from '@/lib/db';
 import { requireAdmin } from '@/lib/admin';
 import { KIND_LABEL } from '@/lib/inquiry';
 import { redirect } from 'next/navigation';
+import { replyLinks } from '@/lib/replyMail';
 import { applyRequest, checkDomain, parseRequest, plan, replyText, undoRequest } from '@/lib/officialRequest';
 import { one } from '@/lib/db';
 import { applyVenueFix, dist, parseVenueReq, undoVenueFix, venueTarget } from '@/lib/venueFix';
@@ -163,6 +164,7 @@ export default async function Inquiries({ searchParams }: { searchParams: Promis
             {r.message && <p style={{ whiteSpace: 'pre-wrap', margin: '6px 0', fontSize: 14 }}>{r.message}</p>}
             {r.request && (parseVenueReq(r.request) ? <VenueDraft r={r} /> : <RequestDraft r={r} />)}
             <div className="small muted">{r.name || '（お名前なし）'}・{r.email ? <a href={`mailto:${r.email}`} style={{ textDecoration: 'underline' }}>{r.email}</a> : '（メールなし）'}</div>
+            {r.email && <div className="small" style={{ marginTop: 6, display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>返信：{replyLinks(r).map((l) => <a key={l.label} href={l.href} className="btn sm ghost">{l.label}</a>)}</div>}
             <form action={setStatus} style={{ marginTop: 8 }}>
               <input type="hidden" name="id" value={r.id} />
               <input type="hidden" name="status" value={r.status === 'done' ? 'new' : 'done'} />

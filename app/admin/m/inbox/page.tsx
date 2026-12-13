@@ -3,6 +3,7 @@ import { revalidatePath } from 'next/cache';
 import { q } from '@/lib/db';
 import { requireAdmin } from '@/lib/admin';
 import { resolveRemoval } from '@/lib/removal';
+import { replyLinks } from '@/lib/replyMail';
 
 export const dynamic = 'force-dynamic';
 
@@ -45,7 +46,12 @@ export default async function Inbox({ searchParams }: { searchParams: Promise<{ 
                 {r.published === 0 && <span className="am-tag">非公開</span>}</p>
             )}
             {r.message && <p className="am-msg">{r.message}</p>}
-            {(r.name || r.email) && <p className="am-sub">{r.name}{r.email && <> <a href={`mailto:${r.email}`}>{r.email}</a></>}</p>}
+            <p className="am-sub">{r.name || '（お名前なし）'}・{r.email || 'メールアドレスなし（返信できません）'}</p>
+            {r.email && <details className="am-reply">
+              <summary>✉️ 返信する</summary>
+              <p className="am-sub">文面を選ぶと、メールアプリが宛先・件名・本文入りで開きます。直してから送信してください。</p>
+              <div className="am-reply-list">{replyLinks(r).map((l) => <a key={l.label} href={l.href} className="am-reply-btn">{l.label}</a>)}</div>
+            </details>}
             <div className="am-acts">
               {removal ? (<>
                 <form action={unpublishAction}><input type="hidden" name="id" value={r.id} /><button className="btn sm">掲載を停止する</button></form>
@@ -53,7 +59,7 @@ export default async function Inbox({ searchParams }: { searchParams: Promise<{ 
               </>) : needsPc ? (
                 <a className="btn sm ghost" href={`/admin/m/pc?to=/admin/inquiries%23iq-${r.id}`}>パソコン版で確認する（下書きあり）</a>
               ) : (
-                <form action={doneAction}><input type="hidden" name="id" value={r.id} /><button className="btn sm">対応済みにする</button></form>
+                <form action={doneAction}><input type="hidden" name="id" value={r.id} /><button className="btn sm">{r.email ? '返信したので対応済みにする' : '対応済みにする'}</button></form>
               )}
             </div>
           </section>
