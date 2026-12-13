@@ -1736,3 +1736,6 @@ details.tc-off[open] > summary { margin-bottom: 4px; }
 .am-reps li small { color: var(--muted); white-space: nowrap; }
 .am-xprev > summary { list-style: none; cursor: pointer; font-size: 13px; font-weight: 700; color: var(--muted); margin: 6px 0; }
 .am-xprev > summary::-webkit-details-marker { display: none; }
+/* スマホ管理：中身が短いと縦並びの中で幅が縮んでいた（margin: auto のため）→ いつも画面の幅いっぱいに（2026-12） */
+.admin:has(.admin-m) .admin-main { width: 100%; box-sizing: border-box; align-self: center; }
+.admin-main a.am-btn { white-space: nowrap; padding: 0 8px; }
