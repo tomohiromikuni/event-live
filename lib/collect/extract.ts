@@ -1,4 +1,5 @@
 import 'server-only';
+import { fixYearSlip } from '../dates';
 import Anthropic from '@anthropic-ai/sdk';
 
 /**
@@ -98,5 +99,7 @@ export async function extractEvents(page: { url: string; title: string; text: st
   if (res.stop_reason === 'max_tokens') throw new Error('AIの出力が長すぎて途中で切れました');
   const text = res.content.map((b) => (b.type === 'text' ? b.text : '')).join('');
   const parsed = JSON.parse(text) as { events: Extracted[] };
-  return { events: Array.isArray(parsed.events) ? parsed.events : [], usage };
+  // 開始日の年の読み違い（「12/25〜2/3」の開始を前の年に）を直す
+  const events = (Array.isArray(parsed.events) ? parsed.events : []).map((e) => ({ ...e, start_date: fixYearSlip(e.start_date, e.end_date) }));
+  return { events, usage };
 }

@@ -8,8 +8,12 @@ import { areaWords, cityShort } from './areaWords';
  * シャトルバスは公式情報に記載があるときだけ入れる（無いのに入れると、探している人を誤解させるため）。
  * 説明文は事実（日程・会場・公式情報の冒頭）だけで組み立て、推測は書かない。
  */
-export function eventYearName(e: Pick<EventCard, 'name' | 'start_date'>) {
-  return /20\d\d/.test(e.name) ? e.name : `${e.name}${e.start_date.slice(0, 4)}`;
+export function eventYearName(e: Pick<EventCard, 'name' | 'start_date'> & { end_date?: string }) {
+  if (/20\d\d/.test(e.name)) return e.name;
+  // 年をまたぐ年末年始の行事（12月に始まり翌年まで）は、検索される新しい年（「初詣 2027」）を使う
+  const y = Number(e.start_date.slice(0, 4));
+  const year = e.start_date.slice(5, 7) === '12' && e.end_date && Number(e.end_date.slice(0, 4)) > y ? y + 1 : y;
+  return `${e.name}${year}`;
 }
 
 /** 載っている情報の数（lib/queries.ts の cardFacts と同じ形。ここでは数だけ使う） */
@@ -52,7 +56,7 @@ export function eventTitle(e: EventCard, f?: Facts) {
   // 開催エリア（市区町村）でも引っかかるよう、名前・会場名に含まれないときは添える（運営者の依頼 2026-12：「大仙市 臨時駐車場」など）
   const city = cityArea(e);
   const tail = [v, city && !(v && v.includes(cityShort(e.city))) ? city : ''].filter(Boolean).join('・');
-  return `${eventYearName({ name: titleName(e.name), start_date: e.start_date })} ${topics.join('・')}と混雑状況${tail ? `（${tail}）` : ''}`;
+  return `${eventYearName({ name: titleName(e.name), start_date: e.start_date, end_date: e.end_date })} ${topics.join('・')}と混雑状況${tail ? `（${tail}）` : ''}`;
 }
 
 /**

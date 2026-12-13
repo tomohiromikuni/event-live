@@ -689,7 +689,11 @@ const MIGRATIONS: (string | ((q: Q) => Promise<void>))[] = [SCHEMA, V2, V3, V4, 
   `UPDATE portal_events SET status = 'new' WHERE status = 'nourl' AND official_url = ''`,
   // V77：AIの月の上限金額を1,500円上げる（運営者の依頼 2026-12：16日のまとめ探しと名前からの公式サイトの検索を止めないため・1回だけ）
   `INSERT INTO app_settings (key, value) VALUES ('discover_budget_yen', '2500')
-     ON CONFLICT (key) DO UPDATE SET value = (CASE WHEN app_settings.value ~ '^[0-9]+$' THEN app_settings.value::int ELSE 1000 END + 1500)::text`];
+     ON CONFLICT (key) DO UPDATE SET value = (CASE WHEN app_settings.value ~ '^[0-9]+$' THEN app_settings.value::int ELSE 1000 END + 1500)::text`,
+  // V78：開始日の年を読み違えたイベント（2025-12-25〜2027-02-03 のように1年以上）を直す（2026-12・lib/dates.ts の fixYearSlip と同じ・Google に古いページと見られないように）
+  `UPDATE events SET start_date = to_char(start_date::date + interval '1 year', 'YYYY-MM-DD'), updated_at = (extract(epoch from now()) * 1000)::bigint
+     WHERE start_date ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' AND end_date ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+       AND end_date::date - start_date::date > 330 AND (start_date::date + interval '1 year')::date <= end_date::date`];
 
 export type Param = string | number | null;
 /** SQL を実行して行を返す（プレースホルダは $1, $2 …） */

@@ -9,6 +9,17 @@ export function addDays(date: string, days: number): string {
   return d.toISOString().slice(0, 10);
 }
 
+/**
+ * 開始日の年の読み違いを直す（2026-12：「12/25〜2/3」を 2025-12-25〜2027-02-03 と読み、1年以上の期間・去年の年がタイトルに出ていた）。
+ * 期間が330日を超え、開始日を1年後にしても終了日より前なら、開始日を1年後にする。
+ */
+export function fixYearSlip(start: string | null, end: string | null): string | null {
+  if (!start || !end || !/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end)) return start;
+  const days = (Date.parse(end) - Date.parse(start)) / 86_400_000;
+  const next = `${Number(start.slice(0, 4)) + 1}${start.slice(4)}`;
+  return days > 330 && next <= end ? next : start;
+}
+
 /** 今週末（土日）の範囲。今日が土日なら今日〜日曜。 */
 export function weekendRange(today = todayJST()): [string, string] {
   const dow = new Date(today + 'T00:00:00Z').getUTCDay(); // 0=日
