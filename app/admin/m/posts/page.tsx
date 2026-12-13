@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import { q } from '@/lib/db';
 import { todayJST } from '@/lib/dates';
 import MHead from '../MHead';
@@ -26,7 +25,7 @@ export default async function MobilePosts() {
   })));
   return (
     <div className="admin-m">
-      <MHead /><p className="am-backrow"><Link href="/admin/m" className="am-back">‹ 戻る</Link></p>
+      <MHead back />
       <h1 className="am-h1">✍️ 今日の投稿</h1>
       <p className="am-sub">新しい順。「X で投稿する」を押すと、文面入りの X の投稿画面が開きます（0円）。</p>
       {list.length === 0 && <p className="am-card">今日の投稿はまだありません</p>}

@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import { q } from '@/lib/db';
 import { todayJST } from '@/lib/dates';
 import MHead from '../MHead';
@@ -13,7 +12,7 @@ export default async function MobileViews() {
   const total = rows.reduce((s, r) => s + r.n, 0);
   return (
     <div className="admin-m">
-      <MHead /><p className="am-backrow"><Link href="/admin/m" className="am-back">‹ 戻る</Link></p>
+      <MHead back />
       <h1 className="am-h1">👀 今日どこが見られた？</h1>
       <p className="am-sub">合計 {total}回・{rows.length}イベント（多い順・0回は出しません）</p>
       {rows.length === 0 ? <p className="am-card">今日はまだ見られていません</p> : (

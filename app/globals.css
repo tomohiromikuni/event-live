@@ -1813,3 +1813,8 @@ html:has(.admin-m), html:has(.admin-m) body { overscroll-behavior-y: contain; }
 .am-backrow { display: flex; align-items: center; gap: 10px; margin: -4px 4px 12px; }
 .am-backrow strong { font-size: 16px; font-weight: 900; }
 .admin-m .am-meta { display: inline-block; padding: 3px 8px; border-radius: 999px; background: var(--ink); color: #fff; font-weight: 700; font-size: 11.5px; line-height: 1.2; }
+/* 下のページ：ヘッダーの右に バージョン＋「‹ 戻る」（ロゴと同じ行） */
+.am-head-r { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.admin-main .am-head-r a.am-back { white-space: nowrap; }
+.admin-m .am-head .am-brand { min-width: 0; }
+@media (max-width: 360px) { .admin-m .am-head:has(.am-back) .am-pill { display: none; } }
