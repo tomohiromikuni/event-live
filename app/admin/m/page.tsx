@@ -10,6 +10,7 @@ import { tickText } from '@/lib/tickText';
 import { revalidatePath } from 'next/cache';
 import { requireAdmin } from '@/lib/admin';
 import { xIntent } from '@/lib/share';
+import { KIND_LABEL, type SnsKind } from '@/lib/sns/compose';
 import { BubbleMark } from '@/components/Logo';
 
 async function liveDone(f: FormData) {
@@ -68,6 +69,10 @@ export default async function AdminMobile() {
   // 「現地の投稿」の X の下書き（1時間で消える・運営者の判断 2026-12 案A：スマホのいちばん上に出す）
   const live = await q<{ id: number; text: string; name: string; created_at: number }>(`SELECT p.id, p.text, e.name, p.created_at FROM sns_posts p JOIN events e ON e.id = p.event_id
     WHERE p.status = 'draft' AND p.kind = 'live' ORDER BY p.created_at DESC LIMIT 5`).catch(() => []);
+  // 本日の X 投稿（当日案内・前日案内・中止など＝現地の投稿以外の下書き。運営者の依頼 2026-12：閲覧数の上に）
+  const xDrafts = await q<{ id: number; text: string; name: string; kind: SnsKind }>(`SELECT p.id, p.text, e.name, p.kind FROM sns_posts p JOIN events e ON e.id = p.event_id
+    WHERE p.status = 'draft' AND p.kind <> 'live' ORDER BY CASE p.kind WHEN 'status' THEN 0 WHEN 'today' THEN 1 ELSE 2 END, p.created_at LIMIT 10`).catch(() => []);
+  const xPosted = (await q<{ n: number }>("SELECT COUNT(*)::int AS n FROM sns_posts WHERE status = 'posted' AND posted_at >= $1", [todayMs]).catch(() => [{ n: 0 }]))[0]?.n ?? 0;
   const num = (n: number) => n.toLocaleString('ja-JP');
   const lastLine = lastCollect.length > 110 ? `${lastCollect.slice(0, 110)}…` : lastCollect;
 
@@ -99,6 +104,23 @@ export default async function AdminMobile() {
           );
         })}
       </section>}
+
+      <section className="am-card am-xday">
+        <div className="am-row"><span className="am-label">📣 本日の投稿（X）</span><b>{xDrafts.length}<small>件</small></b></div>
+        <p className="am-sub">{xDrafts.length ? '押すと文面入りの X が開きます（0円）。投稿したら「投稿した」を。' : '今は投稿待ちの下書きはありません（朝6時・夕方15時ごろに自動でできます）'}</p>
+        {xPosted > 0 && <p className="am-sub">✅ 今日 {xPosted}件 投稿済み</p>}
+        {xDrafts.map((d) => (
+          <div key={d.id} className="am-live-item">
+            <p className="am-iname"><span className="am-kind">{KIND_LABEL[d.kind] ?? d.kind}</span>{d.name}</p>
+            <details className="am-xprev"><summary>文面を見る ▼</summary><p className="am-live-text">{d.text}</p></details>
+            <a href={xIntent(d.text)} target="_blank" rel="noopener" className="am-btn am-btn-x">X で投稿する</a>
+            <div className="am-live-acts">
+              <form action={liveDone}><input type="hidden" name="id" value={d.id} /><input type="hidden" name="to" value="posted" /><button className="am-mini">投稿した</button></form>
+              <form action={liveDone}><input type="hidden" name="id" value={d.id} /><input type="hidden" name="to" value="canceled" /><button className="am-mini am-mini-ghost">出さない</button></form>
+            </div>
+          </div>
+        ))}
+      </section>
 
       <section className="am-card">
         <p className="am-time">🕒 {hm(Date.now())} 時点の今日の数字</p>
