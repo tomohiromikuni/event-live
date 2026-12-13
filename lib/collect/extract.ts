@@ -99,7 +99,7 @@ export async function extractEvents(page: { url: string; title: string; text: st
   if (res.stop_reason === 'max_tokens') throw new Error('AIの出力が長すぎて途中で切れました');
   const text = res.content.map((b) => (b.type === 'text' ? b.text : '')).join('');
   const parsed = JSON.parse(text) as { events: Extracted[] };
-  // 開始日の年の読み違い（「12/25〜2/3」の開始を前の年に）を直す
-  const events = (Array.isArray(parsed.events) ? parsed.events : []).map((e) => ({ ...e, start_date: fixYearSlip(e.start_date, e.end_date) }));
+  // 年の読み違い（「12/25〜2/3」の開始を前の年に・「12/31〜1/3」の終了を同じ年に）を直す
+  const events = (Array.isArray(parsed.events) ? parsed.events : []).map((e) => { const f = fixYearSlip(e.start_date, e.end_date); return { ...e, start_date: f.start, end_date: f.end }; });
   return { events, usage };
 }

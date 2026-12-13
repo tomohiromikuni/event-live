@@ -10,14 +10,19 @@ export function addDays(date: string, days: number): string {
 }
 
 /**
- * 開始日の年の読み違いを直す（2026-12：「12/25〜2/3」を 2025-12-25〜2027-02-03 と読み、1年以上の期間・去年の年がタイトルに出ていた）。
- * 期間が330日を超え、開始日を1年後にしても終了日より前なら、開始日を1年後にする。
+ * 年の読み違いを直す（2026-12：「12/25〜2/3」を 2025-12-25〜2027-02-03 と読み、1年以上の期間・去年の年がタイトルに出ていた）。
+ * ①開始日：期間が330日を超え、開始日を1年後にすると期間が100日以内になるなら、開始日を1年後に
+ *   （本当に1年以上続く催し＝「2025-10-10〜2027-02-28」のアート展などは、1年ずらしても100日を超えるので直さない）
+ * ②終了日：終了日が開始日より前で、終了日を1年後にすると期間が100日以内になるなら、終了日を1年後に（「12/31〜1/3」の終了を同じ年に読んだもの）
  */
-export function fixYearSlip(start: string | null, end: string | null): string | null {
-  if (!start || !end || !/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end)) return start;
-  const days = (Date.parse(end) - Date.parse(start)) / 86_400_000;
-  const next = `${Number(start.slice(0, 4)) + 1}${start.slice(4)}`;
-  return days > 330 && next <= end ? next : start;
+export function fixYearSlip(start: string | null, end: string | null): { start: string | null; end: string | null } {
+  const ok = (d: string | null): d is string => !!d && /^\d{4}-\d{2}-\d{2}$/.test(d);
+  if (!ok(start) || !ok(end)) return { start, end };
+  const days = (a: string, b: string) => (Date.parse(b) - Date.parse(a)) / 86_400_000;
+  const plus1 = (d: string) => `${Number(d.slice(0, 4)) + 1}${d.slice(4)}`;
+  if (days(start, end) > 330 && plus1(start) <= end && days(plus1(start), end) <= 100) return { start: plus1(start), end };
+  if (end < start && plus1(end) >= start && days(start, plus1(end)) <= 100) return { start, end: plus1(end) };
+  return { start, end };
 }
 
 /** 今週末（土日）の範囲。今日が土日なら今日〜日曜。 */

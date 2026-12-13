@@ -693,7 +693,10 @@ const MIGRATIONS: (string | ((q: Q) => Promise<void>))[] = [SCHEMA, V2, V3, V4, 
   // V78：開始日の年を読み違えたイベント（2025-12-25〜2027-02-03 のように1年以上）を直す（2026-12・lib/dates.ts の fixYearSlip と同じ・Google に古いページと見られないように）
   `UPDATE events SET start_date = to_char(start_date::date + interval '1 year', 'YYYY-MM-DD'), updated_at = (extract(epoch from now()) * 1000)::bigint
      WHERE start_date ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' AND end_date ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
-       AND end_date::date - start_date::date > 330 AND (start_date::date + interval '1 year')::date <= end_date::date`];
+       AND end_date::date - start_date::date > 330 AND (start_date::date + interval '1 year')::date <= end_date::date
+       AND end_date::date - (start_date::date + interval '1 year')::date <= 100`,
+  // V79：V78 の前の版（ずらしたあとの期間を見ていなかった）が先に動いた場合に、本当に長い開催の DOGO ART を元に戻す（2026-12）
+  `UPDATE events SET start_date = '2025-10-10' WHERE slug = 'ev-mx13yxx0080' AND start_date = '2026-10-10' AND end_date = '2027-02-28'`];
 
 export type Param = string | number | null;
 /** SQL を実行して行を返す（プレースホルダは $1, $2 …） */
