@@ -5,6 +5,8 @@ import { pendingCounts } from '@/lib/admin-data';
 import { collectProblems } from '@/lib/collectHealth';
 import { getSetting } from '@/lib/collect/run';
 import { APP_VERSION } from '@/lib/version';
+import { sweepStatus } from '@/lib/collect/sweep';
+import { tickText } from '@/lib/tickText';
 
 export const dynamic = 'force-dynamic';
 
@@ -51,6 +53,10 @@ export default async function AdminMobile() {
   const lastNew = fresh?.last ? Number(fresh.last) : 0;
   if (lastNew && Date.now() - lastNew > 2 * 86400e3) problems.push(`${Math.floor((Date.now() - lastNew) / 86400e3)}日間、新しいイベントが入っていません`);
   const ok = problems.length === 0;
+  // いま何をしているか（止まって見えても進んでいることがある）
+  const sw = await sweepStatus().catch(() => null);
+  const lastCollect = tickText('collect', await getSetting('tick_msg_collect', '')).text;
+  const lastCollectAt = Number(await getSetting('tick_last_collect', '0')) || 0;
   const diff = vPrev?.views ? Math.round(((v?.views ?? 0) / vPrev.views - 1) * 100) : null;
 
   return (
@@ -63,7 +69,7 @@ export default async function AdminMobile() {
             <div className="am-row"><span>👀 閲覧数</span><b>{(v?.views ?? 0).toLocaleString('ja-JP')}</b></div>
             <p className="am-sub">見た人 {(v?.visitors ?? 0).toLocaleString('ja-JP')}人
               {vPrev?.views ? `・先週の同じ曜日（1日分）${vPrev.views.toLocaleString('ja-JP')}${diff !== null ? `（${diff >= 0 ? '+' : ''}${diff}%）` : ''}` : ''}
-              {viewList.length > 0 && <span className="am-hint">　▼ どこが見られた？</span>}</p>
+              {viewList.length > 0 && <span className="am-hint">▼ どこが見られた？（タップ）</span>}</p>
           </summary>
           {viewList.length > 0 && <ol className="am-items">{viewList.map((r) => (
             <li key={r.slug}><a href={`/events/${r.slug}`} target="_blank" rel="noopener">{r.name}</a><b>{r.n}<small>回・{r.m}人</small></b></li>
@@ -73,7 +79,7 @@ export default async function AdminMobile() {
           <summary>
             <div className="am-row"><span>✍️ 投稿数</span><b>{posts?.n ?? 0}<small>件</small></b></div>
             <p className="am-sub">{posts?.last ? `最後の投稿 ${ago(Number(posts.last))}` : '今日の投稿はまだありません'}
-              {postList.length > 0 && <span className="am-hint">　▼ どこに投稿？</span>}</p>
+              {postList.length > 0 && <span className="am-hint">▼ どこに投稿された？（タップ）</span>}</p>
           </summary>
           {postList.length > 0 && <ol className="am-items">{postList.map((r) => (
             <li key={r.slug}><a href={`/events/${r.slug}`} target="_blank" rel="noopener">{r.name}</a><b>{r.n}<small>件・{ago(Number(r.last))}</small></b></li>
@@ -85,6 +91,9 @@ export default async function AdminMobile() {
         <div className="am-row"><span>{ok ? '🟢 自動収集：動いています' : '🔴 自動収集：止まっています'}</span></div>
         <p className="am-sub">今日の新規 {fresh?.n ?? 0}件{fresh?.n ? `（公開 ${fresh.pub}件）` : ''}・最後に取得 {lastNew ? hm(lastNew) : 'なし'}</p>
         {!ok && <ul className="am-list">{problems.map((p) => <li key={p}>{p}</li>)}</ul>}
+        {sw?.pending && <p className="am-sub">⏳ まとめ探し：AI が公式サイトを探しています（結果待ち・数時間〜1日）</p>}
+        {sw && sw.new > 0 && <p className="am-sub">📄 読み取り待ちのページ {sw.new}件（15分ごとに少しずつ読みます）</p>}
+        {lastCollectAt > 0 && <p className="am-sub am-last">最後の自動収集（{hm(lastCollectAt)}）：{lastCollect.length > 120 ? `${lastCollect.slice(0, 120)}…` : lastCollect}</p>}
         {!ok && <a href="/admin/m/pc?to=/admin/collect" className="am-link">収集状況を開く（パソコン版）→</a>}
       </section>
 

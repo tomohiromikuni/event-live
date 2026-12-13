@@ -1556,7 +1556,7 @@ details.tc-off[open] > summary { margin-bottom: 4px; }
 .am-foot { text-align: center; margin-top: 16px; }
 .am-more > summary { list-style: none; cursor: pointer; }
 .am-more > summary::-webkit-details-marker { display: none; }
-.am-hint { color: #1d4ed8; }
+.am-hint { display: block; margin-top: 4px; color: #1d4ed8; white-space: nowrap; font-weight: 700; }
 .am-more[open] .am-hint { display: none; }
 .am-items { margin: 0 0 12px; padding: 0; list-style: none; font-size: 14px; border-top: 1px solid #f0f0f0; }
 .am-items li { display: flex; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid #f0f0f0; }
@@ -1653,3 +1653,4 @@ details.tc-off[open] > summary { margin-bottom: 4px; }
 @media (max-width: 760px) {
   .admin-brand-row { width: 100%; padding: 2px 6px 6px; }
 }
+.am-last { font-size: 13px; color: #4b5563; word-break: break-all; }
