@@ -59,50 +59,70 @@ export default async function AdminMobile() {
   const lastCollectAt = Number(await getSetting('tick_last_collect', '0')) || 0;
   const diff = vPrev?.views ? Math.round(((v?.views ?? 0) / vPrev.views - 1) * 100) : null;
 
+  const num = (n: number) => n.toLocaleString('ja-JP');
+  const lastLine = lastCollect.length > 110 ? `${lastCollect.slice(0, 110)}…` : lastCollect;
+
   return (
     <div className="admin-m">
-      <header className="am-head"><strong>イベナウ！ 今日</strong><span>v{APP_VERSION}・{hm(Date.now())} 時点</span></header>
+      <header className="am-head">
+        <a href="/" className="am-logo">イベナウ<span>！</span></a>
+        <span className="am-meta">管理・今日<br />v{APP_VERSION}・{hm(Date.now())}</span>
+      </header>
 
       <section className="am-card">
         <details className="am-more">
           <summary>
-            <div className="am-row"><span>👀 閲覧数</span><b>{(v?.views ?? 0).toLocaleString('ja-JP')}</b></div>
-            <p className="am-sub">見た人 {(v?.visitors ?? 0).toLocaleString('ja-JP')}人
-              {vPrev?.views ? `・先週の同じ曜日（1日分）${vPrev.views.toLocaleString('ja-JP')}${diff !== null ? `（${diff >= 0 ? '+' : ''}${diff}%）` : ''}` : ''}
-              {viewList.length > 0 && <span className="am-hint">▼ どこが見られた？（タップ）</span>}</p>
+            <div className="am-row"><span className="am-label">👀 閲覧数</span><b>{num(v?.views ?? 0)}<small>回</small></b></div>
+            <p className="am-sub">見た人 <b>{num(v?.visitors ?? 0)}</b>人</p>
+            {vPrev?.views ? <p className="am-sub">先週の同じ曜日 {num(vPrev.views)}回{diff !== null && <span className={diff >= 0 ? 'am-up' : 'am-down'}>（{diff >= 0 ? '+' : ''}{diff}%）</span>}</p> : null}
+            {viewList.length > 0 && <span className="am-hint">どこが見られた？ ▼</span>}
           </summary>
           {viewList.length > 0 && <ol className="am-items">{viewList.map((r) => (
-            <li key={r.slug}><a href={`/events/${r.slug}`} target="_blank" rel="noopener">{r.name}</a><b>{r.n}<small>回・{r.m}人</small></b></li>
+            <li key={r.slug}><a href={`/events/${r.slug}`} target="_blank" rel="noopener">
+              <span className="am-iname">{r.name}</span>
+              <span className="am-inum">{r.n}回・{r.m}人<i>ページへ ›</i></span>
+            </a></li>
           ))}</ol>}
         </details>
         <details className="am-more">
           <summary>
-            <div className="am-row"><span>✍️ 投稿数</span><b>{posts?.n ?? 0}<small>件</small></b></div>
-            <p className="am-sub">{posts?.last ? `最後の投稿 ${ago(Number(posts.last))}` : '今日の投稿はまだありません'}
-              {postList.length > 0 && <span className="am-hint">▼ どこに投稿された？（タップ）</span>}</p>
+            <div className="am-row"><span className="am-label">✍️ 投稿数</span><b>{posts?.n ?? 0}<small>件</small></b></div>
+            <p className="am-sub">{posts?.last ? `最後の投稿 ${ago(Number(posts.last))}` : '今日の投稿はまだありません'}</p>
+            {postList.length > 0 && <span className="am-hint">どこに投稿された？ ▼</span>}
           </summary>
           {postList.length > 0 && <ol className="am-items">{postList.map((r) => (
-            <li key={r.slug}><a href={`/events/${r.slug}`} target="_blank" rel="noopener">{r.name}</a><b>{r.n}<small>件・{ago(Number(r.last))}</small></b></li>
+            <li key={r.slug}><a href={`/events/${r.slug}`} target="_blank" rel="noopener">
+              <span className="am-iname">{r.name}</span>
+              <span className="am-inum">{r.n}件・{ago(Number(r.last))}<i>ページへ ›</i></span>
+            </a></li>
           ))}</ol>}
         </details>
       </section>
 
       <section className={`am-card ${ok ? 'am-ok' : 'am-ng'}`}>
-        <div className="am-row"><span>{ok ? '🟢 自動収集：動いています' : '🔴 自動収集：止まっています'}</span></div>
-        <p className="am-sub">今日の新規 {fresh?.n ?? 0}件{fresh?.n ? `（公開 ${fresh.pub}件）` : ''}・最後に取得 {lastNew ? hm(lastNew) : 'なし'}</p>
+        <div className="am-row"><span className="am-label">{ok ? '🟢 自動収集：動いています' : '🔴 自動収集：止まっています'}</span></div>
+        <p className="am-sub">今日の新規 <b>{fresh?.n ?? 0}</b>件{fresh?.n ? `（公開 ${fresh.pub}件）` : ''}</p>
+        <p className="am-sub">最後に取得 {lastNew ? hm(lastNew) : 'なし'}</p>
         {!ok && <ul className="am-list">{problems.map((p) => <li key={p}>{p}</li>)}</ul>}
-        {sw?.pending && <p className="am-sub">⏳ まとめ探し：AI が公式サイトを探しています（結果待ち・数時間〜1日）</p>}
-        {sw && sw.new > 0 && <p className="am-sub">📄 読み取り待ちのページ {sw.new}件（15分ごとに少しずつ読みます）</p>}
-        {lastCollectAt > 0 && <p className="am-sub am-last">最後の自動収集（{hm(lastCollectAt)}）：{lastCollect.length > 120 ? `${lastCollect.slice(0, 120)}…` : lastCollect}</p>}
-        {!ok && <a href="/admin/m/pc?to=/admin/collect" className="am-link">収集状況を開く（パソコン版）→</a>}
+        {(sw?.pending || (sw && sw.new > 0) || lastCollectAt > 0) && <div className="am-now">
+          <p className="am-now-t">いまの様子</p>
+          {sw?.pending && <p>⏳ まとめ探し：AI が公式サイトを探しています<br /><small>結果待ち・数時間〜1日</small></p>}
+          {sw && sw.new > 0 && <p>📄 読み取り待ちのページ {sw.new}件<br /><small>15分ごとに少しずつ読みます</small></p>}
+          {lastCollectAt > 0 && <p>🕒 最後の自動収集（{hm(lastCollectAt)}）<br /><small>{lastLine}</small></p>}
+        </div>}
+        {!ok && <a href="/admin/m/pc?to=/admin/collect" className="am-link">収集状況を開く（パソコン版）›</a>}
       </section>
 
       <section className="am-card">
-        <a href="/admin/m/inbox" className="am-row am-tap"><span>✉️ 問い合わせ 未対応</span><b className={counts.inquiries ? 'am-alert' : ''}>{counts.inquiries}<small>件</small> →</b></a>
-        <a href="/admin/m/inbox?k=removal" className="am-row am-tap"><span>🗑 削除依頼 未対応</span><b className={counts.removals ? 'am-alert' : ''}>{counts.removals}<small>件</small> →</b></a>
+        <a href="/admin/m/inbox" className="am-row am-tap"><span className="am-label">✉️ 問い合わせ<small>未対応</small></span><b className={counts.inquiries ? 'am-alert' : ''}>{counts.inquiries}<small>件</small> ›</b></a>
+        <a href="/admin/m/inbox?k=removal" className="am-row am-tap"><span className="am-label">🗑 削除依頼<small>未対応</small></span><b className={counts.removals ? 'am-alert' : ''}>{counts.removals}<small>件</small> ›</b></a>
       </section>
 
-      <p className="am-foot"><Link href="/admin/m">↻ 更新</Link>　<a href="/admin/m/pc">パソコン版を開く</a></p>
+      <div className="am-btns">
+        <Link href="/admin/m" className="am-btn">↻ 更新</Link>
+        <a href="/" className="am-btn am-btn-pink">イベナウのトップへ</a>
+      </div>
+      <p className="am-foot"><a href="/admin/m/pc">パソコン版を開く</a></p>
     </div>
   );
 }

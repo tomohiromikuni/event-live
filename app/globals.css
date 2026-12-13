@@ -1654,3 +1654,45 @@ details.tc-off[open] > summary { margin-bottom: 4px; }
   .admin-brand-row { width: 100%; padding: 2px 6px 6px; }
 }
 .am-last { font-size: 13px; color: #4b5563; word-break: break-all; }
+
+/* ===== スマホ管理：イベナウの見た目に寄せる（運営者の依頼 2026-12） ===== */
+.admin:has(.admin-m) { --bg: #fff6e6; --ink: #1b1530; --muted: #4a4560; --border: #e8dcc6; --brand: #e0245e; --brand-ink: #a3123f; --brand-soft: #ffe0e9; --pop-yellow: #ffd23f; background: var(--bg); }
+.admin:has(.admin-m) .admin-main { background: var(--bg); }
+.admin-m { font-size: 16px; color: var(--ink); line-height: 1.6; }
+.admin-m .am-head { align-items: center; margin: 6px 2px 16px; }
+.admin-main a.am-logo { font-size: 26px; font-weight: 900; color: var(--brand); letter-spacing: .02em; text-decoration: none; }
+.am-logo span { color: var(--brand); }
+.am-meta { text-align: right; font-size: 12px; color: var(--muted); line-height: 1.4; }
+.admin-m .am-card { background: #fff; border: var(--pop-border); border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px 18px; margin-bottom: 16px; }
+.admin-m .am-card.am-ok { background: #f0fbf8; border-color: var(--ink); }
+.admin-m .am-card.am-ng { background: #fff1f4; border-color: var(--ink); }
+.admin-m .am-row { align-items: center; font-weight: 900; }
+.am-label { font-size: 17px; font-weight: 900; display: inline-flex; align-items: baseline; gap: 6px; }
+.am-label small { font-size: 13px; font-weight: 700; color: var(--muted); }
+.admin-m .am-row b { font-size: 34px; color: var(--ink); line-height: 1.1; }
+.admin-m .am-row b.am-alert { color: var(--brand); }
+.admin-m .am-sub { margin: 2px 0; font-size: 14px; color: var(--muted); }
+.admin-m .am-sub b { color: var(--ink); font-weight: 900; }
+.am-up { color: #0f9f6e; font-weight: 700; }
+.am-down { color: var(--brand); font-weight: 700; }
+.admin-m .am-more + .am-more { margin-top: 14px; padding-top: 14px; border-top: 2px dashed var(--border); }
+.admin-m .am-hint { display: inline-block; margin-top: 8px; padding: 4px 12px; border-radius: 999px; background: var(--brand-soft); color: var(--brand-ink); font-size: 13px; font-weight: 900; }
+.admin-m .am-items { margin: 10px 0 0; border-top: 0; display: flex; flex-direction: column; gap: 8px; }
+.admin-m .am-items li { display: block; padding: 0; border: 0; }
+.admin-main .am-items li a { display: block; white-space: normal; padding: 10px 12px; border-radius: 14px; background: var(--bg); border: 1.5px solid var(--border); color: var(--ink); text-decoration: none; }
+.am-iname { display: block; font-weight: 700; font-size: 15px; line-height: 1.45; word-break: break-word; }
+.am-inum { display: flex; justify-content: space-between; margin-top: 2px; font-size: 13px; color: var(--muted); }
+.am-inum i { font-style: normal; color: var(--brand); font-weight: 900; }
+.admin-m .am-list { color: var(--brand-ink); font-weight: 700; margin: 10px 0; }
+.am-now { margin-top: 12px; padding: 10px 12px; background: #fff; border-radius: 14px; border: 1.5px solid var(--border); }
+.am-now-t { margin: 0 0 4px; font-size: 13px; font-weight: 900; color: var(--muted); }
+.am-now p:not(.am-now-t) { margin: 6px 0 0; font-size: 14px; font-weight: 700; }
+.am-now small { display: block; font-weight: 500; color: var(--muted); font-size: 12.5px; word-break: break-word; line-height: 1.5; }
+.admin-main a.am-link { display: inline-block; margin-top: 10px; font-weight: 900; color: var(--brand); }
+.admin-main a.am-tap { padding: 12px 0; }
+.admin-m .am-tap + .am-tap { border-top: 2px dashed var(--border); }
+.am-btns { display: flex; gap: 10px; margin-top: 4px; }
+.admin-main a.am-btn { flex: 1; display: flex; align-items: center; justify-content: center; height: 50px; border-radius: 16px; border: var(--pop-border); box-shadow: 2px 2px 0 var(--ink); background: #fff; color: var(--ink); font-weight: 900; font-size: 15px; text-decoration: none; }
+.admin-main a.am-btn-pink { background: var(--brand); color: #fff; }
+.admin-m .am-foot { margin-top: 14px; }
+.admin-m .am-foot a { color: var(--muted); font-size: 13px; }
