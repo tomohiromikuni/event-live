@@ -112,11 +112,32 @@ export function extractArticle(html: string): Article | null {
   return null;
 }
 
+const NOT_OFFICIAL = /japan47go\.travel|google\.|goo\.gl|facebook\.com|instagram\.com|twitter\.com|x\.com|youtube\.com|line\.me|tiktok\.com|\.(?:jpe?g|png|gif|webp|svg|pdf)(?:\?|$)/i;
+
+/** 記事の中の URL（キーの名前が変わっても拾う）・ページの「公式サイト」などのリンクから、公式サイトの URL を探す（2026-12） */
+export function findOfficialUrl(a: Article, html: string): string {
+  const ok = (u: unknown): u is string => typeof u === 'string' && /^https?:\/\//.test(u) && !NOT_OFFICIAL.test(u);
+  if (ok(a.url)) return a.url;
+  const found: string[] = [];
+  const walk = (v: unknown, depth: number) => {
+    if (depth > 4 || found.length) return;
+    if (ok(v)) { found.push(v); return; }
+    if (v && typeof v === 'object') for (const x of Object.values(v)) walk(x, depth + 1);
+  };
+  walk(a, 0);
+  if (found[0]) return found[0];
+  for (const m of html.matchAll(/<a\b[^>]*href="(https?:\/\/[^"]+)"[^>]*>([\s\S]{0,200}?)<\/a>/g)) {
+    const text = m[2].replace(/<[^>]+>/g, '');
+    if (/公式|ホームページ|HP|関連(?:URL|リンク|サイト)|詳しくは|詳細/.test(text) && ok(m[1].replace(/&amp;/g, '&'))) return m[1].replace(/&amp;/g, '&');
+  }
+  return '';
+}
+
 /** ② 詳細ページ：名前・日付・場所・種類・公式サイトのURLだけを取る */
 async function detailStep(): Promise<string> {
   const today = todayJST(), until = addDays(today, WINDOW_DAYS);
   const rows = await q<{ slug: string }>(`SELECT slug FROM portal_events WHERE status = 'new' ORDER BY updated_at LIMIT $1`, [DETAIL_PER_CALL]);
-  let ok = 0, later = 0, skip = 0, nodata = 0, nohtml = 0;
+  let ok = 0, later = 0, skip = 0, nodata = 0, nohtml = 0, nourl = 0;
   for (const r of rows) {
     const html = await fetchHtml(`${BASE}/ja/detail/${r.slug}`).catch(() => null);
     const a = html ? extractArticle(html) : null;
@@ -124,7 +145,8 @@ async function detailStep(): Promise<string> {
     if (!a?.name) { await q("UPDATE portal_events SET status = 'nodata', updated_at = $1 WHERE slug = $2", [Date.now(), r.slug]); if (html) nodata++; else nohtml++; continue; }
     const pref = a.prefecture?.label ?? '';
     const start = (a.startDate ?? '').slice(0, 10), end = (a.endDate ?? a.startDate ?? '').slice(0, 10);
-    const official = /^https?:\/\//.test(a.url ?? '') && !/japan47go\.travel/.test(a.url ?? '') ? a.url! : '';
+    const official = findOfficialUrl(a, html ?? '');
+    if (!official) nourl++;
     let status = 'fetched';
     if (notTarget(a.name) || !PREFECTURES.includes(pref)) status = 'skip';
     else if (!start || end < today || start > until) status = 'later'; // まだ先・終わった・日付不明（日付が近づいたら③の対象へ）
@@ -135,7 +157,7 @@ async function detailStep(): Promise<string> {
   // 日付が近づいてきた「まだ先」を判定の対象へ（読み直しはしない＝0円）
   await q(`UPDATE portal_events SET status = 'fetched' WHERE status = 'later' AND start_date <> '' AND start_date <= $1 AND end_date >= $2`, [until, today]);
   const bad = nodata || nohtml ? `・⚠️読めない ${nodata + nohtml}（${nohtml ? `ページを取れない ${nohtml}` : ''}${nohtml && nodata ? '・' : ''}${nodata ? `ページの形が変わった ${nodata}` : ''}）` : '';
-  return rows.length ? `詳細 ${rows.length}件（対象 ${ok}・まだ先 ${later}・対象外 ${skip}${bad}）` : '';
+  return rows.length ? `詳細 ${rows.length}件（対象 ${ok}・まだ先 ${later}・対象外 ${skip}${bad}${nourl ? `・公式サイトのURLなし ${nourl}` : ''}）` : '';
 }
 
 let client: Anthropic | null = null;
@@ -195,8 +217,8 @@ async function queueStep(): Promise<string> {
     n += ins.length;
   }
   // 公式サイトのURLが無い大・中は、読み取れないので待たせない（名簿には残る＝警察の照合には使う）
-  await q("UPDATE portal_events SET status = 'nourl' WHERE status = 'sized' AND official_url = ''");
-  return n ? `公式サイトの読み取りへ ${n}件` : '';
+  const nu = await q("UPDATE portal_events SET status = 'nourl' WHERE status = 'sized' AND official_url = '' RETURNING slug");
+  return [n ? `公式サイトの読み取りへ ${n}件` : '', nu.length ? `⚠️公式サイトのURLが無く読めない ${nu.length}件` : ''].filter(Boolean).join('・');
 }
 
 /** 定期実行の1回分（tick から）：①→②→③→④ を時間の許す範囲で */
@@ -209,7 +231,7 @@ export async function portalStep(): Promise<{ done: boolean; message: string }> 
   if (Date.now() - started < 40_000) { try { const m = await sizeStep(); if (m) msgs.push(m); } catch (e) { msgs.push(`判定：${e instanceof Error ? e.message : e}`); } }
   try { const m = await queueStep(); if (m) msgs.push(m); } catch (e) { msgs.push(`列：${e instanceof Error ? e.message : e}`); }
   const message = msgs.join(' ／ ');
-  if (/読み取りへ|大きさの判定/.test(message)) await addLog(`まとめサイト：${message}`);
+  if (/読み取りへ|大きさの判定|URLが無く/.test(message)) await addLog(`まとめサイト：${message}`);
   return { done: !msgs.length, message };
 }
 

@@ -684,7 +684,9 @@ const MIGRATIONS: (string | ((q: Q) => Promise<void>))[] = [SCHEMA, V2, V3, V4, 
   // V74：最終確認の日（大型イベントが重なる日は、小さいものほど早めに・lib/tempSchedule.ts の assignFinalDays）
   `ALTER TABLE events ADD COLUMN IF NOT EXISTS final_day TEXT NOT NULL DEFAULT ''`,
   // V75：まとめサイトの詳細ページが読めずに「対象外」にされていた分（名前が空のもの）を読み直しに戻す（2026-12・lib/collect/portal.ts の extractArticle）
-  `UPDATE portal_events SET status = 'new' WHERE status IN ('skip', 'nodata') AND name = ''`];
+  `UPDATE portal_events SET status = 'new' WHERE status IN ('skip', 'nodata') AND name = ''`,
+  // V76：公式サイトのURLが取れず列に入らなかった分（nourl）を読み直しに戻す（2026-12・findOfficialUrl で記事の中・ページのリンクからも探す）
+  `UPDATE portal_events SET status = 'new' WHERE status = 'nourl' AND official_url = ''`];
 
 export type Param = string | number | null;
 /** SQL を実行して行を返す（プレースホルダは $1, $2 …） */
