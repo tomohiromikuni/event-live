@@ -686,7 +686,10 @@ const MIGRATIONS: (string | ((q: Q) => Promise<void>))[] = [SCHEMA, V2, V3, V4, 
   // V75：まとめサイトの詳細ページが読めずに「対象外」にされていた分（名前が空のもの）を読み直しに戻す（2026-12・lib/collect/portal.ts の extractArticle）
   `UPDATE portal_events SET status = 'new' WHERE status IN ('skip', 'nodata') AND name = ''`,
   // V76：公式サイトのURLが取れず列に入らなかった分（nourl）を読み直しに戻す（2026-12・findOfficialUrl で記事の中・ページのリンクからも探す）
-  `UPDATE portal_events SET status = 'new' WHERE status = 'nourl' AND official_url = ''`];
+  `UPDATE portal_events SET status = 'new' WHERE status = 'nourl' AND official_url = ''`,
+  // V77：AIの月の上限金額を1,500円上げる（運営者の依頼 2026-12：16日のまとめ探しと名前からの公式サイトの検索を止めないため・1回だけ）
+  `INSERT INTO app_settings (key, value) VALUES ('discover_budget_yen', '2500')
+     ON CONFLICT (key) DO UPDATE SET value = (CASE WHEN app_settings.value ~ '^[0-9]+$' THEN app_settings.value::int ELSE 1000 END + 1500)::text`];
 
 export type Param = string | number | null;
 /** SQL を実行して行を返す（プレースホルダは $1, $2 …） */
