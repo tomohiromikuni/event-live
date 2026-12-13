@@ -66,17 +66,62 @@ async function sitemapStep(): Promise<string> {
 type Article = { name?: string; prefecture?: { label?: string }; city?: { label?: string }; startDate?: string; endDate?: string;
   categoryTag?: { text1?: string; text2?: string }; url?: string };
 
+/** 波かっこの対応を見て、start の位置から始まる JSON のかたまりを取り出す */
+function balanced(src: string, start: number): string | null {
+  let depth = 0, inStr = false;
+  for (let i = start; i < src.length; i++) {
+    const c = src[i];
+    if (inStr) { if (c === '\\') i++; else if (c === '"') inStr = false; continue; }
+    if (c === '"') inStr = true;
+    else if (c === '{') depth++;
+    else if (c === '}' && --depth === 0) return src.slice(start, i + 1);
+  }
+  return null;
+}
+
+/**
+ * 詳細ページから記事の情報を取り出す（2026-12：ページの作りが変わっても読めるように3通り）。
+ * ① __NEXT_DATA__（前の作り） ② 新しい Next.js の埋め込みデータ（self.__next_f）の "article" ③ 検索エンジン向けのイベント情報（JSON-LD の Event）
+ */
+export function extractArticle(html: string): Article | null {
+  const nd = html.match(/<script id="__NEXT_DATA__" type="application\/json">([\s\S]*?)<\/script>/)?.[1];
+  if (nd) { try { const a = JSON.parse(nd).props?.pageProps?.article as Article; if (a?.name) return a; } catch { /* 次へ */ } }
+  // ② self.__next_f.push([1,"…"]) の文字列をつないで "article":{…} を探す
+  const chunks = [...html.matchAll(/self\.__next_f\.push\(\[\d+,\s*("(?:[^"\\]|\\.)*")\]\)/g)].map((m) => { try { return JSON.parse(m[1]) as string; } catch { return ''; } });
+  const flight = chunks.join('');
+  for (const src of [flight, html]) {
+    let at = src.indexOf('"article":{');
+    while (at >= 0) {
+      const obj = balanced(src, at + '"article":'.length);
+      if (obj) { try { const a = JSON.parse(obj) as Article; if (a?.name && (a.startDate || a.prefecture)) return a; } catch { /* 次へ */ } }
+      at = src.indexOf('"article":{', at + 1);
+    }
+  }
+  // ③ JSON-LD の Event（公式サイトのURLは分からないので空のまま）
+  for (const m of html.matchAll(/<script[^>]+type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)) {
+    try {
+      const j = JSON.parse(m[1]);
+      const list = (Array.isArray(j) ? j : j['@graph'] ?? [j]) as Record<string, unknown>[];
+      const ev = list.find((x) => /Event$/.test(String(x?.['@type'] ?? '')));
+      if (!ev?.name) continue;
+      const addr = ((ev.location as Record<string, unknown>)?.address ?? {}) as Record<string, string>;
+      return { name: String(ev.name), startDate: String(ev.startDate ?? ''), endDate: String(ev.endDate ?? ''),
+        prefecture: { label: addr.addressRegion ?? '' }, city: { label: addr.addressLocality ?? '' } };
+    } catch { /* 次へ */ }
+  }
+  return null;
+}
+
 /** ② 詳細ページ：名前・日付・場所・種類・公式サイトのURLだけを取る */
 async function detailStep(): Promise<string> {
   const today = todayJST(), until = addDays(today, WINDOW_DAYS);
   const rows = await q<{ slug: string }>(`SELECT slug FROM portal_events WHERE status = 'new' ORDER BY updated_at LIMIT $1`, [DETAIL_PER_CALL]);
-  let ok = 0, later = 0, skip = 0;
+  let ok = 0, later = 0, skip = 0, nodata = 0, nohtml = 0;
   for (const r of rows) {
     const html = await fetchHtml(`${BASE}/ja/detail/${r.slug}`).catch(() => null);
-    const json = html?.match(/<script id="__NEXT_DATA__" type="application\/json">([\s\S]*?)<\/script>/)?.[1];
-    let a: Article | null = null;
-    try { a = json ? (JSON.parse(json).props?.pageProps?.article as Article) : null; } catch { a = null; }
-    if (!a?.name) { await q("UPDATE portal_events SET status = 'skip', updated_at = $1 WHERE slug = $2", [Date.now(), r.slug]); skip++; continue; }
+    const a = html ? extractArticle(html) : null;
+    // 読めなかったものは「対象外」にしない（2026-12：ページの作りが変わったとき、全部が黙って捨てられていた）
+    if (!a?.name) { await q("UPDATE portal_events SET status = 'nodata', updated_at = $1 WHERE slug = $2", [Date.now(), r.slug]); if (html) nodata++; else nohtml++; continue; }
     const pref = a.prefecture?.label ?? '';
     const start = (a.startDate ?? '').slice(0, 10), end = (a.endDate ?? a.startDate ?? '').slice(0, 10);
     const official = /^https?:\/\//.test(a.url ?? '') && !/japan47go\.travel/.test(a.url ?? '') ? a.url! : '';
@@ -89,7 +134,8 @@ async function detailStep(): Promise<string> {
   }
   // 日付が近づいてきた「まだ先」を判定の対象へ（読み直しはしない＝0円）
   await q(`UPDATE portal_events SET status = 'fetched' WHERE status = 'later' AND start_date <> '' AND start_date <= $1 AND end_date >= $2`, [until, today]);
-  return rows.length ? `詳細 ${rows.length}件（対象 ${ok}・まだ先 ${later}・対象外 ${skip}）` : '';
+  const bad = nodata || nohtml ? `・⚠️読めない ${nodata + nohtml}（${nohtml ? `ページを取れない ${nohtml}` : ''}${nohtml && nodata ? '・' : ''}${nodata ? `ページの形が変わった ${nodata}` : ''}）` : '';
+  return rows.length ? `詳細 ${rows.length}件（対象 ${ok}・まだ先 ${later}・対象外 ${skip}${bad}）` : '';
 }
 
 let client: Anthropic | null = null;
