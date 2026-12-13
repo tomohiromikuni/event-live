@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import PendingButton from '@/components/PendingButton';
 import { one, q } from '@/lib/db';
 import { getSetting } from '@/lib/collect/run';
 import { todayJST } from '@/lib/dates';
@@ -52,14 +53,14 @@ export default async function CollectPage({ searchParams }: { searchParams: Prom
   return (
     <>
       <h1 className="admin-title">自動収集</h1>
-      {ran && <div className="flash">収集を1回実行しました（結果は下の履歴）</div>}
+      {ran && <div className="flash">✅ 収集を1回実行しました（{new Date().toLocaleTimeString('ja-JP', { timeZone: 'Asia/Tokyo', hour: '2-digit', minute: '2-digit' })}）。結果は下の「定期実行の様子」の「（手動）」の行です</div>}
       {automap && <div className="flash" style={{ whiteSpace: 'pre-wrap' }}>🗺️ {automap}</div>}
       {discovered && <div className="flash">🔎 {discovered}</div>}
       {saved && <div className="flash">✅ {saved}</div>}
       <div className="panel">
         <h2>定期実行の様子（15分ごと）</h2>
         <p className="muted small" style={{ marginTop: 0 }}>各処理が最後に動いた時刻（日本時間）と結果。間隔の3倍以上たっているものは赤で出します（止まっている目安）。</p>
-        <form action={runPipelineNow} style={{ margin: '0 0 10px' }}><button className="btn sm">▶ 収集を今すぐ進める（名簿 → 公式サイト → 取り込み・約1分）</button></form>
+        <form action={runPipelineNow} style={{ margin: '0 0 10px' }}><PendingButton pending="実行中…（約1分・このままお待ちください）">▶ 収集を今すぐ進める（名簿 → 公式サイト → 取り込み・約1分）</PendingButton></form>
         <table className="table small">
           <tbody>
             {tick.map((j) => {
