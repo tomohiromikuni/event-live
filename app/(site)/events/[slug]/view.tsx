@@ -36,6 +36,7 @@ import { composePost, shareUrl } from '@/lib/share';
 import { q } from '@/lib/db';
 import { latestStaff } from '@/lib/fieldStaff';
 import { hiddenCats } from '@/lib/hideCats';
+import { areaWords, cityShort, stationArea } from '@/lib/areaWords';
 import { currentClientId, MIN_VIEWS_TO_SHOW, myViewsInEvent, recordViewsFor, viewerOf } from '@/lib/contrib';
 import { todayJST, weekendRange } from '@/lib/dates';
 
@@ -286,7 +287,10 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
   const inNewYear = (() => { const [a, b] = yearEndWindow(todayJST()); return e.start_date <= b && e.end_date >= a && spanDays(e.start_date, e.end_date) <= 31; })();
   // 検索エンジン・AI検索向け（2026-12）：よくある質問（日本語版・載っているデータだけ）と構造化データ
   const pageUrl = `${siteUrl()}${eventPath}`;
-  const faq = !isEn && !e.is_sample ? eventFaq(e, spots, categories, summary, hide) : [];
+  // 開催エリアの言葉（名前の頭の地名・近くの駅・市区町村）。「大曲 臨時駐車場」のように地名で調べた人にも当たるように（運営者の依頼 2026-12）
+  const areas = isEn ? [] : areaWords(e, stationArea(spots, venueLevel !== 'none' && (e.lat || e.lng) ? [e.lat, e.lng] : null));
+  const areaLabel = areas[0] ? (areas[0] === cityShort(e.city) ? e.city : `${areas[0]}${e.city && !areas[0].includes(cityShort(e.city)) ? `（${e.city}）` : ''}`) : '';
+  const faq = !isEn && !e.is_sample ? eventFaq(e, spots, categories, summary, hide, areaLabel) : [];
   const placeName = goodVenueName(e.venue_name) ? e.venue_name : `${e.prefecture}${e.city}`;
   const ldDesc = `${e.name}（${fmtRange(e.start_date, e.end_date)}・${e.prefecture}${e.city}）の駐車場・トイレ${hasShuttle ? '・シャトルバス' : ''}の場所と、来場者が投稿する当日の混雑状況。`;
   const ld = e.is_sample ? [] : [
@@ -422,7 +426,7 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
         </section>
       )}
       {/* 検索エンジン向けの見出し（画面には出さない。すぐ下の「いまの混雑」が同じ役目） */}
-      <EventLive eventId={e.id} eventSlug={e.slug} eventName={e.name} canvas={{ w: e.map_w, h: e.map_h }} geo={e.map_mode === 'geo'} simple={e.map_mode === 'simple'} center={e.lat || e.lng ? [e.lat, e.lng] : undefined} venueLevel={venueLevel} venuePrev={raw?.loc_src === 'prev'} venueName={goodVenueName(e.venue_name) && e.venue_name.length <= 20 ? e.venue_name : undefined} categories={categories} spots={spots} shapes={shapes}
+      <EventLive eventId={e.id} eventSlug={e.slug} eventName={e.name} canvas={{ w: e.map_w, h: e.map_h }} geo={e.map_mode === 'geo'} simple={e.map_mode === 'simple'} center={e.lat || e.lng ? [e.lat, e.lng] : undefined} venueLevel={venueLevel} venuePrev={raw?.loc_src === 'prev'} venueName={goodVenueName(e.venue_name) && e.venue_name.length <= 20 ? e.venue_name : undefined} areaName={areas[0] ? (areas[0] === cityShort(e.city) ? e.city : areas[0]) : undefined} categories={categories} spots={spots} shapes={shapes}
         initialReports={reports} serverNow={nowMs} postable={postable} postBlockedReason={blocked}
         official={{ parking: e.parking_info, shuttle: hide.has('shuttle') ? '' : e.shuttle_info, traffic: e.traffic_info, toilet: hide.has('toilet') ? '' : e.toilet_info, food: e.food_info }} hide={[...hide]}
         share={!e.is_sample && e.published ? { eventName: e.name, base, path: eventPath, tags: liveTags } : undefined}

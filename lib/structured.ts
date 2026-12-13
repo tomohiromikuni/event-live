@@ -47,7 +47,7 @@ type FaqEv = { name: string; parking_info: string; shuttle_info: string; traffic
 export type Faq = { q: string; a: string };
 
 /** よくある質問（イベント名＋駐車場・トイレ・シャトルバス・交通規制・混雑で調べた人への短い答え） */
-export function eventFaq(ev: FaqEv, spots: Spot[], cats: Category[], summary: { parking: string[]; toilet: string[] } | null, hide: Set<string>): Faq[] {
+export function eventFaq(ev: FaqEv, spots: Spot[], cats: Category[], summary: { parking: string[]; toilet: string[] } | null, hide: Set<string>, areaLabel = ''): Faq[] {
   const slug = new Map(cats.map((c) => [c.id, c.slug]));
   const temps = (k: string) => spots.filter((s) => slug.get(s.category_id) === k && s.source === 'official_temp' && !/常設/.test(s.note));
   const out: Faq[] = [];
@@ -68,6 +68,11 @@ export function eventFaq(ev: FaqEv, spots: Spot[], cats: Category[], summary: { 
       : pkInfo ? `公式の駐車場の案内：${pkInfo}` : '公式の臨時駐車場の案内は、まだ確認できていません。最新の情報は公式サイトをご確認ください。',
   });
   const permPk = (summary?.parking ?? []).find((x) => /常設の駐車場/.test(x));
+  // 地名＋駐車場で調べた人向け（運営者の依頼 2026-12：「大曲 駐車場」「大曲 臨時駐車場」）。載っているデータがあるときだけ
+  if (areaLabel && (pkTemp.length || permPk)) out.push({
+    q: `${areaLabel}周辺の臨時駐車場・駐車場はどこですか？（${n}）`,
+    a: `${pkTemp.length ? `${n}の日は、公式の案内で臨時駐車場として${listTemps(pkTemp)}が案内されています。` : ''}${permPk ?? ''}当日の駐車場の混雑状況は、このページで確認できます。`,
+  });
   if (permPk) out.push({ q: v ? `${v}の近くに駐車場はありますか？（${n}）` : `${n}の会場の近くに駐車場はありますか？`, a: `${permPk}料金・台数は地図の一覧で確認できます。` });
   const tlTemp = hide.has('toilet') ? [] : temps('toilet');
   if (tlTemp.length) out.push({ q: `${n}に仮設トイレはありますか？`, a: `公式の案内では、仮設トイレとして${listTemps(tlTemp)}が案内されています。場所はこのページの地図と一覧で確認できます。` });

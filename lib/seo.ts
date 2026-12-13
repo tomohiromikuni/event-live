@@ -1,5 +1,6 @@
 import { fmtRange } from './dates';
 import type { EventCard } from './types';
+import { areaWords, cityShort } from './areaWords';
 
 /**
  * イベント詳細ページのタイトル・説明文（検索結果に出る文）。
@@ -35,6 +36,12 @@ export function titleName(name: string): string {
   return i < base.length ? `${base.slice(0, i).trim()}…` : base;
 }
 
+/** 市区町村の名前（イベント名にその地名が入っていないときだけ。「大曲の花火」の大仙市は入れる） */
+function cityArea(e: Pick<EventCard, 'name' | 'city'>): string {
+  const c = cityShort(e.city ?? '');
+  return c && !e.name.includes(c) && areaWords(e).includes(c) ? e.city : '';
+}
+
 export function eventTitle(e: EventCard, f?: Facts) {
   const hide = e.hide_cats ?? '';
   const hasShuttle = !hide.includes('shuttle') && (!!e.shuttle_info?.trim() || !!f?.shuttle);
@@ -42,7 +49,10 @@ export function eventTitle(e: EventCard, f?: Facts) {
   const topics = [f?.tempParking ? '臨時駐車場' : '駐車場', ...(hasShuttle ? ['シャトルバス'] : []), ...(hide.includes('toilet') ? [] : ['トイレ']), ...(hasTraffic ? ['交通規制'] : [])];
   // 会場名でも引っかかるよう、短くて1か所の会場名なら最後に添える（運営者の依頼 2026-12・切れても大事な言葉は前にある）
   const v = e.venue_name && e.venue_name.length <= 15 && !/[、,，/／]|ほか|各所|市内|町内|一帯|など/.test(e.venue_name) && !e.name.includes(e.venue_name) ? e.venue_name : '';
-  return `${eventYearName({ name: titleName(e.name), start_date: e.start_date })} ${topics.join('・')}と混雑状況${v ? `（${v}）` : ''}`;
+  // 開催エリア（市区町村）でも引っかかるよう、名前・会場名に含まれないときは添える（運営者の依頼 2026-12：「大仙市 臨時駐車場」など）
+  const city = cityArea(e);
+  const tail = [v, city && !(v && v.includes(cityShort(e.city))) ? city : ''].filter(Boolean).join('・');
+  return `${eventYearName({ name: titleName(e.name), start_date: e.start_date })} ${topics.join('・')}と混雑状況${tail ? `（${tail}）` : ''}`;
 }
 
 /**
@@ -66,7 +76,8 @@ export function eventDescription(e: EventCard, f?: Facts) {
   // 先頭に「イベント名の駐車場・トイレ・混雑」：検索した言葉が説明文の最初で太字になり、選ばれやすい（運営者の依頼 2026-12）
   const hideT = (e.hide_cats ?? '').includes('toilet');
   // 「混雑状況がわかるサイト」と一目で伝わるように、サービス名も添える（運営者の依頼 2026-12）
-  const lead = `${e.name}の${f?.tempParking ? '臨時駐車場' : '駐車場'}${hideT ? '' : '・トイレ'}の混雑状況がわかる「イベナウ！」。`;
+  const city = cityArea(e);
+  const lead = `${e.name}${city ? `（${city}）` : ''}の${f?.tempParking ? '臨時駐車場' : '駐車場'}${hideT ? '' : '・トイレ'}の混雑状況がわかる「イベナウ！」。`;
   return [
     lead,
     `${fmtRange(e.start_date, e.end_date)}・${place}。`,

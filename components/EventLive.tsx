@@ -37,6 +37,8 @@ type Props = {
   venuePrev?: boolean;
   /** 一覧の見出し「○○周辺の駐車場」に使う会場名（1か所の名前のときだけ・2026-12） */
   venueName?: string;
+  /** 開催エリアの地名（「大曲」など・日本語版のみ）。一覧の見出し「大曲の臨時駐車場」に使う（運営者の依頼 2026-12） */
+  areaName?: string;
   categories: Category[];
   spots: Spot[];
   shapes: MapShape[];
@@ -731,7 +733,12 @@ export default function EventLive(p: Props) {
         const tempTitle = tp.id === 'toilet' ? '仮設トイレ（公式の案内）' : tp.id === 'shuttle' ? 'シャトルバス乗り場（公式の案内）' : '臨時駐車場（公式の案内）';
         const usualTitle = tp.id === 'toilet' ? 'ふだんのトイレ' : tp.id === 'shuttle' ? 'そのほかの乗り場' : 'ふだんの駐車場';
         // 「会場名＋駐車場」で引っかかるよう、日本語版は「○○周辺の駐車場」と書く（運営者の依頼 2026-12）
-        const usualLabel = lang === 'ja' && p.venueName && level !== 'none' && tp.id !== 'shuttle' ? `${p.venueName}周辺の${tp.id === 'toilet' ? 'トイレ' : '駐車場'}` : t(usualTitle);
+        const near = p.venueName && level !== 'none' ? p.venueName : p.areaName;
+        const usualLabel = lang === 'ja' && near && tp.id !== 'shuttle' ? `${near}周辺の${tp.id === 'toilet' ? 'トイレ' : '駐車場'}` : t(usualTitle);
+        // 公式の臨時・仮設の見出しも、日本語版は地名つき（「大曲の臨時駐車場（公式の案内）」）
+        //（長くて折り返さないよう、地名つきのときは「公式の案内」を下の小さな文字へ移す）
+        const areaHead = lang === 'ja' && p.areaName && p.areaName.length <= 8 && tp.id !== 'shuttle';
+        const tempLabel = areaHead ? `${p.areaName}の${tp.id === 'toilet' ? '仮設トイレ' : '臨時駐車場'}` : t(tempTitle);
         const row = (s: Spot, temp = false) => {
           const latest = latestBySpot.get(s.id);
           return (
@@ -777,7 +784,7 @@ export default function EventLive(p: Props) {
               <div className="tc-rows">
                 {temps.length > 0 && (
                   <>
-                    <div className="tc-sec temp">🟧 {t(tempTitle)} {t('{n}か所', { n: temps.length })}<small>{t('イベント当日だけ')}</small></div>
+                    <div className="tc-sec temp">🟧 {tempLabel} {t('{n}か所', { n: temps.length })}<small>{areaHead ? '公式の案内・当日だけ' : t('イベント当日だけ')}</small></div>
                     {temps.map((s) => row(s, true))}
                     {sorted.length > 0 && <div className="tc-sec">{usualLabel} {t('{n}か所', { n: sorted.length })}{(me || distBase) && <small>{t('（近い順）')}</small>}</div>}
                   </>
