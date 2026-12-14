@@ -4,14 +4,25 @@ import MHead from '../MHead';
 
 export const dynamic = 'force-dynamic';
 
-/** どこから来たか（ブラウザで判定した種類・components/ViewBeacon.tsx） */
-const SRC: Record<string, string> = { search: '🔍検索', x: 'X', line: 'LINE', share: '🔗共有リンク', sns: 'ほかのSNS', internal: 'イベナウの中', direct: '直接', other: 'ほかのサイト' };
+/** どこから来たか（ブラウザで判定した種類・components/ViewBeacon.tsx）。運営者の依頼 2026-12：分かりやすい言葉で */
+const SRC: Record<string, [string, string]> = {
+  search: ['🔍', 'Google などの検索'], x: ['', 'X（旧Twitter）'], line: ['💬', 'LINE'], share: ['🔗', '共有されたリンク'],
+  sns: ['📱', 'ほかのSNS'], internal: ['🏠', 'イベナウの中（トップ・検索）'], direct: ['⌨️', '直接（ブックマークなど）'], other: ['🌐', 'ほかのサイト'],
+};
 const ORDER = Object.keys(SRC);
+const sorted = (m: Map<string, number>) => [...m.entries()].sort((a, b) => b[1] - a[1] || ORDER.indexOf(a[0]) - ORDER.indexOf(b[0]));
 
-function srcLine(m: Map<string, number> | undefined) {
-  if (!m || m.size === 0) return '';
-  return [...m.entries()].sort((a, b) => b[1] - a[1] || ORDER.indexOf(a[0]) - ORDER.indexOf(b[0]))
-    .map(([k, n]) => `${SRC[k] ?? k} ${n}`).join('・');
+/** 経由ごとの札（イベントの行の中） */
+function SrcChips({ m, total }: { m?: Map<string, number>; total: number }) {
+  const list = m ? sorted(m) : [];
+  const known = list.reduce((s, [, n]) => s + n, 0);
+  if (list.length === 0 && total === 0) return null;
+  return (
+    <span className="am-chips">
+      {list.map(([k, n]) => <span key={k} className="am-chip">{SRC[k]?.[0] ? `${SRC[k][0]} ` : ''}{SRC[k]?.[1] ?? k}から <b>{n}</b></span>)}
+      {total > known && <span className="am-chip am-chip-off">記録前 {total - known}</span>}
+    </span>
+  );
 }
 
 /** スマホ：今日どのイベントが・何経由で見られたか（運営者の依頼 2026-12）。0回のものは出さない */
@@ -33,20 +44,29 @@ export default async function MobileViews() {
       <MHead back />
       <h1 className="am-h1">👀 今日どこが見られた？</h1>
       <p className="am-sub">合計 {total}回・{rows.length}イベント（多い順・0回は出しません）</p>
-      {all.size > 0 && <p className="am-card am-src-all"><b>何経由で来た？</b><br />{srcLine(all)}</p>}
+      {all.size > 0 && (() => {
+        const known = [...all.values()].reduce((a, b) => a + b, 0);
+        return (
+          <section className="am-card am-src-all">
+            <p className="am-label">どこから来た？（今日の合計）</p>
+            <ul className="am-srclist">
+              {sorted(all).map(([k, n]) => <li key={k}><span>{SRC[k]?.[0] ? `${SRC[k][0]} ` : ''}{SRC[k]?.[1] ?? k}</span><b>{n}<small>回</small></b></li>)}
+              {total > known && <li className="am-chip-off"><span>記録を始める前の閲覧</span><b>{total - known}<small>回</small></b></li>}
+            </ul>
+          </section>
+        );
+      })()}
       {rows.length === 0 ? <p className="am-card">今日はまだ見られていません</p> : (
         <ol className="am-items am-rank">{rows.map((r, i) => {
-          const line = srcLine(byEvent.get(r.id));
           return (
             <li key={r.slug}><a href={`/events/${r.slug}`} target="_blank" rel="noopener">
               <span className="am-iname"><em>{i + 1}</em>{r.name}</span>
-              {line && <span className="am-src">{line}</span>}
+              <SrcChips m={byEvent.get(r.id)} total={r.n} />
               <span className="am-inum">{r.n}回・{r.m}人<i>ページへ ›</i></span>
             </a></li>
           );
         })}</ol>
       )}
-      <p className="am-foot">「何経由」はこの機能を入れた後の閲覧だけを数えます</p>
     </div>
   );
 }

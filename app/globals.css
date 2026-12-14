@@ -1826,3 +1826,13 @@ html:has(.admin-m), html:has(.admin-m) body { overscroll-behavior-y: contain; }
 /* スマホ管理：何経由で見られたか（運営者の依頼 2026-12） */
 .am-src { display: block; margin-top: 3px; font-size: 12px; color: var(--muted); line-height: 1.5; }
 .admin-m .am-src-all { font-size: 13px; line-height: 1.7; }
+.admin-m .am-srclist { list-style: none; margin: 8px 0 0; padding: 0; }
+.admin-m .am-srclist li { display: flex; justify-content: space-between; align-items: baseline; padding: 6px 0; border-top: 1px dashed var(--line, #e8dcc4); font-size: 15px; }
+.admin-m .am-srclist li:first-child { border-top: 0; }
+.admin-m .am-srclist b { font-size: 18px; font-weight: 900; }
+.admin-m .am-srclist small { font-size: 12px; margin-left: 2px; }
+.am-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.am-chip { display: inline-block; padding: 2px 8px; border-radius: 999px; background: #fde7ef; color: var(--ink, #222); font-size: 12px; font-weight: 700; }
+.am-chip b { font-weight: 900; }
+.am-chip-off { background: #eee; color: var(--muted); font-weight: 500; }
+.admin-m .am-srclist .am-chip-off { background: none; }
