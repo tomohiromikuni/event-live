@@ -44,6 +44,9 @@ export async function submitInquiry(_prev: ContactResult | null, f: FormData): P
   const vAddr = venueFix ? s(f, 'vp_address', 120) : '';
   const vLat = Number(s(f, 'vp_lat', 20)), vLng = Number(s(f, 'vp_lng', 20));
   const vPin = venueFix && s(f, 'vp_lat', 20) !== '' && Number.isFinite(vLat) && Number.isFinite(vLng) && vLat > 20 && vLat < 46 && vLng > 122 && vLng < 154;
+  // 掲載してほしいイベント：だいたいの場所を地図で選んだら本文に入れる（運営者の依頼 2026-12：ガイドマップが無くても作る）
+  const addPin = kind === 'contact' && reason === '掲載してほしいイベント' && s(f, 'vp_lat', 20) !== '' && Number.isFinite(vLat) && Number.isFinite(vLng) && vLat > 20 && vLat < 46 && vLng > 122 && vLng < 154;
+  if (addPin) message = `${message}\n【だいたいの場所（地図で選択）】${vLat.toFixed(5)},${vLng.toFixed(5)} https://www.google.com/maps?q=${vLat.toFixed(5)},${vLng.toFixed(5)}`.trim();
   if (venueFix && !vAddr && !vPin) return { ok: false, message: '正しい開催場所の住所を入れるか、地図をタップして場所を選んでください' };
   if (kind === 'contact' && !message && !hasReq && !venueFix) return { ok: false, message: reason === OFFICIAL_TOPIC ? 'ご依頼の内容を選ぶか、ご要望を入力してください' : 'お問い合わせ内容を入力してください' };
   if (kind === 'removal' && reason === 'その他' && !message) return { ok: false, message: '「その他」の場合は理由を入力してください' };

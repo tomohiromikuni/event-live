@@ -9,7 +9,7 @@ import type { Map as LMap, Marker } from 'leaflet';
  */
 const TILE = 'https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png';
 
-export default function VenuePicker({ center }: { center?: [number, number] | null }) {
+export default function VenuePicker({ center, hint }: { center?: [number, number] | null; hint?: string }) {
   const box = useRef<HTMLDivElement>(null);
   const mapRef = useRef<LMap | null>(null);
   const pin = useRef<Marker | null>(null);
@@ -42,7 +42,7 @@ export default function VenuePicker({ center }: { center?: [number, number] | nu
       <input type="hidden" name="vp_lng" value={pos ? String(pos[1]) : ''} />
       <div className="muted small" style={{ marginTop: 4 }}>
         {pos ? <>✅ 場所を選びました。違っていたら、もう一度タップし直してください。<button type="button" className="linklike" onClick={() => { setPos(null); pin.current?.remove(); pin.current = null; }}>選び直す</button></>
-          : <>正しい会場の場所を<b>地図をタップして</b>選んでください（拡大すると選びやすくなります）。ピンクの点線の丸が、いまの会場の位置です。</>}
+          : hint ? <>{hint}</> : <>正しい会場の場所を<b>地図をタップして</b>選んでください（拡大すると選びやすくなります）。ピンクの点線の丸が、いまの会場の位置です。</>}
       </div>
     </div>
   );

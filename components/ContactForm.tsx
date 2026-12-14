@@ -122,6 +122,13 @@ export default function ContactForm({ kind, event, topic, onlyGuide, onlyOfficia
           <p className="muted small" style={{ margin: 0 }}>住所か地図の場所の、どちらか1つで大丈夫です。運営が確認して直します。</p>
         </>
       )}
+      {kind === 'contact' && reason === '掲載してほしいイベント' && (
+        <div className="field">
+          <label>だいたいの開催場所を地図でタップ（任意）</label>
+          <VenuePicker center={null} hint="地図を拡大して、だいたいの場所をタップしてください。" />
+          <p className="muted small" style={{ margin: '4px 0 0' }}>ガイドマップが無くても、だいたいの場所が分かれば作れます。住所や場所の名前を下に書いていただくだけでも大丈夫です。</p>
+        </div>
+      )}
       <div className="field">
         <label htmlFor="relation">このイベントとのご関係{kind === 'removal' ? ' *' : '（任意）'}</label>
         <select id="relation" name="relation" required={kind === 'removal'} defaultValue={onlyOfficial ? '主催者・運営団体' : ''}>
