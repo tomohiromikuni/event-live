@@ -34,11 +34,14 @@ export async function POST(req: Request) {
     // どこから来たか（件数だけ・運営者の依頼 2026-12）
     const src = typeof b.src === 'string' && SOURCES.has(b.src) ? b.src : 'other';
     await tq(`INSERT INTO view_sources (day, src, views) VALUES ($1, $2, 1) ON CONFLICT (day, src) DO UPDATE SET views = view_sources.views + 1`, [day, src]);
+    await tq(`INSERT INTO event_view_sources (event_id, day, src, views) VALUES ($1, $2, $3, 1)
+      ON CONFLICT (event_id, day, src) DO UPDATE SET views = event_view_sources.views + 1`, [eventId, day, src]);
   });
   // 見分け用の行は前日分まであれば足りるので、ときどき古いものを消す
   if (Math.random() < 0.02) {
     await q('DELETE FROM event_view_seen WHERE day < $1', [addDays(day, -2)]);
-    await q('DELETE FROM view_sources WHERE day < $1', [addDays(day, -14)]); // 直近1週間（と前の週との比べ）が見られれば足りる
+    await q('DELETE FROM view_sources WHERE day < $1', [addDays(day, -14)]);
+    await q('DELETE FROM event_view_sources WHERE day < $1', [addDays(day, -14)]); // 直近1週間（と前の週との比べ）が見られれば足りる
   }
   return NextResponse.json({ ok: true, counted: true });
 }

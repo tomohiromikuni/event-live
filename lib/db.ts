@@ -703,7 +703,10 @@ const MIGRATIONS: (string | ((q: Q) => Promise<void>))[] = [SCHEMA, V2, V3, V4, 
        AND start_date ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' AND end_date ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
        AND (end_date::date - start_date::date + 1) > 31
        AND NOT ((end_date::date - start_date::date + 1) <= 60
-         AND (to_char(start_date::date, 'MM-DD') > to_char(end_date::date, 'MM-DD') OR to_char(start_date::date, 'MM-DD') = '01-01'))`];
+         AND (to_char(start_date::date, 'MM-DD') > to_char(end_date::date, 'MM-DD') OR to_char(start_date::date, 'MM-DD') = '01-01'))`,
+  // V81：イベントごとの「どこから来たか」（日ごとの件数だけ・14日で消す・運営者の依頼 2026-12）
+  `CREATE TABLE IF NOT EXISTS event_view_sources (event_id INTEGER NOT NULL, day TEXT NOT NULL, src TEXT NOT NULL, views INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (event_id, day, src));
+   CREATE INDEX IF NOT EXISTS event_view_sources_day ON event_view_sources (day)`];
 
 export type Param = string | number | null;
 /** SQL を実行して行を返す（プレースホルダは $1, $2 …） */

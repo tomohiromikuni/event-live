@@ -1823,3 +1823,6 @@ html:has(.admin-m), html:has(.admin-m) body { overscroll-behavior-y: contain; }
 
 /* スマホ管理：バージョンはフッター（運営者の依頼 2026-12：スマホだけ） */
 .am-verfoot { text-align: center; margin: 6px 0 0; font-size: 12px; color: #8a8398; }
+/* スマホ管理：何経由で見られたか（運営者の依頼 2026-12） */
+.am-src { display: block; margin-top: 3px; font-size: 12px; color: var(--muted); line-height: 1.5; }
+.admin-m .am-src-all { font-size: 13px; line-height: 1.7; }

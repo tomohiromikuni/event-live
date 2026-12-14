@@ -41,7 +41,7 @@ function ago(ms: number) {
 export default async function AdminMobile() {
   const today = todayJST(), weekAgo = addDays(today, -7);
   const todayMs = Date.parse(`${today}T00:00:00+09:00`);
-  const [v, vPrev, posts, fresh, counts, problems] = await Promise.all([
+  const [v, vPrev, posts, fresh, counts, problems, pubNow] = await Promise.all([
     one<{ views: number; visitors: number }>('SELECT COALESCE(SUM(views), 0)::int AS views, COALESCE(SUM(visitors), 0)::int AS visitors FROM event_views WHERE day = $1', [today]),
     one<{ views: number }>('SELECT COALESCE(SUM(views), 0)::int AS views FROM event_views WHERE day = $1', [weekAgo]),
     one<{ n: number; last: number | null }>("SELECT COUNT(*)::int AS n, MAX(created_at) AS last FROM reports WHERE hidden = 0 AND ip_hash <> 'seed' AND created_at >= $1", [todayMs]),
@@ -49,6 +49,8 @@ export default async function AdminMobile() {
       MAX(created_at)::text AS last FROM events WHERE is_sample = 0`, [todayMs]),
     pendingCounts(),
     collectProblems().catch(() => [] as string[]),
+    // 公開中のイベント（終わったものは除く・運営者の依頼 2026-12）
+    one<{ n: number }>(`SELECT COUNT(*)::int AS n FROM events WHERE published = 1 AND is_sample = 0 AND (end_date IS NULL OR end_date = '' OR end_date >= $1)`, [today]),
   ]);
   // 定期実行が止まっていないか（自動収集・名簿・AIで探すのどれかが3時間以上動いていない）
   const jobs: [string, string][] = [['collect', '自動収集'], ['portal', 'まとめサイトの名簿'], ['discover', 'AIで探す']];
@@ -118,11 +120,15 @@ export default async function AdminMobile() {
 
       <section className="am-card">
         <p className="am-time">🕒 {hm(Date.now())} 時点の今日の数字</p>
+        <div className="am-block">
+          <div className="am-row"><span className="am-label">📅 公開中のイベント</span><b>{num(pubNow?.n ?? 0)}<small>件</small></b></div>
+          <p className="am-sub">今日増えた <b className={fresh?.pub ? 'am-up' : ''}>+{fresh?.pub ?? 0}</b>件{(fresh?.n ?? 0) > (fresh?.pub ?? 0) ? `（取り込み ${fresh?.n}件のうち）` : ''}</p>
+        </div>
         <a href="/admin/m/views" className="am-tap am-block">
           <div className="am-row"><span className="am-label">👀 閲覧数</span><b>{num(v?.views ?? 0)}<small>回</small></b></div>
           <p className="am-sub">見た人 <b>{num(v?.visitors ?? 0)}</b>人</p>
           {vPrev?.views ? <p className="am-sub">先週の同じ曜日 {num(vPrev.views)}回{diff !== null && <span className={diff >= 0 ? 'am-up' : 'am-down'}>（{diff >= 0 ? '+' : ''}{diff}%）</span>}</p> : null}
-          {(v?.views ?? 0) > 0 && <span className="am-hint">どこが見られた？ ›</span>}
+          {(v?.views ?? 0) > 0 && <span className="am-hint">どこが・何経由で見られた？ ›</span>}
         </a>
         <a href="/admin/m/posts" className="am-tap am-block">
           <div className="am-row"><span className="am-label">✍️ 投稿数</span><b>{posts?.n ?? 0}<small>件</small></b></div>
