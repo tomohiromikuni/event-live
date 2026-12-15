@@ -7,6 +7,11 @@ import { siteUrl } from '@/lib/site';
 import { markIndexRequested } from './actions';
 import CopyButton from '@/components/admin/CopyButton';
 
+// Search Console（ドメインのプロパティ evenow.jp）。運営者の依頼 2026-12：ホームから開けるように・URL検査はURLを入れた状態で開く
+const SC_PROP = 'sc-domain:evenow.jp';
+const SC_HOME = `https://search.google.com/search-console?resource_id=${encodeURIComponent(SC_PROP)}`;
+const scInspect = (url: string) => `https://search.google.com/search-console/inspect?resource_id=${encodeURIComponent(SC_PROP)}&id=${encodeURIComponent(url)}`;
+
 /**
  * Google に登録をお願いするページ（毎日3件・運営者の判断 2026-12）。
  * Search Console の「URL検査」に貼り、「インデックス登録をリクエスト」を押してもらう（Google の API は求人・ライブ配信専用で使えないため手作業）。
@@ -23,15 +28,19 @@ export default async function IndexRequests() {
   const base = siteUrl();
   return (
     <div className="panel small" style={{ margin: '8px 0 12px' }}>
-      <strong>🔎 今日 Google に登録をお願いするページ（3件）</strong>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+        <strong>🔎 今日 Google に登録をお願いするページ（3件）</strong>
+        <a className="btn small" href={SC_HOME} target="_blank" rel="noopener noreferrer">Search Console を開く ↗</a>
+      </div>
       <p className="muted small" style={{ margin: '4px 0 6px' }}>
-        <a href="https://search.google.com/search-console" target="_blank" rel="noopener noreferrer">Search Console</a> の上の「URL検査」に URL を貼る（「📋 コピー」で写せます） →「インデックス登録をリクエスト」を押す → 下の「済み」を押す（30日間は出しません）。
+        「🔎 検査を開く」を押す（URL を入れた状態で Search Console が開きます）→「インデックス登録をリクエスト」を押す → ここに戻って「済み」を押す（30日間は出しません）。開かないときは「📋 コピー」して Search Console の上の検索欄に貼ってください。
       </p>
       {rows.map((r) => (
         <form key={r.slug} action={markIndexRequested} style={{ display: 'flex', gap: 8, alignItems: 'center', margin: '4px 0', flexWrap: 'wrap' }}>
           <input type="hidden" name="slug" value={r.slug} />
           <span style={{ fontWeight: 800 }}>{r.big ? '⭐ ' : ''}{r.name}</span>
           <input readOnly value={`${base}/events/${r.slug}`} style={{ flex: '1 1 260px', fontSize: 12 }} />
+          <a className="btn small" href={scInspect(`${base}/events/${r.slug}`)} target="_blank" rel="noopener noreferrer">🔎 検査を開く</a>
           <CopyButton text={`${base}/events/${r.slug}`} />
           <button type="submit" className="btn small">済み</button>
         </form>
