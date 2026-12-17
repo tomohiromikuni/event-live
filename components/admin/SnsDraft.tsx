@@ -24,9 +24,9 @@ export function SnsDraft({ id, text, failed, ready }: { id: number; text: string
       <div className="small" style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginTop: 4 }}>
         <span style={{ color: len > X_LIMIT ? '#dc2626' : undefined }}>{len} / {X_LIMIT}</span>
         {dirty && <button className="btn sm ghost" disabled={pending} onClick={() => run(() => saveDraftText(id, value), '保存しました')}>修正を保存</button>}
-        {/* 0円：X の投稿画面（スマホなら X のアプリ）を開いて、自分で「ポスト」を押す。API の利用料はかからない */}
+        {/* 0円：X の投稿画面（スマホなら X のアプリ）を開いて、自分で「ポスト」を押す。API の利用料はかからない。押した時点で「投稿済み」にする（運営者の依頼 2026-12） */}
         <a className="btn sm pop" href={xIntent(value)} target="_blank" rel="noopener noreferrer"
-          onClick={() => { setTimeout(() => { if (confirm('X で投稿できましたか？（OK で「投稿済み」にします）')) run(() => markPostedManually(id), '投稿済みにしました'); }, 1500); }}>
+          onClick={() => run(() => markPostedManually(id), '投稿済みにしました')}>
           X で投稿する（0円）
         </a>
         {ready && <button className="btn sm" disabled={pending || dirty || len > X_LIMIT}

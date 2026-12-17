@@ -8,7 +8,7 @@ import { sweepStatus } from '@/lib/collect/sweep';
 import { tickText } from '@/lib/tickText';
 import { revalidatePath } from 'next/cache';
 import { requireAdmin } from '@/lib/admin';
-import { xIntent } from '@/lib/share';
+import { XPostLink } from '@/components/admin/XPostLink';
 import { KIND_LABEL, type SnsKind } from '@/lib/sns/compose';
 import { BubbleMark } from '@/components/Logo';
 
@@ -90,9 +90,8 @@ export default async function AdminMobile() {
             <div key={d.id} className="am-live-item">
               <p className="am-iname">{d.name}<small>　あと約{left}分</small></p>
               <p className="am-live-text">{d.text}</p>
-              <a href={xIntent(d.text)} target="_blank" rel="noopener" className="am-btn am-btn-x">X で投稿する</a>
+              <XPostLink id={d.id} text={d.text} className="am-btn am-btn-x">X で投稿する</XPostLink>
               <div className="am-live-acts">
-                <form action={liveDone}><input type="hidden" name="id" value={d.id} /><input type="hidden" name="to" value="posted" /><button className="am-mini">投稿した</button></form>
                 <form action={liveDone}><input type="hidden" name="id" value={d.id} /><input type="hidden" name="to" value="canceled" /><button className="am-mini am-mini-ghost">出さない</button></form>
               </div>
             </div>
@@ -110,8 +109,7 @@ export default async function AdminMobile() {
               <p className="am-live-text">{d.text}</p>
             </details>
             <div className="am-xacts">
-              <a href={xIntent(d.text)} target="_blank" rel="noopener" className="am-xbtn">X で投稿</a>
-              <form action={liveDone}><input type="hidden" name="id" value={d.id} /><input type="hidden" name="to" value="posted" /><button className="am-xmini" title="投稿した">済</button></form>
+              <XPostLink id={d.id} text={d.text} className="am-xbtn">X で投稿</XPostLink>
               <form action={liveDone}><input type="hidden" name="id" value={d.id} /><input type="hidden" name="to" value="canceled" /><button className="am-xmini am-mini-ghost" title="出さない">×</button></form>
             </div>
           </div>

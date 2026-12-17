@@ -2,7 +2,6 @@ import 'server-only';
 import { q } from '../db';
 import { getSetting, setSetting } from '../collect/run';
 import { SITE_NAME, siteUrl } from '../site';
-import { xIntent } from '../share';
 import { todayJST } from '../dates';
 
 /**
@@ -24,7 +23,7 @@ export async function notifySnsDrafts(): Promise<string> {
   await setSetting('sns_notify_slot', mark); // 下書きが無くても、この時間帯はもう見ない
   if (!drafts.length) return '';
   const admin = `${siteUrl()}/admin/sns/x`;
-  const body = drafts.map((d, i) => `■${i + 1}. ${d.name}\n${d.text}\n▶ X で投稿する（押すと文面入りで開きます）：\n${xIntent(d.text)}`).join('\n\n');
+  const body = drafts.map((d, i) => `■${i + 1}. ${d.name}\n${d.text}\n▶ X で投稿する（押すと文面入りで開き、投稿済みになります）：\n${siteUrl()}/admin/x-go?id=${d.id}`).join('\n\n');
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -49,13 +48,13 @@ export async function notifyLiveDrafts(): Promise<string> {
     WHERE p.status = 'draft' AND p.kind = 'live' AND p.created_at > $1 ORDER BY p.created_at LIMIT 5`, [since]);
   if (!drafts.length) return '';
   await setSetting('sns_live_notified', String(Math.max(...drafts.map((d) => Number(d.created_at)))));
-  const body = drafts.map((d, i) => `■${i + 1}. ${d.name}\n${d.text}\n▶ X で投稿する（押すと文面入りで開きます）：\n${xIntent(d.text)}`).join('\n\n');
+  const body = drafts.map((d, i) => `■${i + 1}. ${d.name}\n${d.text}\n▶ X で投稿する（押すと文面入りで開き、投稿済みになります）：\n${siteUrl()}/admin/x-go?id=${d.id}`).join('\n\n');
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
       from: process.env.CONTACT_FROM || `${SITE_NAME} <onboarding@resend.dev>`, to: [to],
       subject: `【${SITE_NAME}】🔥 現地の投稿あり：${drafts[0].name}${drafts.length > 1 ? ` ほか${drafts.length - 1}件` : ''}（1時間以内に X へ）`,
-      text: `来場者の投稿がそろいました。1時間で下書きが消えるので、早めに X へどうぞ（料金はかかりません）。\n\n${body}\n\nスマホの管理ページ（投稿済みにする）：${siteUrl()}/admin/m`,
+      text: `来場者の投稿がそろいました。1時間で下書きが消えるので、早めに X へどうぞ（料金はかかりません）。\n\n${body}\n\nスマホの管理ページ：${siteUrl()}/admin/m`,
     }),
     signal: AbortSignal.timeout(15000),
   }).catch(() => null);
