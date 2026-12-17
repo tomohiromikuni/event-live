@@ -9,7 +9,7 @@ import { enrichOfficialInfo } from './collect/enrich';
 import { importVenueArea } from './venueArea';
 import { LONG_SQL, yearEndSql, yearEndWindow } from './priority';
 import { BIG_EVENT_SQL, importTempFacilities, relocateTempItems, searchTempFacilities, TEMP_SEARCH_DAYS } from './tempFacilities';
-import { assignFinalDays, FINAL_EARLIEST, isFinalWindow, tempDue } from './tempSchedule';
+import { assignFinalDays, FINAL_EARLIEST, searchAgainWindow, tempDue } from './tempSchedule';
 import { addDays } from './dates';
 import { ensureVenue } from './venueLocate';
 
@@ -105,16 +105,25 @@ export async function retryOsmPending(limit = 2): Promise<{ id: number; name: st
  * 臨時・仮設の Web 検索（1時間ごと・1回1件）：開催2週間前から開催中までの公開中のイベントで、臨時の情報がまだ0件のもの。
  * 地図の自動作成（60秒の制限）とは分けて動かす。見つかれば地図に入り、載せられる情報の判定もやり直す。
  */
+/** 初詣・年越しの中心の日（12/31〜1/3）。今日から見て次の年末年始 */
+function newYearCore(today: string): [string, string] {
+  const y = Number(today.slice(0, 4)) - (Number(today.slice(5, 7)) >= 6 ? 0 : 1);
+  return [`${y}-12-31`, `${y + 1}-01-03`];
+}
+
 export async function searchTempPending(): Promise<{ id: number; name: string; message: string } | null> {
   const today = todayJST();
   // 公式の臨時駐車場はいちばん大事な情報：①前日のもの ②まだ一度も調べていないもの ③開催が近い順。
   // 調べるのは「集めたとき」と「前日」だけ（tempDue）。前日は、すでに臨時の情報があっても追加・変更を探す
-  const rows = await q<{ id: number; name: string; start_date: string; final_day: string; temp_search_at: number; has_temp: boolean }>(`SELECT e.id, e.name, e.start_date, e.final_day, e.temp_search_at,
+  // 初詣・年越し（期間が12/31〜1/3に重なるもの）も対象（運営者の判断 2026-12：初詣に向けてページを厚く・12/17・12/26 にも探す）
+  const [ny1, ny2] = newYearCore(today);
+  const rows = await q<{ id: number; name: string; start_date: string; end_date: string; final_day: string; temp_search_at: number; has_temp: boolean }>(`SELECT e.id, e.name, e.start_date, e.end_date, e.final_day, e.temp_search_at,
       EXISTS (SELECT 1 FROM spots s WHERE s.event_id = e.id AND s.source = 'official_temp') AS has_temp
-    FROM events e WHERE e.end_date >= $1 AND e.start_date <= $2 AND e.is_sample = 0 AND ${BIG_EVENT_SQL}
-    ORDER BY (e.start_date <= $3) DESC, e.police DESC, (e.temp_search_at = 0) DESC, e.start_date, e.temp_search_at LIMIT 300`,
-    [today, addDays(today, TEMP_SEARCH_DAYS), addDays(today, FINAL_EARLIEST)]);
-  const e = rows.filter((r) => (!r.has_temp || isFinalWindow(r.start_date, today, r.final_day)) && tempDue(r.start_date, Number(r.temp_search_at), today, r.final_day));
+    FROM events e WHERE e.end_date >= $1 AND e.start_date <= $2 AND e.is_sample = 0 AND e.status <> 'canceled'
+      AND (${BIG_EVENT_SQL} OR (e.start_date <= $5 AND e.end_date >= $4))
+    ORDER BY (e.start_date <= $3) DESC, e.police DESC, (e.temp_search_at = 0) DESC, ${BIG_EVENT_SQL} DESC, e.published DESC, e.start_date, e.temp_search_at LIMIT 400`,
+    [today, addDays(today, TEMP_SEARCH_DAYS), addDays(today, FINAL_EARLIEST), ny1, ny2]);
+  const e = rows.filter((r) => (!r.has_temp || searchAgainWindow(r.start_date, r.end_date, today, r.final_day)) && tempDue(r.start_date, Number(r.temp_search_at), today, r.final_day, r.end_date));
   if (!e[0]) return null;
   let message = await searchTempFacilities(e[0].id).catch((err) => `失敗：${err instanceof Error ? err.message : err}`);
   if (/追加しました/.test(message)) {
@@ -189,10 +198,13 @@ export async function refreshFinalPending(): Promise<{ id: number; name: string;
   // 最終確認の日が来たイベント（ふつうは前日。大型イベントが重なる日は小さいものほど早めに＝planFinalDays）。
   // 開催が近い順 → 大きい順。回りきらなかったものは当日の朝まで続ける（2026-12）
   await planFinalDays().catch(() => null);
-  const rows = await q<{ id: number; name: string; start_date: string; final_day: string; temp_at: number }>(`SELECT id, name, start_date, final_day, temp_at FROM events e
-    WHERE start_date >= $1 AND start_date <= $2 AND is_sample = 0 AND status <> 'canceled'
-    ORDER BY start_date, ${BIG_EVENT_SQL} DESC, published DESC, temp_at LIMIT 600`, [today, addDays(today, FINAL_EARLIEST)]);
-  const e = rows.find((r) => tempDue(r.start_date, Number(r.temp_at), today, r.final_day));
+  // 初詣・年越し（期間が12/31〜1/3に重なるもの）は、12/17・12/26 にも同じ精査をする（運営者の判断 2026-12・newYearChecks）。
+  // 並びは最終確認（開催が近いもの）が先
+  const [ny1, ny2] = newYearCore(today);
+  const rows = await q<{ id: number; name: string; start_date: string; end_date: string; final_day: string; temp_at: number }>(`SELECT id, name, start_date, end_date, final_day, temp_at FROM events e
+    WHERE ((start_date >= $1 AND start_date <= $2) OR (start_date <= $4 AND end_date >= $3 AND start_date > $1)) AND is_sample = 0 AND status <> 'canceled'
+    ORDER BY (start_date <= $2) DESC, start_date, ${BIG_EVENT_SQL} DESC, published DESC, temp_at LIMIT 600`, [today, addDays(today, FINAL_EARLIEST), ny1, ny2]);
+  const e = rows.find((r) => tempDue(r.start_date, Number(r.temp_at), today, r.final_day, r.end_date));
   if (!e) return null;
   const msgs: string[] = [];
   // 当日に臨む前の精査（運営者の判断・2026-12）：①会場の位置 ②公式の案内文 ③臨時駐車場・仮設トイレ・乗り場 ④ガイドマップ ⑤位置合わせ ⑥公開の判断

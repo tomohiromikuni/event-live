@@ -256,7 +256,7 @@ export async function importGuideMap(tq: Q, eventId: number, given?: GuideGiven)
   if (!ev) return { ok: false, message: 'イベントが見つかりません' };
   // 自動で探すのは「集めたとき」と「開催の前日」の2回だけ（運営者の判断・2026-12。ガイドマップは直前に出ることが多い）。管理画面・来場者から渡されたときはいつでも
   if (!given) {
-    if (!tempDue(ev.start_date, Number(ev.guide_at), todayJST(), ev.final_day)) return { ok: true, added: 0, message: '' };
+    if (!tempDue(ev.start_date, Number(ev.guide_at), todayJST(), ev.final_day, ev.end_date)) return { ok: true, added: 0, message: '' };
     await tq('UPDATE events SET guide_at = $1 WHERE id = $2', [Date.now(), eventId]);
   }
   // 開催の年（年をまたぐイベントは両方）。図やファイル名にほかの年が書かれていたら、前年などの古い地図として使わない

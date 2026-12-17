@@ -6,7 +6,7 @@ import { distanceM, findFacilityByName, findNearbyByPartialName, findStopByName 
 import { todayJST, addDays } from './dates';
 import { gatherOfficialTexts } from './collect/enrich';
 import { fetchBinary } from './collect/web';
-import { isFinalWindow, tempDue } from './tempSchedule';
+import { newYearChecks, searchAgainWindow, tempDue } from './tempSchedule';
 import { createHash } from 'node:crypto';
 import { getSetting, setSetting } from './collect/run';
 import { collectModel, extractorReady } from './collect/extract';
@@ -240,11 +240,11 @@ export async function relocateTempItems(eventId: number): Promise<number> {
 }
 
 export async function importTempFacilities(eventId: number): Promise<string> {
-  const ev = await one<{ name: string; official_url: string; source_url: string; start_date: string; temp_at: number; temp_hash: string; final_day: string }>(
-    'SELECT name, official_url, source_url, start_date, temp_at, temp_hash, final_day FROM events WHERE id = $1', [eventId]);
+  const ev = await one<{ name: string; official_url: string; source_url: string; start_date: string; end_date: string; temp_at: number; temp_hash: string; final_day: string }>(
+    'SELECT name, official_url, source_url, start_date, end_date, temp_at, temp_hash, final_day FROM events WHERE id = $1', [eventId]);
   if (!ev || !extractorReady()) return '';
   // 調べるのは「集めたとき」と「開催の前日」だけ
-  if (!tempDue(ev.start_date, Number(ev.temp_at), todayJST(), ev.final_day)) return '';
+  if (!tempDue(ev.start_date, Number(ev.temp_at), todayJST(), ev.final_day, ev.end_date)) return '';
   const { budgetYen } = await discoverSettings();
   if ((await monthSpend()) + 8 > budgetYen) return '';
   await q('UPDATE events SET temp_at = $1 WHERE id = $2', [Date.now(), eventId]);
@@ -312,12 +312,14 @@ export async function searchTempFacilities(eventId: number): Promise<string> {
   const ev = await one<{ name: string; prefecture: string; city: string; start_date: string; end_date: string; official_url: string; source_url: string; temp_search_at: number; big: boolean; final_day: string }>(
     `SELECT name, prefecture, city, start_date, end_date, official_url, source_url, temp_search_at, final_day, ${BIG_EVENT_SQL} AS big FROM events e WHERE id = $1`, [eventId]);
   if (!ev || !extractorReady()) return '';
-  // いちばん高い作業（1回 約5円）なので、大きいイベント（警察の交通規制・特別・名簿で「大」）だけ（運営者の判断・2026-11：大型イベントの情報を厚く）
-  if (!ev.big) return '';
+  // いちばん高い作業（1回 約5円）なので、大きいイベント（警察の交通規制・特別・名簿で「大」）だけ（運営者の判断・2026-11：大型イベントの情報を厚く）。
+  // 初詣・年越し（期間が12/31〜1/3に重なるもの）も（運営者の判断 2026-12：初詣に向けてページを厚く）
+  const newYear = newYearChecks(ev.start_date, ev.end_date).length > 0;
+  if (!ev.big && !newYear) return '';
   const today = todayJST();
   if (ev.end_date < today || ev.start_date > addDays(today, TEMP_SEARCH_DAYS)) return '';
-  if (!tempDue(ev.start_date, Number(ev.temp_search_at), today, ev.final_day)) return '';
-  const final = isFinalWindow(ev.start_date, today, ev.final_day);
+  if (!tempDue(ev.start_date, Number(ev.temp_search_at), today, ev.final_day, ev.end_date)) return '';
+  const final = searchAgainWindow(ev.start_date, ev.end_date, today, ev.final_day);
   const [{ n }] = await q<{ n: number }>('SELECT COUNT(*)::int AS n FROM spots WHERE event_id = $1 AND source = $2', [eventId, TEMP_SOURCE]);
   if (n > 0 && !final) return ''; // 前日・当日は、すでにあっても追加・変更を探す
   const { budgetYen } = await discoverSettings();
