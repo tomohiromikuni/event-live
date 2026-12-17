@@ -5,6 +5,7 @@ import { one } from '@/lib/db';
 import { todayJST } from '@/lib/dates';
 import { pendingCounts } from '@/lib/admin-data';
 import IndexRequests from './IndexRequests';
+import NewYearMissing from './NewYearMissing';
 
 /** 時刻（日本時間「12/12 09:15」） */
 const fmtAt = (ms: number) => {
@@ -61,6 +62,7 @@ export default async function AdminHome() {
       </section>
 
       <IndexRequests />
+      <NewYearMissing />
     </>
   );
 }

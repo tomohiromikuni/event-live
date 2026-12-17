@@ -97,20 +97,34 @@ const COUNTDOWN_LIVES: [string, string][] = [
   ['千葉県', 'COUNTDOWN JAPAN（幕張メッセ）'], ['大阪府', 'FM802 RADIO CRAZY（インテックス大阪）'],
 ];
 const coreName = (n: string) => n.replace(/（.*?）/g, '').trim().split(/\s+/).pop() ?? n;
+/** 年末年始の名所が掲載済みか（同じ都道府県で名前・会場名に含まれ、年末年始に開かれる。公開・非公開を問わない） */
+async function newYearListed(pref: string, name: string, year: string): Promise<boolean> {
+  return !!(await one(`SELECT 1 FROM events WHERE prefecture = $1 AND (name LIKE $2 OR venue_name LIKE $2)
+    AND end_date >= $3 AND start_date <= $4 LIMIT 1`, [pref, `%${coreName(name)}%`, `${year}-12-20`, `${Number(year) + 1}-01-15`]));
+}
+/** 年末年始の名所の検索の言葉 */
+export const newYearTheme = (name: string, what?: string) => `${name}の${what ?? '初詣（交通規制・臨時駐車場・参拝の案内）'}`;
+/**
+ * まだ掲載していない年末年始の名所（管理画面のホーム・運営者の依頼 2026-12：初詣に向けてページを充実）。12/1〜1/10 だけ。
+ * 押すと公式サイトを探して自動収集へ（`lookupNewYear`）。
+ */
+export async function newYearMissing(today = todayJST()): Promise<{ pref: string; name: string; what?: string }[]> {
+  const md = today.slice(5);
+  if (!(md >= '12-01' || md <= '01-10')) return [];
+  const year = String(Number(today.slice(0, 4)) - (md <= '01-10' ? 1 : 0));
+  const out: { pref: string; name: string; what?: string }[] = [];
+  for (const [pref, name, what] of NEW_YEAR_SPOTS) if (!(await newYearListed(pref, name, year))) out.push({ pref, name, what });
+  return out;
+}
 
 async function newYearTargets(today: string, to: string, onlyMissing: boolean): Promise<Target[]> {
   const year = today.slice(0, 4);
-  const spots = NEW_YEAR_SPOTS.map(([pref, name, what]) => ({ pref, name, theme: `${name}の${what ?? '初詣（交通規制・臨時駐車場・参拝の案内）'}`, indoor: false }))
+  const spots = NEW_YEAR_SPOTS.map(([pref, name, what]) => ({ pref, name, theme: newYearTheme(name, what), indoor: false }))
     .concat(COUNTDOWN_LIVES.map(([pref, name]) => ({ pref, name, theme: `${name} ${year}年末の開催（駐車場・シャトルバス・アクセスの案内）`, indoor: true })));
   const out: Target[] = [];
   for (const s of spots) {
-    if (onlyMissing) {
-      // すでに掲載している（同じ都道府県で名前・会場名に含まれ、年末年始に開かれる）ものは探さない
-      const w = `%${coreName(s.name)}%`;
-      const hit = await one(`SELECT 1 FROM events WHERE prefecture = $1 AND (name LIKE $2 OR venue_name LIKE $2)
-        AND end_date >= $3 AND start_date <= $4 LIMIT 1`, [s.pref, w, `${year}-12-20`, `${Number(year) + 1}-01-15`]);
-      if (hit) continue;
-    }
+    // すでに掲載している（同じ都道府県で名前・会場名に含まれ、年末年始に開かれる）ものは探さない
+    if (onlyMissing && (await newYearListed(s.pref, s.name, year))) continue;
     out.push({ pref: s.pref, theme: s.theme, from: today, to, max: 2, indoor: s.indoor });
   }
   out.push(...METRO.map((pref) => ({ pref, theme: '大きなカウントダウン・年越しイベント・カウントダウンライブ', from: today, to, max: 4, indoor: true })));
