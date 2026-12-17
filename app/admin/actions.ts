@@ -364,7 +364,14 @@ export async function markIndexRequested(f: FormData) {
   const cut = new Date(Date.now() + 9 * 3600_000 - 60 * 86400_000).toISOString().slice(0, 10);
   for (const [k, d] of Object.entries(done)) if (d < cut) delete done[k];
   await setSetting('gsc_requested', JSON.stringify(done));
-  revalidatePath('/admin');
+  if (f.get('quiet') !== '1') revalidatePath('/admin');
+}
+
+/** 「📋 コピー」「🔎 検査を開く」を押した時点で済みにする（運営者の依頼 2026-12）。行は消さずに「✓ 済み」と見せるため、画面は更新しない */
+export async function markIndexRequestedNow(slug: string) {
+  const f = new FormData();
+  f.set('slug', slug); f.set('quiet', '1');
+  await markIndexRequested(f);
 }
 
 /** 公認ページにする／戻す（主催者の申請・2026-12）。写真の左上が「✓ 公認」になり、主催者向けカードの「非公式です」の案内が消える */
