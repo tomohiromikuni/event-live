@@ -1,6 +1,7 @@
 import 'server-only';
 import { one, q } from './db';
 import { sweepProgress } from './collect/sweep';
+import { TEMP_SEARCH_BUDGET_YEN } from './tempFacilities';
 import { discoverSettings, monthSpend } from './collect/discover';
 import { getSetting, setSetting } from './collect/run';
 import { extractorReady } from './collect/extract';
@@ -39,6 +40,14 @@ export async function collectProblems(): Promise<string[]> {
   if (sw && swBlocked) {
     const left = sw.total - sw.sent;
     out.push(`今月のまとめ探し（16日）が${sw.sent ? `一部（${sw.sent}／${sw.total}通り）しか` : 'まだ'}送れていません：残り${left}通り＝約${left * 5}円に対して、今月の上限（${budgetYen}円）の残りが約${Math.max(0, Math.round(budgetYen - spend))}円のため。上限を上げると次の定期実行で送ります`);
+  }
+  // 公式の臨時駐車場の Web 検索は、この機能だけの月の上限（1,500円）に達すると黙って止まる（2026-12 の点検）。年末年始の確認に効くので知らせる
+  const tempSpend = Number(await getSetting(`temp_search_spend_${new Date(now + 9 * 3600_000).toISOString().slice(0, 7)}`, '0')) || 0;
+  if (tempSpend + 10 > TEMP_SEARCH_BUDGET_YEN) out.push(`臨時駐車場の Web 検索が、この機能の今月の上限（${TEMP_SEARCH_BUDGET_YEN}円）に達したため止まっています（公式サイトの読み直しは続きます）`);
+  // 大事な定期処理が長く動いていない（警察のお知らせの照合・名前からの検索・前日の最終確認）
+  for (const [k, label, hours] of [['police', '警察のお知らせの見回り', 3], ['police_search', '警察のお知らせだけのイベントの検索', 3], ['temp_final', '前日の最終確認', 3]] as const) {
+    const t = Number(await getSetting(`tick_last_${k}`, '0')) || 0;
+    if (t && now - t > hours * 3600_000) out.push(`「${label}」が${Math.floor((now - t) / 3600_000)}時間動いていません`);
   }
   // 新しいイベントが24時間入っていない → 理由を添える
   const lastNew = await one<{ t: string | null }>('SELECT MAX(created_at)::text AS t FROM events WHERE is_sample = 0');

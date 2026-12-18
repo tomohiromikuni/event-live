@@ -1,4 +1,5 @@
 import 'server-only';
+import { getSetting, setSetting } from './collect/run';
 import { q, mapFingerprint, touchIfMapChanged } from './db';
 import { fillVenuePhoto } from './venuePhoto';
 import { importOsmFacilities, osmDataBuilt } from './osm';
@@ -195,6 +196,10 @@ export async function planFinalDays(force = false): Promise<number> {
 
 export async function refreshFinalPending(mode: 'final' | 'newyear' = 'final'): Promise<{ id: number; name: string; message: string } | null> {
   const today = todayJST();
+  // 途中で時間切れ（60秒）になると「済み」の時刻が残らず、毎回同じイベントを選んで先に進めなくなる（2026-12 の点検で見つけた）。
+  // 始める前に「今日試した回数」を記録し、同じ日に2回試したものは飛ばす（次の日にまた試す）
+  const tries = JSON.parse(await getSetting('final_tries', '{}')) as Record<string, [string, number]>;
+  const tooMany = (id: number) => tries[id]?.[0] === today && tries[id][1] >= 2;
   let e: { id: number; name: string } | undefined;
   if (mode === 'final') {
     // 最終確認の日が来たイベント（ふつうは前日。大型イベントが重なる日は小さいものほど早めに＝planFinalDays）。
@@ -203,7 +208,7 @@ export async function refreshFinalPending(mode: 'final' | 'newyear' = 'final'): 
     const rows = await q<{ id: number; name: string; start_date: string; final_day: string; temp_at: number }>(`SELECT id, name, start_date, final_day, temp_at FROM events e
       WHERE start_date >= $1 AND start_date <= $2 AND is_sample = 0 AND status <> 'canceled'
       ORDER BY start_date, ${BIG_EVENT_SQL} DESC, published DESC, temp_at LIMIT 600`, [today, addDays(today, FINAL_EARLIEST)]);
-    e = rows.find((r) => tempDue(r.start_date, Number(r.temp_at), today, r.final_day));
+    e = rows.find((r) => !tooMany(r.id) && tempDue(r.start_date, Number(r.temp_at), today, r.final_day));
   } else {
     // 初詣・年越し（期間が12/31〜1/3に重なるもの）の途中の確認（12/17・12/26・運営者の判断 2026-12・newYearChecks）。
     // 最終確認・自動収集とは別の枠で30分に1件（2026-12：同じ枠に入れたら自動収集の順番が回らず、新しいイベントが入らなくなったため）
@@ -211,9 +216,12 @@ export async function refreshFinalPending(mode: 'final' | 'newyear' = 'final'): 
     const rows = await q<{ id: number; name: string; start_date: string; end_date: string; final_day: string; temp_at: number }>(`SELECT id, name, start_date, end_date, final_day, temp_at FROM events e
       WHERE start_date <= $3 AND end_date >= $2 AND start_date > $1 AND is_sample = 0 AND status <> 'canceled'
       ORDER BY ${BIG_EVENT_SQL} DESC, published DESC, start_date, temp_at LIMIT 400`, [today, ny1, ny2]);
-    e = rows.find((r) => { const d = newYearCheckDay(r.start_date, r.end_date, today, r.final_day); return !!d && Number(r.temp_at) < Date.parse(`${d}T00:00:00+09:00`); });
+    e = rows.find((r) => { if (tooMany(r.id)) return false; const d = newYearCheckDay(r.start_date, r.end_date, today, r.final_day); return !!d && Number(r.temp_at) < Date.parse(`${d}T00:00:00+09:00`); });
   }
   if (!e) return null;
+  for (const k of Object.keys(tries)) if (tries[k][0] !== today) delete tries[k];
+  tries[e.id] = [today, (tries[e.id]?.[0] === today ? tries[e.id][1] : 0) + 1];
+  await setSetting('final_tries', JSON.stringify(tries));
   const msgs: string[] = [];
   // 当日に臨む前の精査（運営者の判断・2026-12）：①会場の位置 ②公式の案内文 ③臨時駐車場・仮設トイレ・乗り場 ④ガイドマップ ⑤位置合わせ ⑥公開の判断
   if (mode === 'final') try {

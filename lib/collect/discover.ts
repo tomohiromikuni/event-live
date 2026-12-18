@@ -245,10 +245,14 @@ export async function searchOfficialPages(t: Target) {
 }
 
 /** 見つけた公式ページを（robots.txt を守って）取得し、「AI整理待ち」に入れる。取得済み（30日以内）は飛ばす */
-export async function queuePage(url: string): Promise<'queued' | 'known' | 'blocked'> {
+/**
+ * 公式ページを「AI整理待ち」へ。force：最近読んだページでも読み直す（大きいイベントを名前で探して見つけたページ・2026-12：
+ * 前に別の目的で読んだページだと「取得済み」で飛ばされ、大きいイベントがいつまでも入らないことがあったため）
+ */
+export async function queuePage(url: string, force = false): Promise<'queued' | 'known' | 'blocked'> {
   const sourceId = await ensureSource();
   const prev = await one<{ fetched_at: number }>('SELECT fetched_at FROM crawl_pages WHERE url = $1', [url]);
-  if (prev && Number(prev.fetched_at) > Date.now() - RECHECK_DAYS * 86400_000) return 'known';
+  if (!force && prev && Number(prev.fetched_at) > Date.now() - RECHECK_DAYS * 86400_000) return 'known';
   const page = await fetchPage(url).catch(() => null);
   if (!page) return 'blocked'; // robots.txt で禁止・取得失敗
   await q(`INSERT INTO crawl_pages (source_id, url, title, text_hash, text, links, status, attempts, error, fetched_at)

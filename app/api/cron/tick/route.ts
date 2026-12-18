@@ -86,9 +86,13 @@ export async function POST(req: Request) {
   const started = Date.now();
   // 自動収集が後回しにされ続けないように（2026-12：地図の処理が毎回30秒を超えると、収集・名簿が何日も動かないことがあった）。
   // 自動収集・名簿・AIで探すのどれかが2時間以上動いていなければ、この回は地図の処理を飛ばしてそちらを先に回す
-  const starved = (await Promise.all(['collect', 'portal', 'discover'].map(async (k) => Number(await getSetting(`tick_last_${k}`, '0')) || 0)))
-    .some((t) => started - t > 2 * 3600_000);
-  if (starved) out.starved = true;
+  // 2026-12 見直し：収集の3つだけでなく、どの処理も「間隔の3倍（最低2時間）」を超えて動いていなければ、この回は地図の処理を飛ばしてそれを先に回す
+  // （地図の処理が毎回長いと、警察のお知らせの照合・臨時駐車場の検索などが何日も回らないことがあり得たため）
+  const lastOf = new Map<string, number>();
+  for (const j of JOBS) lastOf.set(j.key, Number(await getSetting(`tick_last_${j.key}`, '0')) || 0);
+  const starvedKeys = JOBS.filter((j) => started - (lastOf.get(j.key) ?? 0) > Math.max(2 * 3600_000, 3 * j.everyMin * 60_000)).map((j) => j.key);
+  const starved = starvedKeys.length > 0;
+  if (starved) out.starved = starvedKeys;
   // 会場マップの自動作成は毎回1件（地図ができないとイベントを公開できないため、いちばん優先）
   if (!starved) {
   await setSetting('tick_last_automap', String(started));
@@ -118,7 +122,7 @@ export async function POST(req: Request) {
       const last = Number(await getSetting(`tick_last_${j.key}`, '0')) || 0;
       // 後回しにされていた収集の処理は、この回いちばん先に。新しいイベントを取り込む自動収集（collect）は、間隔が来ていればいつも先に
       // （2026-12：初詣の読み直しが増えて1回の持ち時間を使い切り、自動収集が数時間に1回になって「今日増えた」が0件になったため）
-      const first = (starved && ['collect', 'portal', 'discover'].includes(j.key)) || (j.key === 'collect' && t - last >= j.everyMin * 60_000);
+      const first = starvedKeys.includes(j.key) || (j.key === 'collect' && t - last >= j.everyMin * 60_000);
       const late = t - last - j.everyMin * 60_000 + (first ? 365 * 86400_000 : 0);
       if (late >= 0 && late >= overdue) { pick = j; overdue = late; }
     }

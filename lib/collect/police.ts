@@ -167,20 +167,26 @@ async function searchStep(): Promise<string> {
   const rows = await q<{ id: number; pref: string; name: string; start_date: string; end_date: string; place: string }>(
     `SELECT pe.id, pe.pref, pe.name, pe.start_date, pe.end_date, pe.place FROM police_events pe
       LEFT JOIN portal_events p ON p.slug = pe.portal_slug
-      WHERE pe.event_id IS NULL AND pe.searched_at = 0 AND pe.start_date <> '' AND pe.start_date <= $2 AND (pe.end_date = '' OR pe.end_date >= $1)
+      WHERE pe.event_id IS NULL AND pe.start_date <> '' AND pe.start_date <= $2 AND (pe.end_date = '' OR pe.end_date >= $1)
+        AND (pe.searched_at = 0
+          -- 見つからなかったもの・掲載に至らなかったものは、開催3週間前から1週間おきに3回まで探し直す（2026-12：1回で諦めると大きいイベントが入らないままだった）
+          OR (pe.tries < 3 AND pe.searched_at < $3 - 6 * 86400000 AND pe.start_date <= $4))
         AND (pe.portal_slug = '' OR p.official_url IS NULL OR p.official_url = '' OR pe.created_at < $3)
-      ORDER BY pe.start_date LIMIT 20`, [today, addDays(today, 60), Date.now() - 3 * 86400_000]);
+      ORDER BY pe.searched_at = 0 DESC, pe.start_date LIMIT 20`, [today, addDays(today, 60), Date.now() - 3 * 86400_000, addDays(today, 21)]);
   const row = rows.find((r) => !notTarget(r.name));
   // 展示・式典・小さな行事などは探さない（印だけ付けて次へ）
   for (const r of rows) { if (r === row) break; await q('UPDATE police_events SET searched_at = $1 WHERE id = $2', [Date.now(), r.id]); }
   if (!row) return '';
   const { budgetYen } = await discoverSettings();
   if ((await monthSpend()) + 8 + (await sweepReserveYen()) > budgetYen) return ''; // 16日のまとめ探しの分は残す
-  await q('UPDATE police_events SET searched_at = $1 WHERE id = $2', [Date.now(), row.id]); // 失敗しても同じものを繰り返さない
+  // すでに掲載している（同じ県・同じ名前）なら探さない
+  const listed = (await q<{ id: number; name: string }>('SELECT id, name FROM events WHERE prefecture = $1 AND end_date >= $2', [row.pref, today])).find((e) => sameName(e.name, row.name));
+  if (listed) { await q('UPDATE police_events SET event_id = $1, searched_at = $2 WHERE id = $3', [listed.id, Date.now(), row.id]); return ''; }
+  await q('UPDATE police_events SET searched_at = $1, tries = tries + 1 WHERE id = $2', [Date.now(), row.id]); // 失敗しても続けて同じものを繰り返さない
   const { urls, usage } = await searchOfficialPages({ pref: row.pref, theme: `${row.name}${row.place ? `（${row.place}）` : ''}`, from: today, to: row.end_date || row.start_date, max: 2 });
   await addSpend(costYen(usage));
   let queued = 0;
-  for (const url of urls.slice(0, 3)) if ((await queuePage(url)) === 'queued') queued++;
+  for (const url of urls.slice(0, 3)) if ((await queuePage(url, true)) === 'queued') queued++;
   const m = `警察のお知らせだけに載っていた「${row.name}」（${row.pref}）：公式ページ ${urls.length}件を発見 → ${queued}件をAI整理待ちへ・約${Math.round(costYen(usage))}円`;
   await addLog(m);
   return m;

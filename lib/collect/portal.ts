@@ -248,8 +248,12 @@ export async function searchNoUrlStep(): Promise<string> {
   const [ny1, ny2] = yearEndWindow(today);
   const rows = await q<{ slug: string; name: string; pref: string; city: string; size: string; police: number; start_date: string; end_date: string }>(
     `SELECT slug, name, pref, city, size, police, start_date, end_date FROM portal_events
-      WHERE status = 'nourl' AND start_date <> '' AND start_date <= $2 AND end_date >= $1
-      ORDER BY (start_date <= $4 AND end_date >= $3) DESC, (size = '大') DESC, police DESC, start_date LIMIT 20`, [today, addDays(today, WINDOW_DAYS), ny1, ny2]);
+      WHERE start_date <> '' AND start_date <= $2 AND end_date >= $1
+        AND (status = 'nourl'
+          -- 「大」・警察のお知らせに載っているもので、探しても掲載に至らなかったものは、開催3週間前から1週間おきに3回まで探し直す（2026-12）
+          OR (status = 'searched' AND (size = '大' OR police = 1) AND tries < 3 AND updated_at < $5 AND start_date <= $6))
+      ORDER BY (status = 'nourl') DESC, (start_date <= $4 AND end_date >= $3) DESC, (size = '大') DESC, police DESC, start_date LIMIT 20`,
+    [today, addDays(today, WINDOW_DAYS), ny1, ny2, Date.now() - 6 * 86400_000, addDays(today, 21)]);
   for (const r of rows) {
     const multiDay = (Date.parse(r.end_date) - Date.parse(r.start_date)) / 86400_000 >= 2;
     const listed = (await q<{ name: string }>(`SELECT name FROM events WHERE prefecture = $1 AND end_date >= $2`, [r.pref, today])).some((e) => sameName(e.name, r.name));
@@ -257,13 +261,13 @@ export async function searchNoUrlStep(): Promise<string> {
       await q("UPDATE portal_events SET status = $1, updated_at = $2 WHERE slug = $3", [listed ? 'listed' : 'skip', Date.now(), r.slug]);
       continue;
     }
-    await q("UPDATE portal_events SET status = 'searched', updated_at = $1 WHERE slug = $2", [Date.now(), r.slug]); // 失敗しても同じものを繰り返さない
+    await q("UPDATE portal_events SET status = 'searched', tries = tries + 1, updated_at = $1 WHERE slug = $2", [Date.now(), r.slug]); // 失敗しても続けて同じものを繰り返さない
     await setSetting('portal_search_day', today);
     await setSetting('portal_search_count', String(count + 1));
     const { urls, usage } = await searchOfficialPages({ pref: r.pref, theme: `${r.name}${r.city ? `（${r.city}）` : ''}`, from: today, to: r.end_date || r.start_date, max: 2 });
     await addSpend(costYen(usage));
     let queued = 0;
-    for (const url of urls.slice(0, 3)) if ((await queuePage(url).catch(() => 'blocked')) === 'queued') queued++;
+    for (const url of urls.slice(0, 3)) if ((await queuePage(url, r.size === '大' || !!r.police).catch(() => 'blocked')) === 'queued') queued++;
     const m = `名簿の「${r.name}」（${r.pref}・${r.size}）の公式サイトを検索：${urls.length}件を発見 → ${queued}件をAI整理待ちへ・約${Math.round(costYen(usage))}円`;
     await addLog(m);
     return m;

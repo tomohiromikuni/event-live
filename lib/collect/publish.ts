@@ -1,4 +1,5 @@
 import 'server-only';
+import { BIG_EVENT_SQL } from '../tempFacilities';
 import { one, q, tx, type Q } from '../db';
 import { todayJST } from '../dates';
 import { finalDayOf } from '../tempSchedule';
@@ -106,9 +107,10 @@ export async function hasUsefulInfo(eventId: number): Promise<boolean> {
   if (!r || r.spots <= 0) return false;
   // 直前の最終確認を済ませても、駐車場とトイレが合わせて5か所以下のものは出さない（運営者の判断・2026-12：当日に役に立たないため。公認・かんたん表示は除く）
   if (r.spots <= FINAL_MIN_SPOTS) {
-    const e = await one<{ start_date: string; final_day: string; temp_at: number; official: number; map_mode: string }>(
-      'SELECT start_date, final_day, temp_at, official, map_mode FROM events WHERE id = $1', [eventId]);
-    if (e && !e.official && e.map_mode !== 'simple') {
+    // 大きいイベント（警察の交通規制のお知らせ・管理画面の「特別」・名簿で「大」）は、少なくても出す（2026-12：本当に必要なものは必ず入れる）
+    const e = await one<{ start_date: string; final_day: string; temp_at: number; official: number; map_mode: string; big: boolean }>(
+      `SELECT e.start_date, e.final_day, e.temp_at, e.official, e.map_mode, ${BIG_EVENT_SQL} AS big FROM events e WHERE e.id = $1`, [eventId]);
+    if (e && !e.official && !e.big && e.map_mode !== 'simple') {
       const f = finalDayOf(e.start_date, e.final_day), today = todayJST();
       if (today >= f && Number(e.temp_at) >= Date.parse(`${f}T00:00:00+09:00`)) return false;
     }

@@ -103,6 +103,7 @@ export async function submitMonthlySweep(force = false): Promise<string | null> 
   await setSetting('sweep_plan', JSON.stringify({ month, targets, sent: nowSent }));
   if (nowSent >= targets.length) await setSetting('sweep_month', month);
   await setSetting('sweep_batch', batch.id);
+  await setSetting('sweep_batch_at', String(Date.now()));
   await setSetting('sweep_targets', JSON.stringify(send.map((t) => [t.pref, t.theme])));
   const part = nowSent < targets.length ? `一部（${nowSent}／${targets.length}通りまで・残りは上限に余裕ができたら送ります）` : sent ? `残り` : '';
   const m = `まとめ探し${part ? `の${part}` : ''}を送りました（${send.length}通り・見積もり約${send.length * EST_YEN_PER_REQUEST}円・結果は24時間以内）`;
@@ -194,6 +195,7 @@ export async function submitNewYearSweep(): Promise<string | null> {
   const batch = await client.messages.batches.create({ requests: targets.map((t, i) => ({ custom_id: `s${i}`, params: searchParams(t) })) });
   await setSetting('sweep_newyear', round);
   await setSetting('sweep_batch', batch.id);
+  await setSetting('sweep_batch_at', String(Date.now()));
   await setSetting('sweep_bonus', '-1000'); // 見つけたものは、ふつうのまとめ探しより先に読み取る
   await setSetting('sweep_targets', JSON.stringify(targets.map((t) => [t.pref, t.theme])));
   const m = `年末年始（初詣・カウントダウン・カウントダウンライブ）の先回り${round === year ? '' : '（2回目：まだ掲載できていないもの）'}を送りました（${targets.length}通り・見積もり約${est}円・結果は24時間以内）`;
@@ -206,8 +208,24 @@ export async function collectSweepResults(): Promise<string | null> {
   const id = await getSetting('sweep_batch', '');
   if (!id) return null;
   client ??= new Anthropic();
-  const b = await client.messages.batches.retrieve(id);
-  if (b.processing_status !== 'ended') return `まとめ探しの結果待ち（処理中 ${b.request_counts.processing}件）`;
+  // 受け取れないまま残ると、ほかのまとめ探し・名前からの検索までずっと待ち続けるので、3日たっても受け取れなければ諦める（2026-12）
+  const at = Number(await getSetting('sweep_batch_at', '0')) || 0;
+  if (!at) await setSetting('sweep_batch_at', String(Date.now())); // 前の版で送ったもの：いまから数える
+  const giveUp = async (why: string) => {
+    await setSetting('sweep_batch', ''); await setSetting('sweep_bonus', '0');
+    const m = `まとめ探しの結果を受け取れなかったため、待つのをやめました（${why}）`;
+    await addLog(m);
+    return m;
+  };
+  let b: Awaited<ReturnType<Anthropic['messages']['batches']['retrieve']>>;
+  try { b = await client.messages.batches.retrieve(id); } catch (e) {
+    if (at && Date.now() - at > 3 * 86400_000) return giveUp(e instanceof Error ? e.message.slice(0, 80) : String(e));
+    throw e;
+  }
+  if (b.processing_status !== 'ended') {
+    if (at && Date.now() - at > 3 * 86400_000) return giveUp('3日たっても終わらない');
+    return `まとめ探しの結果待ち（処理中 ${b.request_counts.processing}件）`;
+  }
   const targets = JSON.parse(await getSetting('sweep_targets', '[]')) as [string, string][];
   const bonus = Number(await getSetting('sweep_bonus', '0')) || 0; // 年末年始の先回りは先に読み取る
   const usage = { searches: 0, input: 0, output: 0 };
@@ -238,11 +256,12 @@ export async function collectSweepResults(): Promise<string | null> {
 /** 一覧の URL を少しずつ取得して「AI整理待ち」へ。残りがあれば false */
 export async function drainSweepQueue(): Promise<{ done: boolean; queued: number }> {
   // 大きい順（rank）→ 同じなら大都市圏から
-  const rows = await q<{ url: string }>(`SELECT url FROM sweep_queue WHERE status = 'new'
+  const rows = await q<{ url: string; rank: number }>(`SELECT url, rank FROM sweep_queue WHERE status = 'new'
     ORDER BY rank, (pref IN (${METRO.map((_, i) => `$${i + 2}`).join(', ')})) DESC, found_at LIMIT $1`, [DRAIN_PER_CALL, ...METRO]);
   let queued = 0;
   for (const r of rows) {
-    const res = await queuePage(r.url).catch(() => 'blocked' as const);
+    // 「大」（順位100未満）は、前に読んだページでも読み直す（大きいイベントを取りこぼさない・2026-12）
+    const res = await queuePage(r.url, Number(r.rank) < 100).catch(() => 'blocked' as const);
     if (res === 'queued') queued++;
     await q('UPDATE sweep_queue SET status = $1 WHERE url = $2', [res, r.url]);
   }
