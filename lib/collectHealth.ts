@@ -1,5 +1,6 @@
 import 'server-only';
-import { one } from './db';
+import { one, q } from './db';
+import { sweepProgress } from './collect/sweep';
 import { discoverSettings, monthSpend } from './collect/discover';
 import { getSetting, setSetting } from './collect/run';
 import { extractorReady } from './collect/extract';
@@ -32,7 +33,34 @@ export async function collectProblems(): Promise<string[]> {
   const recent = await one<{ n: number }>(`SELECT COUNT(*)::int AS n FROM crawl_runs WHERE started_at >= $1 AND errors > 0 AND extracted = 0
     AND started_at > COALESCE((SELECT MAX(started_at) FROM crawl_runs WHERE errors = 0 OR extracted > 0), 0)`, [now - 3 * day]);
   if ((recent?.n ?? 0) >= 3) out.push('この3日間、エラーで読み取れない実行が続いています');
+  // 今月のまとめ探し（16日）を上限金額のせいで送れていない（2026-12：黙って止まり、新規が何日も0件になった）
+  const sw = await sweepProgress().catch(() => null);
+  const swBlocked = !!sw?.due && !sw.done && extractorReady() && !(await getSetting('sweep_batch', '')) && spend + (sw.total - sw.sent) * 5 > budgetYen;
+  if (sw && swBlocked) {
+    const left = sw.total - sw.sent;
+    out.push(`今月のまとめ探し（16日）が${sw.sent ? `一部（${sw.sent}／${sw.total}通り）しか` : 'まだ'}送れていません：残り${left}通り＝約${left * 5}円に対して、今月の上限（${budgetYen}円）の残りが約${Math.max(0, Math.round(budgetYen - spend))}円のため。上限を上げると次の定期実行で送ります`);
+  }
+  // 新しいイベントが24時間入っていない → 理由を添える
+  const lastNew = await one<{ t: string | null }>('SELECT MAX(created_at)::text AS t FROM events WHERE is_sample = 0');
+  const since = lastNew?.t ? now - Number(lastNew.t) : 0;
+  if (since > day) {
+    const supply = await collectSupply();
+    const why = supply.batch ? 'まとめ探しの結果を待っています（数時間〜1日）'
+      : supply.queue + supply.pages > 0 ? `読み取り待ちのページ（${supply.queue + supply.pages}件）があるのに増えていません。エラーの可能性があります（収集状況の「定期実行の様子」を確認）`
+      : `読み取るページが切れています（材料切れのときの「AIで探す」：今日 ${supply.fallback}回${swBlocked ? '・上のまとめ探しが送れていないのが主な原因' : ''}）`;
+    out.push(`${Math.floor(since / 3600_000)}時間、新しいイベントが入っていません：${why}`);
+  }
   return out;
+}
+
+/** 収集の材料（読み取り待ち）の残り。止まって見えるときの理由の目安 */
+export async function collectSupply() {
+  const [m] = await q<{ queue: number; pages: number }>(`SELECT
+    (SELECT COUNT(*)::int FROM sweep_queue WHERE status = 'new') AS queue,
+    (SELECT COUNT(*)::int FROM crawl_pages WHERE status = 'pending' AND attempts < 3) AS pages`);
+  const today = new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
+  const fallback = (await getSetting('discover_fb_day', '')) === today ? Number(await getSetting('discover_fb_count', '0')) || 0 : 0;
+  return { queue: m?.queue ?? 0, pages: m?.pages ?? 0, batch: !!(await getSetting('sweep_batch', '')), fallback };
 }
 
 /** 問題があればメールで知らせる（設定があるときだけ・同じ日には1回まで） */

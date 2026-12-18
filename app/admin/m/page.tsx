@@ -1,10 +1,10 @@
 import { one, q } from '@/lib/db';
 import { addDays, todayJST } from '@/lib/dates';
 import { pendingCounts } from '@/lib/admin-data';
-import { collectProblems } from '@/lib/collectHealth';
+import { collectProblems, collectSupply } from '@/lib/collectHealth';
 import { getSetting } from '@/lib/collect/run';
 import MHead from './MHead';
-import { sweepStatus } from '@/lib/collect/sweep';
+import { sweepProgress, sweepStatus } from '@/lib/collect/sweep';
 import { tickText } from '@/lib/tickText';
 import { revalidatePath } from 'next/cache';
 import { requireAdmin } from '@/lib/admin';
@@ -58,11 +58,12 @@ export default async function AdminMobile() {
     const t = Number(await getSetting(`tick_last_${k}`, '0')) || 0;
     if (!t || Date.now() - t > 3 * 3600e3) problems.push(`「${label}」が${t ? `${ago(t)}から` : 'ずっと'}動いていません`);
   }
-  const lastNew = fresh?.last ? Number(fresh.last) : 0;
-  if (lastNew && Date.now() - lastNew > 2 * 86400e3) problems.push(`${Math.floor((Date.now() - lastNew) / 86400e3)}日間、新しいイベントが入っていません`);
+  const lastNew = fresh?.last ? Number(fresh.last) : 0; // 24時間以上入っていないときは collectProblems が理由つきで出す
   const ok = problems.length === 0;
   // いま何をしているか（止まって見えても進んでいることがある）
   const sw = await sweepStatus().catch(() => null);
+  const prog = await sweepProgress().catch(() => null);
+  const supply = await collectSupply().catch(() => null);
   const lastCollect = tickText('collect', await getSetting('tick_msg_collect', '')).text;
   const lastCollectAt = Number(await getSetting('tick_last_collect', '0')) || 0;
   const diff = vPrev?.views ? Math.round(((v?.views ?? 0) / vPrev.views - 1) * 100) : null;
@@ -140,10 +141,12 @@ export default async function AdminMobile() {
         <p className="am-sub">今日の新規 <b>{fresh?.n ?? 0}</b>件{fresh?.n ? `（公開 ${fresh.pub}件）` : ''}</p>
         <p className="am-sub">最後に取得 {lastNew ? hm(lastNew) : 'なし'}</p>
         {!ok && <ul className="am-list">{problems.map((p) => <li key={p}>{p}</li>)}</ul>}
-        {(sw?.pending || (sw && sw.new > 0) || lastCollectAt > 0) && <details className="am-now">
+        {(sw?.pending || (sw && sw.new > 0) || lastCollectAt > 0 || prog?.due) && <details className="am-now">
           <summary className="am-now-t">いまの様子 ▼</summary>
           {sw?.pending && <p>⏳ まとめ探し：AI が公式サイトを探しています<br /><small>結果待ち・数時間〜1日</small></p>}
           {sw && sw.new > 0 && <p>📄 読み取り待ちのページ {sw.new}件<br /><small>15分ごとに少しずつ読みます</small></p>}
+          {prog?.due && <p>🔎 今月のまとめ探し（16日）：{prog.done ? '送りました' : prog.sent ? `一部 ${prog.sent}／${prog.total}通り` : 'まだ送っていません'}{!prog.done && <><br /><small>{sw?.pending ? '前の結果を受け取ってから送ります' : '上限金額に余裕ができたら、次の定期実行で送ります'}</small></>}</p>}
+          {supply && supply.fallback > 0 && <p>🤖 材料切れのため AI で探した回数：今日 {supply.fallback}回<br /><small>読み取るページが無いときだけ・1日4回まで</small></p>}
           {lastCollectAt > 0 && <p>🕒 最後の自動収集（{hm(lastCollectAt)}）<br /><small>{lastLine}</small></p>}
         </details>}
         {!ok && <a href="/admin/m/pc?to=/admin/collect" className="am-link">収集状況を開く（パソコン版）›</a>}

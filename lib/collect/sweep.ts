@@ -28,43 +28,81 @@ const endOfNextMonth = (d: string) => { const y = Number(d.slice(0, 4)), m = Num
 
 async function plan(): Promise<Target[]> {
   // 都道府県 × テーマのグループごとに1回（16日なので今月の分＋来月の分・最大5回）。期間は来月の末日まで
-  // 大都市圏は1回で挙げる数を多く（12件・ほかは8件）
+  // 大都市圏は1回で挙げる数を多く（12件・ほかは8件）。上限金額が足りず一部だけ送るときに備えて、大都市圏を先に並べる
   const today = todayJST(), to = endOfNextMonth(today);
   const { prefs } = await discoverSettings();
-  return prefs.flatMap((pref) => themeGroupsFor(pref, today).map((g) => ({ pref, theme: g.join('・'), from: today, to, max: METRO.includes(pref) ? 12 : 8 })));
+  const order = [...prefs.filter((p) => METRO.includes(p)), ...prefs.filter((p) => !METRO.includes(p))];
+  return order.flatMap((pref) => themeGroupsFor(pref, today).map((g) => ({ pref, theme: g.join('・'), from: today, to, max: METRO.includes(pref) ? 12 : 8 })));
 }
 
-/** 今月のまとめ探しをまだ送っていなければ、その見積もり（円）。ほかの検索はこの分を残して使う（2026-12：16日のまとめ探しを優先） */
+/** 毎日の処理（臨時駐車場の検索・公式サイトの読み直し・ガイドマップ）のために、まとめ探しでも使い切らずに残す金額 */
+export const dailyFloorYen = (budgetYen: number) => Math.max(300, Math.round(budgetYen * 0.1));
+
+/**
+ * 今月のまとめ探しをまだ送っていなければ、その見積もり（円）。ほかの検索はこの分を残して使う（2026-12：16日のまとめ探しを優先）。
+ * 16日以降は残さない（2026-12 修正：上限が足りず送れないままだと、名前からの検索まで止まり続け、新しいイベントが何日も0件になった。
+ * 16日以降は、送れる分だけ一部ずつ送る＝submitMonthlySweep）
+ */
 export async function sweepReserveYen(): Promise<number> {
   if ((await getSetting('sweep_month', '')) === sweepKey()) return 0;
+  if (Number(todayJST().slice(8, 10)) >= SWEEP_DAY) return 0;
   return (await plan()).length * EST_YEN_PER_REQUEST;
 }
 
-/** 今月のまとめ探しを送る（送っていなければ）。上限金額を超えそうなら送らない */
+/** 今月のまとめ探しの進み具合（管理画面・点検用）。sent＝送った数、total＝全部の数（まだ一度も送っていなければ 0／0） */
+export async function sweepProgress(): Promise<{ month: string; done: boolean; sent: number; total: number; due: boolean }> {
+  const month = sweepKey();
+  const done = (await getSetting('sweep_month', '')) === month;
+  const saved = JSON.parse(await getSetting('sweep_plan', '{}')) as { month?: string; targets?: unknown[]; sent?: number };
+  const due = Number(todayJST().slice(8, 10)) >= SWEEP_DAY;
+  if (saved.month === month) return { month, done, sent: saved.sent ?? 0, total: saved.targets?.length ?? 0, due };
+  return { month, done, sent: 0, total: done ? 0 : due ? (await plan()).length : 0, due };
+}
+
+/**
+ * 今月のまとめ探しを送る（送っていなければ）。
+ * 上限金額が全部の分に足りなければ、毎日の処理の分（dailyFloorYen）を残して送れる分だけ一部を送り（大都市圏が先）、
+ * 残りは上限を上げたとき・次の月まで、定期実行のたびに送れるだけ送る（2026-12 修正：前は全部送れないと何も送らず、何日も新規が0件になった）
+ */
 export async function submitMonthlySweep(force = false): Promise<string | null> {
   const month = sweepKey();
   if (!force && (Number(todayJST().slice(8, 10)) < SWEEP_DAY || (await getSetting('sweep_month', '')) === month)) return null;
   if ((await getSetting('sweep_batch', '')) !== '') return null; // 前のバッチの受け取り待ち
-  const targets = await plan();
+  // 今月の計画（一部を送ったあとも同じ並びで続きから送るため、最初に送るときに保存する）
+  const saved = JSON.parse(await getSetting('sweep_plan', '{}')) as { month?: string; targets?: Target[]; sent?: number };
+  const again = force && saved.month === month && (saved.sent ?? 0) >= (saved.targets?.length ?? 0); // 管理画面から送り直す
+  const targets = !again && saved.month === month && saved.targets?.length ? saved.targets : await plan();
+  const sent = !again && saved.month === month ? saved.sent ?? 0 : 0;
+  const rest = targets.slice(sent);
+  if (!rest.length) { await setSetting('sweep_month', month); return null; }
   const { budgetYen } = await discoverSettings();
-  const est = targets.length * EST_YEN_PER_REQUEST;
-  if ((await monthSpend()) + est > budgetYen) {
-    // 「今月は済み」にしない（2026-12 修正：上限を上げても今月分が送られなかった）。1日1回だけ記録して、上限を上げたら次の定期実行で送る
-    const key = `sweep_skip_${todayJST()}`;
-    if (await getSetting(key, '')) return null;
-    await setSetting(key, '1');
-    const m = `まとめ探しを送れません：見積もり約${est}円が今月の上限（${budgetYen}円）を超えるため（上限を上げると次の定期実行で送ります）`;
-    await addLog(m);
-    return m;
+  const spend = await monthSpend();
+  const est = rest.length * EST_YEN_PER_REQUEST;
+  let send = rest;
+  if (spend + est > budgetYen) {
+    const n = Math.floor((budgetYen - dailyFloorYen(budgetYen) - spend) / EST_YEN_PER_REQUEST);
+    if (n < 10) {
+      // 送れる分がほとんど無い。1日1回だけ記録して、上限を上げたら次の定期実行で送る
+      const key = `sweep_skip_${todayJST()}`;
+      if (await getSetting(key, '')) return null;
+      await setSetting(key, '1');
+      const m = `まとめ探しを送れません：残り${rest.length}通り（見積もり約${est}円）に対して、今月の上限（${budgetYen}円）の残りが足りないため（上限を上げると次の定期実行で送ります）`;
+      await addLog(m);
+      return m;
+    }
+    send = rest.slice(0, n);
   }
   client ??= new Anthropic();
   const batch = await client.messages.batches.create({
-    requests: targets.map((t, i) => ({ custom_id: `s${i}`, params: searchParams(t) })),
+    requests: send.map((t, i) => ({ custom_id: `s${i}`, params: searchParams(t) })),
   });
-  await setSetting('sweep_month', month);
+  const nowSent = sent + send.length;
+  await setSetting('sweep_plan', JSON.stringify({ month, targets, sent: nowSent }));
+  if (nowSent >= targets.length) await setSetting('sweep_month', month);
   await setSetting('sweep_batch', batch.id);
-  await setSetting('sweep_targets', JSON.stringify(targets.map((t) => [t.pref, t.theme])));
-  const m = `まとめ探しを送りました（${targets.length}通り・見積もり約${est}円・結果は24時間以内）`;
+  await setSetting('sweep_targets', JSON.stringify(send.map((t) => [t.pref, t.theme])));
+  const part = nowSent < targets.length ? `一部（${nowSent}／${targets.length}通りまで・残りは上限に余裕ができたら送ります）` : sent ? `残り` : '';
+  const m = `まとめ探し${part ? `の${part}` : ''}を送りました（${send.length}通り・見積もり約${send.length * EST_YEN_PER_REQUEST}円・結果は24時間以内）`;
   await addLog(m);
   return m;
 }
