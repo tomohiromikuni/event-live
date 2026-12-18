@@ -6,7 +6,7 @@ import { isStaffOrBot } from '@/lib/staff';
 import { ipHash } from '@/lib/posting';
 import { currentClientId } from '@/lib/contrib';
 
-const SOURCES = new Set(['search', 'x', 'line', 'share', 'sns', 'internal', 'direct', 'other']);
+const SOURCES = new Set(['search', 'x', 'line', 'share', 'qr', 'sns', 'internal', 'direct', 'other']);
 const BOT_RE = /bot|crawler|spider|slurp|preview|facebookexternalhit|headless|lighthouse/i;
 
 /**

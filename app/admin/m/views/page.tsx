@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic';
 /** どこから来たか（ブラウザで判定した種類・components/ViewBeacon.tsx）。運営者の依頼 2026-12：分かりやすい言葉で */
 const SRC: Record<string, [string, string]> = {
   search: ['🔍', 'Google などの検索'], x: ['', 'X（旧Twitter）'], line: ['💬', 'LINE'], share: ['🔗', '共有されたリンク'],
-  sns: ['📱', 'ほかのSNS'], internal: ['🏠', 'イベナウの中（トップ・検索）'], direct: ['⌨️', '直接（ブックマークなど）'], other: ['🌐', 'ほかのサイト'],
+  qr: ['🖨️', 'ポスターのQRから'], sns: ['📱', 'ほかのSNS'], internal: ['🏠', 'イベナウの中（トップ・検索）'], direct: ['⌨️', '直接（ブックマークなど）'], other: ['🌐', 'ほかのサイト'],
 };
 const ORDER = Object.keys(SRC);
 const sorted = (m: Map<string, number>) => [...m.entries()].sort((a, b) => b[1] - a[1] || ORDER.indexOf(a[0]) - ORDER.indexOf(b[0]));

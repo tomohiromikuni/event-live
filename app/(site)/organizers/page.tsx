@@ -16,7 +16,7 @@ export default function Organizers() {
 
       <section className="section">
         <h2>QRコードを配れます</h2>
-        <p>イベントのページの「主催者・関係者の方へ」でQRコードを作れます。チラシ・看板・公式サイトに載せてください。</p>
+        <p>イベントのページの「主催者・関係者の方へ」でQRコードを作れます。チラシ・看板・公式サイトに載せてください。会場に貼る<strong>A4のポスター</strong>（QRコード入り・イベント名と日程も自動で入ります）もそのまま印刷できます。</p>
       </section>
       <section className="section">
         <h2>外国語のページも自動でできます</h2>

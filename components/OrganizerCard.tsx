@@ -31,6 +31,8 @@ export default function OrganizerCard({ url, name, slug, official = false }: { u
           <button type="button" className="btn small" onClick={make} disabled={busy}>{busy ? '作っています…' : 'QRコードを作る'}</button>
         )}
       </div>
+      {/* 会場に貼る A4 ポスター（QR入り・印刷用のページ・2026-12） */}
+      <p className="org-poster"><a className="btn small" href={`/poster/${slug}`} target="_blank" rel="noopener">🖨️ 会場に貼るポスター（A4）を印刷</a></p>
       {/* 公認ページでは「非公式です」の案内を出さない（2026-12） */}
       {official ? (
         <div className="org-note">

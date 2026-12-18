@@ -8,6 +8,7 @@ import { useEffect } from 'react';
 function sourceOf(): string {
   try {
     const ref = new URLSearchParams(location.search).get('ref') ?? '';
+    if (ref === 'poster') return 'qr'; // 会場に貼ったポスターのQRコード
     if (ref) return ref.startsWith('x') ? 'x' : ref.startsWith('line') ? 'line' : 'share';
     const h = document.referrer ? new URL(document.referrer).hostname : '';
     if (!h) return 'direct';

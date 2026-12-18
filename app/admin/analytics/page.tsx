@@ -158,7 +158,7 @@ export default async function Analytics({ searchParams }: { searchParams: Promis
       <div className="panel">
         <h2>どこから来たか（閲覧数）</h2>
         {(() => {
-          const LABEL: Record<string, string> = { search: 'Google などの検索', x: 'X', line: 'LINE', share: '共有リンク（コピーなど）', sns: 'ほかのSNS', internal: 'イベナウの中（トップ・検索）', direct: '直接（ブックマーク・アプリ内など）', other: 'ほかのサイト' };
+          const LABEL: Record<string, string> = { search: 'Google などの検索', x: 'X', line: 'LINE', share: '共有リンク（コピーなど）', qr: 'ポスターのQRコード', sns: 'ほかのSNS', internal: 'イベナウの中（トップ・検索）', direct: '直接（ブックマーク・アプリ内など）', other: 'ほかのサイト' };
           const total = sources.reduce((a, r) => a + r.now, 0);
           if (!total) return <div className="muted small">まだありません（2026-12 から数え始めました）</div>;
           return <div className="table-wrap"><table className="table">
