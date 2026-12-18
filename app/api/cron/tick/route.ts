@@ -25,8 +25,9 @@ const JOBS: { key: string; everyMin: number; run: () => Promise<unknown> }[] = [
   { key: 'discover', everyMin: 30, run: () => discoverStep() },
   { key: 'collect', everyMin: 30, run: () => collectStep() },
   { key: 'health', everyMin: 24 * 60, run: () => healthStep() },
-  { key: 'temp_search', everyMin: 15, run: () => searchTempPending() }, // 公式の臨時駐車場（いちばん大事）は多めに
-  { key: 'temp_final', everyMin: 15, run: () => refreshFinalPending() },
+  { key: 'temp_search', everyMin: 30, run: () => searchTempPending() }, // 公式の臨時駐車場（1回 約5円・2026-12：初詣で対象が増えたため30分に1件）
+  { key: 'temp_final', everyMin: 15, run: () => refreshFinalPending('final') },
+  { key: 'temp_newyear', everyMin: 30, run: () => refreshFinalPending('newyear') }, // 初詣・年越しの途中の確認（12/17・12/26）
   // まとめサイトの下調べ名簿（0円中心）と、警察の交通規制のお知らせとの照合
   { key: 'portal', everyMin: 15, run: () => portalStep() },
   { key: 'police', everyMin: 30, run: () => policeStep() }, // 直前（1週間前〜当日）の公式サイト・PDFの読み直し
@@ -115,8 +116,10 @@ export async function POST(req: Request) {
     for (const j of JOBS) {
       if (done.includes(j.key)) continue;
       const last = Number(await getSetting(`tick_last_${j.key}`, '0')) || 0;
-      // 後回しにされていた収集の処理は、この回いちばん先に
-      const late = t - last - j.everyMin * 60_000 + (starved && ['collect', 'portal', 'discover'].includes(j.key) ? 365 * 86400_000 : 0);
+      // 後回しにされていた収集の処理は、この回いちばん先に。新しいイベントを取り込む自動収集（collect）は、間隔が来ていればいつも先に
+      // （2026-12：初詣の読み直しが増えて1回の持ち時間を使い切り、自動収集が数時間に1回になって「今日増えた」が0件になったため）
+      const first = (starved && ['collect', 'portal', 'discover'].includes(j.key)) || (j.key === 'collect' && t - last >= j.everyMin * 60_000);
+      const late = t - last - j.everyMin * 60_000 + (first ? 365 * 86400_000 : 0);
       if (late >= 0 && late >= overdue) { pick = j; overdue = late; }
     }
     if (!pick) break;
