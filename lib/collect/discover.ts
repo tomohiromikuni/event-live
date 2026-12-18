@@ -119,6 +119,21 @@ export async function nextTarget() {
   return { ...plan[cursor % plan.length], from: today, to, index: cursor % plan.length, total: plan.length, cursor };
 }
 
+/**
+ * 材料切れのときの AIで探す の順番（2026-12）：全国の都道府県を、掲載の少ない県から順に回る（大都市圏だけを回ると同じものばかりになるため）。
+ * 一周するたびに掲載の数を数え直す
+ */
+async function nextTargetAll() {
+  const today = todayJST(), to = addDays(today, SEARCH_DAYS);
+  const { prefs } = await discoverSettings();
+  const counts = new Map((await q<{ prefecture: string; n: number }>(`SELECT prefecture, COUNT(*)::int AS n FROM events
+    WHERE is_sample = 0 AND end_date >= $1 AND start_date <= $2 GROUP BY prefecture`, [today, to])).map((r) => [r.prefecture, r.n]));
+  const order = [...prefs].sort((a, b) => (counts.get(a) ?? 0) - (counts.get(b) ?? 0) || (METRO.includes(b) ? 1 : 0) - (METRO.includes(a) ? 1 : 0));
+  const plan = order.flatMap((p) => themeGroupsFor(p, today).map((g) => ({ pref: p, theme: g.join('・'), max: METRO.includes(p) ? 12 : 8 })));
+  const cursor = Number(await getSetting('discover_fb_cursor', '0')) || 0;
+  return { ...plan[cursor % plan.length], from: today, to, index: cursor % plan.length, total: plan.length, cursor } as Target & { cursor: number };
+}
+
 let client: Anthropic | null = null;
 
 export async function ensureSource() {
@@ -131,7 +146,17 @@ export async function ensureSource() {
   return r.id;
 }
 
-export type Target = { pref: string; theme: string; from: string; to: string; max?: number; indoor?: boolean };
+export type Target = { pref: string; theme: string; from: string; to: string; max?: number; indoor?: boolean; exclude?: string[] };
+
+/**
+ * その都道府県・期間ですでに掲載している（公開・非公開を問わない）イベントの名前（最大80件）。
+ * AI に「これは挙げない」と伝える（2026-12：毎回同じ有名なイベントばかり返り、ほとんどが掲載済みで新規が増えなかったため）
+ */
+export async function listedNames(pref: string, from: string, to: string): Promise<string[]> {
+  const rows = await q<{ name: string }>(`SELECT name FROM events WHERE is_sample = 0 AND prefecture = $1 AND end_date >= $2 AND start_date <= $3
+    ORDER BY start_date LIMIT 80`, [pref, from, to]);
+  return [...new Set(rows.map((r) => r.name.replace(/\s+/g, ' ').slice(0, 40)))];
+}
 
 /** 検索の依頼（毎日の探索・まとめ探しで共通） */
 export function searchParams(t: Target): Anthropic.MessageCreateParamsNonStreaming {
@@ -151,7 +176,7 @@ export function searchParams(t: Target): Anthropic.MessageCreateParamsNonStreami
 - **期間が1か月を超えるもの（長期のイルミネーション・展示・常設の催しなど）は挙げない**（初詣など年末年始の行事は除く）。
 - **小さな地域の行事は挙げない**（町内会・自治会・公民館・学校・保育園の行事、地区の小さなお祭りなど、駐車場やトイレが混むほど人が集まらないもの）。
 ${t.indoor ? '- 年末のカウントダウンライブ・年越しフェスは、ドーム・アリーナ・展示場など屋内の大きな会場のものも挙げてよい（数万人が集まり、駐車場・シャトルバス・終演後の駅が混むもの）。' : '- **屋内のドーム・アリーナ・ホールのコンサートやライブは挙げない**（フェスを探すときも、屋外の会場で開かれるものだけ）。'}出演者・タイムテーブルの情報は不要（会場・日程・公式サイトだけ）。
-- 最大${t.max ?? 8}件。見つからなければ「なし」とだけ答える。
+${t.exclude?.length ? `- **次のイベントはすでに掲載しているので挙げない**（同じイベントの別のページも不要）。これ以外のものを探す：${t.exclude.join('／')}\n` : ''}- 最大${t.max ?? 8}件。見つからなければ「なし」とだけ答える。
 最後に、大きい順に1行に1件ずつ「URL<タブ>イベント名<タブ>規模」の形で書いてください。規模は「大」（全国・地方で有名・来場者数万人以上）か「中」（県内で有名・1万人前後）のどちらか（説明は不要）。`,
     }],
   } as Anthropic.MessageCreateParamsNonStreaming;
@@ -239,12 +264,13 @@ export async function addLog(message: string) {
 }
 
 /** 1回分の探索（毎日の追加分）：次の「都道府県 × テーマ」を探し、見つけた公式ページを「AI整理待ち」に入れる */
-export async function runDiscover() {
+export async function runDiscover(opts: { allPrefs?: boolean } = {}) {
   if (!extractorReady()) return { ok: false, message: 'ANTHROPIC_API_KEY が未設定のため、AIで探すことはできません' };
   const { budgetYen } = await discoverSettings();
   if ((await monthSpend()) + 6 > budgetYen) return { ok: false, message: `今月の上限（${budgetYen}円）に達したため、探していません` };
-  const t = await nextTarget();
-  await setSetting('discover_cursor', String(t.cursor + 1)); // 失敗しても次は別の組み合わせへ
+  const t: Target & { cursor: number } = opts.allPrefs ? await nextTargetAll() : await nextTarget();
+  await setSetting(opts.allPrefs ? 'discover_fb_cursor' : 'discover_cursor', String(t.cursor + 1)); // 失敗しても次は別の組み合わせへ
+  t.exclude = await listedNames(t.pref, t.from, t.to);
   const { urls, usage } = await searchOfficialPages(t);
   await addSpend(costYen(usage));
   let queued = 0, known = 0, blocked = 0;

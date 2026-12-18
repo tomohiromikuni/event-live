@@ -4,7 +4,7 @@ import { one, q } from '../db';
 import { todayJST } from '../dates';
 import { extractorReady } from './extract';
 import { getSetting, setSetting } from './run';
-import { addLog, addSpend, costYen, discoverSettings, monthSpend, parseRanked, queuePage, searchParams, METRO, themeGroupsFor, type Target } from './discover';
+import { addLog, addSpend, costYen, discoverSettings, listedNames, monthSpend, parseRanked, queuePage, searchParams, METRO, themeGroupsFor, type Target } from './discover';
 
 /**
  * まとめ探し（月1回・毎月16日）：対象の都道府県 × その地域・季節のテーマのグループ（`themeGroupsFor`・16日なので来月の分も・最大5つ）を、Message Batches API でまとめて検索する。
@@ -93,8 +93,11 @@ export async function submitMonthlySweep(force = false): Promise<string | null> 
     send = rest.slice(0, n);
   }
   client ??= new Anthropic();
+  // すでに掲載しているイベントは挙げないよう伝える（2026-12：同じものばかり返って新規が少なかったため）
+  const ex = new Map<string, string[]>();
+  for (const t of send) if (!ex.has(t.pref)) ex.set(t.pref, await listedNames(t.pref, t.from, t.to));
   const batch = await client.messages.batches.create({
-    requests: send.map((t, i) => ({ custom_id: `s${i}`, params: searchParams(t) })),
+    requests: send.map((t, i) => ({ custom_id: `s${i}`, params: searchParams({ ...t, exclude: ex.get(t.pref) }) })),
   });
   const nowSent = sent + send.length;
   await setSetting('sweep_plan', JSON.stringify({ month, targets, sent: nowSent }));

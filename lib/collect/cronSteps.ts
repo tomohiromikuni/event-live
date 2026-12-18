@@ -43,7 +43,7 @@ export async function discoverStep(): Promise<{ done: boolean; [k: string]: unkn
  * 材料切れのときだけの AIで探す（2026-12・新しいイベントが何日も0件になることが続いたため）。
  * まとめ探しは月1回・名簿は新着が少ないため、読み取るページが無くなると新規が0件のまま止まって見える。
  * 読み取り待ちのページもまとめ探しの残りも無く、12時間イベントが増えていなければ、2時間に1回・1日4回まで（1回 約5円・1日 約20円まで）
- * 大都市圏とそのまわりを順に探す（`runDiscover`）。月の上限金額と、16日のまとめ探しの取り置き・毎日の処理の分を残す。
+ * 全国の都道府県を、掲載の少ない県から順に探す（`runDiscover({ allPrefs: true })`）。月の上限金額と、16日のまとめ探しの取り置き・毎日の処理の分を残す。
  */
 export const FALLBACK_PER_DAY = 4;
 async function fallbackDiscover(): Promise<string> {
@@ -64,7 +64,7 @@ async function fallbackDiscover(): Promise<string> {
   await setSetting('discover_fb_day', day);
   await setSetting('discover_fb_count', String(n + 1));
   await setSetting('discover_fb_at', String(Date.now()));
-  const r = await runDiscover();
+  const r = await runDiscover({ allPrefs: true });
   return `材料切れのためAIで探しました（今日 ${n + 1}／${FALLBACK_PER_DAY}回）：${r.message}`;
 }
 
