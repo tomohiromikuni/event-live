@@ -29,7 +29,7 @@ const JOBS: { key: string; everyMin: number; run: () => Promise<unknown> }[] = [
   { key: 'temp_search', everyMin: 30, run: () => searchTempPending() }, // 公式の臨時駐車場（1回 約5円・2026-12：初詣で対象が増えたため30分に1件）
   { key: 'temp_final', everyMin: 15, run: () => refreshFinalPending('final') },
   { key: 'temp_newyear', everyMin: 30, run: () => refreshFinalPending('newyear') }, // 初詣・年越しの途中の確認（12/17・12/26）
-  { key: 'newyear_fix', everyMin: 30, run: () => newYearFixStep() }, // 年末年始の名所を必ず載せる（大型扱い・まだ無い名所を1か所ずつ探す・12/1〜1/10）
+  { key: 'newyear_fix', everyMin: 30, run: () => newYearFixStep() }, // 年末年始の名所・冬の大きな行事を必ず載せる（大型扱い・まだ無いものを1か所ずつ探す・12/1〜2/15）
   // まとめサイトの下調べ名簿（0円中心）と、警察の交通規制のお知らせとの照合
   { key: 'portal', everyMin: 15, run: () => portalStep() },
   { key: 'police', everyMin: 30, run: () => policeStep() }, // 直前（1週間前〜当日）の公式サイト・PDFの読み直し

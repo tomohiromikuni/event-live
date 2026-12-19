@@ -717,6 +717,13 @@ const MIGRATIONS: (string | ((q: Q) => Promise<void>))[] = [SCHEMA, V2, V3, V4, 
     const rows = await q<{ id: number; name: string }>('SELECT id, name FROM events WHERE auto_published = 1 AND published = 1 AND official = 0');
     const ids = rows.filter((r) => notTarget(r.name)).map((r) => r.id);
     if (ids.length) await q(`UPDATE events SET published = 0, updated_at = $1 WHERE id IN (${ids.map((_, i) => `$${i + 2}`).join(',')})`, [Date.now(), ...ids]);
+  },
+  // V84：V83 に、会場名も見る決まり（ホール・ドームでのコンサート・歌手のツアー）と、ブライダル・交流会・奉告祭などを足したので、もう一度
+  async (q: Q) => {
+    const { notTarget } = await import('./collect/publish');
+    const rows = await q<{ id: number; name: string; venue_name: string | null }>('SELECT id, name, venue_name FROM events WHERE auto_published = 1 AND published = 1 AND official = 0');
+    const ids = rows.filter((r) => notTarget(r.name, r.venue_name)).map((r) => r.id);
+    if (ids.length) await q(`UPDATE events SET published = 0, updated_at = $1 WHERE id IN (${ids.map((_, i) => `$${i + 2}`).join(',')})`, [Date.now(), ...ids]);
   }];
 
 export type Param = string | number | null;

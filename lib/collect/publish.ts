@@ -53,15 +53,20 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
  */
 export const SMALL_LOCAL_RE = /(町内会|自治会|子ども会|子供会|こども会|公民館|老人会|婦人会|PTA|保育園|保育所|幼稚園|こども園|小学校|中学校|高等学校|運動会|学芸会|文化祭|町民|村民|集落|地区の)/;
 /** 掲載しない種類か（混雑の可能性が低い種類・小さな地域の行事） */
-export const notTarget = (name: string) => NOT_CROWD_RE.test(name) || SMALL_LOCAL_RE.test(name) || quietRite(name) || indoorConcert(name);
-export const NOT_CROWD_RE = /(写真展|展覧会|美術展|企画展|特別展|作品展|展示会|講演会|講演|セミナー|シンポジウム|フォーラム|説明会|講座|教室|ワークショップ|研修|式典|出初式|表彰式|入学式|卒業式|会議|募集|公募|審査会|学級|いけばな|生け花|華道|盆栽|大売出し|大売り出し|大感謝祭|感謝デー|バスツアー|HADO)/;
+export const notTarget = (name: string, venue?: string | null) => NOT_CROWD_RE.test(name) || SMALL_LOCAL_RE.test(name) || quietRite(name) || indoorConcert(name, venue);
+export const NOT_CROWD_RE = /(写真展|展覧会|美術展|企画展|特別展|作品展|展示会|講演会|講演|セミナー|シンポジウム|フォーラム|説明会|講座|教室|ワークショップ|研修|式典|出初式|表彰式|入学式|卒業式|会議|募集|公募|審査会|学級|いけばな|生け花|華道|盆栽|大売出し|大売り出し|大感謝祭|感謝デー|感謝祭|バスツアー|HADO|ブライダル|交流会|奉告祭|安全祈願祭)/;
 // 参列者の少ない神事・法要（運営者の判断 2026-12：年末年始の掲載に混ざっていた）。初詣・十日えびす・例大祭・除夜の鐘など人の集まるものは残す
 const QUIET_RITE_RE = /(遙拝|遥拝|元始祭|昭和天皇祭|大祓|坐禅|座禅|祈祷|祈禱)/;
 const CROWD_RITE_RE = /(初詣|初詣で|十日|えびす|戎|ゑびす|恵比須|例大祭|除夜|初日の出|カウントダウン|COUNTDOWN)/i;
 export const quietRite = (name: string) => QUIET_RITE_RE.test(name) && !CROWD_RITE_RE.test(name);
 // 屋内のドーム・アリーナの公演（運営者の判断 2026-12：駐車場・トイレの混雑の共有に向かない）。年末のカウントダウンライブは残す
 const INDOOR_RE = /((DOME|ARENA)\s*(TOUR|LIVE)|ドーム\s*(ツアー|公演|ライブ)|アリーナ\s*(ツアー|公演|ライブ)|\bIN\s+[A-Z0-9 .]*(DOME|ARENA)\b)/i;
-export const indoorConcert = (name: string) => INDOOR_RE.test(name) && !/(カウントダウン|COUNTDOWN|年越)/i.test(name);
+// 「○○ TOUR」「WORLD TOUR」などの歌手のツアー（ツール・ド・○○は自転車レースなので除く）と、ホール・ドーム・アリーナ・劇場でのコンサート
+const TOUR_RE = /\bTOUR\b(?!\s*DE\b)/i;
+const HALL_RE = /(ドーム|アリーナ|ホール|劇場|会館|文化センター|DOME|ARENA|HALL)/i;
+const SHOW_RE = /(コンサート|ライブ|LIVE|公演|リサイタル|CONCERT|KONZERT)/i;
+export const indoorConcert = (name: string, venue?: string | null) =>
+  (INDOOR_RE.test(name) || TOUR_RE.test(name) || (SHOW_RE.test(name) && HALL_RE.test(`${venue ?? ''} ${name}`))) && !/(カウントダウン|COUNTDOWN|年越)/i.test(name);
 
 export function autoPublishBlocker(d: Extracted, isDuplicate: boolean): string | null {
   if (isDuplicate) return '既存のイベントと重複の可能性';
@@ -75,7 +80,7 @@ export function autoPublishBlocker(d: Extracted, isDuplicate: boolean): string |
   // 載せられる情報が無ければ会場マップの自動作成のあとで非公開に戻る＝settleAutoPublish）
   // 混雑（駐車場・トイレ）の共有に向かない種類は自動公開しない（候補に残すので、必要なら手で承認できる）
   if (NOT_CROWD_RE.test(d.name) || quietRite(d.name)) return '混雑の共有に向かない種類（展示・講座・式典など）';
-  if (indoorConcert(d.name)) return '屋内のドーム・アリーナの公演';
+  if (indoorConcert(d.name, d.venue_name)) return '屋内のドーム・アリーナ・ホールの公演';
   if (SMALL_LOCAL_RE.test(d.name)) return '小さな地域の行事（町内会・公民館・学校など）';
   // 期間の長いもの（31日超・初詣の期間を除く）は作らない（運営者の判断 2026-12）
   if (isLongRun(d.start_date, end)) return '期間が長い（31日超）';
@@ -128,11 +133,11 @@ export async function hasUsefulInfo(eventId: number): Promise<boolean> {
 
 /** 自動で作ったイベントの公開・非公開を、載せられる情報の有無で決める（自動作成したもので、まだ終わっていないものだけ） */
 export async function settleAutoPublish(eventId: number): Promise<'published' | 'hidden' | null> {
-  const ev = await one<{ auto_published: number; published: number; start_date: string; end_date: string; name: string }>('SELECT auto_published, published, start_date, end_date, name FROM events WHERE id = $1', [eventId]);
+  const ev = await one<{ auto_published: number; published: number; start_date: string; end_date: string; name: string; venue_name: string | null }>('SELECT auto_published, published, start_date, end_date, name, venue_name FROM events WHERE id = $1', [eventId]);
   if (!ev || !ev.auto_published || ev.end_date < todayJST()) return null;
   // 掲載しない種類（展示・講座・小さな地域の行事など）は、情報があっても公開しない
   // 期間の長いもの（31日超・初詣の期間を除く）も公開しない（運営者の判断 2026-12）
-  const ok = !notTarget(ev.name) && !isLongRun(ev.start_date, ev.end_date) && await hasUsefulInfo(eventId);
+  const ok = !notTarget(ev.name, ev.venue_name) && !isLongRun(ev.start_date, ev.end_date) && await hasUsefulInfo(eventId);
   if (ok && !ev.published) { await q('UPDATE events SET published = 1, updated_at = $1 WHERE id = $2', [Date.now(), eventId]); return 'published'; }
   if (!ok && ev.published) { await q('UPDATE events SET published = 0, updated_at = $1 WHERE id = $2', [Date.now(), eventId]); return 'hidden'; }
   return null;

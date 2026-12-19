@@ -4,7 +4,7 @@ import { lookupNewYear } from './analytics/actions';
 import PendingButton from '@/components/PendingButton';
 
 /**
- * 🎍 まだ載っていない年末年始の名所（運営者の依頼 2026-12：初詣に向けてページを充実）。12/1〜1/10 だけ・無ければ出さない。
+ * 🎍 まだ載っていない年末年始の名所・冬の大きな行事（運営者の依頼 2026-12：初詣に向けてページを充実）。12/1〜2/15 だけ・無ければ出さない。
  * 「探して掲載」で公式サイトを AI の Web 検索で探し、自動収集へ（約5円・同じ名所は1回だけ）。掲載されるかは自動公開の決まりどおり。
  */
 export default async function NewYearMissing() {
@@ -21,9 +21,9 @@ export default async function NewYearMissing() {
   }
   return (
     <section className="panel small" style={{ margin: '8px 0 12px' }}>
-      <strong>🎍 まだ載っていない初詣・年末年始の名所（{rows.length + hidden.length}か所）</strong>
+      <strong>🎍 まだ載っていない初詣・冬の大きな行事（{rows.length + hidden.length}か所）</strong>
       <p className="muted small" style={{ margin: '4px 0 6px' }}>
-        参拝者の多い寺社などで、まだイベナウに無いものです。「探して掲載」を押すと、公式サイトを探して自動収集に回します（1回 約5円）。
+        参拝者の多い寺社や、冬の大きな行事（雪まつり・一般参賀・有馬記念など）で、まだイベナウに無いものです。「探して掲載」を押すと、公式サイトを探して自動収集に回します（1回 約5円）。
         見つかれば、ふだんの自動収集で取り込み・地図づくり・公開まで進みます（数十分〜数時間）。押さなくても、定期実行が30分に1か所ずつ自動で探します（1か所3回まで・2日おき）。
         見つかった名所のイベントは自動で「特別（広く探す）」にして、駐車場・トイレが少なくても公開します。
       </p>

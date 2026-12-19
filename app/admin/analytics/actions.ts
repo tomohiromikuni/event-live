@@ -49,9 +49,9 @@ export async function lookupNewYear(f: FormData) {
   const { budgetYen } = await discoverSettings();
   if ((await monthSpend()) + 8 > budgetYen) { await addLog(`「${name}」を探せませんでした（今月の上限金額に近いため）`); revalidatePath('/admin'); return; }
   await q('INSERT INTO search_lookups (query, at, found) VALUES ($1, $2, 0) ON CONFLICT (query) DO NOTHING', [key, Date.now()]);
-  const today = todayJST(), y = Number(today.slice(0, 4)) - (today.slice(5) <= '01-10' ? 1 : 0);
+  const today = todayJST(), y = Number(today.slice(0, 4)) - (today.slice(5) <= '02-15' ? 1 : 0);
   try {
-    const { urls, usage } = await searchOfficialPages({ pref, theme: newYearTheme(name, what || undefined), from: today, to: `${y + 1}-01-15`, max: 2 });
+    const { urls, usage } = await searchOfficialPages({ pref, theme: newYearTheme(name, what || undefined), from: today, to: `${y + 1}-02-28`, max: 2 });
     await addSpend(costYen(usage));
     let queued = 0;
     for (const url of urls.slice(0, 3)) if ((await queuePage(url)) === 'queued') queued++;
