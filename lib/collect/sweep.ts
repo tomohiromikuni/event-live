@@ -3,8 +3,9 @@ import Anthropic from '@anthropic-ai/sdk';
 import { one, q } from '../db';
 import { todayJST } from '../dates';
 import { extractorReady } from './extract';
+import { notTarget } from './publish';
 import { getSetting, setSetting } from './run';
-import { addLog, addSpend, costYen, discoverSettings, listedNames, monthSpend, parseRanked, queuePage, searchParams, METRO, themeGroupsFor, type Target } from './discover';
+import { addLog, addSpend, costYen, discoverSettings, listedNames, monthSpend, parseRanked, queuePage, searchOfficialPages, searchParams, METRO, themeGroupsFor, type Target } from './discover';
 
 /**
  * まとめ探し（月1回・毎月16日）：対象の都道府県 × その地域・季節のテーマのグループ（`themeGroupsFor`・16日なので来月の分も・最大5つ）を、Message Batches API でまとめて検索する。
@@ -155,7 +156,85 @@ export async function newYearMissing(today = todayJST()): Promise<{ pref: string
   if (!(md >= '12-01' || md <= '01-10')) return [];
   const year = String(Number(today.slice(0, 4)) - (md <= '01-10' ? 1 : 0));
   const out: { pref: string; name: string; what?: string }[] = [];
-  for (const [pref, name, what] of NEW_YEAR_SPOTS) if (!(await newYearListed(pref, name, year))) out.push({ pref, name, what });
+  for (const [pref, name, what] of NEW_YEAR_SPOTS) if (!(await newYearEvents(pref, name, year)).length) out.push({ pref, name, what });
+  return out;
+}
+
+// 年末年始の行事らしい名前（名所の名前が会場名だけに合うイベント＝イルミネーションなどを、初詣のイベントとまちがえないため）
+const NY_WORD_RE = /(初詣|初詣で|初日の出|十日|えびす|戎|ゑびす|恵比須|歳旦|除夜|元旦|元日|正月|新春|三が日|年越|年末年始|カウントダウン|COUNTDOWN|大晦日|迎春|初春)/i;
+/** 年末年始の名所のイベント（同じ都道府県・名前か会場名に名所の名前・年末年始の行事らしい名前・年末年始に開かれる） */
+async function newYearEvents(pref: string, name: string, year: string) {
+  const rows = await q<{ id: number; name: string; published: number; special: number; loc_src: string; automap_at: number; end_date: string }>(
+    `SELECT id, name, published, special, loc_src, automap_at, end_date FROM events WHERE is_sample = 0 AND prefecture = $1 AND (name LIKE $2 OR venue_name LIKE $2)
+      AND end_date >= $3 AND start_date <= $4`, [pref, `%${coreName(name)}%`, `${year}-12-20`, `${Number(year) + 1}-01-15`]);
+  return rows.filter((r) => (NY_WORD_RE.test(r.name) || r.name.includes(coreName(name))) && !notTarget(r.name));
+}
+const nyYear = (today: string) => String(Number(today.slice(0, 4)) - (today.slice(5) <= '01-10' ? 1 : 0));
+const inNewYearSeason = (today: string) => today.slice(5) >= '12-01' || today.slice(5) <= '01-10';
+
+/**
+ * 年末年始の名所を必ず載せる（運営者の依頼 2026-12「本当に必要なものは必ず入れる」・tick の newyear_fix・30分ごと・12/1〜1/10 だけ）。
+ * ①名所のイベントが見つかっていれば「特別（広く探す）」にして大型扱い（駐車場・トイレを広く探す・臨時駐車場の Web 検索・5か所以下でも公開）にし、地図を作り直す（0円）
+ * ②まだイベントが無い名所は、1回に1か所だけ名前を指定して公式サイトを探し、自動収集の「AI整理待ち」へ（約5円・1か所3回まで・2日おき・月の上限の内側）
+ */
+export async function newYearFixStep(): Promise<string | null> {
+  const today = todayJST();
+  if (!inNewYearSeason(today)) return null;
+  const year = nyYear(today);
+  const out: string[] = [];
+  let marked = 0;
+  const missing: { pref: string; name: string; what?: string }[] = [];
+  for (const [pref, name, what] of NEW_YEAR_SPOTS) {
+    const evs = await newYearEvents(pref, name, year);
+    if (!evs.length) { missing.push({ pref, name, what }); continue; }
+    for (const e of evs) {
+      if (e.special || e.end_date < today) continue;
+      await q('UPDATE events SET special = 1, automap_at = 0, updated_at = $1 WHERE id = $2', [Date.now(), e.id]);
+      marked++;
+    }
+  }
+  if (marked) { out.push(`名所のイベント${marked}件を大型扱いにして地図を作り直します`); await addLog(`年末年始の名所：${marked}件を「特別（広く探す）」にしました（駐車場・トイレを広く探し、5か所以下でも公開）`); }
+  // まとめ探しの結果待ちのあいだは、同じ名所を二重に探さない
+  if (missing.length && extractorReady() && (await getSetting('sweep_batch', '')) === '') {
+    const now = Date.now();
+    for (const m of missing) {
+      const base = `初詣自動:${m.pref}:${m.name}:${m.what ?? ''}:`;
+      const tries = await q<{ at: number }>('SELECT at FROM search_lookups WHERE query LIKE $1 OR query = $2', [`${base}%`, `初詣:${m.pref}:${m.name}:${m.what ?? ''}`]);
+      if (tries.length >= 3 || tries.some((t) => now - Number(t.at) < 2 * 86400_000)) continue;
+      const { budgetYen } = await discoverSettings();
+      if ((await monthSpend()) + 8 > budgetYen) { out.push('上限金額に近いため名所の検索は休み'); break; }
+      await q('INSERT INTO search_lookups (query, at, found) VALUES ($1, $2, 0) ON CONFLICT (query) DO NOTHING', [`${base}${tries.length + 1}`, now]);
+      try {
+        const { urls, usage } = await searchOfficialPages({ pref: m.pref, theme: newYearTheme(m.name, m.what), from: today, to: `${Number(year) + 1}-01-15`, max: 2 });
+        await addSpend(costYen(usage));
+        let queued = 0;
+        for (const url of urls.slice(0, 3)) if ((await queuePage(url, true)) === 'queued') queued++;
+        await q('UPDATE search_lookups SET found = $1 WHERE query = $2', [urls.length, `${base}${tries.length + 1}`]);
+        await addLog(`年末年始の名所「${m.name}」（${m.pref}）を自動で探しました（${tries.length + 1}回目）：公式ページ ${urls.length}件 → ${queued}件をAI整理待ちへ・約${Math.round(costYen(usage))}円`);
+        out.push(`「${m.name}」を探した：${urls.length}件`);
+      } catch (e) {
+        out.push(`「${m.name}」を探せなかった：${e instanceof Error ? e.message : e}`);
+      }
+      break; // 1回に1か所だけ
+    }
+  }
+  return out.length ? out.join('／') : `まだ無い名所 ${missing.length}か所`;
+}
+
+/** 年末年始の名所で、イベントはあるのに公開できていないもの（管理画面のホーム・理由つき） */
+export async function newYearHidden(today = todayJST()): Promise<{ pref: string; name: string; eventId: number; eventName: string; reason: string }[]> {
+  if (!inNewYearSeason(today)) return [];
+  const year = nyYear(today);
+  const out: { pref: string; name: string; eventId: number; eventName: string; reason: string }[] = [];
+  for (const [pref, name] of NEW_YEAR_SPOTS) {
+    const evs = (await newYearEvents(pref, name, year)).filter((e) => e.end_date >= today);
+    if (!evs.length || evs.some((e) => e.published)) continue;
+    const e = evs[0];
+    const reason = e.loc_src === 'none' ? '会場の場所が分からないため非公開'
+      : !Number(e.automap_at) ? '地図づくり待ち（大型扱いにしたので自動で進みます）'
+      : '駐車場・トイレの場所が見つからないため非公開';
+    out.push({ pref, name, eventId: e.id, eventName: e.name, reason });
+  }
   return out;
 }
 

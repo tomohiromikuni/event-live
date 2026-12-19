@@ -709,7 +709,15 @@ const MIGRATIONS: (string | ((q: Q) => Promise<void>))[] = [SCHEMA, V2, V3, V4, 
    CREATE INDEX IF NOT EXISTS event_view_sources_day ON event_view_sources (day)`,
   // V82：大きいイベント（警察のお知らせ・名簿の「大」）の公式サイト探しの回数（見つからなければ1週間おきに3回まで探し直す・2026-12）
   `ALTER TABLE police_events ADD COLUMN IF NOT EXISTS tries INTEGER NOT NULL DEFAULT 0;
-   ALTER TABLE portal_events ADD COLUMN IF NOT EXISTS tries INTEGER NOT NULL DEFAULT 0`];
+   ALTER TABLE portal_events ADD COLUMN IF NOT EXISTS tries INTEGER NOT NULL DEFAULT 0`,
+  // V83：自動で公開したもののうち、関係の薄い種類（ドーム・アリーナの公演・講座・売り出し・ツアー・参列者の少ない神事など）を非公開に
+  // （運営者の判断 2026-12・lib/collect/publish.ts の notTarget と同じ決まり。公認・手で作ったものは残す・データは残す）
+  async (q: Q) => {
+    const { notTarget } = await import('./collect/publish');
+    const rows = await q<{ id: number; name: string }>('SELECT id, name FROM events WHERE auto_published = 1 AND published = 1 AND official = 0');
+    const ids = rows.filter((r) => notTarget(r.name)).map((r) => r.id);
+    if (ids.length) await q(`UPDATE events SET published = 0, updated_at = $1 WHERE id IN (${ids.map((_, i) => `$${i + 2}`).join(',')})`, [Date.now(), ...ids]);
+  }];
 
 export type Param = string | number | null;
 /** SQL を実行して行を返す（プレースホルダは $1, $2 …） */
