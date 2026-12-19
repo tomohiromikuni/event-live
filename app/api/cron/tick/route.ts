@@ -84,6 +84,14 @@ export async function POST(req: Request) {
   try { const m = await notifySnsDrafts(); if (m) out.snsMail = m; } catch { /* 知らせは無くてもよい */ }
   try { const m = await notifyLiveDrafts(); if (m) out.snsLive = m; } catch { /* 知らせは無くてもよい */ }
   const started = Date.now();
+  // 夜中（日本時間0〜6時）は重い処理を30分に1回だけ（運営者の判断 2026-12：Vercel の使用量を抑えるため。
+  // 夜は検索も投稿も少なく、収集・地図づくりは朝にまとめて進めても間に合う）。X の下書きと知らせは毎回動かす
+  const jstHour = new Date(started + 9 * 3600_000).getUTCHours();
+  if (jstHour < 6) {
+    const lastHeavy = Number(await getSetting('tick_last_heavy', '0')) || 0;
+    if (started - lastHeavy < 25 * 60_000) return NextResponse.json({ ok: true, job: null, night: true, ...out });
+  }
+  await setSetting('tick_last_heavy', String(started));
   // 自動収集が後回しにされ続けないように（2026-12：地図の処理が毎回30秒を超えると、収集・名簿が何日も動かないことがあった）。
   // 自動収集・名簿・AIで探すのどれかが2時間以上動いていなければ、この回は地図の処理を飛ばしてそちらを先に回す
   // 2026-12 見直し：収集の3つだけでなく、どの処理も「間隔の3倍（最低2時間）」を超えて動いていなければ、この回は地図の処理を飛ばしてそれを先に回す

@@ -1,9 +1,8 @@
 # OpenStreetMap（無料の公開サーバー）につながらなかったイベントの会場マップを、1時間ごとに取り直す。
 # AI もイベント探し（自動収集）も使わない（費用0円）。対象が無ければすぐ終わる。
 name: osm-retry
+# 2026-12：予定実行は止めた（同じ処理を本番の15分ごとの定期実行 /api/cron/tick でしているため。Vercel の使用量を抑える）。手動でだけ動かす
 on:
-  schedule:
-    - cron: '41 * * * *'
   workflow_dispatch: {}
 jobs:
   retry:
