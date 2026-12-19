@@ -11,6 +11,8 @@ import { requireAdmin } from '@/lib/admin';
 import { XPostLink } from '@/components/admin/XPostLink';
 import { KIND_LABEL, type SnsKind } from '@/lib/sns/compose';
 import { BubbleMark } from '@/components/Logo';
+import { indexRequestRows, SC_HOME } from '../IndexRequests';
+import MIndexRow from './MIndexRow';
 
 async function liveDone(f: FormData) {
   'use server';
@@ -78,6 +80,7 @@ export default async function AdminMobile() {
   const num = (n: number) => n.toLocaleString('ja-JP');
   const lastLine = lastCollect.length > 110 ? `${lastCollect.slice(0, 110)}…` : lastCollect;
 
+  const gsc = await indexRequestRows().catch(() => []);
   return (
     <div className="admin-m">
       <MHead />
@@ -116,6 +119,12 @@ export default async function AdminMobile() {
           </div>
         ))}
       </section>
+
+      {gsc.length > 0 && <section className="am-card am-xday">
+        <div className="am-xhead"><span className="am-label">🔎 Google に登録</span><span className="am-xcount">今日{gsc.length}件</span></div>
+        <p className="am-sub">「検査を開く」→ 結果が出たら「インデックス登録をリクエスト」。押した時点で済みになります（<a href={SC_HOME} target="_blank" rel="noopener noreferrer">Search Console ↗</a>）</p>
+        {gsc.map((r) => <MIndexRow key={r.slug} slug={r.slug} name={r.name} big={r.big} url={r.url} inspect={r.inspect} />)}
+      </section>}
 
       <section className="am-card">
         <p className="am-time">🕒 {hm(Date.now())} 時点の今日の数字</p>
