@@ -86,11 +86,10 @@ export async function POST(req: Request) {
   const started = Date.now();
   // 夜中（日本時間0〜6時）は重い処理を30分に1回だけ（運営者の判断 2026-12：Vercel の使用量を抑えるため。
   // 夜は検索も投稿も少なく、収集・地図づくりは朝にまとめて進めても間に合う）。X の下書きと知らせは毎回動かす
+  // あわせて、Vercel の定期実行と cron-job.org の両方から呼ばれても重い処理を二重に回さないよう、昼も10分は空ける（2026-12）
   const jstHour = new Date(started + 9 * 3600_000).getUTCHours();
-  if (jstHour < 6) {
-    const lastHeavy = Number(await getSetting('tick_last_heavy', '0')) || 0;
-    if (started - lastHeavy < 25 * 60_000) return NextResponse.json({ ok: true, job: null, night: true, ...out });
-  }
+  const lastHeavy = Number(await getSetting('tick_last_heavy', '0')) || 0;
+  if (started - lastHeavy < (jstHour < 6 ? 25 : 10) * 60_000) return NextResponse.json({ ok: true, job: null, skipped: jstHour < 6 ? 'night' : 'recent', ...out });
   await setSetting('tick_last_heavy', String(started));
   // 自動収集が後回しにされ続けないように（2026-12：地図の処理が毎回30秒を超えると、収集・名簿が何日も動かないことがあった）。
   // 自動収集・名簿・AIで探すのどれかが2時間以上動いていなければ、この回は地図の処理を飛ばしてそちらを先に回す
