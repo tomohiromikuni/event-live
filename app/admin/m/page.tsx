@@ -122,8 +122,8 @@ export default async function AdminMobile() {
 
       {gsc.length > 0 && <section className="am-card am-xday">
         <div className="am-xhead"><span className="am-label">🔎 Google に登録</span><span className="am-xcount">今日{gsc.length}件</span></div>
-        <p className="am-sub">「検査を開く」→ 結果が出たら「インデックス登録をリクエスト」。押した時点で済みになります（<a href={SC_HOME} target="_blank" rel="noopener noreferrer">Search Console ↗</a>）</p>
-        {gsc.map((r) => <MIndexRow key={r.slug} slug={r.slug} name={r.name} big={r.big} url={r.url} inspect={r.inspect} />)}
+        <p className="am-sub">「コピーして開く」→ Search Console の上の「URL を検査」欄に貼り付け → 結果が出たら「インデックス登録をリクエスト」。押した時点で済みになります</p>
+        {gsc.map((r) => <MIndexRow key={r.slug} slug={r.slug} name={r.name} big={r.big} url={r.url} home={SC_HOME} />)}
       </section>}
 
       <section className="am-card">
