@@ -1012,6 +1012,8 @@ export default function EventLive(p: Props) {
             <Confetti key={thanks.id} />
             <div className="sheet thanks" role="dialog" aria-label="投稿ありがとうございます" onPointerDown={() => setThanksHold(true)} {...swipeThanks}>
               <div className="sheet-grip" />
+              {/* 右上の ✕ ですぐ閉じられるように（運営者の依頼 2026-12・施設のシートと同じ） */}
+              <div className="sheet-xbar"><button type="button" className="sheet-x" aria-label={t('閉じる')} onClick={(e) => { e.stopPropagation(); setThanks(null); }}>✕</button></div>
               {!thanksHold && <div className="thanks-timer" aria-hidden />}
               <h3><span className="pop">🎉</span>{t('投稿ありがとうございます！')}</h3>
               <p className="thanks-lead">{t('あなたの情報がイベント参加者に共有されました。')}</p>

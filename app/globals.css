@@ -208,6 +208,7 @@ button[aria-busy="true"] { opacity: .75; cursor: wait; }
 /* 上に地図が無いシートの丸いボタンは、閉じる×と重ならないよう下げる（2026-12） */
 .go-round.nomap { margin-top: 46px; }
 .sheet-x:active { transform: translateY(2px); box-shadow: none; }
+.sheet.thanks .sheet-x { top: 10px; }
 .sheet-grip { width: 44px; height: 6px; border-radius: 3px; background: var(--ink); opacity: .25; margin: 4px auto 12px; }
 .sheet h3 { margin: 2px 0 0; font-size: 21px; font-weight: 900; }
 .sheet .current { margin: 12px 0 16px; padding: 12px 14px; border-radius: 14px; background: var(--bg); font-size: 14px; font-weight: 700; }
