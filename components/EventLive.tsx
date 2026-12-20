@@ -5,7 +5,7 @@ import dynamic from 'next/dynamic';
 import { createPortal } from 'react-dom';
 import KindIcon from '@/components/Icon';
 import { iconHtml } from '@/lib/icons';
-import { clockTime, FRESH_MIN, freshness, levelColor, relTime } from '@/lib/freshness';
+import { ageMinutes, clockTime, FRESH_MIN, freshness, levelColor, relTime } from '@/lib/freshness';
 import { consensus, consensusNote, type Consensus } from '@/lib/consensus';
 import { makeT, makeTx, relTimeL, trAuto, trLabel, type Lang, type T } from '@/lib/i18n';
 import type { Category, Report, Spot } from '@/lib/types';
@@ -399,7 +399,7 @@ export default function EventLive(p: Props) {
     const stale = latest && freshness(latest.created_at, now) === 'stale';
     const border = c.options.length ? levelColor(latest?.level) : c.color;
     const badge = latest && !stale ? `<span class="mk-badge" style="background:${levelColor(latest.level)}">${escapeHtml(lab(latest.label))}<em class="mk-time">${escapeHtml(rel(latest.created_at, now))}</em></span>` : ''; // 状況の札（空きあり）とは別に、その札の右上に小さな丸い札で何分前（タブの札と同じ見せ方・運営者の依頼 2026-12）。古い投稿は白地に⚠️
-    const oldBadge = latest && stale ? `<span class="mk-badge old">⚠️ ${escapeHtml(rel(latest.created_at, now))}</span>` : '';
+    const oldBadge = latest && stale && ageMinutes(latest.created_at, now) < 60 ? `<span class="mk-badge old">⚠️ ${escapeHtml(rel(latest.created_at, now))}</span>` : '';
     return {
       id: s.id, lat: s.lat, lng: s.lng, title: nm(s.name), live: !!latest && !stale,
       html: `<div class="mk${selected === s.id ? ' selected' : ''}${stale ? ' stale' : ''}${s.source === 'guide' ? ' est' : ''}${isTemp(s) ? ' temp' : ''}${s.source === 'user' ? ` userpin${(pins[s.id]?.yes ?? 1) < 2 ? ' faint' : ''}` : ''}" style="border-color:${isStoreToilet(s) && !latest ? '#0d9488' : border}">${iconHtml('category', c.slug, c.icon, 18)}${badge || oldBadge || (isStoreToilet(s) ? `<span class="mk-tag shop">${escapeHtml(storeTag(s))}</span>` : '') || (originTag(s, c.slug, pins[s.id], t) ? `<span class="mk-tag ${originTag(s, c.slug, pins[s.id], t)!.cls}">${originTag(s, c.slug, pins[s.id], t)!.text}</span>` : '')}</div>`,
@@ -660,7 +660,7 @@ export default function EventLive(p: Props) {
                   {!toTemp && (tabIds.length === 2 || kinds.length > 1) && <b>{rel(best.created_at, now)}</b>}
                   {toTemp && <b className="to-temp">{t('臨時へ ›')}</b>}
                 </span>
-              ) : best ? <span className="et-badge old"><b>⚠️ {rel(best.created_at, now)}</b></span>
+              ) : best && ageMinutes(best.created_at, now) < 60 ? <span className="et-badge old"><b>⚠️ {rel(best.created_at, now)}</b></span>
                 : null /* タブの「投稿なし」も出さない（2026-12：投稿があるときだけ状況を出す） */}
             </button>
           );
