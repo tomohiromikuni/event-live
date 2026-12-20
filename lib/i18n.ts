@@ -40,7 +40,7 @@ const EN: Record<string, string> = {
   // カード
   '現地の投稿': 'Visitor report', 'あなたの投稿': 'Your report', '会場まわりのトイレ：': 'Toilets around the venue: ', '多め': 'many', 'ふつう': 'average', '少なめ': 'few',
   '（地図上で{n}か所）': ' ({n} on the map)', '地図の位置は未確認': 'location not confirmed', '位置は目安': 'approx. location',
-  'ほかの{n}か所を表示': 'Show {n} more', '未確認': 'Not confirmed', '🚧 交通規制：': '🚧 Traffic restrictions: ', '公式情報': 'Official info', '続きを見る': 'More',
+  'ほかの{n}か所を表示': 'Show {n} more', '未確認': 'Not confirmed', '🚧 交通規制：': '🚧 Traffic restrictions: ', '公式情報': 'Official info', '公式X': 'Official X', '当日の変更は公式の案内でご確認ください': 'Check the official info for same-day changes', '🕒 時刻表は公式サイトで': '🕒 Timetable on official site', '運行時間・時刻の変更は公式の案内でご確認ください': 'Check the official info for timetable changes', '続きを見る': 'More',
   '{x}のいまを投稿する': 'Report {x} now', '{x}の状況を見る': 'See {x} status',
   '屋台・飲食エリア': 'Food stalls & areas', '場所の案内のみ': 'Location only', '地図で見る ›': 'See on map ›', '地図のオレンジの範囲が、屋台・飲食エリアです': 'Orange areas on the map are food stall areas',
   '仮設': 'Temporary', '臨時': 'Temporary', '公式案内': 'Official', '1人の報告': '1 visitor report', '{n}人が確認': '{n} confirmed',

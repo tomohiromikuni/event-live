@@ -724,7 +724,10 @@ const MIGRATIONS: (string | ((q: Q) => Promise<void>))[] = [SCHEMA, V2, V3, V4, 
     const rows = await q<{ id: number; name: string; venue_name: string | null }>('SELECT id, name, venue_name FROM events WHERE auto_published = 1 AND published = 1 AND official = 0');
     const ids = rows.filter((r) => notTarget(r.name, r.venue_name)).map((r) => r.id);
     if (ids.length) await q(`UPDATE events SET published = 0, updated_at = $1 WHERE id IN (${ids.map((_, i) => `$${i + 2}`).join(',')})`, [Date.now(), ...ids]);
-  }];
+  },
+  // V85：公式 X（公式サイトのトップに貼ってある X のアカウントだけ・2026-12）
+  `ALTER TABLE events ADD COLUMN IF NOT EXISTS official_x TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE events ADD COLUMN IF NOT EXISTS official_x_at BIGINT NOT NULL DEFAULT 0`];
 
 export type Param = string | number | null;
 /** SQL を実行して行を返す（プレースホルダは $1, $2 …） */

@@ -62,6 +62,8 @@ type Props = {
   staff?: Record<number, StaffNow>;
   /** イベントの公式サイト（臨時・仮設の出典が公式サイトなら「公式サイト」と書くため） */
   officialUrl?: string;
+  /** 公式 X のアカウント名（公式サイトに貼ってあるものだけ） */
+  officialX?: string;
   /** 都道府県＋市区町村（位置の分からない施設を Google マップで探すボタンの検索語に使う） */
   area?: string;
   /** 現地情報を投稿した直後に出す共有（サンプル・非公開イベントでは出さない） */
@@ -823,6 +825,23 @@ export default function EventLive(p: Props) {
                 <div className="tc-off"><span className="src-tag official">{t('公式情報')}</span>{body}</div>
               );
             })()}
+            {tp.id === 'shuttle' && p.officialUrl && (
+              /* シャトルバスの時刻は公式で確かめてもらう（運営者の依頼 2026-12：時刻は変わりやすい。ここには書かれている要点だけ） */
+              <div className="tc-links">
+                <div className="tc-links-row"><a className="tc-link" href={p.officialUrl} target="_blank" rel="noopener noreferrer">{t('🕒 時刻表は公式サイトで')}</a></div>
+                <p className="tc-links-note">{t('運行時間・時刻の変更は公式の案内でご確認ください')}</p>
+              </div>
+            )}
+            {tp.id === 'parking' && (p.officialUrl || p.officialX) && (
+              /* 案A（運営者の判断 2026-12）：公式の最新情報へのリンク。公式 X は公式サイトに貼ってあるものだけ・埋め込みはしない */
+              <div className="tc-links">
+                <div className="tc-links-row">
+                  {p.officialUrl && <a className="tc-link" href={p.officialUrl} target="_blank" rel="noopener noreferrer">🔗 {t('公式サイト')}</a>}
+                  {p.officialX && <a className="tc-link x" href={`https://x.com/${p.officialX}`} target="_blank" rel="noopener noreferrer">𝕏 {t('公式X')}</a>}
+                </div>
+                <p className="tc-links-note">{t('当日の変更は公式の案内でご確認ください')}</p>
+              </div>
+            )}
             {single && (
               <button className={`tc-btn spot-item ${p.postable ? 'primary' : ''}`} onClick={() => setSelected(single.id)}>
                 {t(p.postable ? '{x}のいまを投稿する' : '{x}の状況を見る', { x: t(tp.title) })}
