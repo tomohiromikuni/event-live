@@ -238,6 +238,30 @@ export default function LeafletMap(props: Props) {
     return '位置情報が許可されていません。ブラウザのアドレスバーの鍵のマークから、このサイトの位置情報を許可してください。';
   }
 
+  /**
+   * 会場から遠いとき、地図の上に5秒だけ吹き出しで知らせる（地図の下の案内は気づかれにくいため・運営者の依頼 2026-12）。
+   * 地図の下の案内（LocateNote）はそのまま残す。
+   */
+  function farToast(map: L.Map, lib: typeof L, d: number) {
+    const lang = cbRef.current.lang ?? 'ja', ja = lang === 'ja', tx = makeTx(lang);
+    const km = d >= 10_000 ? `${Math.round(d / 1000)}km` : `${(d / 1000).toFixed(1)}km`;
+    const box = map.getContainer();
+    box.querySelector('.map-toast')?.remove();
+    const el = lib.DomUtil.create('div', 'map-toast', box);
+    el.setAttribute('role', 'status');
+    const msg = lib.DomUtil.create('div', 'map-toast-msg', el);
+    msg.textContent = ja ? `📍 いまの場所は会場から 約${km}` : `📍 ${tx('You are ')}${tx('about {km}', { km })}`;
+    const sub = lib.DomUtil.create('div', 'map-toast-sub', el);
+    sub.textContent = ja ? '地図は会場付近のままです' : tx(' from the venue. The map stays on the venue.').trim();
+    const btn = lib.DomUtil.create('button', 'map-toast-btn', el) as HTMLButtonElement;
+    btn.type = 'button'; btn.textContent = ja ? '自分の位置を見る' : tx('Show me');
+    lib.DomEvent.disableClickPropagation(el);
+    const close = () => { el.classList.add('out'); setTimeout(() => el.remove(), 300); };
+    btn.onclick = (e) => { e.stopPropagation(); window.dispatchEvent(new Event('evenow:show-me')); close(); };
+    el.onclick = close;
+    setTimeout(close, 5000);
+  }
+
   /** 現在地ボタン：押すと端末の位置を地図に表示（もう一度押すと止める）。位置はどこにも送らない */
   function addLocateControl(map: L.Map, lib: typeof L) {
     let watch: number | null = null;
@@ -283,7 +307,7 @@ export default function LeafletMap(props: Props) {
               const venue = venueRef.current;
               const d = venue ? map.distance(last, venue) : 0;
               // 会場から遠い（3km超）ときは地図を会場のままにして、距離と道順を案内する（遠くの自分の位置へ飛ばない）
-              if (venue && d > FAR_M) { tell(true, '', d); return; }
+              if (venue && d > FAR_M) { tell(true, '', d); farToast(map, lib, d); return; }
               // 会場の近くなら、会場と自分の両方が入るように表示
               map.fitBounds(lib.latLngBounds([last, ...(venue ? [venue] : [])]).pad(0.3), { maxZoom: 17 });
               tell(true);
