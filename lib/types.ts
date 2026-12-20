@@ -18,6 +18,8 @@ export type EventRow = {
   summary: string; organizer: string; official_url: string; access: string;
   /** 公式サイトのトップに貼ってある公式 X のアカウント名（無ければ ''・lib/officialX.ts） */
   official_x?: string;
+  /** 公式の大事なお知らせ（50字ほど・自分の言葉）と出典・確認した時刻（lib/tempFacilities.ts） */
+  notice?: string; notice_src?: string; notice_at?: number;
   nearest_station: string; traffic_info: string; parking_info: string; ticket_info: string;
   shuttle_info: string; toilet_info: string; food_info: string;
   /** 公式に書かれた混みやすい時間帯・場所の案内（無ければ空） */

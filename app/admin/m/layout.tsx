@@ -1,4 +1,4 @@
-import PullRefresh from './PullRefresh';
+import PullRefresh from '@/components/PullRefresh';
 import { APP_VERSION } from '@/lib/version';
 
 export default function MobileAdminLayout({ children }: { children: React.ReactNode }) {

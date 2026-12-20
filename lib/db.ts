@@ -727,7 +727,11 @@ const MIGRATIONS: (string | ((q: Q) => Promise<void>))[] = [SCHEMA, V2, V3, V4, 
   },
   // V85：公式 X（公式サイトのトップに貼ってある X のアカウントだけ・2026-12）
   `ALTER TABLE events ADD COLUMN IF NOT EXISTS official_x TEXT NOT NULL DEFAULT ''`,
-  `ALTER TABLE events ADD COLUMN IF NOT EXISTS official_x_at BIGINT NOT NULL DEFAULT 0`];
+  `ALTER TABLE events ADD COLUMN IF NOT EXISTS official_x_at BIGINT NOT NULL DEFAULT 0`,
+  // V86：公式の大事なお知らせ（中止・変更・駐車場の閉鎖など・公式サイトの読み取りのついで・2026-12）
+  `ALTER TABLE events ADD COLUMN IF NOT EXISTS notice TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE events ADD COLUMN IF NOT EXISTS notice_src TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE events ADD COLUMN IF NOT EXISTS notice_at BIGINT NOT NULL DEFAULT 0`];
 
 export type Param = string | number | null;
 /** SQL を実行して行を返す（プレースホルダは $1, $2 …） */

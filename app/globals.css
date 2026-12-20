@@ -1810,7 +1810,8 @@ details.tc-off[open] > summary { margin-bottom: 4px; }
 .am-xmini.am-mini-ghost { border-color: var(--border); color: var(--muted); }
 
 /* スマホ管理：下に引いて更新（ボタンの代わり・ブラウザの引っぱり更新は止めて二重にしない） */
-html:has(.admin-m), html:has(.admin-m) body { overscroll-behavior-y: contain; }
+html:has(.admin-m), html:has(.admin-m) body, html:has(.event-page), html:has(.event-page) body { overscroll-behavior-y: contain; }
+.am-ptr.ptr-page { z-index: 3500; }
 .am-ptr { position: fixed; top: 0; left: 50%; z-index: 50; display: flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 999px; background: #fff; border: var(--pop-border, 2px solid #1b1530); box-shadow: 2px 2px 0 #1b1530; color: #1b1530; font-size: 13px; font-weight: 700; opacity: 0; pointer-events: none; transition: opacity .15s; }
 .am-ptr.on { opacity: 1; }
 .am-ptr-i { display: inline-block; font-size: 16px; color: #e0245e; }
@@ -1852,3 +1853,9 @@ html:has(.admin-m), html:has(.admin-m) body { overscroll-behavior-y: contain; }
 .tc-link.x { background: var(--ink); color: #fff; }
 .tc-links-note { margin: 6px 2px 0; font-size: 12px; color: var(--muted); }
 @media (prefers-color-scheme: dark) { .tc-link { background: #1f1b2e; color: #fff; } .tc-link.x { background: #fff; color: #1b1530; } }
+
+/* 公式の大事なお知らせ（写真の下・2026-12） */
+.official-notice { display: flex; flex-direction: column; gap: 2px; margin: 12px 0 10px; padding: 9px 12px; border-radius: 12px; background: #fff7ed; border: 2px solid #ea580c; font-size: 14px; font-weight: 700; line-height: 1.55; }
+.official-notice .on-label { font-size: 12px; font-weight: 900; color: #c2410c; }
+.official-notice a { color: #c2410c; text-decoration: underline; white-space: nowrap; }
+@media (prefers-color-scheme: dark) { .official-notice { background: #431407; border-color: #9a3412; color: #fed7aa; } .official-notice a, .official-notice .on-label { color: #fdba74; } }

@@ -1,4 +1,5 @@
 import { dedupeSpots } from '@/lib/dedupe';
+import PullRefresh from '@/components/PullRefresh';
 import { nameVariants } from '@/lib/searchWords';
 import { after } from 'next/server';
 import Link from 'next/link';
@@ -349,6 +350,8 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
       {ld.length > 0 && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ldScript(ld) }} />}
       {/* いまの混雑（最終更新）の行は、ヘッダーのすぐ下（いちばん上）に出す。中身は EventLive が作って、ここへ送る */}
       <div id="now-slot" className="now-slot" />
+      {/* 画面のいちばん上で下に引っぱって離すと読み直す（運営者の依頼 2026-12：アプリの中のブラウザでは引っぱって更新できないことがあるため） */}
+      <PullRefresh reload />
       {e.is_sample ? (
         <div className="banner sample"><span className="banner-label">サンプル</span><span>これは動作確認用の<strong>サンプルデータ</strong>です。実在のイベントではありません。</span></div>
       ) : null}
@@ -404,6 +407,13 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
         </div>
       </div>
 
+      {/* 公式の大事なお知らせ（中止・変更・駐車場の閉鎖など・運営者の依頼 2026-12）：公式サイトを読んだときの短いまとめと確認した日・公式へのリンク。日本語版のみ */}
+      {!isEn && e.notice?.trim() && (
+        <p className="official-notice">
+          <span className="on-label">⚠️ 公式のお知らせ{e.notice_at ? `（${new Date(Number(e.notice_at) + 9 * 3600_000).toISOString().slice(5, 10).replace('-', '/').replace(/^0/, '')} 確認）` : ''}</span>
+          <span>{e.notice}{(e.notice_src || e.official_url) && <> <a href={e.notice_src || e.official_url} target="_blank" rel="noopener noreferrer">公式で見る ↗</a></>}</span>
+        </p>
+      )}
       {!isEn && myViews >= MIN_VIEWS_TO_SHOW && (
         <a className="my-views" href="/me">
           <span aria-hidden="true">🙌</span>
