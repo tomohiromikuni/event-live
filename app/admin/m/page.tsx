@@ -52,7 +52,9 @@ export default async function AdminMobile() {
     pendingCounts(),
     collectProblems().catch(() => [] as string[]),
     // 公開中のイベント（終わったものは除く・運営者の依頼 2026-12）
-    one<{ n: number }>(`SELECT COUNT(*)::int AS n FROM events WHERE published = 1 AND is_sample = 0 AND (end_date IS NULL OR end_date = '' OR end_date >= $1)`, [today]),
+    // 非公開（まだ終わっていないもの・地図づくり待ち・駐車場やトイレが見つからない・対象外など）も並べる（運営者の依頼 2026-12）
+    one<{ n: number; hidden: number }>(`SELECT COUNT(*) FILTER (WHERE published = 1)::int AS n, COUNT(*) FILTER (WHERE published = 0)::int AS hidden
+      FROM events WHERE is_sample = 0 AND (end_date IS NULL OR end_date = '' OR end_date >= $1)`, [today]),
   ]);
   // 定期実行が止まっていないか（自動収集・名簿・AIで探すのどれかが3時間以上動いていない）
   const jobs: [string, string][] = [['collect', '自動収集'], ['portal', 'まとめサイトの名簿'], ['discover', 'AIで探す']];
@@ -130,6 +132,7 @@ export default async function AdminMobile() {
         <p className="am-time">🕒 {hm(Date.now())} 時点の今日の数字</p>
         <div className="am-block">
           <div className="am-row"><span className="am-label">📅 公開中のイベント</span><b>{num(pubNow?.n ?? 0)}<small>件</small></b></div>
+          <p className="am-sub">非公開 <b>{num(pubNow?.hidden ?? 0)}</b>件（終わっていないもの）</p>
           <p className="am-sub">今日増えた <b className={fresh?.pub ? 'am-up' : ''}>+{fresh?.pub ?? 0}</b>件{(fresh?.n ?? 0) > (fresh?.pub ?? 0) ? `（取り込み ${fresh?.n}件のうち）` : ''}</p>
         </div>
         <a href="/admin/m/views" className="am-tap am-block">
