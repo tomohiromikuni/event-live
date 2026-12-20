@@ -627,9 +627,12 @@ export default function EventLive(p: Props) {
           // タブは「何か所載っているか（臨時・仮設は別に）」と「どんな状況が混ざっているか（色の点）」「最新の投稿が何分前か」
           const freshR = spots.map((s) => latestBySpot.get(s.id)).filter((r): r is Report => !!r && freshness(r.created_at, now) !== 'stale');
           const kinds = [...new Map(freshR.map((r) => [r.label, r.level] as const)).entries()].sort((x, y) => x[1] - y[1]);
+          // 近くの駐車場が満車の投稿があり、公式の臨時駐車場があるときは、タブを押すと臨時駐車場の一覧へ（次の行き先へ案内する・2026-12）
+          const toTemp = tp.id === 'parking' && kinds.some(([, lv]) => lv >= 3) && spots.some(isTemp);
           return (
             <button key={tp.id} type="button" role="tab" aria-selected={tab === tp.id} aria-controls={`topic-${tp.id}`}
-              className={`ev-tab ${tab === tp.id ? 'on' : ''}`} style={{ ['--c' as string]: cat?.color ?? '#64748b' }} onClick={() => openTab(tp.id)}>
+              className={`ev-tab ${tab === tp.id ? 'on' : ''}`} style={{ ['--c' as string]: cat?.color ?? '#64748b' }}
+              onClick={() => { openTab(tp.id); if (toTemp) setTimeout(() => document.getElementById('topic-parking')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80); }}>
               <span className="et-head"><span className="et-icon">{cat && <KindIcon kind="category" slug={cat.slug} emoji={cat.icon} size={16} />}</span>
               <span className="et-name">{tp.id === 'shuttle' ? t('バス') : t(tp.title)}</span></span>
               {/* 何か所載っているか（臨時・仮設は別に）。ファーストビューで「何が得られるか」が一目で分かるように */}
@@ -646,7 +649,8 @@ export default function EventLive(p: Props) {
                   style={{ background: kinds.length === 1 ? levelColor(kinds[0][1]) : '#fff', color: kinds.length === 1 ? '#fff' : 'var(--ink)' }}>
                   {kinds.length > 1 && kinds.map(([label, level]) => <i key={label} style={{ background: levelColor(level) }} />)}
                   {kinds.length === 1 && <span>{tp.id === 'parking' ? t('近隣') : ''}{lab(kinds[0][0]).split(/[・（(]/)[0]}</span>}
-                  {(tabIds.length === 2 || kinds.length > 1) && <b>{rel(best.created_at, now)}</b>}
+                  {!toTemp && (tabIds.length === 2 || kinds.length > 1) && <b>{rel(best.created_at, now)}</b>}
+                  {toTemp && <b className="to-temp">{t('臨時へ ›')}</b>}
                 </span>
               ) : best ? <span className="et-badge old"><b>⚠️ {rel(best.created_at, now)}</b></span>
                 : null /* タブの「投稿なし」も出さない（2026-12：投稿があるときだけ状況を出す） */}

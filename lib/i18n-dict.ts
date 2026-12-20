@@ -134,6 +134,7 @@ export const DICT: Record<string, [zh: string, ko: string]> = {
   "You are ": ["你现在距离会场", "현재 위치는 행사장에서 "],
   " from the venue. The map stays on the venue.": ["。地图仍显示会场周边", " 떨어져 있어요. 지도는 행사장 주변을 그대로 보여 줍니다"],
   "Tap a parking lot or other place → “📍 Go here” for directions": ["点击想去的停车场等地点 →「📍 前往这里」即可显示路线", "가고 싶은 주차장 등을 누르고 →「📍 여기로 가기」를 누르면 길안내가 나와요"],
+  "Temp lots ›": ["临时停车场 ›", "임시 주차장 ›"],
   "Nearby: ": ["附近", "근처 "],
   "Show me": ["查看我的位置", "내 위치 보기"],
   "about {km}": ["约{km}", "약 {km}"],
