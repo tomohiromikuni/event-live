@@ -4,7 +4,8 @@ import type * as L from 'leaflet';
 import { shapeStyle, type MapShape } from '@/lib/shapes';
 import { makeTx, type Lang } from '@/lib/i18n';
 
-export type MapMarker = { id: number; lat: number; lng: number; html: string; title: string; draggable?: boolean };
+/** live：いまの投稿がある施設（まとめた丸に入れず、いつも1つずつ出す＝どこが空いているか分かるように・2026-12） */
+export type MapMarker = { id: number; lat: number; lng: number; html: string; title: string; draggable?: boolean; live?: boolean };
 
 type Props = {
   /** 見取り図の大きさ（座標は [y, x]、左下が原点）。geo のときは使わない */
@@ -22,6 +23,8 @@ type Props = {
   /** 管理画面の作図ツールが地図を直接操作するためのフック */
   onReady?: (map: L.Map, lib: typeof L) => void;
   focus?: { lat: number; lng: number } | null;
+  /** この地点（複数なら全部が入る範囲）へ寄せる。key が変わるたびに動く（タブの札を押したとき） */
+  flyTo?: { pts: [number, number][]; key: number } | null;
   /** geo のとき「現在地」ボタンを出す（位置はこの端末の画面に表示するだけ。サーバーには送らない・保存しない） */
   locate?: boolean;
   /** 地図のボタン・案内の言語 */
@@ -453,7 +456,7 @@ export default function LeafletMap(props: Props) {
       const cells = new Map<string, MapMarker[]>();
       singles = [];
       for (const m of all) {
-        if (f && Math.abs(m.lat - f.lat) < 1e-7 && Math.abs(m.lng - f.lng) < 1e-7) { singles.push(m); continue; }
+        if (m.live || (f && Math.abs(m.lat - f.lat) < 1e-7 && Math.abs(m.lng - f.lng) < 1e-7)) { singles.push(m); continue; }
         const p = map.project([m.lat, m.lng], z);
         const k = `${Math.floor(p.x / CELL_PX)}_${Math.floor(p.y / CELL_PX)}`;
         (cells.get(k) ?? cells.set(k, []).get(k)!).push(m);
@@ -489,6 +492,13 @@ export default function LeafletMap(props: Props) {
 
   useEffect(renderShapes, [props.shapes]);
   useEffect(() => { renderMarkers(); mapRef.current?.fire('zoomend'); }, [props.markers]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    const map = mapRef.current, lib = libRef.current, ft = props.flyTo;
+    if (!map || !lib || !ft || !ft.pts.length) return;
+    if (ft.pts.length === 1) map.flyTo(ft.pts[0], Math.max(map.getZoom(), 17), { duration: 0.6 });
+    else map.flyToBounds(lib.latLngBounds(ft.pts), { padding: [56, 56], maxZoom: 17, duration: 0.6 });
+  }, [props.flyTo?.key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (props.focus && mapRef.current) mapRef.current.panTo([props.focus.lat, props.focus.lng], { animate: true });

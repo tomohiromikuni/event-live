@@ -1872,3 +1872,4 @@ html:has(.admin-m), html:has(.admin-m) body, html:has(.event-page), html:has(.ev
 .ev-tab .et-badge.old { background: #fff; color: #b45309; }
 .ev-tabs.seg.two .et-badge { font-size: 11px; }
 .ev-tab .et-badge .to-temp { background: #fff; color: #c2410c; border-radius: 99px; padding: 0 5px; margin-right: -4px; }
+.ev-tab .et-badge { cursor: pointer; }

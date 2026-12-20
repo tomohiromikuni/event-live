@@ -302,6 +302,8 @@ export default function EventLive(p: Props) {
   }, []);
   // 利用者がタブを自分で選んだ（または #toilet などで開いた）ら、自動では切り替えない
   const tabChosen = useRef(false);
+  /** タブの札を押したら、投稿のある施設へ地図を寄せる（運営者の依頼 2026-12：まとめた丸の中だとどこが空いているか分からないため） */
+  const [flyTo, setFlyTo] = useState<{ pts: [number, number][]; key: number } | null>(null);
   function openTab(id: string) {
     tabChosen.current = true;
     setTab(id);
@@ -398,7 +400,7 @@ export default function EventLive(p: Props) {
     const border = c.options.length ? levelColor(latest?.level) : c.color;
     const badge = latest && !stale ? `<span class="mk-badge" style="background:${levelColor(latest.level)}">${escapeHtml(lab(latest.label))}</span>` : '';
     return {
-      id: s.id, lat: s.lat, lng: s.lng, title: nm(s.name),
+      id: s.id, lat: s.lat, lng: s.lng, title: nm(s.name), live: !!latest && !stale,
       html: `<div class="mk${selected === s.id ? ' selected' : ''}${stale ? ' stale' : ''}${s.source === 'guide' ? ' est' : ''}${isTemp(s) ? ' temp' : ''}${s.source === 'user' ? ` userpin${(pins[s.id]?.yes ?? 1) < 2 ? ' faint' : ''}` : ''}" style="border-color:${isStoreToilet(s) && !latest ? '#0d9488' : border}">${iconHtml('category', c.slug, c.icon, 18)}${badge || (isStoreToilet(s) ? `<span class="mk-tag shop">${escapeHtml(storeTag(s))}</span>` : '') || (originTag(s, c.slug, pins[s.id], t) ? `<span class="mk-tag ${originTag(s, c.slug, pins[s.id], t)!.cls}">${originTag(s, c.slug, pins[s.id], t)!.text}</span>` : '')}</div>`,
     };
   }), [visibleSpots, catById, latestBySpot, selected, now, tabCats, tab, pins]);
@@ -632,11 +634,20 @@ export default function EventLive(p: Props) {
           const agree = spots.reduce((n, sp) => { const c = statusBySpot.get(sp.id); return n + (c && !c.stale && !c.split ? c.count : 0); }, 0);
           const firm = kinds.length === 1 && agree >= 2;
           const weakText = kinds.length === 1 ? (kinds[0][1] <= 0 ? t('空き情報') : tp.id === 'parking' && kinds[0][1] >= 3 ? t('満車情報') : t('混雑情報')) : '';
+          const livePts = spots.filter((sp) => !sp.generic && freshR.some((r) => r.spot_id === sp.id)).map((sp) => [sp.lat, sp.lng] as [number, number]);
           const toTemp = tp.id === 'parking' && kinds.some(([, lv]) => lv >= 3) && spots.some(isTemp);
           return (
             <button key={tp.id} type="button" role="tab" aria-selected={tab === tp.id} aria-controls={`topic-${tp.id}`}
               className={`ev-tab ${tab === tp.id ? 'on' : ''}`} style={{ ['--c' as string]: cat?.color ?? '#64748b' }}
-              onClick={() => { openTab(tp.id); if (toTemp) setTimeout(() => document.getElementById('topic-parking')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80); }}>
+              onClick={(e) => {
+                openTab(tp.id);
+                if (toTemp) { setTimeout(() => document.getElementById('topic-parking')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80); return; }
+                // 札を押したときは、投稿のある施設へ地図を寄せる
+                if ((e.target as HTMLElement).closest('.et-badge') && livePts.length) {
+                  setFlyTo({ pts: livePts, key: Date.now() });
+                  setTimeout(() => document.getElementById('map')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 80);
+                }
+              }}>
               <span className="et-head"><span className="et-icon">{cat && <KindIcon kind="category" slug={cat.slug} emoji={cat.icon} size={16} />}</span>
               <span className="et-name">{tp.id === 'shuttle' ? t('バス') : t(tp.title)}</span></span>
               {/* 何か所載っているか（臨時・仮設は別に）。ファーストビューで「何が得られるか」が一目で分かるように */}
@@ -686,7 +697,7 @@ export default function EventLive(p: Props) {
             <button type="button" className="map-full-btn" onClick={() => setMapFull((v) => { if (!v) window.dispatchEvent(new Event('evenow:map-full')); return !v; })}
               aria-label={t(mapFull ? '地図を閉じる' : '地図を大きく見る')}>{mapFull ? `✕ ${t('閉じる')}` : `⤢ ${t('大きく')}`}</button>
             <LeafletMap canvas={p.canvas} geo={p.geo} center={p.center} venueLevel={level} markers={markers} shapes={level === 'sure' ? mapShapes : mapShapes.filter((sh) => sh.style !== 'venue')} lockUntilTap
-              onMarkerClick={setSelected} focus={sel && !sel.generic ? { lat: sel.lat, lng: sel.lng } : null} locate={p.geo} lang={lang} />
+              onMarkerClick={setSelected} focus={sel && !sel.generic ? { lat: sel.lat, lng: sel.lng } : null} flyTo={flyTo} locate={p.geo} lang={lang} />
             <div className="legend">
               {/* 色の意味は、いま選んでいるタブの投稿の選択肢そのもの（駐車場なら 空きあり／残りわずか／満車）。1行に収めるため短い言い方 */}
               {legendOpts.map((o) => { const full = lab(o.label); return <span key={o.value} title={full}><i style={{ background: levelColor(o.level) }} />{full.split(/[・（(]/)[0]}</span>; })}
