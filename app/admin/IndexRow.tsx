@@ -2,18 +2,31 @@
 import { useState } from 'react';
 import { markIndexRequestedNow } from './actions';
 
-/** Google に登録をお願いするページの1行。「📋 コピー」「🔎 検査を開く」を押した時点で済みにする（運営者の依頼 2026-12） */
-export default function IndexRow({ slug, name, big, url, inspect }: { slug: string; name: string; big: boolean; url: string; inspect: string }) {
+type Row = { slug: string; name: string; big: boolean; url: string; inspect: string };
+
+/** Google に登録をお願いするページの一覧。「📋 コピー」「🔎 検査を開く」を押した時点で済みにして、行を消す（運営者の依頼 2026-12） */
+export function IndexList({ rows }: { rows: Row[] }) {
+  const [gone, setGone] = useState<string[]>([]);
+  const left = rows.filter((r) => !gone.includes(r.slug));
+  if (!left.length) return <p style={{ color: '#15803d', fontWeight: 800, margin: '4px 0' }}>✅ 今日の分は済みました（また明日3件出ます）</p>;
+  return <>{left.map((r) => <IndexRow key={r.slug} {...r} onDone={() => setGone((g) => [...g, r.slug])} />)}</>;
+}
+
+function IndexRow({ slug, name, big, url, inspect, onDone }: Row & { onDone: () => void }) {
   const [copied, setCopied] = useState(false);
   const [done, setDone] = useState(false);
-  const mark = () => { if (!done) { setDone(true); markIndexRequestedNow(slug).catch(() => setDone(false)); } };
+  const mark = () => {
+    if (done) return;
+    setDone(true);
+    markIndexRequestedNow(slug).then(() => setTimeout(onDone, 1500)).catch(() => setDone(false));
+  };
   const copy = async () => {
     try { await navigator.clipboard.writeText(url); }
     catch {
       const t = document.createElement('textarea'); t.value = url; t.style.position = 'fixed'; t.style.opacity = '0';
       document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove();
     }
-    setCopied(true); setTimeout(() => setCopied(false), 2000);
+    setCopied(true);
     mark();
   };
   return (
