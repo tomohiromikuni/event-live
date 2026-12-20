@@ -1066,7 +1066,7 @@ function Confetti() {
   );
 }
 
-/** 現在地の案内（地図の右上の「📍 現在地」を押したときだけ）：会場から遠いとき・使えないときに1〜2行で知らせる。位置は送信・保存しない */
+/** 現在地の案内（地図の右上の「📍 現在地」を押したときだけ）：使えないときの理由を知らせる。位置は送信・保存しない */
 function LocateNote({ t }: { t: T }) {
   const [state, setState] = useState<{ on: boolean; error: string; far: number }>({ on: false, error: '', far: 0 });
   useEffect(() => {
@@ -1074,17 +1074,9 @@ function LocateNote({ t }: { t: T }) {
     window.addEventListener('evenow:locate-state', h);
     return () => window.removeEventListener('evenow:locate-state', h);
   }, []);
-  const km = state.far >= 10_000 ? `${Math.round(state.far / 1000)}km` : `${(state.far / 1000).toFixed(1)}km`;
   if (state.error) return <div className="locate-err" role="alert">{state.error}</div>;
-  if (!(state.on && state.far > 0)) return null;
-  return (
-    <div className="locate-far">
-      <div className="one-line">{t('いまの場所は会場から')}<strong>{t('約{km}', { km })}</strong>{t('。地図は会場付近のままです')}</div>
-      <div className="locate-far-btns">
-        <button type="button" className="chip-btn" onClick={() => window.dispatchEvent(new Event('evenow:show-me'))}>{t('自分の位置を見る')}</button>
-      </div>
-    </div>
-  );
+  // 会場から遠いときの案内は、地図の上の吹き出し（5秒・LeafletMap の farToast）だけにした（運営者の判断 2026-12：地図の下の枠は重なるうえ途中で切れていた）
+  return null;
 }
 
 /**
