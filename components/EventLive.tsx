@@ -398,7 +398,7 @@ export default function EventLive(p: Props) {
     const latest = latestBySpot.get(s.id);
     const stale = latest && freshness(latest.created_at, now) === 'stale';
     const border = c.options.length ? levelColor(latest?.level) : c.color;
-    const badge = latest && !stale ? `<span class="mk-badge" style="background:${levelColor(latest.level)}">${escapeHtml(lab(latest.label))}</span>` : '';
+    const badge = latest && !stale ? `<span class="mk-badge" style="background:${levelColor(latest.level)}">${escapeHtml(lab(latest.label))}<small>${escapeHtml(rel(latest.created_at, now))}</small></span>` : ''; // 何分前も出す（タブの札とそろえる・運営者の依頼 2026-12）
     return {
       id: s.id, lat: s.lat, lng: s.lng, title: nm(s.name), live: !!latest && !stale,
       html: `<div class="mk${selected === s.id ? ' selected' : ''}${stale ? ' stale' : ''}${s.source === 'guide' ? ' est' : ''}${isTemp(s) ? ' temp' : ''}${s.source === 'user' ? ` userpin${(pins[s.id]?.yes ?? 1) < 2 ? ' faint' : ''}` : ''}" style="border-color:${isStoreToilet(s) && !latest ? '#0d9488' : border}">${iconHtml('category', c.slug, c.icon, 18)}${badge || (isStoreToilet(s) ? `<span class="mk-tag shop">${escapeHtml(storeTag(s))}</span>` : '') || (originTag(s, c.slug, pins[s.id], t) ? `<span class="mk-tag ${originTag(s, c.slug, pins[s.id], t)!.cls}">${originTag(s, c.slug, pins[s.id], t)!.text}</span>` : '')}</div>`,
