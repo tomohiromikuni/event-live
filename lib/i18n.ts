@@ -59,6 +59,7 @@ const EN: Record<string, string> = {
   'いまの場所は会場から': 'You are ', '。地図は会場付近のままです': ' from the venue. The map stays on the venue.',
   '行きたい駐車場などの地点をタップ →「📍 この場所に行く」で、そこまでの道順が出ます': 'Tap a parking lot or other place → “📍 Go here” for directions',
   '臨時へ ›': 'Temp lots ›',
+  '空き情報': 'Spaces reported', '混雑情報': 'Crowding reported', '満車情報': 'Full reported', ' {n}件': ' ({n})',
   '近隣': 'Nearby: ',
   '自分の位置を見る': 'Show me', '約{km}': 'about {km}', '📍 現在地': '📍 My location', '🚩 会場へ': '🚩 Venue',
   // 地点の画面

@@ -628,6 +628,10 @@ export default function EventLive(p: Props) {
           const freshR = spots.map((s) => latestBySpot.get(s.id)).filter((r): r is Report => !!r && freshness(r.created_at, now) !== 'stale');
           const kinds = [...new Map(freshR.map((r) => [r.label, r.level] as const)).entries()].sort((x, y) => x[1] - y[1]);
           // 近くの駐車場が満車の投稿があり、公式の臨時駐車場があるときは、タブを押すと臨時駐車場の一覧へ（次の行き先へ案内する・2026-12）
+          // 言い切るのは2人以上の投稿で意見がそろっているときだけ。1人だけなら「空き情報 1件」と弱めて出す（運営者の判断 2026-12）
+          const agree = spots.reduce((n, sp) => { const c = statusBySpot.get(sp.id); return n + (c && !c.stale && !c.split ? c.count : 0); }, 0);
+          const firm = kinds.length === 1 && agree >= 2;
+          const weakText = kinds.length === 1 ? (kinds[0][1] <= 0 ? t('空き情報') : tp.id === 'parking' && kinds[0][1] >= 3 ? t('満車情報') : t('混雑情報')) : '';
           const toTemp = tp.id === 'parking' && kinds.some(([, lv]) => lv >= 3) && spots.some(isTemp);
           return (
             <button key={tp.id} type="button" role="tab" aria-selected={tab === tp.id} aria-controls={`topic-${tp.id}`}
@@ -648,7 +652,9 @@ export default function EventLive(p: Props) {
                 <span className="et-badge" title={kinds.map(([l]) => lab(l)).join(' / ')}
                   style={{ background: kinds.length === 1 ? levelColor(kinds[0][1]) : '#fff', color: kinds.length === 1 ? '#fff' : 'var(--ink)' }}>
                   {kinds.length > 1 && kinds.map(([label, level]) => <i key={label} style={{ background: levelColor(level) }} />)}
-                  {kinds.length === 1 && <span>{tp.id === 'parking' ? t('近隣') : ''}{lab(kinds[0][0]).split(/[・（(]/)[0]}</span>}
+                  {kinds.length === 1 && (firm
+                    ? <span>{tp.id === 'parking' ? t('近隣') : ''}{lab(kinds[0][0]).split(/[・（(]/)[0]}</span>
+                    : <span>{weakText}{t(' {n}件', { n: Math.max(agree, 1) })}</span>)}
                   {!toTemp && (tabIds.length === 2 || kinds.length > 1) && <b>{rel(best.created_at, now)}</b>}
                   {toTemp && <b className="to-temp">{t('臨時へ ›')}</b>}
                 </span>
