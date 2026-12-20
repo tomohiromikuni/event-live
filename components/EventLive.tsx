@@ -602,19 +602,9 @@ export default function EventLive(p: Props) {
       )}
       {/* タブの上は1行だけ：「いまの混雑」と、最終更新（または投稿の受付について） */}
       {/* いちばん目立つ見出し：このページで何が分かるか（「駐車場・トイレの『今』がわかる」）と、最終更新 */}
-      {nowSlot && createPortal(<div className="now-bar">
-        {/* 見出し（「駐車場・トイレの『今』がわかる」）は写真の上の帯（案A2）。ここは最終更新だけ。ページのいちばん上（ヘッダーの下）へ送る */}
-        {fresh.length > 0 && <span className="nb-title small"><span className="live-dot" />{t('いまの混雑')}</span>}
-        {/* 最終更新は時計付きの太字バッジ（新しさがいちばん大事な情報のため）。30分以上前はオレンジ */}
-        {p.postable && newest ? (
-          <span className={`nb-time ${fresh.length ? '' : 'old'}`}>
-            {fresh.length ? <>🕒 {t('最終更新 {t}', { t: rel(newest.created_at, now) })}</> : <>⚠️ {t('{t}の情報', { t: rel(newest.created_at, now) })}</>}
-          </span>
-        ) : (
-          // 投稿の受付外（開催前など）の理由は、下の「当日は〜」の1行にまとめる（同じことを2行で書かない）
-          !p.postable && newest ? <span className="nb-sub one-line">{t(p.postBlockedReason)}</span> : null
-        )}
-      </div>, nowSlot)}
+      {/* ページのいちばん上の「最終更新 ○分前」「⚠️ ○分前の情報」は出さない（運営者の判断 2026-12：タブ・地図の札に何分前を出すようにしたため重なる）。
+          投稿の受付外（開催前など）の理由だけ出す */}
+      {nowSlot && !p.postable && newest && createPortal(<div className="now-bar"><span className="nb-sub one-line">{t(p.postBlockedReason)}</span></div>, nowSlot)}
       {!newest && !p.postable && (
         <p className="nb-how">👥 {t('当日は、来場者の「空いてる・混んでる」がここに出ます。いまは地図で駐車場・トイレの場所を確認できます')}</p>
       )}
