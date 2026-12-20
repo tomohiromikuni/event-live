@@ -398,7 +398,7 @@ export default function EventLive(p: Props) {
     const latest = latestBySpot.get(s.id);
     const stale = latest && freshness(latest.created_at, now) === 'stale';
     const border = c.options.length ? levelColor(latest?.level) : c.color;
-    const badge = latest && !stale ? `<span class="mk-badge" style="background:${levelColor(latest.level)}">${escapeHtml(lab(latest.label))}<small>${escapeHtml(rel(latest.created_at, now))}</small></span>` : ''; // 何分前も出す。タブの札と同じ形で、ピンの右上に（運営者の依頼 2026-12）。古い投稿は白地に⚠️
+    const badge = latest && !stale ? `<span class="mk-badge" style="background:${levelColor(latest.level)}">${escapeHtml(lab(latest.label))}<em class="mk-time">${escapeHtml(rel(latest.created_at, now))}</em></span>` : ''; // 状況の札（空きあり）とは別に、その札の右上に小さな丸い札で何分前（タブの札と同じ見せ方・運営者の依頼 2026-12）。古い投稿は白地に⚠️
     const oldBadge = latest && stale ? `<span class="mk-badge old">⚠️ ${escapeHtml(rel(latest.created_at, now))}</span>` : '';
     return {
       id: s.id, lat: s.lat, lng: s.lng, title: nm(s.name), live: !!latest && !stale,

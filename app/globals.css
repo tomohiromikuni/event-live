@@ -1873,8 +1873,8 @@ html:has(.admin-m), html:has(.admin-m) body, html:has(.event-page), html:has(.ev
 .ev-tabs.seg.two .et-badge { font-size: 11px; }
 .ev-tab .et-badge .to-temp { background: #fff; color: #c2410c; border-radius: 99px; padding: 0 5px; margin-right: -4px; }
 .ev-tab .et-badge { cursor: pointer; }
-.mk .mk-badge small { font-size: 9px; font-weight: 700; margin-left: 4px; opacity: .92; }
-/* 地図のピンの状況の札：タブの札と同じ形で、ピンの右上に（運営者の依頼 2026-12） */
-.leaflet-container .mk .mk-badge { top: -14px; left: 16px; right: auto; transform: none; font-size: 10.5px; line-height: 15px; padding: 0 7px; border: 2px solid var(--ink); border-radius: 99px; color: #fff; z-index: 2; }
-.leaflet-container .mk .mk-badge.old { background: #fff; color: #b45309; }
+/* 地図のピンの状況の札（空きあり）の右上に、別の小さな丸い札で何分前（運営者の依頼 2026-12） */
+.leaflet-container .mk .mk-badge { overflow: visible; }
+.leaflet-container .mk .mk-badge .mk-time { position: absolute; top: -13px; right: -18px; font-style: normal; font-size: 9.5px; font-weight: 900; line-height: 13px; padding: 0 5px; background: #fff; color: var(--ink); border: 1.5px solid var(--ink); border-radius: 99px; white-space: nowrap; }
+.leaflet-container .mk .mk-badge.old { background: #fff; color: #b45309; border: 1.5px solid var(--ink); }
 .mk.stale .mk-badge.old { opacity: 1; }
