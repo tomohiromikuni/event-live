@@ -639,13 +639,16 @@ export default function EventLive(p: Props) {
                 return <span className="et-count">{tp.id === 'shuttle' ? t('乗り場 {n}', { n: spots.length }) : t('{n}か所', { n: spots.length })}
                   {temp && tp.id !== 'shuttle' ? <em>{t(tp.id === 'toilet' ? '（仮設{n}）' : '（臨時{n}）', { n: temp })}</em> : null}</span>;
               })()}
+              {/* 投稿があるときだけ、タブの右上の角に札（案B・運営者の判断 2026-12：タブの高さをそろえ、投稿があることを目立たせる）。
+                  駐車場は「近隣空きあり」のように「近隣」を付ける（会場まわりの駐車場の状況のため・運営者の依頼 2026-12） */}
               {best && !stale ? (
-                <span className="et-val multi" title={kinds.map(([l]) => lab(l)).join(' / ')}>
-                  {kinds.map(([label, level]) => <i key={label} style={{ background: levelColor(level) }} />)}
-                  {kinds.length === 1 && <span>{lab(kinds[0][0]).split(/[・（(]/)[0]}</span>}
-                  <b>{rel(best.created_at, now)}</b>
+                <span className="et-badge" title={kinds.map(([l]) => lab(l)).join(' / ')}
+                  style={{ background: kinds.length === 1 ? levelColor(kinds[0][1]) : '#fff', color: kinds.length === 1 ? '#fff' : 'var(--ink)' }}>
+                  {kinds.length > 1 && kinds.map(([label, level]) => <i key={label} style={{ background: levelColor(level) }} />)}
+                  {kinds.length === 1 && <span>{tp.id === 'parking' ? t('近隣') : ''}{lab(kinds[0][0]).split(/[・（(]/)[0]}</span>}
+                  {(tabIds.length === 2 || kinds.length > 1) && <b>{rel(best.created_at, now)}</b>}
                 </span>
-              ) : best ? <span className="et-val multi old"><i style={{ background: '#94a3b8' }} /><b>⚠️ {rel(best.created_at, now)}</b></span>
+              ) : best ? <span className="et-badge old"><b>⚠️ {rel(best.created_at, now)}</b></span>
                 : null /* タブの「投稿なし」も出さない（2026-12：投稿があるときだけ状況を出す） */}
             </button>
           );

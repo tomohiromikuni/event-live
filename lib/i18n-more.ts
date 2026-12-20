@@ -130,6 +130,7 @@ export const MORE: Record<'vi', Record<string, string>> = {
     "You are ": "Bạn đang cách địa điểm ",
     " from the venue. The map stays on the venue.": ". Bản đồ vẫn hiển thị khu vực địa điểm.",
     "Tap a parking lot or other place → “📍 Go here” for directions": "Chạm vào bãi đỗ xe hoặc nơi khác → “📍 Đi đến đây” để xem đường đi",
+    "Nearby: ": "Gần: ",
     "Show me": "Xem vị trí của tôi",
     "about {km}": "khoảng {km}",
     "📍 My location": "📍 Vị trí của tôi",

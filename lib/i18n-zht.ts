@@ -127,6 +127,7 @@ export const ZHT: Record<string, string> = {
  "You are ": "你現在距離會場",
  " from the venue. The map stays on the venue.": "。地圖仍顯示會場周邊",
  "Tap a parking lot or other place → “📍 Go here” for directions": "點選想去的停車場等地點 →「📍 前往這裡」即可顯示路線",
+ "Nearby: ": "附近",
  "Show me": "檢視我的位置",
  "about {km}": "約{km}",
  "📍 My location": "📍 當前位置",

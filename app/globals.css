@@ -1860,3 +1860,14 @@ html:has(.admin-m), html:has(.admin-m) body, html:has(.event-page), html:has(.ev
 .official-notice .on-label { font-size: 12px; font-weight: 900; color: #c2410c; }
 .official-notice a { color: #c2410c; text-decoration: underline; white-space: nowrap; }
 @media (prefers-color-scheme: dark) { .official-notice { background: #431407; border-color: #9a3412; color: #fed7aa; } .official-notice a, .official-notice .on-label { color: #fdba74; } }
+
+/* タブの状況は右上の角の札（案B・運営者の判断 2026-12：投稿の有無でタブの高さが変わらないように） */
+.ev-tabs.seg { margin-top: 16px; overflow: visible; }
+.ev-tabs.seg .ev-tab { position: relative; justify-content: center; }
+.ev-tab .et-badge { position: absolute; top: -11px; right: 2px; z-index: 1; display: inline-flex; align-items: center; gap: 4px; max-width: calc(100% - 4px); overflow: hidden;
+  font-size: 10.5px; font-weight: 900; line-height: 1.5; padding: 0 7px; border: 2px solid var(--ink); border-radius: 99px; white-space: nowrap; color: #fff; }
+.ev-tab .et-badge span { overflow: hidden; text-overflow: ellipsis; }
+.ev-tab .et-badge b { font-weight: 800; opacity: .95; }
+.ev-tab .et-badge i { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--ink); flex: none; }
+.ev-tab .et-badge.old { background: #fff; color: #b45309; }
+.ev-tabs.seg.two .et-badge { font-size: 11px; }
