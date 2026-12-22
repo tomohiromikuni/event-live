@@ -735,7 +735,9 @@ const MIGRATIONS: (string | ((q: Q) => Promise<void>))[] = [SCHEMA, V2, V3, V4, 
   // V87：ガイドマップの出典（地図がのっているページ）を探し直した時刻（2026-12）
   `ALTER TABLE events ADD COLUMN IF NOT EXISTS guide_src_at BIGINT NOT NULL DEFAULT 0`,
   // V88：鎌倉・鶴岡八幡宮の大祓・除夜祭に混ざっていた京都の八坂神社の情報を直す（運営者の了承 2026-12・lib/fixMixed.ts）
-  async (q: Q) => { const { fixHachimangu } = await import('./fixMixed'); await fixHachimangu(q); }];
+  async (q: Q) => { const { fixHachimangu } = await import('./fixMixed'); await fixHachimangu(q); },
+  // V89：台東区の「除夜の鐘」（浅草寺・寛永寺ほか）の主催者に、京都の知恩院が混ざっていたのを空欄に（運営者の了承 2026-12）
+  `UPDATE events SET organizer = '', updated_at = (EXTRACT(EPOCH FROM now()) * 1000)::BIGINT WHERE slug = 'ev-mx6ax029v7k' AND organizer = '知恩院'`];
 
 export type Param = string | number | null;
 /** SQL を実行して行を返す（プレースホルダは $1, $2 …） */
