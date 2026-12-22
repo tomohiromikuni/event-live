@@ -71,7 +71,7 @@ export function eventFaq(ev: FaqEv, spots: Spot[], cats: Category[], summary: { 
   // 地名＋駐車場で調べた人向け（運営者の依頼 2026-12：「大曲 駐車場」「大曲 臨時駐車場」）。載っているデータがあるときだけ
   if (areaLabel && (pkTemp.length || permPk)) out.push({
     q: `${areaLabel}周辺の臨時駐車場・駐車場はどこですか？（${n}）`,
-    a: `${pkTemp.length ? `${n}の日は、公式の案内で臨時駐車場として${listTemps(pkTemp)}が案内されています。` : ''}${permPk ?? ''}当日の駐車場の混雑状況は、このページで確認できます。`,
+    a: `${pkTemp.length ? `${n}の日は、公式の案内で臨時駐車場として${listTemps(pkTemp)}が案内されています。` : ''}${permPk ?? ''}当日の駐車場の空き情報・混雑状況は、このページで確認できます。`,
   });
   if (permPk) out.push({ q: v ? `${v}の近くに駐車場はありますか？（${n}）` : `${n}の会場の近くに駐車場はありますか？`, a: `${permPk}料金・台数は地図の一覧で確認できます。` });
   const tlTemp = hide.has('toilet') ? [] : temps('toilet');
@@ -82,6 +82,11 @@ export function eventFaq(ev: FaqEv, spots: Spot[], cats: Category[], summary: { 
   else if (stops.length) out.push({ q: `${n}のシャトルバスは出ますか？`, a: `公式の案内では、シャトルバスの乗り場として${listTemps(stops)}が案内されています。運行の時間は公式サイトでご確認ください。` });
   if (ev.traffic_info.trim()) out.push({ q: `${n}の交通規制はありますか？`, a: `公式の案内：${clip(ev.traffic_info, 160)}` });
   if (ev.crowd_info?.trim()) out.push({ q: `${n}の混雑予想・混みやすい時間は？`, a: `主催者の案内：${clip(ev.crowd_info, 120)}` });
+  // 「駐車場 空き情報」「満車」で調べた人向け（運営者の依頼 2026-12）。来場者の投稿なので、無いときがあることも書く
+  out.push({
+    q: `${n}の駐車場の空き情報・満車の状況はわかりますか？`,
+    a: `開催中は、来場者が投稿した駐車場の「空きあり・残りわずか・満車」を、何分前の投稿かと一緒にこのページで確認できます。投稿がまだ無いときは、駐車場の場所だけを表示します。`,
+  });
   out.push({
     q: `${n}の駐車場・トイレの混雑状況はわかりますか？`,
     a: `開催中は、来場者が投稿した駐車場・トイレの「空いている・混んでいる」を、このページでリアルタイムに確認できます（登録不要・無料）。現地にいる方はワンタップで投稿できます。`,

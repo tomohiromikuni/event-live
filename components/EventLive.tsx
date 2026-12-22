@@ -775,7 +775,7 @@ export default function EventLive(p: Props) {
             <div className="tc-head">
               <span className="tc-icon">{cat && <KindIcon kind="category" slug={cat.slug} emoji={cat.icon} size={20} />}</span>
               {/* 「イベント名＋駐車場」「イベント名＋トイレ」で検索に引っかかるよう、見出しにイベント名を小さく入れる（運営者の依頼 2026-12） */}
-              <h2 className="tc-h">{lang === 'ja' && <small className="tc-ev">{p.eventName}の</small>}{t(tp.title)}{lang === 'ja' && tp.id !== 'shuttle' && <small className="tc-ev2">・混雑状況</small>}</h2>
+              <h2 className="tc-h">{lang === 'ja' && <small className="tc-ev">{p.eventName}の</small>}{t(tp.title)}{lang === 'ja' && tp.id !== 'shuttle' && <small className="tc-ev2">{tp.id === 'parking' ? '・空き情報・混雑状況' : '・混雑状況'}</small>}</h2>
               {single ? (singleLatest ? pill(singleLatest) : null) : spots.length > 1 ? <span className="muted small" style={{ fontWeight: 800 }}>{t('{n}か所', { n: spots.length })}</span> : null}
             </div>
             {single && staff[single.id] && <div style={{ padding: '0 10px' }}>{staffBadge(single.id)}</div>}

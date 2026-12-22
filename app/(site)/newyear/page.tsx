@@ -15,7 +15,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const events = newYearSeason() ? await newYearEvents() : [];
   return {
     title: `初詣・カウントダウン${y} 駐車場・トイレ・交通規制（全国・都道府県別）`,
-    description: `${y}年の初詣・年越しカウントダウン・初日の出など、全国の年末年始のイベント${events.length ? `${events.length}件` : ''}の臨時駐車場・トイレ・交通規制と、来場者が投稿する当日の混雑状況を都道府県別にまとめています。`,
+    description: `${y}年の初詣・年越しカウントダウン・初日の出など、全国の年末年始のイベント${events.length ? `${events.length}件` : ''}の臨時駐車場・トイレ・交通規制と、来場者が投稿する当日の駐車場の空き情報・混雑状況を都道府県別にまとめています。`,
     alternates: { canonical: NEWYEAR_PATH },
     // 時期の外・載っているイベントが無いときは検索エンジンに出さない
     ...(events.length ? {} : { robots: { index: false, follow: true } }),

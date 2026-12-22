@@ -50,7 +50,8 @@ export function eventTitle(e: EventCard, f?: Facts) {
   const hide = e.hide_cats ?? '';
   const hasShuttle = !hide.includes('shuttle') && (!!e.shuttle_info?.trim() || !!f?.shuttle);
   const hasTraffic = !!e.traffic_info?.trim();
-  const topics = [f?.tempParking ? '臨時駐車場' : '駐車場', ...(hasShuttle ? ['シャトルバス'] : []), ...(hide.includes('toilet') ? [] : ['トイレ']), ...(hasTraffic ? ['交通規制'] : [])];
+  // 「イベント名＋駐車場 空き情報」でも引っかかるよう「空き情報」を入れる（運営者の依頼 2026-12）
+  const topics = [f?.tempParking ? '臨時駐車場の空き情報' : '駐車場の空き情報', ...(hasShuttle ? ['シャトルバス'] : []), ...(hide.includes('toilet') ? [] : ['トイレ']), ...(hasTraffic ? ['交通規制'] : [])];
   // 会場名でも引っかかるよう、短くて1か所の会場名なら最後に添える（運営者の依頼 2026-12・切れても大事な言葉は前にある）
   const v = e.venue_name && e.venue_name.length <= 15 && !/[、,，/／]|ほか|各所|市内|町内|一帯|など/.test(e.venue_name) && !e.name.includes(e.venue_name) ? e.venue_name : '';
   // 開催エリア（市区町村）でも引っかかるよう、名前・会場名に含まれないときは添える（運営者の依頼 2026-12：「大仙市 臨時駐車場」など）
@@ -81,12 +82,12 @@ export function eventDescription(e: EventCard, f?: Facts) {
   const hideT = (e.hide_cats ?? '').includes('toilet');
   // 「混雑状況がわかるサイト」と一目で伝わるように、サービス名も添える（運営者の依頼 2026-12）
   const city = cityArea(e);
-  const lead = `${e.name}${city ? `（${city}）` : ''}の${f?.tempParking ? '臨時駐車場' : '駐車場'}${hideT ? '' : '・トイレ'}の混雑状況がわかる「イベナウ！」。`;
+  const lead = `${e.name}${city ? `（${city}）` : ''}の${f?.tempParking ? '臨時駐車場' : '駐車場'}の空き情報${hideT ? '・混雑状況' : '・トイレの混雑状況'}がわかる「イベナウ！」。`;
   return [
     lead,
     `${fmtRange(e.start_date, e.end_date)}・${place}。`,
     counts && `${counts}の場所を地図で確認できます。`,
     fact && `${fact}。`,
-    (e.hide_cats ?? '').includes('toilet') ? '当日は駐車場の混雑がリアルタイムにわかります。' : '当日は来場者の投稿で混雑がリアルタイムにわかります。',
+    (e.hide_cats ?? '').includes('toilet') ? '当日は駐車場の空き・満車の投稿をリアルタイムで見られます。' : '当日は来場者の投稿で、空き・満車・混雑をリアルタイムで見られます。',
   ].filter(Boolean).join('');
 }

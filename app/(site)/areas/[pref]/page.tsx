@@ -22,8 +22,8 @@ export async function generateMetadata({ params }: P): Promise<Metadata> {
   const events = await areaEvents(pref, 5);
   const y = todayJST().slice(0, 4);
   return {
-    title: `${pref}のイベント 駐車場・トイレ・混雑状況（${y}）`,
-    description: `${pref}で開催中・これから開かれるイベント${events.length ? `（${events.slice(0, 3).map((e) => e.name).join('・')}など）` : ''}の駐車場・臨時駐車場・トイレの場所と、来場者が投稿する当日の混雑状況。`,
+    title: `${pref}のイベント 駐車場の空き情報・トイレ・混雑状況（${y}）`,
+    description: `${pref}で開催中・これから開かれるイベント${events.length ? `（${events.slice(0, 3).map((e) => e.name).join('・')}など）` : ''}の駐車場・臨時駐車場・トイレの場所と、来場者が投稿する当日の空き情報・混雑状況。`,
     alternates: { canonical: areaPath(pref) },
     // 載っているイベントが無いときは検索エンジンに出さない（中身の無いページにしない）
     ...(events.length ? {} : { robots: { index: false, follow: true } }),

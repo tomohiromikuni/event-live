@@ -21,8 +21,8 @@ export async function generateMetadata({ params }: P): Promise<Metadata> {
   const d = await venueData(dec(pref), dec(venue));
   if (!d) return { robots: { index: false } };
   return {
-    title: `${d.venue}の駐車場・トイレ・イベント当日の混雑（${d.city || d.pref}）`,
-    description: `${d.venue}（${d.pref}${d.city}）の周りの駐車場・公衆トイレの場所と、${d.venue}で開かれるイベントの当日の混雑情報。`,
+    title: `${d.venue}の駐車場・トイレ・イベント当日の空き情報・混雑（${d.city || d.pref}）`,
+    description: `${d.venue}（${d.pref}${d.city}）の周りの駐車場・公衆トイレの場所と、${d.venue}で開かれるイベントの当日の駐車場の空き情報・混雑状況。`,
     alternates: { canonical: venuePath(d.pref, d.venue) },
   };
 }
