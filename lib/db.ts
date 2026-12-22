@@ -744,7 +744,9 @@ const MIGRATIONS: (string | ((q: Q) => Promise<void>))[] = [SCHEMA, V2, V3, V4, 
   // V91：会場の写真が季節に合うか確かめた印（2026-12・lib/photoSeason.ts）
   `ALTER TABLE events ADD COLUMN IF NOT EXISTS photo_season INTEGER NOT NULL DEFAULT 0`,
   // V92：仙台クリスマスマーケットの桜の写真をテーマ写真にもどす（運営者の了承 2026-12）
-  `UPDATE events SET image_url = '', image_credit = '', image_page = '', photo_season = 1, photo_checked_at = (EXTRACT(EPOCH FROM now()) * 1000)::BIGINT WHERE slug = 'ev-mxlkbeweoea' AND image_page <> ''`];
+  `UPDATE events SET image_url = '', image_credit = '', image_page = '', photo_season = 1, photo_checked_at = (EXTRACT(EPOCH FROM now()) * 1000)::BIGINT WHERE slug = 'ev-mxlkbeweoea' AND image_page <> ''`,
+  // V93：主催者からの掲載依頼 3件（ロンドンドッグフェスタ・公認ページ・運営者の了承 2026-12）
+  async (q: Q) => { const { addLondonDog } = await import('./addLondonDog'); await addLondonDog(q); }];
 
 export type Param = string | number | null;
 /** SQL を実行して行を返す（プレースホルダは $1, $2 …） */
