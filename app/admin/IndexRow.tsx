@@ -8,7 +8,7 @@ type Row = { slug: string; name: string; big: boolean; url: string; inspect: str
 export function IndexList({ rows }: { rows: Row[] }) {
   const [gone, setGone] = useState<string[]>([]);
   const left = rows.filter((r) => !gone.includes(r.slug));
-  if (!left.length) return <p style={{ color: '#15803d', fontWeight: 800, margin: '4px 0' }}>✅ 今日の分は済みました（また明日3件出ます）</p>;
+  if (!left.length) return <p style={{ color: '#15803d', fontWeight: 800, margin: '4px 0' }}>✅ 今日の分は済みました（続きはまた明日出ます）</p>;
   return <>{left.map((r) => <IndexRow key={r.slug} {...r} onDone={() => setGone((g) => [...g, r.slug])} />)}</>;
 }
 

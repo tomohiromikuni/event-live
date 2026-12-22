@@ -8,7 +8,7 @@ type Row = { slug: string; name: string; big: boolean; url: string };
 export default function MIndexList({ rows, home }: { rows: Row[]; home: string }) {
   const [gone, setGone] = useState<string[]>([]);
   const left = rows.filter((r) => !gone.includes(r.slug));
-  if (!left.length) return <p className="am-sub" style={{ color: '#15803d', fontWeight: 800 }}>✅ 今日の分は済みました（また明日3件出ます）</p>;
+  if (!left.length) return <p className="am-sub" style={{ color: '#15803d', fontWeight: 800 }}>✅ 今日の分は済みました（続きはまた明日出ます）</p>;
   return <>{left.map((r) => <MIndexRow key={r.slug} {...r} home={home} onDone={() => setGone((g) => [...g, r.slug])} />)}</>;
 }
 
