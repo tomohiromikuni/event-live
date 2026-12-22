@@ -1,7 +1,7 @@
 import 'server-only';
 import { createHash } from 'node:crypto';
 import Anthropic from '@anthropic-ai/sdk';
-import type { Q } from './db';
+import { q, type Q } from './db';
 import { fetchBinary, fetchHtml } from './collect/web';
 import { collectModel, extractorReady } from './collect/extract';
 import { distanceM, geocode } from './osm';
@@ -105,6 +105,20 @@ export function findMapImages(html: string, base: string, loose = false): string
   }
   for (const m of html.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)) add(m[1], m[2].replace(/<[^>]+>/g, ''));
   return out.sort((a, b) => b.score - a.score).slice(0, MAX_IMAGES).map((o) => o.url);
+}
+
+/**
+ * 出典として開く先（運営者の依頼 2026-12：ガイドマップがのっているページそのものを開く）。
+ * 画像がページの中に見えているならそのページ、PDF・画像へのリンクがあるだけなら、開けばすぐ地図が見えるファイルそのもの。
+ */
+export function guideLink(html: string, page: string, img: string): string {
+  if (/\.pdf$/i.test(new URL(img).pathname)) return img;
+  for (const m of html.matchAll(/<img\b[^>]*>/gi)) {
+    for (const s of m[0].matchAll(/\s(?:data-src|src)=["']([^"']+)["']/gi)) {
+      try { if (new URL(s[1], page).toString() === img) return page; } catch { /* 無視 */ }
+    }
+  }
+  return img;
 }
 
 /** 同じサイト内の「地図・会場・アクセス・ユニバーサルマップ」などのページへのリンク（ガイドマップが奥のページにある場合のため） */
@@ -281,25 +295,25 @@ export async function importGuideMap(tq: Q, eventId: number, given?: GuideGiven)
   const images: string[] = [];
   // 地図の画像・PDFが載っていたページ（出典として「ガイドマップ🔗」からこのページを開く・2026-12）
   const pageOf = new Map<string, string>();
-  const note = (img: string, page: string) => { if (!pageOf.has(img)) pageOf.set(img, page); };
+  const note = (img: string, page: string, html: string) => { if (!pageOf.has(img)) pageOf.set(img, guideLink(html, page, img)); };
   // 管理画面から渡されたもの：アップロードはそのまま、URLは画像・PDFならそのまま、ページならその中の地図の画像を探す
   if (given?.upload) images.push('upload:');
   if (given?.url && /^https?:\/\//.test(given.url)) {
     if (/\.(png|jpe?g|gif|webp|pdf)(\?|$)/i.test(new URL(given.url).pathname)) images.push(given.url);
     else {
       const html = await fetchHtml(given.url).catch(() => null);
-      if (html) for (const u of findMapImages(html, given.url, true)) { note(u, given.url); if (!images.includes(u)) images.push(u); }
+      if (html) for (const u of findMapImages(html, given.url, true)) { note(u, given.url, html); if (!images.includes(u)) images.push(u); }
     }
   }
   for (const page of pages) {
     const html = await fetchHtml(page).catch(() => null);
     if (!html) continue;
-    for (const u of findMapImages(html, page)) { note(u, page); if (!images.includes(u)) images.push(u); }
+    for (const u of findMapImages(html, page)) { note(u, page, html); if (!images.includes(u)) images.push(u); }
     // 公式ページに地図が無ければ、同じサイト内の「地図・会場・アクセス・ユニバーサルマップ」のページも見る（1段だけ）
     if (images.length < MAX_IMAGES) {
       for (const sub of findMapPages(html, page, 2)) {
         const h2 = await fetchHtml(sub).catch(() => null);
-        if (h2) for (const u of findMapImages(h2, sub, true)) { note(u, sub); if (!images.includes(u)) images.push(u); }
+        if (h2) for (const u of findMapImages(h2, sub, true)) { note(u, sub, h2); if (!images.includes(u)) images.push(u); }
         if (images.length >= MAX_IMAGES) break;
       }
     }
@@ -318,7 +332,7 @@ export async function importGuideMap(tq: Q, eventId: number, given?: GuideGiven)
     for (const u of found) {
       if (/\.(png|jpe?g|gif|webp|pdf)(\?|$)/i.test(new URL(u).pathname)) { if (!images.includes(u) && !more.includes(u)) more.push(u); continue; }
       const h = await fetchHtml(u).catch(() => null);
-      if (h) for (const x of findMapImages(h, u, true)) { note(x, u); if (!images.includes(x) && !more.includes(x)) more.push(x); }
+      if (h) for (const x of findMapImages(h, u, true)) { note(x, u, h); if (!images.includes(x) && !more.includes(x)) more.push(x); }
       if (more.length >= MAX_IMAGES) break;
     }
     if (!searched) searched = found.length ? `（公式サイト内を検索して ${found.length}件のページを確認）` : '（公式サイト内も検索しましたが見つかりませんでした）';
@@ -411,4 +425,56 @@ export async function importGuideMap(tq: Q, eventId: number, given?: GuideGiven)
     if (r.added) return { ok: true, added: r.added, message: `ガイドマップの仮設・臨時 ${r.added}件 を一覧に追加しました（地図に${r.onMap}件。図そのものは位置合わせできませんでした）` };
   }
   return { ok: true, added: 0, message: `ガイドマップからは追加しませんでした：${[...new Set(reasons)].join('／')}${searched}` };
+}
+
+/** 地図とはっきり分かる名前（「駐車場」「アクセス」だけの写真・ボタンは地図とみなさない） */
+const MAP_WORD = /(map|マップ|地図|案内図|配置図|会場図|境内図|周辺図|見取り?図|レイアウト|%e3%83%9e%e3%83%83%e3%83%97|%e5%9c%b0%e5%9b%b3)/i;
+
+/** ページの中から、地図とはっきり分かる画像・PDF を1つ探し、出典として開く先を返す（無ければ ''） */
+export function findGuideLink(html: string, page: string): string {
+  // 画像の説明・リンクの文字が地図のものだけを残した HTML で探す
+  const only = [...html.matchAll(/<img\b[^>]*>|<a\b[^>]*href=["'][^"']+["'][^>]*>[\s\S]*?<\/a>/gi)].map((m) => m[0]).join('\n');
+  for (const u of findMapImages(only, page)) {
+    let name = u.split('?')[0].split('/').pop() ?? '';
+    try { name = decodeURIComponent(name); } catch { /* そのまま */ }
+    if (MAP_WORD.test(name)) return guideLink(html, page, u);
+    const esc = (u.split('/').pop() ?? '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const img = html.match(new RegExp(`<img\\b[^>]*${esc}[^>]*>`, 'i'))?.[0] ?? '';
+    const a = html.match(new RegExp(`<a\\b[^>]*${esc}[^>]*>([\\s\\S]*?)</a>`, 'i'))?.[1] ?? '';
+    if (MAP_WORD.test((img.match(/\s(?:alt|title)=["'][^"']*["']/gi) ?? []).join(' ')) || MAP_WORD.test(a.replace(/<[^>]+>/g, ''))) return guideLink(html, page, u);
+  }
+  return '';
+}
+
+/**
+ * 定期実行：ガイドマップから読んだ施設のうち、出典のページが記録されていない・公式サイトのトップになっているものを探し直す
+ * （運営者の依頼 2026-12・AI なし 0円・1つのイベントにつき1回。ページが開けなかったら次の日にもう一度）。
+ * 地図の載ったページが見つからなければリンクを外す（ちがうページへ案内しないため）。
+ */
+export async function guideSrcStep(budgetMs = 8000): Promise<string> {
+  const t0 = Date.now();
+  const rows = await q<{ id: number; official_url: string; source_url: string }>(`SELECT e.id, e.official_url, e.source_url FROM events e
+    WHERE e.end_date >= $1 AND (e.guide_src_at = 0 OR (e.guide_src_at < 0 AND e.guide_src_at > $2))
+      AND EXISTS (SELECT 1 FROM spots s WHERE s.event_id = e.id AND s.source = 'official_temp' AND s.note LIKE '%ガイドマップ%' AND s.src_url IN ('', e.official_url, e.source_url))
+    ORDER BY e.published DESC, e.start_date LIMIT 10`, [todayJST(), -(Date.now() - 86400_000)]);
+  let done = 0, found = 0;
+  for (const e of rows) {
+    if (Date.now() - t0 > budgetMs) break;
+    let link = '', opened = false;
+    for (const page of [e.official_url, e.source_url].filter((u, i, a) => /^https?:/.test(u) && a.indexOf(u) === i)) {
+      const html = await fetchHtml(page).catch(() => null);
+      if (!html) continue;
+      opened = true;
+      link = findGuideLink(html, page);
+      if (!link) for (const sub of findMapPages(html, page, 3)) {
+        const h = await fetchHtml(sub).catch(() => null);
+        if (h && (link = findGuideLink(h, sub))) break;
+      }
+      if (link) break;
+    }
+    if (opened) await q(`UPDATE spots SET src_url = $1 WHERE event_id = $2 AND source = 'official_temp' AND note LIKE '%ガイドマップ%' AND src_url IN ('', $3, $4)`, [link, e.id, e.official_url, e.source_url]);
+    await q('UPDATE events SET guide_src_at = $1 WHERE id = $2', [opened ? Date.now() : -Date.now(), e.id]);
+    done++; if (link) found++;
+  }
+  return rows.length ? `ガイドマップの出典 ${done}件を見て、載っているページを ${found}件見つけました` : '';
 }

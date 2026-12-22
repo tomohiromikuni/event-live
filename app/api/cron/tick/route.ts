@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { guideSrcStep } from '@/lib/guidemap';
 import { officialXStep } from '@/lib/officialX';
 import { cronAuthorized } from '@/lib/cron';
 import { runSnsCron } from '@/lib/sns/auto';
@@ -40,6 +41,7 @@ const JOBS: { key: string; everyMin: number; run: () => Promise<unknown> }[] = [
   { key: 'temp_locate', everyMin: 60, run: () => relocatePending(1) }, // 位置の分からない公式の臨時駐車場などを名前から探し直す（0円）
   { key: 'indexnow', everyMin: 60, run: () => pingIndexNow() },
   { key: 'official_x', everyMin: 60, run: () => officialXStep() }, // 公式サイトに貼ってある公式 X のリンクを拾う（0円・2026-12）
+  { key: 'guide_src', everyMin: 60, run: () => guideSrcStep() }, // ガイドマップの出典＝地図がのっているページを探し直す（0円・2026-12）
 ];
 
 export async function POST(req: Request) {

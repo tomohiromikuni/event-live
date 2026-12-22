@@ -148,7 +148,9 @@ export async function saveTempItems(tq: Q, eventId: number, items: TempItem[], f
     if (!/常設/.test(it.note) && isPermanent(it, name)) it = { ...it, note: it.note ? `常設・${it.note}` : '常設' };
     // すでにあるものは、読み直したときに出典と確認した日だけ新しくする
     if (have.has(ext)) {
-      await tq('UPDATE spots SET src_url = $1, src_at = $2 WHERE event_id = $3 AND ext_id = $4', [it.src ?? '', Date.now(), eventId, ext]);
+      // 出典は、取り込んだときと同じ種類（ガイドマップ／公式サイトの本文）のときだけ入れ替える（「ガイドマップ」のリンクが地図の無いページになるのを防ぐ・2026-12）
+      await tq(`UPDATE spots SET src_at = $2, src_url = CASE WHEN $1 <> '' AND (note LIKE '%ガイドマップ%') = $5::boolean THEN $1 ELSE src_url END WHERE event_id = $3 AND ext_id = $4`,
+        [it.src ?? '', Date.now(), eventId, ext, from === 'ガイドマップ' ? 'true' : 'false']);
       if (/常設/.test(it.note)) await tq("UPDATE spots SET note = regexp_replace(note, '^[^（]*（', $1 || '（常設・') WHERE event_id = $2 AND ext_id = $3 AND note NOT LIKE '%常設%'", [PLAIN_LABEL[it.kind], eventId, ext]);
       continue;
     }

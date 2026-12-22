@@ -113,8 +113,8 @@ function srcOf(s: Spot, officialUrl = ''): { host: string; url: string; date: st
   const hostOf = (u: string) => { try { return u ? new URL(u).hostname.replace(/^www\./, '') : ''; } catch { return ''; } };
   // 出典のページが記録されていないもの（古いデータ）は、イベントの公式サイトを出典にする。それも無ければ取り込んだときの書き方（「公式・自治体・主催者のページ」）
   const guide = /ガイドマップ/.test(s.note);
-  // ガイドマップは、地図が載っていたページ（記録が無い古いものは公式サイト）へのリンクにする（2026-12）
-  const url = s.src_url || officialUrl;
+  // ガイドマップは、地図が載っているページへのリンクだけ（記録が無ければリンクを付けない＝地図の無いページへ案内しない・運営者の依頼 2026-12）
+  const url = s.src_url || (guide ? '' : officialUrl);
   const h = hostOf(url);
   const at = Number(s.src_at) || 0;
   const d = at ? new Date(at + 9 * 3600_000) : null;

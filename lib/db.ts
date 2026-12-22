@@ -731,7 +731,9 @@ const MIGRATIONS: (string | ((q: Q) => Promise<void>))[] = [SCHEMA, V2, V3, V4, 
   // V86：公式の大事なお知らせ（中止・変更・駐車場の閉鎖など・公式サイトの読み取りのついで・2026-12）
   `ALTER TABLE events ADD COLUMN IF NOT EXISTS notice TEXT NOT NULL DEFAULT ''`,
   `ALTER TABLE events ADD COLUMN IF NOT EXISTS notice_src TEXT NOT NULL DEFAULT ''`,
-  `ALTER TABLE events ADD COLUMN IF NOT EXISTS notice_at BIGINT NOT NULL DEFAULT 0`];
+  `ALTER TABLE events ADD COLUMN IF NOT EXISTS notice_at BIGINT NOT NULL DEFAULT 0`,
+  // V87：ガイドマップの出典（地図がのっているページ）を探し直した時刻（2026-12）
+  `ALTER TABLE events ADD COLUMN IF NOT EXISTS guide_src_at BIGINT NOT NULL DEFAULT 0`];
 
 export type Param = string | number | null;
 /** SQL を実行して行を返す（プレースホルダは $1, $2 …） */
