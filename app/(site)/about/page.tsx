@@ -43,7 +43,7 @@ export default function About() {
         <h2>運営情報</h2>
         <ul>
           <li>サービス名：イベナウ！（{SITE_NAME}）</li>
-          <li>運営会社：ワイドリンク株式会社（秋田県北秋田市）</li>
+          <li>運営会社：<a href="https://wide-link.net" target="_blank" rel="noopener">ワイドリンク株式会社</a>（秋田県北秋田市）</li>
           <li>連絡先：<Link href="/contact">お問い合わせフォーム</Link></li>
           <li><Link href="/terms">利用規約</Link>／<Link href="/privacy">プライバシーポリシー</Link></li>
         </ul>

@@ -13,7 +13,7 @@ import type { Category, Spot } from './types';
 /** 運営（ワイドリンク株式会社）とサイト。トップページと各ページの publisher に使う */
 export function orgJsonLd() {
   return {
-    '@type': 'Organization', '@id': `${siteUrl()}/#org`, name: 'ワイドリンク株式会社', url: `${siteUrl()}/about#operator`,
+    '@type': 'Organization', '@id': `${siteUrl()}/#org`, name: 'ワイドリンク株式会社', url: 'https://wide-link.net/',
     address: { '@type': 'PostalAddress', addressRegion: '秋田県', addressLocality: '北秋田市', addressCountry: 'JP' },
   };
 }
