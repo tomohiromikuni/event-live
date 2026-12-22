@@ -1,6 +1,7 @@
 import 'server-only';
 import { one, q } from './db';
 import { todayJST } from './dates';
+import { photoFitsSeason, type PhotoMeta } from './photoSeason';
 
 /**
  * 会場の写真（運営者の判断・2026-11：テーマ写真より、その場所の写真を使えるところは使う）。
@@ -24,10 +25,17 @@ type Page = {
 const norm = (s: string) => s.normalize('NFKC').toLowerCase().replace(/[\s_・()（）「」\-.,]/g, '');
 const strip = (h: string) => h.replace(/<[^>]*>/g, '').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#039;/g, "'").replace(/\s+/g, ' ').trim();
 
+/** 季節の手がかり（題名・説明・カテゴリ・撮影日） */
+const metaOf = (p: Page): PhotoMeta => {
+  const x = p.imageinfo?.[0]?.extmetadata;
+  const v = (k: string) => strip(x?.[k]?.value ?? '');
+  return { title: p.title, text: `${v('ObjectName')} ${v('ImageDescription').slice(0, 600)} ${v('Categories').replace(/\|/g, ' ')}`, date: v('DateTimeOriginal') };
+};
+
 async function query(params: Record<string, string>): Promise<Page[]> {
   const u = `${API}?${new URLSearchParams({
     action: 'query', format: 'json', formatversion: '2', prop: 'imageinfo', iiprop: 'url|size|mime|extmetadata', iiurlwidth: '1200',
-    iiextmetadatafilter: 'LicenseShortName|Artist|Credit|ObjectName', ...params,
+    iiextmetadatafilter: 'LicenseShortName|Artist|Credit|ObjectName|ImageDescription|Categories|DateTimeOriginal', ...params,
   })}`;
   const res = await fetch(u, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(12000), cache: 'no-store' });
   if (!res.ok) throw new Error(`Commons ${res.status}`);
@@ -38,7 +46,7 @@ async function query(params: Record<string, string>): Promise<Page[]> {
 export type VenuePhoto = { url: string; credit: string; page: string };
 
 /** 会場の写真を探す（見つからなければ null） */
-export async function findVenuePhoto(ev: { name: string; venue_name: string; city: string; lat: number; lng: number }): Promise<VenuePhoto | null> {
+export async function findVenuePhoto(ev: { name: string; start_date: string; venue_name: string; city: string; lat: number; lng: number }): Promise<VenuePhoto | null> {
   const venue = (ev.venue_name || '').replace(/[（(].*?[）)]/g, '').trim();
   // 写真の題名に入っていてほしい言葉：会場名と、イベント名から「イルミネーション」などを外した場所の名前
   const place = ev.name.normalize('NFKC').replace(/[（(「『【].*?[）)」』】]/g, '').replace(/(19|20)\d{2}(\s*[-〜~–]\s*(19|20)?\d{2,4})?/g, '')
@@ -64,6 +72,7 @@ export async function findVenuePhoto(ev: { name: string; venue_name: string; cit
       const nameHit = words.some((w) => t.includes(w));
       // 写真の題名に会場（場所）の名前があるものだけ使う（近くのビルなど、関係のない写真を避ける）
       if (!nameHit) continue;
+      if (!photoFitsSeason(ev, metaOf(p))) continue; // 季節に合わない写真（冬のイベントに桜など）は使わない（2026-12）
       const score = (geo ? 3 : 0) + Math.min(3, ii.width / 1500) - (p.index ?? 0) * 0.05;
       if (!best || score > best.score) best = { p, score };
     }
@@ -77,14 +86,14 @@ export async function findVenuePhoto(ev: { name: string; venue_name: string; cit
 
 /** 写真のないイベントに、会場の写真を入れる（1回 limit 件。見つからなかったものは60日あけて探し直す） */
 export async function fillVenuePhotos(limit = 3): Promise<{ id: number; name: string; found: boolean }[]> {
-  const rows = await q<{ id: number; name: string; venue_name: string; city: string; lat: number; lng: number }>(
-    `SELECT id, name, venue_name, city, lat, lng FROM events WHERE published = 1 AND image_url = '' AND end_date >= $1
+  const rows = await q<{ id: number; name: string; start_date: string; venue_name: string; city: string; lat: number; lng: number }>(
+    `SELECT id, name, start_date, venue_name, city, lat, lng FROM events WHERE published = 1 AND image_url = '' AND end_date >= $1
        AND (lat <> 0 OR venue_name <> '') AND photo_checked_at < $2 ORDER BY start_date LIMIT $3`,
     [todayJST(), Date.now() - RECHECK_DAYS * 86400_000, limit]);
   const out = [];
   for (const r of rows) {
     const ph = await findVenuePhoto(r).catch(() => null);
-    if (ph) await q('UPDATE events SET image_url = $1, image_credit = $2, image_page = $3, photo_checked_at = $4 WHERE id = $5 AND image_url = \'\'', [ph.url, ph.credit, ph.page, Date.now(), r.id]);
+    if (ph) await q('UPDATE events SET image_url = $1, image_credit = $2, image_page = $3, photo_checked_at = $4, photo_season = 1 WHERE id = $5 AND image_url = \'\'', [ph.url, ph.credit, ph.page, Date.now(), r.id]);
     else await q('UPDATE events SET photo_checked_at = $1 WHERE id = $2', [Date.now(), r.id]);
     out.push({ id: r.id, name: r.name, found: !!ph });
   }
@@ -93,11 +102,35 @@ export async function fillVenuePhotos(limit = 3): Promise<{ id: number; name: st
 
 /** 1件だけ（管理画面の「会場マップを自動作成」・地図の自動作成のあと） */
 export async function fillVenuePhoto(eventId: number): Promise<string> {
-  const r = await one<{ id: number; name: string; venue_name: string; city: string; lat: number; lng: number; image_url: string }>(
-    'SELECT id, name, venue_name, city, lat, lng, image_url FROM events WHERE id = $1', [eventId]);
+  const r = await one<{ id: number; name: string; start_date: string; venue_name: string; city: string; lat: number; lng: number; image_url: string }>(
+    'SELECT id, name, start_date, venue_name, city, lat, lng, image_url FROM events WHERE id = $1', [eventId]);
   if (!r || r.image_url) return '';
   const ph = await findVenuePhoto(r).catch(() => null);
   if (!ph) { await q('UPDATE events SET photo_checked_at = $1 WHERE id = $2', [Date.now(), eventId]); return ''; }
-  await q('UPDATE events SET image_url = $1, image_credit = $2, image_page = $3, photo_checked_at = $4 WHERE id = $5', [ph.url, ph.credit, ph.page, Date.now(), eventId]);
+  await q('UPDATE events SET image_url = $1, image_credit = $2, image_page = $3, photo_checked_at = $4, photo_season = 1 WHERE id = $5', [ph.url, ph.credit, ph.page, Date.now(), eventId]);
   return '会場の写真（Wikimedia Commons）を入れました';
+}
+
+/**
+ * すでに入っている会場の写真が季節に合うかを確かめ、合わないものはテーマ写真にもどす（tick・0円・1回50枚まで・1枚につき1回・2026-12）。
+ * 管理画面で手で入れた画像（元のページの記録が無いもの）には触らない。
+ */
+export async function photoSeasonStep(): Promise<string> {
+  const rows = await q<{ id: number; name: string; start_date: string; image_page: string }>(
+    `SELECT id, name, start_date, image_page FROM events WHERE image_url <> '' AND image_page LIKE '%/wiki/File:%' AND photo_season = 0 AND end_date >= $1
+     ORDER BY published DESC, start_date LIMIT 50`, [todayJST()]);
+  if (!rows.length) return '確かめる写真なし';
+  const key = (t: string) => t.replace(/_/g, ' ').normalize('NFC').trim();
+  const title = (page: string) => { const t = page.split('/wiki/')[1] ?? ''; try { return key(decodeURIComponent(t)); } catch { return key(t); } };
+  const pages = await query({ titles: [...new Set(rows.map((r) => title(r.image_page)))].join('|') });
+  const by = new Map(pages.map((p) => [key(p.title), p]));
+  const off: string[] = [];
+  let ok = 0;
+  for (const r of rows) {
+    const p = by.get(title(r.image_page));
+    if (photoFitsSeason(r, p ? metaOf(p) : { title: title(r.image_page) })) { await q('UPDATE events SET photo_season = 1 WHERE id = $1', [r.id]); ok++; continue; }
+    await q("UPDATE events SET image_url = '', image_credit = '', image_page = '', photo_season = 1, photo_checked_at = $1 WHERE id = $2", [Date.now(), r.id]);
+    off.push(r.name);
+  }
+  return `会場の写真 ${rows.length}枚：季節に合う ${ok}・テーマ写真にもどした ${off.length}${off.length ? `（${off.slice(0, 5).join('、')}${off.length > 5 ? 'ほか' : ''}）` : ''}`;
 }

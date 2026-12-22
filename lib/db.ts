@@ -740,7 +740,11 @@ const MIGRATIONS: (string | ((q: Q) => Promise<void>))[] = [SCHEMA, V2, V3, V4, 
   `UPDATE events SET organizer = '', updated_at = (EXTRACT(EPOCH FROM now()) * 1000)::BIGINT WHERE slug = 'ev-mx6ax029v7k' AND organizer = '知恩院'`,
   // V90：仙台クリスマスマーケットの「混みやすい時間」に入っていた入場の決まりを「公式のお知らせ」へ移す（運営者の依頼 2026-12）
   `UPDATE events SET notice = '12/24・25は時間を区切った入場（2時間制）／入場枠が完売すると入れないことがあります', notice_src = official_url, notice_at = GREATEST(enrich_at, temp_at), crowd_info = ''
-    WHERE slug = 'ev-mxlkbeweoea' AND crowd_info LIKE '特定日%時間を区切って入場%' AND notice = ''`];
+    WHERE slug = 'ev-mxlkbeweoea' AND crowd_info LIKE '特定日%時間を区切って入場%' AND notice = ''`,
+  // V91：会場の写真が季節に合うか確かめた印（2026-12・lib/photoSeason.ts）
+  `ALTER TABLE events ADD COLUMN IF NOT EXISTS photo_season INTEGER NOT NULL DEFAULT 0`,
+  // V92：仙台クリスマスマーケットの桜の写真をテーマ写真にもどす（運営者の了承 2026-12）
+  `UPDATE events SET image_url = '', image_credit = '', image_page = '', photo_season = 1, photo_checked_at = (EXTRACT(EPOCH FROM now()) * 1000)::BIGINT WHERE slug = 'ev-mxlkbeweoea' AND image_page <> ''`];
 
 export type Param = string | number | null;
 /** SQL を実行して行を返す（プレースホルダは $1, $2 …） */

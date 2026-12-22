@@ -25,8 +25,8 @@ export const THEMES: Record<string, Theme> = {
 /** 名前の言葉（上から順に調べる。「雪まつり」は祭りより先に雪、など） */
 const BY_WORD: [RegExp, string][] = [
   [/花火|hanabi/i, 'fireworks'],
-  [/イルミ|ライトアップ|ルミナリエ|光の|ウインターライツ|ウィンターライツ|winter ?lights|illumination/i, 'illumination'],
-  [/雪|スノー|氷|冬まつり|冬祭/, 'snow'],
+  [/イルミ|クリスマス|christmas|ライトアップ|ルミナリエ|光の|ウインターライツ|ウィンターライツ|winter ?lights|illumination/i, 'illumination'],
+  [/雪|スノー|氷(?!川)|冬まつり|冬祭/, 'snow'],
   [/(桜|さくら|サクラ)(まつり|祭|フェス|の宴|ライトアップ)|花見|夜桜|観桜|千本桜|梅まつり|梅祭/, 'sakura'],
   [/紅葉|もみじ|モミジ/, 'autumn'],
   [/海水浴|ビーチ|海開き|海の日|サマービーチ/, 'beach'],
