@@ -26,7 +26,8 @@ export async function indexRequestState() {
   const recent = new Set(Object.entries(done).filter(([, d]) => d >= addDays(today, -30)).map(([s]) => s));
   const rows = (await q<{ slug: string; name: string; start_date: string; big: boolean }>(`SELECT e.slug, e.name, e.start_date, ${BIG_EVENT_SQL} AS big FROM events e
     WHERE e.published = 1 AND e.is_sample = 0 AND e.end_date >= $1 AND e.start_date <= $2
-    ORDER BY (e.start_date <= $7 AND e.end_date >= $6) DESC, (e.end_date >= $5) DESC, ${yearEndSql('$3', '$4')} DESC, ${BIG_EVENT_SQL} DESC, e.start_date LIMIT 400`, [today, addDays(today, 45), ...yearEndWindow(today), addDays(today, 3), `${yearEndWindow(today)[0].slice(0, 4)}-12-29`, `${Number(yearEndWindow(today)[0].slice(0, 4)) + 1}-01-03`]).catch(() => [])).filter((r) => !recent.has(r.slug)).slice(0, left);
+      AND ((e.start_date <= $7 AND e.end_date >= $6) OR e.end_date >= $5)
+    ORDER BY (e.start_date <= $7 AND e.end_date >= $6) DESC, (e.end_date >= $5) DESC, ${yearEndSql('$3', '$4')} DESC, ${BIG_EVENT_SQL} DESC, e.start_date LIMIT 400`, [today, addDays(today, 45), ...yearEndWindow(today), addDays(today, 7), `${yearEndWindow(today)[0].slice(0, 4)}-12-29`, `${Number(yearEndWindow(today)[0].slice(0, 4)) + 1}-01-03`]).catch(() => [])).filter((r) => !recent.has(r.slug)).slice(0, left);
   const base = siteUrl();
   return { doneToday, rows: rows.map((r) => ({ ...r, url: `${base}/events/${r.slug}`, inspect: scInspect(`${base}/events/${r.slug}`) })) };
 }
