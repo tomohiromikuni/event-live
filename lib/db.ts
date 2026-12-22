@@ -737,7 +737,10 @@ const MIGRATIONS: (string | ((q: Q) => Promise<void>))[] = [SCHEMA, V2, V3, V4, 
   // V88：鎌倉・鶴岡八幡宮の大祓・除夜祭に混ざっていた京都の八坂神社の情報を直す（運営者の了承 2026-12・lib/fixMixed.ts）
   async (q: Q) => { const { fixHachimangu } = await import('./fixMixed'); await fixHachimangu(q); },
   // V89：台東区の「除夜の鐘」（浅草寺・寛永寺ほか）の主催者に、京都の知恩院が混ざっていたのを空欄に（運営者の了承 2026-12）
-  `UPDATE events SET organizer = '', updated_at = (EXTRACT(EPOCH FROM now()) * 1000)::BIGINT WHERE slug = 'ev-mx6ax029v7k' AND organizer = '知恩院'`];
+  `UPDATE events SET organizer = '', updated_at = (EXTRACT(EPOCH FROM now()) * 1000)::BIGINT WHERE slug = 'ev-mx6ax029v7k' AND organizer = '知恩院'`,
+  // V90：仙台クリスマスマーケットの「混みやすい時間」に入っていた入場の決まりを「公式のお知らせ」へ移す（運営者の依頼 2026-12）
+  `UPDATE events SET notice = '12/24・25は時間を区切った入場（2時間制）／入場枠が完売すると入れないことがあります', notice_src = official_url, notice_at = GREATEST(enrich_at, temp_at), crowd_info = ''
+    WHERE slug = 'ev-mxlkbeweoea' AND crowd_info LIKE '特定日%時間を区切って入場%' AND notice = ''`];
 
 export type Param = string | number | null;
 /** SQL を実行して行を返す（プレースホルダは $1, $2 …） */

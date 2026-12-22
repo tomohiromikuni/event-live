@@ -17,6 +17,7 @@ import EndedEvent, { endedSpots } from '@/components/EndedEvent';
 import { eventDescription, eventTitle } from '@/lib/seo';
 import { INFO_FIELDS, PREFECTURES } from '@/lib/prefectures';
 import type { EventCard } from '@/lib/types';
+import { noticeItems } from '@/lib/notice';
 import { siteUrl } from '@/lib/site';
 import ShareBlock from '@/components/ShareBlock';
 import BowIllust from '@/components/BowIllust';
@@ -411,7 +412,8 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
       {!isEn && e.notice?.trim() && (
         <p className="official-notice">
           <span className="on-label">⚠️ 公式のお知らせ{e.notice_at ? `（${new Date(Number(e.notice_at) + 9 * 3600_000).toISOString().slice(5, 10).replace('-', '/').replace(/^0/, '')} 確認）` : ''}</span>
-          <span>{e.notice}{(e.notice_src || e.official_url) && <> <a href={e.notice_src || e.official_url} target="_blank" rel="noopener noreferrer">公式で見る ↗</a></>}</span>
+          {noticeItems(e.notice).slice(0, -1).map((x) => <span key={x}>・{x}</span>)}
+          <span>{noticeItems(e.notice).length > 1 ? '・' : ''}{noticeItems(e.notice).at(-1)}{(e.notice_src || e.official_url) && <> <a href={e.notice_src || e.official_url} target="_blank" rel="noopener noreferrer">公式で見る ↗</a></>}</span>
         </p>
       )}
       {!isEn && myViews >= MIN_VIEWS_TO_SHOW && (

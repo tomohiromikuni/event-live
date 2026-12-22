@@ -8,6 +8,7 @@ import { gatherOfficialTexts } from './collect/enrich';
 import { fetchBinary } from './collect/web';
 import { newYearChecks, searchAgainWindow, tempDue } from './tempSchedule';
 import { createHash } from 'node:crypto';
+import { cleanNotice } from './notice';
 import { getSetting, setSetting } from './collect/run';
 import { collectModel, extractorReady } from './collect/extract';
 import { addSpend, BLOCKED_DOMAINS, costYen, discoverSettings, monthSpend, parseUrls } from './collect/discover';
@@ -200,10 +201,13 @@ const SYSTEM = `あなたはイベントの公式ページから、イベント�
 - 公式が来場者に案内している常設の駐車場（「お車の方は○○駐車場をご利用ください」）も入れてよい。その場合 note に「常設」と書く。臨時・仮設のものは name か note に「臨時」「仮設」の言葉を残す。
 - src は、その場所が書かれていたページの URL（本文の【】の中の URL、または PDF の URL）をそのまま1つ。
 - 場所の名前が無いもの（「臨時駐車場あり」だけ）、別のイベント・別の年のものは入れない。推測しない。無ければ items は空配列。
-- notice は、今年のこのイベントについて来場者が知らないと困る「大事なお知らせ」があるときだけ、50字以内の短い自分の言葉で1つ（例：「荒天のため中止」「12/31の開門が23時に変更」「○○駐車場は今年は使えません」「交通規制の時間が変更」「入場制限あり」）。中止・延期・時間や会場の変更・駐車場の閉鎖や利用不可・交通規制の変更・入場制限に当たるものだけ。ふだんの案内（「公共交通機関でお越しください」「混雑が予想されます」など）・去年のお知らせ・ほかのイベントのお知らせは入れない。本文をそのまま写さない。無ければ空文字。推測しない。
+- notice は、今年のこのイベントについて、来場者が行く前に知らないと困る「大事なお知らせ」を、大事な順に最大3つ。1つ35字以内の短い自分の言葉で書き、「／」で区切る（例：「荒天のため中止」「12/31の開門が23時に変更」「会場に駐車場はありません／12/24・25は時間を区切った入場（2時間制）」「入場は事前予約制／当日券はありません」）。
+  入れるもの：中止・延期、時間や会場の変更、駐車場の閉鎖・利用不可・満車で入れないこと、会場に駐車場が無いこと、車での来場ができないこと、交通規制の変更、入場制限・時間を区切った入場・整理券、事前予約や前売り券が必要なこと・完売、いつもとちがう休業日や終了時刻、持ち込み・ペット・ベビーカーなど入れない条件。日にちが決まっているものは日にちも書く。
+  入れないもの：ふだんの案内（「公共交通機関でお越しください」「混雑が予想されます」など）、出演者・催しの内容・グッズの宣伝、すでに終わった日のこと、去年のお知らせ、ほかのイベントのお知らせ。本文をそのまま写さない。推測しない。無ければ空文字。
 - notice_src は、そのお知らせが書かれていたページの URL（本文の【】の中の URL、または PDF の URL）。notice が空なら空文字。`;
 
 let client: Anthropic | null = null;
+const READ_VER = 'notice2';
 
 /**
  * 公式サイトから仮設トイレ・臨時駐車場・乗り場を読み取って取り込む。
@@ -279,6 +283,7 @@ async function readTempItems(name: string, urls: string[], directPdfs: string[] 
   }
   // 中身の指紋（ページの文章＋PDF）。前と同じなら AI に読ませない（費用0円）
   const h = createHash('sha256');
+  h.update(READ_VER); // お知らせの範囲を広げたので、同じページでも次の予定の日に1回だけ読み直す（2026-12）
   for (const t of texts) h.update(t);
   for (const d of docs) h.update(d.source.data);
   const hash = h.digest('hex').slice(0, 32);
@@ -299,7 +304,7 @@ async function readTempItems(name: string, urls: string[], directPdfs: string[] 
   // 出典の URL は、実際に読んだページ・PDF のどれかだけ（AI が作った URL は使わない。合わなければ最初に読んだページ）
   const readUrls = [...texts.map((t) => t.match(/^【(https?:[^】]+)】/)?.[1] ?? '').filter(Boolean), ...docUrls];
   const fix = (u?: string) => (u && readUrls.includes(u.trim()) ? u.trim() : readUrls[0] ?? '');
-  const noticeText = (got.notice ?? '').replace(/\s+/g, ' ').trim().slice(0, 60);
+  const noticeText = cleanNotice(got.notice ?? '');
   const notice = { text: noticeText, src: noticeText ? fix(got.notice_src) : '' };
   return { items: (got.items ?? []).filter((x) => x && x.name?.trim() && x.is_place !== false).map((x) => ({ ...x, src: fix(x.src) })), hash, same: false, notice }; // AI が「場所ではない」としたものは入れない
 }
@@ -314,7 +319,7 @@ export const TEMP_SEARCH_BUDGET_YEN = 1500;
 /** 大きいイベントか（SQL・events を e として） */
 export const BIG_EVENT_SQL = `(e.police = 1 OR e.special = 1 OR EXISTS (SELECT 1 FROM portal_events pe WHERE pe.official_url <> '' AND pe.official_url = e.official_url AND pe.size = '大'))`;
 /** 臨時の案内がありそうなページの言葉（無ければ AI に読ませない） */
-const TEMP_WORDS = /(臨時|仮設|駐車場|パーキング|トイレ|シャトル|臨時バス|乗り場|交通規制|通行止め|パーク(＆|&|アンド)ライド|中止|延期)/;
+const TEMP_WORDS = /(臨時|仮設|駐車場|パーキング|トイレ|シャトル|臨時バス|乗り場|交通規制|通行止め|パーク(＆|&|アンド)ライド|中止|延期|変更|入場制限|入れ替え制|入替制|時間制|整理券|事前予約|要予約|前売|当日券|完売|売り切れ)/;
 /** 臨時駐車場などを Web 検索で探す範囲：開催60日以内（集めたらすぐ調べる・運営者の判断 2026-11） */
 export const TEMP_SEARCH_DAYS = 60;
 
