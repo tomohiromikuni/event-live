@@ -23,7 +23,9 @@ export async function indexRequestState() {
   const today = todayJST();
   const done = JSON.parse(await getSetting('gsc_requested', '{}')) as Record<string, string>;
   const doneToday = Object.values(done).filter((d) => d === today).length;
-  const left = Math.max(0, INDEX_DAILY - doneToday);
+  // 「次の10件を出す」を押した分（その日だけ・運営者の依頼 2026-12）
+  const more = JSON.parse(await getSetting('gsc_more', '{}')) as { day?: string; n?: number };
+  const left = Math.max(0, INDEX_DAILY + (more.day === today ? more.n ?? 0 : 0) - doneToday);
   const recent = new Set(Object.entries(done).filter(([, d]) => d >= addDays(today, -30)).map(([s]) => s));
   const rows = (await q<{ slug: string; name: string; start_date: string; big: boolean }>(`SELECT e.slug, e.name, e.start_date, ${BIG_EVENT_SQL} AS big FROM events e
     WHERE e.published = 1 AND e.is_sample = 0 AND e.end_date >= $1 AND e.start_date <= $2

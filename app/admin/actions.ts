@@ -405,3 +405,14 @@ export async function setHiddenCatsAction(f: FormData) {
   revalidatePath('/', 'layout');
   redirect(`/admin/events/${id}?saved=1#official`);
 }
+
+/** Google に登録：今日の分が終わったあと、明日の分を先に出す（10件ずつ・その日だけ・運営者の依頼 2026-12） */
+export async function moreIndexRequests() {
+  await requireAdmin();
+  const { getSetting, setSetting } = await import('@/lib/collect/run');
+  const day = new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
+  const m = JSON.parse(await getSetting('gsc_more', '{}')) as { day?: string; n?: number };
+  await setSetting('gsc_more', JSON.stringify({ day, n: (m.day === day ? m.n ?? 0 : 0) + 10 }));
+  revalidatePath('/admin');
+  revalidatePath('/admin/m');
+}
