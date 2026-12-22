@@ -51,3 +51,17 @@ export function confidence(e: Extracted, trust: string) {
   if (e.evidence?.place) s += 5;
   return Math.min(100, s);
 }
+
+/**
+ * 都道府県が読み取れなかった候補を、既存のイベントと同じとみなしてよいか（2026-12：京都の八坂神社の「除夜祭」が、名前が似ているだけで
+ * 鎌倉・鶴岡八幡宮のイベントにまとめられ、公式サイト・主催者・時刻が混ざった）。会場か公式サイトが同じか、長い名前が完全に同じときだけ。
+ */
+type PlaceOf = { name?: string | null; prefecture?: string | null; venue_name?: string | null; official_url?: string | null };
+export function placeMatches(c: PlaceOf, ev: PlaceOf): boolean {
+  if (c.prefecture) return c.prefecture === ev.prefecture;
+  const u = (x?: string | null) => (x ?? '').replace(/[?#].*$/, '').replace(/\/$/, '');
+  if (c.venue_name && ev.venue_name && similarity(c.venue_name, ev.venue_name) >= 0.6) return true;
+  if (u(c.official_url) && u(c.official_url) === u(ev.official_url)) return true;
+  const n = normalizeName(c.name ?? '');
+  return n.length >= 8 && n === normalizeName(ev.name ?? '');
+}

@@ -4,7 +4,7 @@ import { todayJST } from '../dates';
 import { PREFECTURES } from '../prefectures';
 import { fetchFeed, fetchPage } from './web';
 import { extractEvents, extractorReady, type Extracted } from './extract';
-import { confidence, datesOverlap, fingerprint, similarity } from './dedupe';
+import { confidence, datesOverlap, fingerprint, similarity, placeMatches } from './dedupe';
 import { notTarget, settleAutoPublish, tryAutoPublish } from './publish';
 import { isLongRun } from '../priority';
 
@@ -184,7 +184,7 @@ async function saveCandidate(e: Extracted, ctx: { pageId: number; sourceId: numb
     // 名前が似ている、または「同じ会場・同じ公式サイト」で名前もある程度似ている（例：「大阪城イルミナージュ2026」と「大阪城イルミナージュ 光の章」）
     const sameVenue = (x: { venue_name: string; official_url: string }) => (!!e.venue_name && !!x.venue_name && similarity(x.venue_name, e.venue_name) >= 0.6)
       || (!!e.official_url && !!x.official_url && e.official_url.replace(/[?#].*$/, '') === x.official_url.replace(/[?#].*$/, ''));
-    const hit = evs.find((x) => (similarity(x.name, e.name) >= 0.7 || (similarity(x.name, e.name) >= 0.4 && sameVenue(x)))
+    const hit = evs.find((x) => placeMatches(e, x) && (similarity(x.name, e.name) >= 0.7 || (similarity(x.name, e.name) >= 0.4 && sameVenue(x)))
       && (datesOverlap(e.start_date, e.end_date, x.start_date, x.end_date) || x.recurring));
     match = hit?.id ?? null;
   }

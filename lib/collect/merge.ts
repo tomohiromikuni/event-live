@@ -1,4 +1,5 @@
 import type { Extracted } from './extract';
+import { placeMatches } from './dedupe';
 
 /**
  * 自動収集の候補を既存のイベントに反映するときの「変更点」。
@@ -89,7 +90,7 @@ export async function autoMergeDuplicates(limit = 200): Promise<number> {
     const d = JSON.parse(c.data) as Extracted;
     const s = String(ev.start_date), e = String(ev.end_date), ds = d.start_date ?? '', de = d.end_date ?? ds;
     const overlap = !!ds && ds <= e && de >= s;
-    if (!overlap || (d.prefecture && d.prefecture !== ev.prefecture)) continue; // 別の回・別の場所かもしれない → 確認に残す
+    if (!overlap || !placeMatches(d, ev as { name: string; prefecture: string; venue_name: string; official_url: string })) continue; // 別の回・別の場所かもしれない → 確認に残す
     const fill = candidateDiff(ev, d).filter((x) => x.key !== 'dates' && x.key !== 'status' && !x.current.trim());
     const cols = mergeColumns(d, fill.map((x) => x.key));
     if (cols.length) {
