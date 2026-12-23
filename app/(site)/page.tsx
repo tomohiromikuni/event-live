@@ -99,6 +99,13 @@ export default async function Home() {
         </p>
       </section>
 
+      {/* 主催者向けの入り口（案A・運営者の判断 2026-12）：検索のすぐ下に細い帯を1つだけ */}
+      <Link href="/organizers#add" className="home-org">
+        <span className="ho-i" aria-hidden="true">📣</span>
+        <span className="ho-t"><small>イベントを主催する方へ</small><b>無料でイベントを掲載できます</b></span>
+        <span className="ho-a" aria-hidden="true">›</span>
+      </Link>
+
       <FavList />
 
       {/* ③ イベナウで確認できる情報 */}

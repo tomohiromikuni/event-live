@@ -28,8 +28,25 @@ export default function Organizers() {
       <section className="section" id="add" style={{ scrollMarginTop: 70 }}>
         <h2>まだ載っていないイベントも、無料でページを作ります</h2>
         <p>小さな町や村のお祭り・地域の行事でも大丈夫です。ご依頼をいただければ、<strong>無料で</strong>イベントのページを作ります。</p>
-        <p><strong>ガイドマップ（会場図）が無くても、だいたいの開催場所が分かれば作れます。</strong>住所・場所の名前、または地図でタップした場所を教えてください。近くの駐車場・トイレを地図にまとめ、当日は来場者の混み具合が見られるページにします。</p>
-        <p className="small muted">お知らせいただくもの：イベント名・開催日・だいたいの開催場所（公式サイト・ガイドマップはあれば）。運営が確認して、手で登録します。</p>
+        <p><strong>ガイドマップ（会場図）が無くても作れます。</strong>近くの駐車場・トイレを地図にまとめ、当日は来場者の投稿で混み具合が分かるページにします。</p>
+        {/* 教えてほしい情報（運営者の依頼 2026-12）。問い合わせフォームの記入例（components/ContactForm.tsx）とそろえる */}
+        <div className="add-info">
+          <h3>必ず教えてください</h3>
+          <ul>
+            <li><strong>イベント名</strong></li>
+            <li><strong>開催日・時間</strong></li>
+            <li><strong>だいたいの開催場所</strong>（住所・場所の名前。地図でも選べます）</li>
+          </ul>
+          <h3>あると、来場者がとても助かります</h3>
+          <ul>
+            <li>🅿️ <strong>駐車場</strong>：臨時駐車場の場所・台数・料金（無いときは「駐車場なし」）</li>
+            <li>🚻 <strong>トイレ</strong>：仮設トイレの場所</li>
+            <li>🚌 <strong>シャトルバス</strong>：乗り場・運行時間・料金</li>
+            <li>🚧 <strong>交通規制</strong>：場所と時間</li>
+            <li>🔗 <strong>公式サイト・会場図</strong>のURL</li>
+          </ul>
+        </div>
+        <p className="small muted">分かる分だけで大丈夫です。運営が確認して、手で登録します。</p>
         <p><Link className="btn" href={`/contact?topic=${encodeURIComponent('掲載してほしいイベント')}`}>掲載を依頼する</Link></p>
       </section>
 
