@@ -82,7 +82,7 @@ export default async function AdminMobile() {
   const num = (n: number) => n.toLocaleString('ja-JP');
   const lastLine = lastCollect.length > 110 ? `${lastCollect.slice(0, 110)}…` : lastCollect;
 
-  const gsc = await indexRequestState().catch(() => ({ rows: [], doneToday: 0 }));
+  const gsc = await indexRequestState().catch(() => ({ rows: [], doneToday: 0, urgent: 0 }));
   return (
     <div className="admin-m">
       <MHead />
@@ -124,6 +124,7 @@ export default async function AdminMobile() {
 
       {(gsc.rows.length > 0 || gsc.doneToday > 0) && <section className="am-card am-xday">
         <div className="am-xhead"><span className="am-label">🔎 Google に登録</span><span className="am-xcount">{gsc.rows.length ? `のこり${gsc.rows.length}件` : ''}{gsc.doneToday ? ` · 済 ${gsc.doneToday}` : ''}</span></div>
+        {gsc.urgent > 0 && <p className="am-sub" style={{ fontWeight: 800, color: '#b45309' }}>⏰ 1週間以内に期限（開催の1週間前）が来るページ：のこり{gsc.urgent}件</p>}
         {gsc.rows.length > 0 && <p className="am-sub">「コピーして開く」→ Search Console の上の「URL を検査」欄に貼り付け → 結果が出たら「インデックス登録をリクエスト」。押した時点で済みになって消えます</p>}
         <MIndexList rows={gsc.rows} home={SC_HOME} />
       </section>}

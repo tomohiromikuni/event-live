@@ -1,9 +1,10 @@
 'use client';
 import { useState } from 'react';
 import PendingButton from '@/components/PendingButton';
+import { dueLabel } from '@/lib/indexRank';
 import { markIndexRequestedNow, moreIndexRequests } from './actions';
 
-type Row = { slug: string; name: string; big: boolean; url: string; inspect: string };
+type Row = { slug: string; name: string; big: boolean; daysLeft: number; url: string; inspect: string };
 
 /** Google に登録をお願いするページの一覧。「📋 コピー」「🔎 検査を開く」を押した時点で済みにして、行を消す（運営者の依頼 2026-12） */
 export function IndexList({ rows }: { rows: Row[] }) {
@@ -13,7 +14,7 @@ export function IndexList({ rows }: { rows: Row[] }) {
   return <>{left.map((r) => <IndexRow key={r.slug} {...r} onDone={() => setGone((g) => [...g, r.slug])} />)}</>;
 }
 
-function IndexRow({ slug, name, big, url, inspect, onDone }: Row & { onDone: () => void }) {
+function IndexRow({ slug, name, big, daysLeft, url, inspect, onDone }: Row & { onDone: () => void }) {
   const [copied, setCopied] = useState(false);
   const [done, setDone] = useState(false);
   const mark = () => {
@@ -33,6 +34,7 @@ function IndexRow({ slug, name, big, url, inspect, onDone }: Row & { onDone: () 
   return (
     <div style={{ display: 'flex', gap: 8, alignItems: 'center', margin: '4px 0', flexWrap: 'wrap', opacity: done ? 0.6 : 1 }}>
       <span style={{ fontWeight: 800 }}>{big ? '⭐ ' : ''}{name}</span>
+      {dueLabel(daysLeft) && <span className="small" style={{ fontWeight: 800, color: daysLeft <= 1 ? '#b91c1c' : '#b45309' }}>{dueLabel(daysLeft)}</span>}
       <input readOnly value={url} style={{ flex: '1 1 260px', fontSize: 12 }} />
       <a className="btn small" href={inspect} target="_blank" rel="noopener noreferrer" onClick={mark}>🔎 検査を開く</a>
       <button type="button" className={`btn sm${copied ? ' ghost' : ''}`} onClick={copy} style={{ minWidth: 96 }}>{copied ? '✓ コピーしました' : '📋 コピー'}</button>
