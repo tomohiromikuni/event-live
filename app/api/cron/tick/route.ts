@@ -10,6 +10,7 @@ import { policeSearchStep, policeStep, policeStats } from '@/lib/collect/police'
 import { notifyLiveDrafts, notifySnsDrafts } from '@/lib/sns/notify';
 import { checkVenuePending, autoMapPending, quickMapSpecial, refreshFinalPending, refreshOsmStale, relocatePending, retryOsmPending, searchTempPending } from '@/lib/automap';
 import { translatePending } from '@/lib/translate';
+import { gscCheckStep } from '@/lib/gscIndex';
 import { pingIndexNow } from '@/lib/indexnow';
 import { getSetting, setSetting } from '@/lib/collect/run';
 import { newYearFixStep } from '@/lib/collect/sweep';
@@ -41,6 +42,7 @@ const JOBS: { key: string; everyMin: number; run: () => Promise<unknown> }[] = [
   { key: 'osm_retry', everyMin: 60, run: () => retryOsmPending(1) },
   { key: 'temp_locate', everyMin: 60, run: () => relocatePending(1) }, // 位置の分からない公式の臨時駐車場などを名前から探し直す（0円）
   { key: 'indexnow', everyMin: 60, run: () => pingIndexNow() },
+  { key: 'gsc_check', everyMin: 60, run: () => gscCheckStep() }, // Google に登録されたかを確かめる（0円・2026-12）
   { key: 'official_x', everyMin: 60, run: () => officialXStep() }, // 公式サイトに貼ってある公式 X のリンクを拾う（0円・2026-12）
   { key: 'photo_season', everyMin: 60, run: () => photoSeasonStep() }, // 会場の写真が季節に合うか確かめる（0円・2026-12）
   { key: 'guide_src', everyMin: 60, run: () => guideSrcStep() }, // ガイドマップの出典＝地図がのっているページを探し直す（0円・2026-12）
