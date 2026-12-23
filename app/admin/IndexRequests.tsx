@@ -31,7 +31,7 @@ export async function indexRequestState() {
   const rows = (await q<{ slug: string; name: string; start_date: string; big: boolean }>(`SELECT e.slug, e.name, e.start_date, ${BIG_EVENT_SQL} AS big FROM events e
     WHERE e.published = 1 AND e.is_sample = 0 AND e.end_date >= $1 AND e.start_date <= $2
       AND ((e.start_date <= $7 AND e.end_date >= $6) OR e.end_date >= $5)
-    ORDER BY (e.start_date <= $7 AND e.end_date >= $6) DESC, ${yearEndSql('$3', '$4')} DESC, ${BIG_EVENT_SQL} DESC, e.start_date LIMIT 400`, [today, addDays(today, 45), ...yearEndWindow(today), addDays(today, 7), `${yearEndWindow(today)[0].slice(0, 4)}-12-29`, `${Number(yearEndWindow(today)[0].slice(0, 4)) + 1}-01-03`]).catch(() => [])).filter((r) => !recent.has(r.slug))
+    ORDER BY (e.start_date <= $7 AND e.end_date >= $6) DESC, ${yearEndSql('$3', '$4')} DESC, ${BIG_EVENT_SQL} DESC, e.start_date, e.id LIMIT 400`, [today, addDays(today, 45), ...yearEndWindow(today), addDays(today, 7), `${yearEndWindow(today)[0].slice(0, 4)}-12-29`, `${Number(yearEndWindow(today)[0].slice(0, 4)) + 1}-01-03`]).catch(() => [])).filter((r) => !recent.has(r.slug))
     .map((r) => ({ ...r, rank: indexRank(r, today, yearEndWindow(today)) })).filter((r) => r.rank !== null)
     .sort((a, b) => a.rank! - b.rank! || Number(b.big) - Number(a.big) || a.start_date.localeCompare(b.start_date)).slice(0, left);
   const base = siteUrl();

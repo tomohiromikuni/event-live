@@ -8,7 +8,7 @@ import { collectStep, discoverStep, healthStep } from '@/lib/collect/cronSteps';
 import { portalStep, portalStats } from '@/lib/collect/portal';
 import { policeSearchStep, policeStep, policeStats } from '@/lib/collect/police';
 import { notifyLiveDrafts, notifySnsDrafts } from '@/lib/sns/notify';
-import { checkVenuePending, autoMapPending, refreshFinalPending, refreshOsmStale, relocatePending, retryOsmPending, searchTempPending } from '@/lib/automap';
+import { checkVenuePending, autoMapPending, quickMapSpecial, refreshFinalPending, refreshOsmStale, relocatePending, retryOsmPending, searchTempPending } from '@/lib/automap';
 import { translatePending } from '@/lib/translate';
 import { pingIndexNow } from '@/lib/indexnow';
 import { getSetting, setSetting } from '@/lib/collect/run';
@@ -99,6 +99,7 @@ export async function POST(req: Request) {
   const lastHeavy = Number(await getSetting('tick_last_heavy', '0')) || 0;
   if (started - lastHeavy < (jstHour < 6 ? 25 : 10) * 60_000) return NextResponse.json({ ok: true, job: null, skipped: jstHour < 6 ? 'night' : 'recent', ...out });
   await setSetting('tick_last_heavy', String(started));
+  try { const r = await quickMapSpecial(20_000); if (r.length) out.quickMap = r; } catch { /* 次の回にまた */ }
   // 自動収集が後回しにされ続けないように（2026-12：地図の処理が毎回30秒を超えると、収集・名簿が何日も動かないことがあった）。
   // 自動収集・名簿・AIで探すのどれかが2時間以上動いていなければ、この回は地図の処理を飛ばしてそちらを先に回す
   // 2026-12 見直し：収集の3つだけでなく、どの処理も「間隔の3倍（最低2時間）」を超えて動いていなければ、この回は地図の処理を飛ばしてそれを先に回す
@@ -111,7 +112,12 @@ export async function POST(req: Request) {
   // 会場マップの自動作成は毎回1件（地図ができないとイベントを公開できないため、いちばん優先）
   if (!starved) {
   await setSetting('tick_last_automap', String(started));
-  try { out.automap = await autoMapPending(1); } catch (e) { out.automap = { error: e instanceof Error ? e.message : String(e) }; }
+  try {
+    const made = await autoMapPending(1);
+    // 時間が残っていれば続けて作る（最大3件・2026-12：初詣の名所をまとめて公開したため、1回1件では年末に間に合わない）
+    for (let i = 0; i < 2 && made.length && Date.now() - started < 15_000; i++) { const m = await autoMapPending(1); if (!m.length) break; made.push(...m); }
+    out.automap = made;
+  } catch (e) { out.automap = { error: e instanceof Error ? e.message : String(e) }; }
   await setSetting('tick_msg_automap', `${Math.round((Date.now() - started) / 1000)}秒 ${JSON.stringify(out.automap ?? null)}`.slice(0, 300)).catch(() => {});
   // 全国の地図データが新しくなっていれば、開催中のイベントから順にトイレ・駐車場を入れ直す（AI を使わない・0円・20秒まで）
   try { const r = await refreshOsmStale(Math.max(0, 25_000 - (Date.now() - started))); if (r.length) out.osmRefresh = r; } catch (e) { out.osmRefresh = { error: e instanceof Error ? e.message : String(e) }; }

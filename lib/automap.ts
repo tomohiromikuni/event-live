@@ -49,6 +49,21 @@ export async function autoMap(eventId: number, opts: { guide?: boolean; recheckV
 }
 
 /**
+ * 手で位置を決めた名所（特別・まだ地図なし）に、まず地図データの駐車場・トイレだけを入れる（1か所1秒ほど・0円・AIなし・2026-12）。
+ * くわしい地図づくり（公式サイト・ガイドマップの読み取り）はこのあと autoMapPending が1件ずつ進める。
+ */
+export async function quickMapSpecial(ms: number): Promise<string[]> {
+  const t = Date.now(), out: string[] = [];
+  const evs = await q<{ id: number; name: string }>(`SELECT id, name FROM events WHERE special = 1 AND loc_src = 'manual' AND map_mode = 'simple' AND automap_at = 0
+    AND lat <> 0 AND published = 1 AND end_date >= $1 ORDER BY id LIMIT 50`, [todayJST()]);
+  for (const e of evs) {
+    if (Date.now() - t > ms) break;
+    try { await importOsmFacilities(q, e.id); await q('UPDATE events SET updated_at = $1 WHERE id = $2', [Date.now(), e.id]); out.push(e.name); } catch { /* 次の回にまた */ }
+  }
+  return out;
+}
+
+/**
  * 会場マップを自動で作る対象：開催前・開催中の実イベントで、
  * かんたん表示（地図なし）か、自動で作った地図（手で描いた・マイマップの施設が無い）のもの。同じイベントは7日に1回まで試す。
  */

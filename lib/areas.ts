@@ -3,6 +3,7 @@ import { q } from './db';
 import { addDays, todayJST } from './dates';
 import { HIDE_SAMPLES, NEAR_DAYS, nearOrder } from './queries';
 import { LONG_SQL, yearEndSql, yearEndWindow } from './priority';
+import { NY_NAME_RE, XMAS_NAME_RE } from './indexRank';
 import { PREFECTURES } from './prefectures';
 import type { EventCard } from './types';
 
@@ -40,11 +41,15 @@ export function newYearSeason(today = todayJST()): boolean {
 /** 特集の年（「2027年 初詣」の2027） */
 export const newYearYear = (today = todayJST()) => Number(yearEndWindow(today)[1].slice(0, 4));
 
-/** 年末年始（12/20〜1/10 に重なる）の公開イベント。何十日も続くイルミネーションなどは除く（年末年始の行事ではないため） */
-export function newYearEvents(): Promise<EventCard[]> {
+/**
+ * 年末年始（12/20〜1/10 に重なる）の公開イベント。何十日も続くイルミネーションなどは除く（年末年始の行事ではないため）。
+ * 初詣・年越しの名前のものは期間が長くても入れる（「成田山の初詣 12/31〜1/31」が外れていた）・クリスマスは入れない・参拝者の多い名所を先に（2026-12）
+ */
+export async function newYearEvents(): Promise<EventCard[]> {
   const t = todayJST();
   const [a, b] = yearEndWindow(t);
-  return q<EventCard>(`${SELECT} WHERE e.published = 1${NO_SAMPLE} AND e.end_date >= $1 AND ${yearEndSql('$2', '$3')} AND NOT ${LONG_SQL}
-      AND e.status <> 'canceled'
-    ORDER BY e.start_date, (e.end_date::date - e.start_date::date), e.id LIMIT 600`, [t, a, b]).catch(() => []);
+  const rows = await q<EventCard & { long: boolean }>(`${SELECT.replace('SELECT e.*,', `SELECT e.*, ${LONG_SQL} AS long,`)} WHERE e.published = 1${NO_SAMPLE} AND e.end_date >= $1 AND ${yearEndSql('$2', '$3')}
+      AND e.end_date > $4 AND e.status <> 'canceled'
+    ORDER BY e.special DESC, e.start_date, (e.end_date::date - e.start_date::date), e.id LIMIT 600`, [t, a, b, `${a.slice(0, 4)}-12-25`]).catch(() => []);
+  return rows.filter((e) => NY_NAME_RE.test(e.name) || (!e.long && !XMAS_NAME_RE.test(e.name)));
 }

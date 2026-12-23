@@ -8,6 +8,7 @@ import { PREFECTURES } from '../prefectures';
 import { enableSimpleMode } from '../simple';
 import type { Extracted } from './extract';
 import { getSetting } from './run';
+import { withVenueName } from '../eventName';
 import { cleanTag, OFFICIAL_TAG } from '../hashtags';
 
 /**
@@ -30,7 +31,7 @@ export async function createEventFromCandidate(
         summary, organizer, official_url, access, nearest_station, traffic_info, parking_info, ticket_info, status,
         source_url, source_checked_at, published, is_sample, created_at, updated_at, shuttle_info, toilet_info, food_info, auto_published, hashtags)
       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,0,$23,$23,$24,$25,$26,$27,$28) RETURNING id`,
-      [`ev-${now.toString(36)}${Math.random().toString(36).slice(2, 5)}`, o.name.slice(0, 120), genre!.id, o.pref, v(d.city), v(d.venue_name), v(d.address), o.start, o.end, v(d.time_text),
+      [`ev-${now.toString(36)}${Math.random().toString(36).slice(2, 5)}`, withVenueName(o.name, d.venue_name).slice(0, 120), genre!.id, o.pref, v(d.city), v(d.venue_name), v(d.address), o.start, o.end, v(d.time_text),
         v(d.summary), v(d.organizer), v(d.official_url), v(d.access), v(d.nearest_station), v(d.traffic_info), v(d.parking_info), v(d.ticket_info),
         d.status === 'canceled' || d.status === 'postponed' ? d.status : 'scheduled', c.source_url, todayJST(), o.publish ? 1 : 0, now,
         v(d.shuttle_info), v(d.toilet_info), v(d.food_info), o.auto ? 1 : 0, hashtags]);

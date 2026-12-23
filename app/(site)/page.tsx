@@ -9,7 +9,7 @@ import SearchSuggest from '@/components/SearchSuggest';
 import KindIcon from '@/components/Icon';
 import { ldScript, orgJsonLd, siteJsonLd } from '@/lib/structured';
 import type { EventCard as EventCardT } from '@/lib/types';
-import { newYearSeason, NEWYEAR_PATH } from '@/lib/areas';
+import { newYearEvents, newYearSeason, NEWYEAR_PATH } from '@/lib/areas';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = {
@@ -58,15 +58,20 @@ function pickExamples(events: EventCardT[]): string[] {
 }
 
 export default async function Home() {
-  const [live, today, upcoming] = await Promise.all([
+  const [live, today, upcoming, newYear] = await Promise.all([
     liveEvents(),
     searchEvents({ when: 'today', limit: FEATURED_MAX }),
     searchEvents({ when: 'upcoming', limit: FEATURED_MAX }),
+    newYearSeason() ? newYearEvents() : Promise.resolve([]), // 年末年始は、初詣の名所をトップから直接つなぐ（検索エンジンにも早く見つけてもらう・2026-12）
   ]);
   // 並び：①現地からの投稿がある（直近1時間）→ ②開催中 → ③開催が近い。中止のイベントは紹介しない
   const seen = new Set<number>();
   const featured: EventCardT[] = [];
-  for (const e of [...live, ...today, ...upcoming]) {
+  // 年末年始は、注目のイベントの半分（3件）を初詣・年越しに。日ごとに順番を変えて、いろいろな名所を出す
+  const nyBig = newYear.filter((e) => /初詣/.test(e.name) && (e as { special?: number }).special).slice(0, 15);
+  const day = Math.floor((Date.now() + 9 * 3600_000) / 86400_000);
+  const nyPick = nyBig.length ? [0, 1, 2].map((i) => nyBig[(day * 3 + i) % nyBig.length]) : [];
+  for (const e of [...live, ...nyPick, ...today, ...upcoming]) {
     if (featured.length >= FEATURED_MAX || seen.has(e.id) || e.status === 'canceled') continue;
     seen.add(e.id); featured.push(e);
   }
