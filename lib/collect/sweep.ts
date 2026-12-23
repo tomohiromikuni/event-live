@@ -5,7 +5,7 @@ import { todayJST } from '../dates';
 import { extractorReady } from './extract';
 import { notTarget } from './publish';
 import { getSetting, setSetting } from './run';
-import { addLog, addSpend, costYen, discoverSettings, listedNames, monthSpend, parseRanked, queuePage, searchOfficialPages, searchParams, METRO, themeGroupsFor, type Target } from './discover';
+import { addLog, addSpend, costYen, discoverSettings, listedNames, monthSpend, parseRanked, queuePage, searchOfficialPages, searchParams, METRO, themeGroupsFor, themesFor, type Target } from './discover';
 
 /**
  * まとめ探し（月1回・毎月16日）：対象の都道府県 × その地域・季節のテーマのグループ（`themeGroupsFor`・16日なので来月の分も・最大5つ）を、Message Batches API でまとめて検索する。
@@ -47,7 +47,7 @@ export const dailyFloorYen = (budgetYen: number) => Math.max(300, Math.round(bud
 export async function sweepReserveYen(): Promise<number> {
   if ((await getSetting('sweep_month', '')) === sweepKey()) return 0;
   if (Number(todayJST().slice(8, 10)) >= SWEEP_DAY) return 0;
-  return (await plan()).length * EST_YEN_PER_REQUEST;
+  return ((await plan()).length + (await farPlan()).length) * EST_YEN_PER_REQUEST;
 }
 
 /** 今月のまとめ探しの進み具合（管理画面・点検用）。sent＝送った数、total＝全部の数（まだ一度も送っていなければ 0／0） */
@@ -308,6 +308,45 @@ export async function submitNewYearSweep(): Promise<string | null> {
   return m;
 }
 
+/** 2か月先（再来月の1か月）の大きいイベントだけ：都道府県ごとに1回（テーマはその月の分をまとめて） */
+export async function farPlan(today = todayJST()): Promise<Target[]> {
+  const y = Number(today.slice(0, 4)), m = Number(today.slice(5, 7));
+  const from = new Date(Date.UTC(y, m + 1, 1)).toISOString().slice(0, 10), to = new Date(Date.UTC(y, m + 2, 0)).toISOString().slice(0, 10);
+  const { prefs } = await discoverSettings();
+  return [...prefs.filter((p) => METRO.includes(p)), ...prefs.filter((p) => !METRO.includes(p))]
+    .map((pref) => ({ pref, theme: themesFor(pref, from).join('・'), from, to, max: 5 })).filter((t) => t.theme);
+}
+
+/**
+ * 2か月先のまとめ探し（運営者の判断 2026-12「もっと早めに Google に登録」）：毎月16日のまとめ探しを送り終えたあとに、
+ * 再来月の大きいイベントを都道府県ごとに1回だけ探す（47通り・約235〜330円・月1回）。毎日の処理の分を残し、足りなければ送らない（上限に余裕ができたら送る）。
+ */
+export async function submitFarSweep(): Promise<string | null> {
+  const month = sweepKey();
+  if (Number(todayJST().slice(8, 10)) < SWEEP_DAY || (await getSetting('sweep_far', '')) === month) return null;
+  if ((await getSetting('sweep_month', '')) !== month || (await getSetting('sweep_batch', '')) !== '') return null; // ふつうのまとめ探しが先
+  const targets = await farPlan();
+  if (!targets.length) { await setSetting('sweep_far', month); return null; }
+  const { budgetYen } = await discoverSettings();
+  const est = targets.length * EST_YEN_PER_REQUEST;
+  if ((await monthSpend()) + est + dailyFloorYen(budgetYen) > budgetYen) {
+    const key = `far_skip_${todayJST()}`;
+    if (!(await getSetting(key, ''))) { await setSetting(key, '1'); await addLog(`2か月先のまとめ探しを送れません：見積もり約${est}円に対して、今月の上限（${budgetYen}円）の残りが足りないため`); }
+    return null;
+  }
+  client ??= new Anthropic();
+  const requests = [];
+  for (const [i, t] of targets.entries()) requests.push({ custom_id: `s${i}`, params: searchParams({ ...t, exclude: await listedNames(t.pref, t.from, t.to) }) });
+  const batch = await client.messages.batches.create({ requests });
+  await setSetting('sweep_far', month);
+  await setSetting('sweep_batch', batch.id);
+  await setSetting('sweep_batch_at', String(Date.now()));
+  await setSetting('sweep_targets', JSON.stringify(targets.map((t) => [t.pref, t.theme])));
+  const m = `2か月先（${Number(targets[0].from.slice(5, 7))}月）の大きいイベントのまとめ探しを送りました（${targets.length}通り・見積もり約${est}円・結果は24時間以内）`;
+  await addLog(m);
+  return m;
+}
+
 /** 送ったまとめ探しが終わっていれば受け取り、見つけた URL を一覧に入れる */
 export async function collectSweepResults(): Promise<string | null> {
   const id = await getSetting('sweep_batch', '');
@@ -377,7 +416,7 @@ export async function drainSweepQueue(): Promise<{ done: boolean; queued: number
 /** 定期実行の1回分：①今月分を送る ②終わっていれば受け取る ③一覧を少しずつ取得。まだ作業があれば done:false */
 export async function runSweepStep() {
   if (!extractorReady()) return { done: true, message: 'ANTHROPIC_API_KEY が未設定' };
-  const msgs = [await submitMonthlySweep(), await submitNewYearSweep(), await collectSweepResults()].filter(Boolean) as string[];
+  const msgs = [await submitMonthlySweep(), await submitNewYearSweep(), await submitFarSweep(), await collectSweepResults()].filter(Boolean) as string[];
   const d = await drainSweepQueue();
   if (d.queued) msgs.push(`公式ページ ${d.queued}件をAI整理待ちへ`);
   return { done: d.done, message: msgs.join(' ／ ') || '作業なし' };
