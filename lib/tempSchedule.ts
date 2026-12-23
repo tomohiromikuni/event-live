@@ -32,12 +32,23 @@ export function newYearCheckDay(start: string, end: string | null | undefined, t
   return newYearChecks(start, end).filter((d) => d <= today && today < f).pop() ?? '';
 }
 
+/**
+ * 早めに載せたイベントの途中の確認（2026-12：開催の最大90日前から載せるようにしたため、前日まで古い・薄い情報のままにしない）。
+ * 開催の2週間前より14日以上前に調べたきりのものだけ、2週間前に1回見直す。中身が同じなら AI に読ませない（0円）。
+ */
+export const MID_CHECK_DAYS = 14;
+export function midCheckDue(start: string, lastAt: number, today: string, finalDay?: string | null): boolean {
+  const mid = addDays(start, -MID_CHECK_DAYS);
+  return lastAt > 0 && today >= mid && today < finalDayOf(start, finalDay) && lastAt < dayStartMs(addDays(mid, -14));
+}
+
 /** 調べる番か（lastAt＝前に調べた時刻。0＝まだ）。最終確認の日〜開催日のあいだで、その日以降まだ調べていなければ（回りきらなければ当日の朝まで）。
  *  初詣・年越しのイベントは、12/17・12/26 の途中の確認も（end を渡したとき） */
 export function tempDue(start: string, lastAt: number, today: string, finalDay?: string | null, end?: string | null): boolean {
   if (!lastAt) return true;
   const ny = newYearCheckDay(start, end, today, finalDay);
   if (ny && lastAt < dayStartMs(ny)) return true;
+  if (midCheckDue(start, lastAt, today, finalDay)) return true;
   const f = finalDayOf(start, finalDay);
   return isFinalWindow(start, today, finalDay) && lastAt < dayStartMs(f);
 }

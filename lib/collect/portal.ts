@@ -21,12 +21,14 @@ import { isLongRun } from '../priority';
  * 流れ（0円の作業が中心）：
  *   ① サイトマップ（74ページ・約7,400件）を1日1回見て、新しい・更新されたイベントだけ印をつける
  *   ② その詳細ページを少しずつ読み、名前・日付・場所・種類・公式サイトのURLを取る
- *   ③ 開催60日以内・名前で小さい行事を除いたものを、AIで50件ずつ「大・中・小」に分ける（1回 約0.5円）
+ *   ③ 開催90日以内・名前で小さい行事を除いたものを、AIで50件ずつ「大・中・小」に分ける（1回 約0.5円）
  *   ④ 大・中は公式サイトの読み取りの列（sweep_queue）へ。警察の交通規制のお知らせに載っているものは最優先
  */
 const BASE = 'https://www.japan47go.travel';
 const INDEX = `${BASE}/server-sitemap-index.xml`;
-const WINDOW_DAYS = 60;
+// 2026-12 に60日から90日へ（運営者の依頼：早めに載せて、開催前に Google に登録されているように）。60日より先は、お金のかかる名前からの検索は大型だけ
+const WINDOW_DAYS = 90;
+const NEAR_SEARCH_DAYS = 60;
 const SITEMAP_PER_CALL = 8;  // 1回の呼び出しで読むサイトマップのページ数
 const DETAIL_PER_CALL = 12;  // 1回の呼び出しで読む詳細ページの数（1.5秒に1回）
 const SIZE_BATCH = 50;       // AIで大きさを判定する件数（1回）
@@ -211,11 +213,12 @@ async function queueStep(): Promise<string> {
     `SELECT slug, official_url, pref, size, police, name, start_date, end_date FROM portal_events WHERE status = 'sized' AND official_url <> ''
      ORDER BY police DESC, (size = '大') DESC, (NULLIF(end_date, '')::date - NULLIF(start_date, '')::date >= 2) ASC, start_date LIMIT 30`);
   let n = 0;
+  const far = addDays(todayJST(), NEAR_SEARCH_DAYS);
   for (const r of rows) {
     // 期間が3日以上（終了−開始が2日以上）のものは、大型（大・警察の交通規制）以外は後回し（運営者の判断・2026-12）
     const multiDay = !!r.start_date && !!r.end_date && (Date.parse(r.end_date) - Date.parse(r.start_date)) / 86400_000 >= 2;
     const later = multiDay && !r.police && r.size !== '大' ? 200 : 0;
-    const rank = (r.police ? -100 : 0) + (r.size === '大' ? 0 : 100) + later + (METRO.includes(r.pref) ? 0 : 10);
+    const rank = (r.police ? -100 : 0) + (r.size === '大' ? 0 : 100) + later + (METRO.includes(r.pref) ? 0 : 10) + (r.start_date > far && r.size !== '大' && !r.police ? 50 : 0); // 60日より先の「中」は近いもののあと
     const ins = await q(`INSERT INTO sweep_queue (url, pref, theme, status, found_at, rank) VALUES ($1, $2, $3, 'new', $4, $5)
       ON CONFLICT (url) DO UPDATE SET rank = LEAST(sweep_queue.rank, $5) RETURNING url`, [r.official_url, r.pref, `まとめサイト：${r.name}`.slice(0, 80), Date.now(), rank]);
     await q("UPDATE portal_events SET status = 'queued', updated_at = $1 WHERE slug = $2", [Date.now(), r.slug]);
@@ -249,11 +252,12 @@ export async function searchNoUrlStep(): Promise<string> {
   const rows = await q<{ slug: string; name: string; pref: string; city: string; size: string; police: number; start_date: string; end_date: string }>(
     `SELECT slug, name, pref, city, size, police, start_date, end_date FROM portal_events
       WHERE start_date <> '' AND start_date <= $2 AND end_date >= $1
+        AND (start_date <= $7 OR size = '大' OR police = 1)
         AND (status = 'nourl'
           -- 「大」・警察のお知らせに載っているもので、探しても掲載に至らなかったものは、開催3週間前から1週間おきに3回まで探し直す（2026-12）
           OR (status = 'searched' AND (size = '大' OR police = 1) AND tries < 3 AND updated_at < $5 AND start_date <= $6))
       ORDER BY (status = 'nourl') DESC, (start_date <= $4 AND end_date >= $3) DESC, (size = '大') DESC, police DESC, start_date LIMIT 20`,
-    [today, addDays(today, WINDOW_DAYS), ny1, ny2, Date.now() - 6 * 86400_000, addDays(today, 21)]);
+    [today, addDays(today, WINDOW_DAYS), ny1, ny2, Date.now() - 6 * 86400_000, addDays(today, 21), addDays(today, NEAR_SEARCH_DAYS)]);
   for (const r of rows) {
     const multiDay = (Date.parse(r.end_date) - Date.parse(r.start_date)) / 86400_000 >= 2;
     const listed = (await q<{ name: string }>(`SELECT name FROM events WHERE prefecture = $1 AND end_date >= $2`, [r.pref, today])).some((e) => sameName(e.name, r.name));

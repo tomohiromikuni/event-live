@@ -3,6 +3,7 @@ import { createSign } from 'crypto';
 import { q } from './db';
 import { siteUrl } from './site';
 import { addDays, todayJST } from './dates';
+import { getSetting, setSetting } from './collect/run';
 import { newYearSeason, NEWYEAR_PATH } from './areas';
 
 /**
@@ -28,11 +29,11 @@ function account(): { client_email: string; private_key: string } | null {
 /** 設定の様子：none＝未設定 / bad＝値が読めない / ok */
 export const gscState = (): 'none' | 'bad' | 'ok' => (!(process.env.GSC_SERVICE_ACCOUNT || '').trim() ? 'none' : account() ? 'ok' : 'bad');
 
-async function token(): Promise<string> {
+async function token(scope = 'webmasters.readonly'): Promise<string> {
   const a = account()!;
   const b64 = (o: unknown) => Buffer.from(JSON.stringify(o)).toString('base64url');
   const now = Math.floor(Date.now() / 1000);
-  const head = `${b64({ alg: 'RS256', typ: 'JWT' })}.${b64({ iss: a.client_email, scope: 'https://www.googleapis.com/auth/webmasters.readonly', aud: TOKEN_URL, iat: now, exp: now + 3600 })}`;
+  const head = `${b64({ alg: 'RS256', typ: 'JWT' })}.${b64({ iss: a.client_email, scope: `https://www.googleapis.com/auth/${scope}`, aud: TOKEN_URL, iat: now, exp: now + 3600 })}`;
   let sig: string;
   try { sig = createSign('RSA-SHA256').update(head).sign(a.private_key).toString('base64url'); } catch { throw new Error('エラー：鍵が読めません。JSON の中身を全部貼り直してください'); }
   const res = await fetch(TOKEN_URL, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, signal: AbortSignal.timeout(10_000),
@@ -54,8 +55,26 @@ async function inspect(tok: string, url: string): Promise<{ indexed: boolean; co
   return { indexed: r.verdict === 'PASS', coverage: (r.coverageState ?? '').slice(0, 120), crawled: r.lastCrawlTime ?? '' };
 }
 
+/** 新しいイベントを公開したら、サイトマップを Google に送り直して見に来てもらう（12時間に1回まで・0円・運営者の依頼 2026-12：もっと早く登録） */
+async function resubmitSitemap(): Promise<string> {
+  const last = Number(await getSetting('gsc_sitemap_at', '0')) || 0;
+  if (Date.now() - last < 12 * 3600_000) return '';
+  const [n] = await q<{ n: number }>('SELECT COUNT(*)::int AS n FROM events WHERE published = 1 AND is_sample = 0 AND created_at > $1', [last]);
+  if (!n?.n) return '';
+  await setSetting('gsc_sitemap_at', String(Date.now()));
+  const res = await fetch(`https://www.googleapis.com/webmasters/v3/sites/${encodeURIComponent(GSC_SITE)}/sitemaps/${encodeURIComponent(`${siteUrl()}/sitemap.xml`)}`,
+    { method: 'PUT', headers: { Authorization: `Bearer ${await token('webmasters')}` }, signal: AbortSignal.timeout(8_000) });
+  return res.ok ? 'サイトマップを Google に送り直しました' : `サイトマップの送り直しはできませんでした（${res.status}）`;
+}
+
 /** 定期実行：確かめる時期が来たページを、開催が近い順に見る（12秒まで） */
 export async function gscCheckStep(ms = 12_000): Promise<{ message: string }> {
+  const r = await checkIndexed(ms);
+  if (gscState() !== 'ok' || /エラー/.test(r.message)) return r;
+  const s = await resubmitSitemap().catch(() => '');
+  return { message: [r.message, s].filter(Boolean).join('・') };
+}
+async function checkIndexed(ms: number): Promise<{ message: string }> {
   const st = gscState();
   if (st === 'none') return { message: '未設定（ホームの「Google に登録」に手順があります）' };
   if (st === 'bad') return { message: 'エラー：GSC_SERVICE_ACCOUNT の値が読めません。JSON の中身を全部貼り直してください' };
@@ -63,7 +82,7 @@ export async function gscCheckStep(ms = 12_000): Promise<{ message: string }> {
   const due = `(g.slug IS NULL OR g.checked_at < CASE WHEN g.indexed = 1 THEN $1::bigint ELSE $2::bigint END)`;
   const evs = await q<{ slug: string }>(`SELECT e.slug FROM events e LEFT JOIN gsc_index g ON g.slug = e.slug
     WHERE e.published = 1 AND e.is_sample = 0 AND e.end_date >= $3 AND e.start_date <= $4 AND ${due}
-    ORDER BY COALESCE(g.indexed, 0), (e.start_date < $3), e.start_date, e.id LIMIT 100`, [t - 7 * DAY, t - 20 * 3600_000, today, addDays(today, 60)]);
+    ORDER BY COALESCE(g.indexed, 0), (e.start_date < $3), e.start_date, e.id LIMIT 100`, [t - 7 * DAY, t - 20 * 3600_000, today, addDays(today, 90)]);
   const jobs = evs.map((e) => ({ slug: e.slug, url: `${base}/events/${e.slug}` }));
   if (newYearSeason(today)) {
     const hub = `page:${NEWYEAR_PATH}`;

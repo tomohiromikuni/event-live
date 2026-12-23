@@ -25,6 +25,12 @@ export function areaEvents(pref: string, limit = 60): Promise<EventCard[]> {
     ORDER BY e.status = 'canceled', ${nearOrder()}, e.id LIMIT ${Math.max(1, Math.min(200, limit))}`, [pref, t, addDays(t, NEAR_DAYS)]);
 }
 
+/** 新しく載せたイベント（Google が新しいページを早く見つけられるように、トップから1回で行けるページからリンクする・2026-12） */
+export async function newestEvents(limit = 30): Promise<{ slug: string; name: string; prefecture: string; start_date: string }[]> {
+  return q(`SELECT slug, name, prefecture, start_date FROM events e WHERE e.published = 1${NO_SAMPLE} AND e.status <> 'canceled' AND e.start_date >= $1
+    ORDER BY e.created_at DESC, e.id DESC LIMIT ${limit}`, [todayJST()]);
+}
+
 /** 都道府県ごとの件数（開催中・これから90日以内の公開イベント）。0件の県は入らない */
 export async function areaCounts(): Promise<Map<string, number>> {
   const t = todayJST();

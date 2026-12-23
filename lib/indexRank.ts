@@ -8,8 +8,9 @@ export const XMAS_NAME_RE = /(クリスマス|Christmas|X'?mas|イルミ|ライ�
 
 type Rankable = { name: string; start_date: string; big: boolean };
 const dayDiff = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86400_000);
-/** Google への申請の期限＝開催の1週間前（運営者の依頼 2026-12） */
-export const INDEX_LEAD = 7;
+/** 申請の目標＝開催の3週間前（2026-12 に1週間前から早めた・運営者の依頼：登録まで数日〜数週間かかるため）。1週間前を過ぎたら後回し */
+export const INDEX_GOAL = 21;
+const INDEX_LATE = 7;
 
 export function indexRank(e: { name: string; start_date: string }, today: string, yearEnd: [string, string]): 1 | 2 | 3 | null {
   if (NY_NAME_RE.test(e.name)) return 1;
@@ -19,25 +20,24 @@ export function indexRank(e: { name: string; start_date: string }, today: string
 }
 
 /**
- * 申請をお願いする順番（運営者の依頼 2026-12：開催の1週間前までに必ず申請が済むように）。
- * daysLeft＝申請の期限（開催の1週間前）まであと何日。マイナスは期限を過ぎたもの。
- * ①期限に間に合うもの：期限まで1週間以内を先に → 年越しの行事 → 大きいイベント → 開催が近い順
- * ②もう期限を過ぎた年越しの行事（いちばん検索されるので、①と2件に1件の割合で混ぜる＝どちらも止まらないように）
- * ③期限を過ぎたほかのこれからのもの ④もう始まっているもの
+ * 申請をお願いする順番（運営者の依頼 2026-12：もっと早めに登録・開催の1週間前には必ず申請が済んでいるように）。untilStart＝開催まであと何日。
+ * ①開催の1週間以上前のもの：3週間前の目標を過ぎた・もうすぐのもの（4週間以内）を先に → 年越しの行事 → 大きいイベント → 開催が近い順
+ * ②開催まで1週間を切った年越しの行事（いちばん検索されるので、①と2件に1件の割合で混ぜる＝どちらも止まらないように）
+ * ③1週間を切ったほかのもの ④もう始まっているもの
  */
-export function orderForIndex<T extends Rankable>(rows: T[], today: string, yearEnd: [string, string]): (T & { rank: number; daysLeft: number })[] {
-  const all = rows.map((r) => ({ ...r, rank: indexRank(r, today, yearEnd) as number, daysLeft: dayDiff(today, r.start_date) - INDEX_LEAD })).filter((r) => r.rank !== null);
+export function orderForIndex<T extends Rankable>(rows: T[], today: string, yearEnd: [string, string]): (T & { rank: number; untilStart: number })[] {
+  const all = rows.map((r) => ({ ...r, rank: indexRank(r, today, yearEnd) as number, untilStart: dayDiff(today, r.start_date) })).filter((r) => r.rank !== null);
   const by = (a: typeof all[number], b: typeof all[number]) => a.rank - b.rank || Number(b.big) - Number(a.big) || a.start_date.localeCompare(b.start_date);
-  const ontime = all.filter((r) => r.daysLeft >= 0).sort((a, b) => Number(a.daysLeft > 7) - Number(b.daysLeft > 7) || by(a, b));
-  const lateNy = all.filter((r) => r.daysLeft < 0 && r.rank === 1).sort(by);
-  const rest = all.filter((r) => r.daysLeft < 0 && r.rank !== 1).sort(by);
+  const far = (r: typeof all[number]) => Number(r.untilStart > INDEX_GOAL + 7);
+  const ontime = all.filter((r) => r.untilStart >= INDEX_LATE).sort((a, b) => far(a) - far(b) || by(a, b));
+  const lateNy = all.filter((r) => r.untilStart < INDEX_LATE && r.rank === 1).sort(by);
+  const rest = all.filter((r) => r.untilStart < INDEX_LATE && r.rank !== 1).sort(by);
   const mixed: typeof all = [];
   while (ontime.length || lateNy.length) { const a = ontime.shift(), b = lateNy.shift(); if (a) mixed.push(a); if (b) mixed.push(b); }
   return [...mixed, ...rest];
 }
 
-/** 行に出す期限の札 */
-export function dueLabel(daysLeft: number | null): string {
-  if (daysLeft === null || daysLeft < 0) return '';
-  return daysLeft === 0 ? '⏰ 期限：今日' : daysLeft === 1 ? '⏰ 期限：明日' : `期限：あと${daysLeft}日`;
-}
+/** 行に出す「開催まで○日」（null＝特集のページなど） */
+export const untilLabel = (d: number | null): string => (d === null ? '' : d < 0 ? '開催中' : d === 0 ? '今日から' : `開催まで${d}日`);
+/** 目標（3週間前）を過ぎていれば赤、近ければオレンジ、余裕があれば灰色 */
+export const untilColor = (d: number) => (d < 0 ? '#6b7280' : d <= INDEX_GOAL ? '#b91c1c' : d <= INDEX_GOAL + 7 ? '#b45309' : '#6b7280');

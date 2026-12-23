@@ -10,7 +10,7 @@ import { enrichOfficialInfo } from './collect/enrich';
 import { importVenueArea } from './venueArea';
 import { LONG_SQL, yearEndSql, yearEndWindow } from './priority';
 import { BIG_EVENT_SQL, importTempFacilities, relocateTempItems, searchTempFacilities, TEMP_SEARCH_DAYS } from './tempFacilities';
-import { assignFinalDays, FINAL_EARLIEST, newYearCheckDay, searchAgainWindow, tempDue } from './tempSchedule';
+import { assignFinalDays, FINAL_EARLIEST, MID_CHECK_DAYS, midCheckDue, newYearCheckDay, searchAgainWindow, tempDue } from './tempSchedule';
 import { addDays } from './dates';
 import { ensureVenue } from './venueLocate';
 
@@ -74,11 +74,11 @@ export async function autoMapPending(limit = 1): Promise<{ id: number; name: str
       AND (e.map_mode = 'simple' OR (e.map_mode = 'geo' AND NOT EXISTS (
         SELECT 1 FROM spots s WHERE s.event_id = e.id AND s.generic = 0 AND s.source = '')))
     -- まだ地図を作っていない（＝まだ公開できていない）イベントを先に、その中でも開催中→開催が近い順（運営者の判断：いまやっているイベントを優先）
-    -- 2か月より先のイベントは後回し（直近のイベントを優先）
+    -- 3か月より先のイベントは後回し（直近のイベントを優先）
     -- 大きいイベント（警察の交通規制・特別・名簿で「大」）を先に（運営者の判断・2026-11）
     -- 年末年始は必ず厚く（期間が12/20〜1/10に重なるもの）→ 大きいイベント → 期間の長いもの（イルミネーションなど）は後ろへ（2026-12）
     ORDER BY (e.automap_at = 0 AND e.start_date <= $7) DESC, ${yearEndSql('$8', '$9')} DESC, ${BIG_EVENT_SQL} DESC, ${LONG_SQL} ASC, (e.start_date <= $6) DESC, (e.start_date <= $7) DESC, e.published, e.start_date LIMIT $3`,
-    [todayJST(), weekAgo, limit, addDays(todayJST(), 14), Date.now() - 2 * 86400_000, todayJST(), addDays(todayJST(), 60), yearEndWindow(todayJST())[0], yearEndWindow(todayJST())[1]]);
+    [todayJST(), weekAgo, limit, addDays(todayJST(), 14), Date.now() - 2 * 86400_000, todayJST(), addDays(todayJST(), 90), yearEndWindow(todayJST())[0], yearEndWindow(todayJST())[1]]);
   const out = [];
   for (const e of evs) {
     await q('UPDATE events SET automap_at = $1 WHERE id = $2', [Date.now(), e.id]); // 失敗しても毎回同じイベントで止まらないよう、先に記録
@@ -229,9 +229,9 @@ export async function refreshFinalPending(mode: 'final' | 'newyear' = 'final'): 
     // 最終確認・自動収集とは別の枠で30分に1件（2026-12：同じ枠に入れたら自動収集の順番が回らず、新しいイベントが入らなくなったため）
     const [ny1, ny2] = newYearCore(today);
     const rows = await q<{ id: number; name: string; start_date: string; end_date: string; final_day: string; temp_at: number }>(`SELECT id, name, start_date, end_date, final_day, temp_at FROM events e
-      WHERE start_date <= $3 AND end_date >= $2 AND start_date > $1 AND is_sample = 0 AND status <> 'canceled'
-      ORDER BY ${BIG_EVENT_SQL} DESC, published DESC, start_date, temp_at LIMIT 400`, [today, ny1, ny2]);
-    e = rows.find((r) => { if (tooMany(r.id)) return false; const d = newYearCheckDay(r.start_date, r.end_date, today, r.final_day); return !!d && Number(r.temp_at) < Date.parse(`${d}T00:00:00+09:00`); });
+      WHERE ((start_date <= $3 AND end_date >= $2) OR start_date <= $4) AND start_date > $1 AND is_sample = 0 AND status <> 'canceled'
+      ORDER BY ${BIG_EVENT_SQL} DESC, published DESC, start_date, temp_at LIMIT 400`, [today, ny1, ny2, addDays(today, MID_CHECK_DAYS)]);
+    e = rows.find((r) => { if (tooMany(r.id)) return false; if (midCheckDue(r.start_date, Number(r.temp_at), today, r.final_day)) return true; const d = newYearCheckDay(r.start_date, r.end_date, today, r.final_day); return !!d && Number(r.temp_at) < Date.parse(`${d}T00:00:00+09:00`); });
   }
   if (!e) return null;
   for (const k of Object.keys(tries)) if (tries[k][0] !== today) delete tries[k];

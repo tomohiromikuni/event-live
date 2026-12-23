@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { areaCounts, areaPath, newYearSeason, NEWYEAR_PATH } from '@/lib/areas';
+import { areaCounts, areaPath, newestEvents, newYearSeason, NEWYEAR_PATH } from '@/lib/areas';
 import { REGIONS } from '@/lib/prefectures';
 import { ldScript } from '@/lib/structured';
 import { siteUrl } from '@/lib/site';
@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 
 /** 都道府県の一覧（掲載中のイベントがある県だけリンク） */
 export default async function AreasPage() {
-  const counts = await areaCounts();
+  const [counts, newest] = await Promise.all([areaCounts(), newestEvents().catch(() => [])]);
   const ld = { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
     { '@type': 'ListItem', position: 1, name: 'イベナウ！', item: `${siteUrl()}/` },
     { '@type': 'ListItem', position: 2, name: '都道府県から探す', item: `${siteUrl()}/areas` },
@@ -36,6 +36,12 @@ export default async function AreasPage() {
           </ul>
         </section>
       ))}
+      {newest.length > 0 && (
+        <section className="section">
+          <h2 className="area-region-h">新しく載せたイベント</h2>
+          <ul className="ny-list">{newest.map((e) => <li key={e.slug}><Link href={`/events/${e.slug}`}><strong>{e.name}</strong></Link><span className="muted small">{e.prefecture}・{Number(e.start_date.slice(5, 7))}/{Number(e.start_date.slice(8, 10))}〜の駐車場・トイレ</span></li>)}</ul>
+        </section>
+      )}
     </div>
   );
 }

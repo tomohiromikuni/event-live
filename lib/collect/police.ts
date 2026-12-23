@@ -155,7 +155,7 @@ async function rematchStep(): Promise<number> {
  * ④ 警察のお知らせにだけ載っているイベントを掲載する（運営者の依頼 2026-12：交通規制が出るほどのイベントは積極的に載せる）。
  * 掲載中のイベントとも、まとめサイトの名簿（公式サイトの URL つき）とも一致しないものを1件ずつ、名前を指定して AI の Web 検索で公式サイトを探し、
  * ふだんの自動収集と同じ「AI整理待ち」へ入れる（robots.txt を守って取得 → AI で整理 → 自動公開。掲載後は rematchStep で police=1 になる）。
- * 開催60日以内・開催が近い順・1件につき1回だけ（約5円・月の上限金額の内側）。名簿と一致したものも、3日たって掲載されていなければ探す。
+ * 開催90日以内（2026-12 に60日から）・開催が近い順・1件につき1回だけ（約5円・月の上限金額の内側）。名簿と一致したものも、3日たって掲載されていなければ探す。
  */
 export async function policeSearchStep(): Promise<{ done: boolean; message: string }> {
   const m = await searchStep();
@@ -172,7 +172,7 @@ async function searchStep(): Promise<string> {
           -- 見つからなかったもの・掲載に至らなかったものは、開催3週間前から1週間おきに3回まで探し直す（2026-12：1回で諦めると大きいイベントが入らないままだった）
           OR (pe.tries < 3 AND pe.searched_at < $3 - 6 * 86400000 AND pe.start_date <= $4))
         AND (pe.portal_slug = '' OR p.official_url IS NULL OR p.official_url = '' OR pe.created_at < $3)
-      ORDER BY pe.searched_at = 0 DESC, pe.start_date LIMIT 20`, [today, addDays(today, 60), Date.now() - 3 * 86400_000, addDays(today, 21)]);
+      ORDER BY pe.searched_at = 0 DESC, pe.start_date LIMIT 20`, [today, addDays(today, 90), Date.now() - 3 * 86400_000, addDays(today, 21)]);
   const row = rows.find((r) => !notTarget(r.name));
   // 展示・式典・小さな行事などは探さない（印だけ付けて次へ）
   for (const r of rows) { if (r === row) break; await q('UPDATE police_events SET searched_at = $1 WHERE id = $2', [Date.now(), r.id]); }
