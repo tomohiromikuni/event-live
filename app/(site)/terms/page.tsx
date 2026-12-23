@@ -2,15 +2,15 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { SITE_NAME } from '@/lib/site';
 
-export const metadata: Metadata = { alternates: { canonical: '/terms' }, title: '利用規約', description: `イベナウ！（${SITE_NAME}）の利用規約です。非公式の情報サービスであること、来場者の投稿の扱い、掲載の停止・訂正の申請、運営会社（ワイドリンク株式会社）について定めています。` };
+export const metadata: Metadata = { alternates: { canonical: '/terms' }, title: '利用規約', description: `イベナウ！（${SITE_NAME}）の利用規約です。非公式の情報サービスであること、来場者の投稿の扱い、掲載の停止・訂正の申請、運営会社（Wide Link株式会社）について定めています。` };
 
 /** 利用規約（運営方針に合わせた最小限の内容。変えるときは制定日・改定日を更新する） */
 export default function Terms() {
   return (
     <div className="container prose" style={{ maxWidth: 820 }}>
       <h1 className="page-title">利用規約</h1>
-      <p className="small muted">制定日：2026年11月26日（改定日：2026年12月6日 運営者の明記・公認ページについて追記）</p>
-      <p>この利用規約は、<strong>ワイドリンク株式会社</strong>（秋田県北秋田市。以下「運営者」）が運営する{SITE_NAME}（イベナウ！。以下「本サービス」）の利用条件を定めるものです。本サービスを利用した方は、この規約に同意したものとみなします。</p>
+      <p className="small muted">制定日：2026年11月26日（改定日：2026年12月6日 運営者の明記・公認ページについて追記・2026年12月23日 運営者の表記を修正）</p>
+      <p>この利用規約は、<strong>Wide Link株式会社</strong>（秋田県北秋田市。以下「運営者」）が運営する{SITE_NAME}（イベナウ！。以下「本サービス」）の利用条件を定めるものです。本サービスを利用した方は、この規約に同意したものとみなします。</p>
 
       <h2>1. 本サービスについて</h2>
       <ul>
@@ -20,7 +20,7 @@ export default function Terms() {
       </ul>
 
       <h2>2. 運営者</h2>
-      <p>本サービスは、ワイドリンク株式会社（秋田県北秋田市）が運営しています。本サービスについての責任は運営者が負い、お問い合わせ・掲載の訂正や停止のご依頼には運営者が対応します。</p>
+      <p>本サービスは、Wide Link株式会社（秋田県北秋田市）が運営しています。本サービスについての責任は運営者が負い、お問い合わせ・掲載の訂正や停止のご依頼には運営者が対応します。</p>
 
       <h2>3. 投稿について</h2>
       <ul>

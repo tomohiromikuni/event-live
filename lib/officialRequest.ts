@@ -94,7 +94,7 @@ export async function replyText(inquiryId: number): Promise<string> {
   const lines = [
     `${iq.name ? `${iq.name} 様` : 'ご担当者様'}`,
     '',
-    'イベナウ！運営（ワイドリンク株式会社）です。ご相談ありがとうございます。',
+    'イベナウ！運営（Wide Link株式会社）です。ご相談ありがとうございます。',
     `「${ev.name}」のページを、ご依頼の内容で切り替えました。`,
     '',
     ...(ev.official ? ['・公認ページとして表示しています（写真の左上に「公認」の印）'] : []),
@@ -111,7 +111,7 @@ export async function replyText(inquiryId: number): Promise<string> {
     '',
     '表示の変更や停止のご希望があれば、このメールにご返信ください。',
     '',
-    'イベナウ！運営（ワイドリンク株式会社）',
+    'イベナウ！運営（Wide Link株式会社）',
   ];
   return lines.join('\n');
 }

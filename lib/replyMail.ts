@@ -23,7 +23,7 @@ export function replyLinks(r: ReplySrc): { label: string; href: string }[] {
   const removal = r.kind === 'removal';
   const subject = `Re: 【イベナウ！】${removal ? '掲載停止のご依頼' : 'お問い合わせ'}${r.event_name ? `（${r.event_name.slice(0, 30)}）` : ''}`;
   const head = `${r.name ? `${r.name} 様` : 'ご担当者様'}\n\nこのたびは「イベナウ！」にご連絡いただき、ありがとうございます。\nイベナウ！運営事務局です。\n\n`;
-  const sign = '\n\n今後ともよろしくお願いいたします。\n\n――――――――\nイベナウ！（EVENOW）運営事務局\nワイドリンク株式会社\nhttps://www.evenow.jp';
+  const sign = '\n\n今後ともよろしくお願いいたします。\n\n――――――――\nイベナウ！（EVENOW）運営事務局\nWide Link株式会社\nhttps://www.evenow.jp';
   return Object.values(TEMPLATES)
     .filter((t) => !(t.removalOnly && !removal) && !(t.contactOnly && removal))
     .map((t) => {
