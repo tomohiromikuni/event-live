@@ -11,6 +11,7 @@ export function withVenueName(name: string, venue?: string | null): string {
   const plain = (s: string) => s.normalize('NFKC').replace(/\s/g, '');
   const core = plain(v).replace(/(神社|神宮|大社|天満宮|八幡宮|宮|寺|院)$/, '');
   if (plain(n).includes(core.length >= 2 ? core : plain(v))) return name;
+  if (core.length >= 5 && plain(n).includes(core.slice(0, 3))) return name; // 「成田山の初詣」と「成田山新勝寺」のように呼び名が入っているとき
   // 名前の中に、ほかの寺社の名前がすでにあるときは付けない
   if (/[一-龠]{2,}(神社|神宮|大社|天満宮|八幡宮|大師|不動尊|稲荷|寺)/.test(n)) return name;
   return `${v} ${n}`;

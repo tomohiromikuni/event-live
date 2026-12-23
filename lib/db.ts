@@ -748,7 +748,9 @@ const MIGRATIONS: (string | ((q: Q) => Promise<void>))[] = [SCHEMA, V2, V3, V4, 
   // V93：主催者からの掲載依頼 3件（ロンドンドッグフェスタ・公認ページ・運営者の了承 2026-12）
   async (q: Q) => { const { addLondonDog } = await import('./addLondonDog'); await addLondonDog(q); },
   // V94：参拝者の多い寺社の初詣のページを作る・寺社の名前が無い題名に名前を付ける（運営者の依頼 2026-12）
-  async (q: Q) => { const { addNewYear2027 } = await import('./addNewYear2027'); await addNewYear2027(q); }];
+  async (q: Q) => { const { addNewYear2027 } = await import('./addNewYear2027'); await addNewYear2027(q); },
+  // V95：名前が重なった1件を直す
+  `UPDATE events SET name = '成田山新勝寺 初詣' WHERE name = '成田山新勝寺 令和9年 成田山の初詣'`];
 
 export type Param = string | number | null;
 /** SQL を実行して行を返す（プレースホルダは $1, $2 …） */
