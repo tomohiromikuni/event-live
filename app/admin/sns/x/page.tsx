@@ -34,7 +34,7 @@ export default async function SnsXPage() {
     WHERE e.published = 1 AND e.is_sample = 0 AND e.status = 'scheduled' AND e.start_date <= $2 AND e.end_date >= $1 AND e.end_date::date - e.start_date::date <= 14
     ORDER BY ${BIG_EVENT_SQL} DESC, e.start_date, e.name LIMIT 12`, [todayJST(), todayJST()]).catch(() => []);
   const [pending, history, [{ today }]] = await Promise.all([
-    q<Row>(`SELECT p.*, e.name FROM sns_posts p JOIN events e ON e.id = p.event_id WHERE p.status IN ('draft', 'failed') ORDER BY p.created_at DESC LIMIT 50`),
+    q<Row>(`SELECT p.*, e.name FROM sns_posts p JOIN events e ON e.id = p.event_id WHERE p.status IN ('draft', 'failed') ORDER BY p.created_at DESC LIMIT 80`),
     q<Row>(`SELECT p.*, e.name FROM sns_posts p JOIN events e ON e.id = p.event_id WHERE p.status IN ('posted', 'canceled') ORDER BY p.updated_at DESC LIMIT 50`),
     q<{ today: number }>("SELECT COUNT(*)::int AS today FROM sns_posts WHERE status = 'posted' AND posted_at >= $1", [dayStart]),
   ]);
@@ -46,7 +46,7 @@ export default async function SnsXPage() {
         <Link href="/admin/sns">共有の集計へ</Link>
       </div>
       <p className="muted small">
-        下書きは<strong>平日2件・土日祝と年末年始は5件まで、イベナウが自動で選んで</strong>作ります（朝＝当日案内・開催中、夕方＝前日案内、現地の投稿があればそれを優先。大都市圏・公式の臨時の案内があるもの・よく見られているものを先に）。長さは X の無料アカウントで投稿できる長さ（280）より短く作ります。<strong>自動投稿は下の設定でONにしたときだけ</strong>行います（初期はOFF）。投稿文は決まった型で作り、実際のデータ以外は入りません。
+        <strong>大晦日（12/31）は40件まで</strong>（朝6時・昼11時・夕方15時の3回）。X の無料アカウントは1日50件までで、30分ごとの制限もあるため、30分に4〜5件ずつがおすすめです。ふだんは平日2件・土日祝と年末年始は5件まで（大型は別）、イベナウが自動で選んで作ります（朝＝当日案内・開催中、夕方＝前日案内、現地の投稿があればそれを優先。大都市圏・公式の臨時の案内があるもの・よく見られているものを先に）。長さは X の無料アカウントで投稿できる長さ（280）より短く作ります。<strong>自動投稿は下の設定でONにしたときだけ</strong>行います（初期はOFF）。投稿文は決まった型で作り、実際のデータ以外は入りません。
         URL付きの投稿は X API の利用料金が1件 約$0.20 かかります。<strong>ふだんは「X で投稿する（0円）」</strong>を使ってください（X の投稿画面が開くので、ポストを押すだけ。料金はかかりません）。
       </p>
       {reach.length > 0 && (

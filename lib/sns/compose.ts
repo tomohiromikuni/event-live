@@ -48,7 +48,26 @@ function topics(e: Ev) {
   return [e.parking_info && '駐車場', e.shuttle_info && 'シャトルバス', e.traffic_info && '交通規制', e.toilet_info && 'トイレ'].filter(Boolean) as string[];
 }
 
+/**
+ * 初詣の案内（前日・当日）。同じ文をくり返すと X で迷惑な投稿とみなされやすいので、イベントごとに書き方を変える（2026-12）。
+ * 書くのは載っている情報だけ
+ */
+const isHatsumode = (e: Ev) => /初詣/.test(e.name);
+const md = (d: string) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
+function hatsumodeText(e: Ev, ctx: 'tomorrow' | 'today') {
+  const t = topics(e).join('・');
+  const when = `📅 ${md(e.start_date)}${e.end_date !== e.start_date ? `〜${md(e.end_date)}` : ''}・${e.prefecture}`;
+  const v = [
+    ['初詣に行く前に、' + (t ? `${t}の情報をチェック。` : '周辺の地図をチェック。'), '現地の混み具合は、来場者の投稿で確認できます。'],
+    [t ? `初詣の${t}の情報をまとめました。` : '初詣の会場周辺の情報を地図にまとめました。', '現地に着いたら「空いてる・混んでる」をワンタップで教えてください。'],
+    ['初詣に車で行く予定の方へ。', t ? `${t}の情報はこちら。` : '会場周辺の地図はこちら。'],
+    [t ? `${t}、行く前に確認しておくと安心です。` : '行く前に、会場周辺の地図を確認しておくと安心です。', '混雑の様子も来場者の投稿でわかります。'],
+  ][e.id % 4];
+  return post([`【${e.name}】`, when, ...v], link(e, 'x_auto'), tags(e, ctx));
+}
+
 function preText(e: Ev) {
+  if (isHatsumode(e)) return hatsumodeText(e, 'tomorrow');
   const t = topics(e);
   return post([
     `【${e.name}】`,
@@ -59,6 +78,7 @@ function preText(e: Ev) {
 }
 
 function todayText(e: Ev, ongoing = false) {
+  if (isHatsumode(e)) return hatsumodeText(e, 'today');
   const t = topics(e);
   return post([
     `【${e.name}｜${ongoing ? '開催中' : '本日開催'}】`,
@@ -110,6 +130,14 @@ function liveText(e: Ev, reps: Rep[]) {
 export const DAILY_DRAFTS = 3; // 互換のため残す（実際の件数は draftsFor）
 /** 1日に作る下書きの数（運営者の判断・2026-12）：平日2件・土日祝と年末年始は5件（イベントに行く人が多い日に厚く） */
 export const draftsFor = (day: string) => (isDayOff(day) ? 5 : 2);
+/**
+ * 案内（前日・当日）を1日に作る数の全体の上限。大型イベントも数える（2026-12-24）：
+ * X の無料アカウントは1日50件まで（2026年5月〜・30分ごとの小分けの制限もある）なので、現地の投稿などの分に10件残す
+ */
+export const DAY_CAP = 40;
+/** 大晦日はたくさん投稿する日（運営者の依頼 2026-12-24）：40件まで。朝6時・昼11時・夕方15時の3回に分けて作り、明日からの初詣も朝から出す */
+export const isPushDay = (day: string) => day.slice(5) === '12-31';
+const pushTarget = (h: number) => (h < 6 || h >= 21 ? 0 : h < 11 ? 14 : h < 15 ? 27 : DAY_CAP);
 const METRO_PREFS = ['東京都', '神奈川県', '埼玉県', '千葉県', '大阪府', '京都府', '兵庫県', '愛知県', '福岡県'];
 const hourJST = () => new Date(Date.now() + 9 * 3600_000).getUTCHours();
 
@@ -147,8 +175,10 @@ export async function buildDrafts(opts: { liveMinUsers: number; liveGapMin: numb
   // 大型イベント（交通規制・特別・名簿で「大」）の下書きは数えない＝上限なく作る（運営者の判断・2026-12：大型イベントが重なる日は全部知らせる）
   const made = await q<{ kind: string }>(`SELECT p.kind FROM sns_posts p JOIN events e ON e.id = p.event_id WHERE p.created_at >= $1 AND p.kind IN ('pre', 'today', 'live')
     AND NOT (${BIG_EVENT_SQL} OR e.police = 1)`, [dayStart]);
+  const push = isPushDay(today);
   const limit = draftsFor(today);
-  let left = limit - made.length;
+  let left = push ? 8 : limit - made.length; // 大晦日は、案内とは別に現地の投稿を1回8件まで
+  let capLeft = DAY_CAP - ((await q<{ n: number }>("SELECT COUNT(*)::int AS n FROM sns_posts WHERE created_at >= $1 AND kind IN ('pre', 'today')", [dayStart]))[0]?.n ?? 0);
   const madeToday = made.filter((m) => m.kind === 'today').length;
   // 平日も当日・前日の案内を作る（運営者の依頼 2026-12：X の運用を毎日続けるため。前は平日は大型イベントだけだった）。
   // 数は平日2件まで（大型は数えない）のまま、点数の高い順に選ぶ
@@ -182,6 +212,26 @@ export async function buildDrafts(opts: { liveMinUsers: number; liveGapMin: numb
     }
   }
 
+  if (push) {
+    // 大晦日：今日のもの（年越し・除夜の鐘など）と明日からの初詣を、点数の高い順に決まった数まで
+    let room = pushTarget(h) - (DAY_CAP - capLeft);
+    if (room <= 0) return out;
+    const recent = new Set((await q<{ event_id: number }>(`SELECT event_id FROM sns_posts WHERE kind = 'today' AND created_at >= $1`, [Date.now() - 7 * 86400_000])).map((r) => r.event_id));
+    const now = (await q<Ev>(`${EV_SELECT} AND e.status = 'scheduled' AND ${notStopped('$1')} AND e.start_date <= $1 AND e.end_date >= $1
+      AND e.end_date::date - e.start_date::date <= 14`, [today])).filter((e) => !recent.has(e.id));
+    const next = await q<Ev>(`${EV_SELECT} AND e.status = 'scheduled' AND ${notStopped('$1')} AND e.start_date = $1`, [tomorrow]);
+    const had = new Set((await q<{ dedupe_key: string }>("SELECT dedupe_key FROM sns_posts WHERE created_at >= $1 AND kind = 'pre'", [dayStart])).map((r) => r.dedupe_key));
+    const nowIds = new Set(now.map((e) => e.id));
+    for (const { e } of await scoreEvents([...now, ...next])) {
+      if (room <= 0) break;
+      const key = nowIds.has(e.id) ? `today:${e.id}:${today}` : `pre:${e.id}:${e.start_date}`;
+      if (had.has(key)) continue;
+      out.push({ event_id: e.id, kind: nowIds.has(e.id) ? 'today' : 'pre', text: nowIds.has(e.id) ? todayText(e, e.start_date < today) : preText(e), dedupe_key: key, snapshot: '' });
+      room--;
+    }
+    return out;
+  }
+
   // 当日案内（朝）：今日から始まるもの＋何日も続く開催中のもの（14日以内・同じイベントは7日に1回）。夕方の前日案内に1件残す
   if (h >= 6 && h < 12) {
     // 平日は朝に最大1件（夕方の前日案内に1件残す）、土日祝は朝に最大3件。大型イベントは数えずに全部
@@ -191,8 +241,10 @@ export async function buildDrafts(opts: { liveMinUsers: number; liveGapMin: numb
       const cands = (await q<Ev>(`${EV_SELECT} AND e.status = 'scheduled' AND ${notStopped('$1')} AND e.start_date <= $1 AND e.end_date >= $1
         AND e.end_date::date - e.start_date::date <= 14`, [today])).filter((e) => !recent.has(e.id));
       for (const { e, strong } of (await scoreEvents(cands))) {
+        if (capLeft <= 5) break; // 夕方の前日案内に5件残す
         if (!strong && room <= 0) continue;
         out.push({ event_id: e.id, kind: 'today', text: todayText(e, e.start_date < today), dedupe_key: `today:${e.id}:${today}`, snapshot: '' });
+        capLeft--;
         if (!strong) { left--; room--; }
       }
     }
@@ -201,9 +253,13 @@ export async function buildDrafts(opts: { liveMinUsers: number; liveGapMin: numb
   // 前日案内（夕方）：明日から始まるもの
   if (h >= 15 && h < 21) {
     const cands = await q<Ev>(`${EV_SELECT} AND e.status = 'scheduled' AND ${notStopped('$1')} AND e.start_date = $1`, [tomorrow]);
+    const had = new Set((await q<{ dedupe_key: string }>("SELECT dedupe_key FROM sns_posts WHERE created_at >= $1 AND kind = 'pre'", [dayStart])).map((r) => r.dedupe_key));
     for (const { e, strong } of (await scoreEvents(cands))) {
+      if (capLeft <= 0) break;
+      if (had.has(`pre:${e.id}:${e.start_date}`)) continue; // もう作ってあるもの
       if (!strong && left <= 0) continue;
       out.push({ event_id: e.id, kind: 'pre', text: preText(e), dedupe_key: `pre:${e.id}:${e.start_date}`, snapshot: '' });
+      capLeft--;
       if (!strong) left--;
     }
   }
