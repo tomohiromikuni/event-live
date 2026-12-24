@@ -160,7 +160,6 @@ export default async function AdminMobile() {
           {sw?.pending && <p>⏳ まとめ探し：AI が公式サイトを探しています<br /><small>結果待ち・数時間〜1日</small></p>}
           {sw && sw.new > 0 && <p>📄 読み取り待ちのページ {sw.new}件<br /><small>15分ごとに少しずつ読みます</small></p>}
           {prog?.due && <p>🔎 今月のまとめ探し（16日）：{prog.done ? '送りました' : prog.sent ? `一部 ${prog.sent}／${prog.total}通り` : 'まだ送っていません'}{!prog.done && <><br /><small>{sw?.pending ? '前の結果を受け取ってから送ります' : '上限金額に余裕ができたら、次の定期実行で送ります'}</small></>}</p>}
-          {supply && supply.fallback > 0 && <p>🤖 材料切れのため AI で探した回数：今日 {supply.fallback}回<br /><small>読み取るページが無いときだけ・1日4回まで</small></p>}
           {lastCollectAt > 0 && <p>🕒 最後の自動収集（{hm(lastCollectAt)}）<br /><small>{lastLine}</small></p>}
         </details>}
         {!ok && <a href="/admin/m/pc?to=/admin/collect" className="am-link">収集状況を開く（パソコン版）›</a>}

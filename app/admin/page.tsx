@@ -49,7 +49,7 @@ export default async function AdminHome() {
       <div className="home-stats">
         <Link href="/admin/analytics" className="home-stat"><span>👀 今日の閲覧数</span><b>{fmt(v?.views ?? 0)}</b><small>見た人 {fmt(v?.visitors ?? 0)}人</small></Link>
         <Link href="/admin/reports" className="home-stat"><span>✍️ 今日の投稿</span><b>{fmt(posts?.n ?? 0)}</b><small>件</small></Link>
-        <Link href="/admin/events?n=today" className={`home-stat${stale ? ' ng' : ''}`}><span>🆕 今日の新規イベント</span><b>{fmt(fresh?.n ?? 0)}</b>
+        <Link href="/admin/events?n=today" className={"home-stat"}><span>🆕 今日の新規イベント</span><b>{fmt(fresh?.n ?? 0)}</b>
           <small>{fresh?.n ? `公開 ${fresh.pub}件・` : ''}最後に取得 {lastNew ? fmtAt(lastNew) : 'なし'}{stale ? `（${Math.floor((Date.now() - lastNew) / 86400e3)}日間なし）` : ''}</small></Link>
         <Link href="/admin/collect" className="home-stat"><span>📡 収集状況</span><b className="small-b">見る →</b><small>定期実行の様子・今すぐ進める</small></Link>
       </div>

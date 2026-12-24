@@ -48,15 +48,15 @@ const SHICHIGOSAN = ['七五三（参拝者の多い有名な神社）'];
 const FES = ['野外フェス（屋外の音楽フェス）'];
 const MOTOR = ['モータースポーツ（F1・MotoGP・SUPER GT など大きなレース）'];
 const CALENDAR: Record<number, Record<Area, Groups>> = {
-  1: { ...ALL([HATSUMODE, ['どんど焼き', '冬の花火', '梅まつり'], SETSUBUN]), north: [HATSUMODE, ['雪まつり', '氷まつり', '冬の花火'], SETSUBUN] }, // 節分は2/3なので1月から探す
-  2: { ...ALL([SETSUBUN, ['梅まつり'], ['冬の花火', 'ランタンまつり', 'イルミネーション']]), north: [SETSUBUN, ['雪まつり', '氷まつり'], ['冬の花火', 'イルミネーション']], south: [SETSUBUN, ['梅まつり', '早咲きの桜まつり'], ['ランタンまつり', 'イルミネーション']] },
+  1: { ...ALL([HATSUMODE, ['冬の花火', '梅まつり'], SETSUBUN]), north: [HATSUMODE, ['雪まつり', '氷まつり', '冬の花火'], SETSUBUN] }, // 節分は2/3なので1月から探す
+  2: { ...ALL([SETSUBUN, ['梅まつり'], ['冬の花火', 'ランタンまつり']]), north: [SETSUBUN, ['雪まつり', '氷まつり'], ['冬の花火']], south: [SETSUBUN, ['梅まつり', '早咲きの桜まつり'], ['ランタンまつり']] },
   3: { ...ALL([['桜まつり'], ['梅まつり', '春祭り'], MOTOR]), north: [['梅まつり', '春祭り'], MOTOR] },
   4: { ...ALL([['桜まつり'], ['春祭り', 'チューリップまつり', 'ネモフィラ'], MOTOR]), north: [['桜まつり'], ['春祭り'], MOTOR] },
   5: { ...ALL([['藤まつり', 'バラまつり', 'つつじまつり'], ['ゴールデンウィークの祭り', '春祭り'], MOTOR]), north: [['桜まつり'], ['春祭り', 'ゴールデンウィークの祭り'], MOTOR] },
   6: ALL([['あじさいまつり', 'ほたる祭り'], ['夏祭り', '花火大会'], FES]),
   7: ALL([['花火大会'], ['夏祭り', '七夕まつり'], FES]),
   8: ALL([['花火大会'], ['夏祭り', '盆踊り'], FES, MOTOR]),
-  9: ALL([['秋祭り', 'だんじり'], ['花火大会', 'お月見'], FES, MOTOR]),
+  9: ALL([['秋祭り', 'だんじり'], ['花火大会'], FES, MOTOR]),
   10: { ...ALL([['秋祭り'], ['ハロウィン', '花火大会'], MOTOR]), north: [['紅葉まつり', '紅葉ライトアップ'], ['秋祭り'], MOTOR], east: [['紅葉まつり', '紅葉ライトアップ'], ['秋祭り'], ['ハロウィン', '花火大会'], MOTOR] },
   11: { ...ALL([['紅葉まつり', '紅葉ライトアップ'], SHICHIGOSAN, ['イルミネーション'], ['秋祭り', '酉の市'], MOTOR]), north: [['イルミネーション', '冬のまつり'], SHICHIGOSAN, ['紅葉ライトアップ'], MOTOR] },
   12: { ...ALL([XMAS, YEAR_END, HATSUMODE]), north: [[...XMAS, '雪まつり'], YEAR_END, HATSUMODE], south: [[...XMAS, '紅葉ライトアップ'], YEAR_END, HATSUMODE] },
@@ -119,21 +119,6 @@ export async function nextTarget() {
   return { ...plan[cursor % plan.length], from: today, to, index: cursor % plan.length, total: plan.length, cursor };
 }
 
-/**
- * 材料切れのときの AIで探す の順番（2026-12）：全国の都道府県を、掲載の少ない県から順に回る（大都市圏だけを回ると同じものばかりになるため）。
- * 一周するたびに掲載の数を数え直す
- */
-async function nextTargetAll() {
-  const today = todayJST(), to = addDays(today, SEARCH_DAYS);
-  const { prefs } = await discoverSettings();
-  const counts = new Map((await q<{ prefecture: string; n: number }>(`SELECT prefecture, COUNT(*)::int AS n FROM events
-    WHERE is_sample = 0 AND end_date >= $1 AND start_date <= $2 GROUP BY prefecture`, [today, to])).map((r) => [r.prefecture, r.n]));
-  const order = [...prefs].sort((a, b) => (counts.get(a) ?? 0) - (counts.get(b) ?? 0) || (METRO.includes(b) ? 1 : 0) - (METRO.includes(a) ? 1 : 0));
-  const plan = order.flatMap((p) => themeGroupsFor(p, today).map((g) => ({ pref: p, theme: g.join('・'), max: METRO.includes(p) ? 12 : 8 })));
-  const cursor = Number(await getSetting('discover_fb_cursor', '0')) || 0;
-  return { ...plan[cursor % plan.length], from: today, to, index: cursor % plan.length, total: plan.length, cursor } as Target & { cursor: number };
-}
-
 let client: Anthropic | null = null;
 
 export async function ensureSource() {
@@ -176,7 +161,7 @@ export function searchParams(t: Target): Anthropic.MessageCreateParamsNonStreami
 - **期間が1か月を超えるもの（長期のイルミネーション・展示・常設の催しなど）は挙げない**（初詣など年末年始の行事は除く）。
 - **小さな地域の行事は挙げない**（町内会・自治会・公民館・学校・保育園の行事、地区の小さなお祭りなど、駐車場やトイレが混むほど人が集まらないもの）。
 ${t.indoor ? '- 年末のカウントダウンライブ・年越しフェスは、ドーム・アリーナ・展示場など屋内の大きな会場のものも挙げてよい（数万人が集まり、駐車場・シャトルバス・終演後の駅が混むもの）。' : '- **屋内のドーム・アリーナ・ホールのコンサートやライブは挙げない**（フェスを探すときも、屋外の会場で開かれるものだけ）。'}出演者・タイムテーブルの情報は不要（会場・日程・公式サイトだけ）。
-${t.exclude?.length ? `- **次のイベントはすでに掲載しているので挙げない**（同じイベントの別のページも不要）。これ以外のものを探す：${t.exclude.join('／')}\n` : ''}- 最大${t.max ?? 8}件。見つからなければ「なし」とだけ答える。
+${t.exclude?.length ? `- **次のイベントはすでに掲載しているので挙げない**（同じイベントの別のページも不要）。これ以外のものを探す：${t.exclude.join('／')}\n` : ''}- 最大${t.max ?? 8}件。**件数を埋めようとしない**：駐車場やトイレが混むほどのイベントが無い時期・地域なら、少しだけでも0件でもよい。検索を重ねず「なし」とだけ答える。
 最後に、大きい順に1行に1件ずつ「URL<タブ>イベント名<タブ>規模」の形で書いてください。規模は「大」（全国・地方で有名・来場者数万人以上）か「中」（県内で有名・1万人前後）のどちらか（説明は不要）。`,
     }],
   } as Anthropic.MessageCreateParamsNonStreaming;
@@ -268,12 +253,12 @@ export async function addLog(message: string) {
 }
 
 /** 1回分の探索（毎日の追加分）：次の「都道府県 × テーマ」を探し、見つけた公式ページを「AI整理待ち」に入れる */
-export async function runDiscover(opts: { allPrefs?: boolean } = {}) {
+export async function runDiscover() {
   if (!extractorReady()) return { ok: false, message: 'ANTHROPIC_API_KEY が未設定のため、AIで探すことはできません' };
   const { budgetYen } = await discoverSettings();
   if ((await monthSpend()) + 6 > budgetYen) return { ok: false, message: `今月の上限（${budgetYen}円）に達したため、探していません` };
-  const t: Target & { cursor: number } = opts.allPrefs ? await nextTargetAll() : await nextTarget();
-  await setSetting(opts.allPrefs ? 'discover_fb_cursor' : 'discover_cursor', String(t.cursor + 1)); // 失敗しても次は別の組み合わせへ
+  const t: Target & { cursor: number } = await nextTarget();
+  await setSetting('discover_cursor', String(t.cursor + 1)); // 失敗しても次は別の組み合わせへ
   t.exclude = await listedNames(t.pref, t.from, t.to);
   const { urls, usage } = await searchOfficialPages(t);
   await addSpend(costYen(usage));

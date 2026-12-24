@@ -1,9 +1,7 @@
 import 'server-only';
 import { getSetting, runCollect, setSetting } from './run';
-import { discoverSettings, monthSpend, runDiscover } from './discover';
-import { q } from '../db';
-import { extractorReady } from './extract';
-import { dailyFloorYen, runSweepStep, sweepReserveYen } from './sweep';
+import { discoverSettings, runDiscover } from './discover';
+import { runSweepStep } from './sweep';
 import { settlePendingCandidates } from './merge';
 import { collectProblems, notifyCollectProblems } from '../collectHealth';
 import { todayJST } from '../dates';
@@ -26,8 +24,8 @@ export async function discoverStep(): Promise<{ done: boolean; [k: string]: unkn
   const day = todayJST();
   const count = (await getSetting('discover_day', '')) === day ? Number(await getSetting('discover_count', '0')) || 0 : 0;
   if (count >= perDay) {
-    const fb = await fallbackDiscover().catch((e) => `材料切れのときのAIで探す：${e instanceof Error ? e.message : String(e)}`);
-    return { done: true, sweep, skipped: `毎日の追加分：今日の回数（${perDay}回）に達しました`, ...(fb ? { fallback: fb } : {}) };
+    // 新しいイベントが無い時期は、無理に探さない（運営者の判断 2026-12：混むイベントが無いときの検索はむだなお金。前の「材料切れのときの AIで探す」はやめた）
+    return { done: true, sweep, skipped: `毎日の追加分：今日の回数（${perDay}回）に達しました` };
   }
   await setSetting('discover_day', day);
   await setSetting('discover_count', String(count + 1));
@@ -37,35 +35,6 @@ export async function discoverStep(): Promise<{ done: boolean; [k: string]: unkn
   } catch (e) {
     return { done: count + 1 >= perDay, sweep, error: e instanceof Error ? e.message : String(e) };
   }
-}
-
-/**
- * 材料切れのときだけの AIで探す（2026-12・新しいイベントが何日も0件になることが続いたため）。
- * まとめ探しは月1回・名簿は新着が少ないため、読み取るページが無くなると新規が0件のまま止まって見える。
- * 読み取り待ちのページもまとめ探しの残りも無く、12時間イベントが増えていなければ、2時間に1回・1日4回まで（1回 約5円・1日 約20円まで）
- * 全国の都道府県を、掲載の少ない県から順に探す（`runDiscover({ allPrefs: true })`）。月の上限金額と、16日のまとめ探しの取り置き・毎日の処理の分を残す。
- */
-export const FALLBACK_PER_DAY = 4;
-async function fallbackDiscover(): Promise<string> {
-  const day = todayJST();
-  const n = (await getSetting('discover_fb_day', '')) === day ? Number(await getSetting('discover_fb_count', '0')) || 0 : 0;
-  if (n >= FALLBACK_PER_DAY || !extractorReady()) return '';
-  const last = Number(await getSetting('discover_fb_at', '0')) || 0;
-  if (Date.now() - last < 2 * 3600_000) return '';
-  if (await getSetting('sweep_batch', '')) return '';
-  const [m] = await q<{ queue: number; pages: number; lastNew: string | null }>(`SELECT
-    (SELECT COUNT(*)::int FROM sweep_queue WHERE status = 'new') AS queue,
-    (SELECT COUNT(*)::int FROM crawl_pages WHERE status = 'pending' AND attempts < 3) AS pages,
-    (SELECT MAX(created_at)::text FROM events WHERE is_sample = 0) AS "lastNew"`);
-  if ((m?.queue ?? 0) > 0 || (m?.pages ?? 0) > 0) return '';
-  if (m?.lastNew && Date.now() - Number(m.lastNew) < 12 * 3600_000) return '';
-  const { budgetYen } = await discoverSettings();
-  if ((await monthSpend()) + 6 + (await sweepReserveYen()) + dailyFloorYen(budgetYen) > budgetYen) return '';
-  await setSetting('discover_fb_day', day);
-  await setSetting('discover_fb_count', String(n + 1));
-  await setSetting('discover_fb_at', String(Date.now()));
-  const r = await runDiscover({ allPrefs: true });
-  return `材料切れのためAIで探しました（今日 ${n + 1}／${FALLBACK_PER_DAY}回）：${r.message}`;
 }
 
 export async function collectStep() {

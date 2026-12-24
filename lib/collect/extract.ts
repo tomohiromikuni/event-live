@@ -23,6 +23,8 @@ export type Extracted = {
   official_hashtag?: string | null;
   status: 'scheduled' | 'canceled' | 'postponed' | 'unknown';
   evidence: { name: string | null; date: string | null; place: string | null };
+  /** 混みそうか（2026-12）。low＝駐車場やトイレが混むほど人が集まらないとはっきり分かるもの */
+  crowd?: 'low' | 'normal' | 'unknown';
 };
 
 // 「書かれていない」は空文字で返させる（null を許す項目が多いと、構造化出力の制限（union型の数）にかかるため）。空文字はコード側で null（未確認）に直す
@@ -38,7 +40,7 @@ const SCHEMA = {
         type: 'object',
         additionalProperties: false,
         required: ['name', 'start_date', 'end_date', 'time_text', 'prefecture', 'city', 'venue_name', 'address', 'genre', 'summary',
-          'organizer', 'official_url', 'access', 'nearest_station', 'parking_info', 'traffic_info', 'ticket_info', 'shuttle_info', 'toilet_info', 'food_info', 'official_hashtag', 'status', 'evidence'],
+          'organizer', 'official_url', 'access', 'nearest_station', 'parking_info', 'traffic_info', 'ticket_info', 'shuttle_info', 'toilet_info', 'food_info', 'official_hashtag', 'status', 'evidence', 'crowd'],
         properties: {
           name: { type: 'string' },
           start_date: str, end_date: str, time_text: str, prefecture: str, city: str, venue_name: str, address: str,
@@ -46,6 +48,7 @@ const SCHEMA = {
           summary: str, organizer: str, official_url: str, access: str, nearest_station: str,
           parking_info: str, traffic_info: str, ticket_info: str, shuttle_info: str, toilet_info: str, food_info: str, official_hashtag: str,
           status: { type: 'string', enum: ['scheduled', 'canceled', 'postponed', 'unknown'] },
+          crowd: { type: 'string', enum: ['low', 'normal', 'unknown'] },
           evidence: {
             type: 'object', additionalProperties: false, required: ['name', 'date', 'place'],
             properties: { name: str, date: str, place: str },
@@ -68,6 +71,7 @@ const SYSTEM = `あなたは日本のイベント情報を整理する担当者�
 - official_hashtag は、主催者が本文で案内している公式ハッシュタグ（例：「#○○花火 を付けて投稿してください」）を # 付きで1つだけ。本文に書かれていなければ空文字（イベント名から作らない・推測しない）。
 - summary は本文の丸写しではなく、80字以内の自分の言葉での要約。
 - status: 中止なら canceled、延期なら postponed、開催予定と読めるなら scheduled、判断できなければ unknown。
+- crowd は、来場者で駐車場やトイレが混みそうか。講座・体験・小さな展示・地区の集まり・定員の少ない催し・いつも開かれている小さな市など、混まないとはっきり分かるものだけ low。花火大会・祭り・初詣・大きなフェスなど人が集まるものは normal。判断できなければ unknown（この項目だけは本文の内容から判断してよい）。
 - evidence には、イベント名・日付・場所の根拠となる本文中の文をそのまま短く引用する（無ければ空文字）。
 - 過去の開催報告、ニュース、観光スポットの紹介（日付のない常設の施設）、募集要項だけのページはイベントに含めない。該当がなければ events は空配列。`;
 

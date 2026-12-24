@@ -32,7 +32,7 @@ const NEAR_SEARCH_DAYS = 60;
 const SITEMAP_PER_CALL = 8;  // 1回の呼び出しで読むサイトマップのページ数
 const DETAIL_PER_CALL = 12;  // 1回の呼び出しで読む詳細ページの数（1.5秒に1回）
 const SIZE_BATCH = 50;       // AIで大きさを判定する件数（1回）
-const SEARCH_PER_DAY = 50;   // 公式サイトのURLが無い大・中を、名前から AI の Web 検索で探す1日の上限（1件 約5円＝1日 約250円まで・止まっていた分を早く取り戻すため 2026-12 に20から上げた）
+const SEARCH_PER_DAY = 50;   // 公式サイトのURLが無い「大」・警察のお知らせのものを、名前から AI の Web 検索で探す1日の上限（1件 約5円＝1日 約250円まで・止まっていた分を早く取り戻すため 2026-12 に20から上げた）
 
 const decode = (s: string) => s.replace(/&amp;/g, '&');
 
@@ -252,12 +252,12 @@ export async function searchNoUrlStep(): Promise<string> {
   const rows = await q<{ slug: string; name: string; pref: string; city: string; size: string; police: number; start_date: string; end_date: string }>(
     `SELECT slug, name, pref, city, size, police, start_date, end_date FROM portal_events
       WHERE start_date <> '' AND start_date <= $2 AND end_date >= $1
-        AND (start_date <= $7 OR size = '大' OR police = 1)
+        AND (size = '大' OR police = 1) -- お金のかかる名前からの検索は大型だけ（運営者の判断 2026-12：混まないものにお金を使わない）
         AND (status = 'nourl'
           -- 「大」・警察のお知らせに載っているもので、探しても掲載に至らなかったものは、開催3週間前から1週間おきに3回まで探し直す（2026-12）
           OR (status = 'searched' AND (size = '大' OR police = 1) AND tries < 3 AND updated_at < $5 AND start_date <= $6))
       ORDER BY (status = 'nourl') DESC, (start_date <= $4 AND end_date >= $3) DESC, (size = '大') DESC, police DESC, start_date LIMIT 20`,
-    [today, addDays(today, WINDOW_DAYS), ny1, ny2, Date.now() - 6 * 86400_000, addDays(today, 21), addDays(today, NEAR_SEARCH_DAYS)]);
+    [today, addDays(today, WINDOW_DAYS), ny1, ny2, Date.now() - 6 * 86400_000, addDays(today, 21)]);
   for (const r of rows) {
     const multiDay = (Date.parse(r.end_date) - Date.parse(r.start_date)) / 86400_000 >= 2;
     const listed = (await q<{ name: string }>(`SELECT name FROM events WHERE prefecture = $1 AND end_date >= $2`, [r.pref, today])).some((e) => sameName(e.name, r.name));

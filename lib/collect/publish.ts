@@ -54,6 +54,15 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
  */
 export const SMALL_LOCAL_RE = /(町内会|自治会|子ども会|子供会|こども会|公民館|老人会|婦人会|PTA|保育園|保育所|幼稚園|こども園|小学校|中学校|高等学校|運動会|学芸会|文化祭|町民|村民|集落|地区の)/;
 /** 掲載しない種類か（混雑の可能性が低い種類・小さな地域の行事） */
+/**
+ * 混まないイベントか（運営者の判断 2026-12：混まないものは出さなくてよい）。AI が「混まない」とはっきり判断したものだけ。
+ * ただし、臨時駐車場・シャトルバス・交通規制の案内があるもの、花火・初詣・年越しなど人が集まる名前のものは残す（大事なものを落とさない）。
+ */
+export function notCrowded(e: { crowd?: string; name: string; parking_info: string | null; shuttle_info: string | null; traffic_info: string | null }): boolean {
+  if (e.crowd !== 'low') return false;
+  if (e.shuttle_info || e.traffic_info || /臨時/.test(e.parking_info ?? '')) return false;
+  return !/花火|初詣|初日の出|カウントダウン|年越し|除夜|えびす|雪まつり|フェス/.test(e.name);
+}
 export const notTarget = (name: string, venue?: string | null) => NOT_CROWD_RE.test(name) || SMALL_LOCAL_RE.test(name) || quietRite(name) || indoorConcert(name, venue);
 export const NOT_CROWD_RE = /(写真展|展覧会|美術展|企画展|特別展|作品展|展示会|講演会|講演|セミナー|シンポジウム|フォーラム|説明会|講座|教室|ワークショップ|研修|式典|出初式|表彰式|入学式|卒業式|会議|募集|公募|審査会|学級|いけばな|生け花|華道|盆栽|大売出し|大売り出し|大感謝祭|感謝デー|感謝祭|バスツアー|HADO|ブライダル|交流会|奉告祭|安全祈願祭)/;
 // 参列者の少ない神事・法要（運営者の判断 2026-12：年末年始の掲載に混ざっていた）。初詣・十日えびす・例大祭・除夜の鐘など人の集まるものは残す

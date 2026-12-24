@@ -49,16 +49,11 @@ export async function collectProblems(): Promise<string[]> {
     const t = Number(await getSetting(`tick_last_${k}`, '0')) || 0;
     if (t && now - t > hours * 3600_000) out.push(`「${label}」が${Math.floor((now - t) / 3600_000)}時間動いていません`);
   }
-  // 新しいイベントが24時間入っていない → 理由を添える
-  const lastNew = await one<{ t: string | null }>('SELECT MAX(created_at)::text AS t FROM events WHERE is_sample = 0');
-  const since = lastNew?.t ? now - Number(lastNew.t) : 0;
-  if (since > day) {
-    const supply = await collectSupply();
-    const why = supply.batch ? 'まとめ探しの結果を待っています（数時間〜1日）'
-      : supply.queue + supply.pages > 0 ? `読み取り待ちのページ（${supply.queue + supply.pages}件）があるのに増えていません。エラーの可能性があります（収集状況の「定期実行の様子」を確認）`
-      : `読み取るページが切れています（材料切れのときの「AIで探す」：今日 ${supply.fallback}回${swBlocked ? '・上のまとめ探しが送れていないのが主な原因' : ''}）`;
-    out.push(`${Math.floor(since / 3600_000)}時間、新しいイベントが入っていません：${why}`);
-  }
+  // 新しいイベントが無いだけなら異常ではない（運営者の判断 2026-12：イベントの無い時期は無理に探さない）。
+  // 読み取り待ちのページがあるのに2日以上1件も読めていないときだけ知らせる
+  const supply = await collectSupply();
+  const read = await one<{ t: string | null }>("SELECT MAX(started_at)::text AS t FROM crawl_runs WHERE extracted > 0");
+  if (supply.pages > 0 && read?.t && now - Number(read.t) > 2 * day) out.push(`読み取り待ちのページ（${supply.pages}件）があるのに、${Math.floor((now - Number(read.t)) / day)}日間読み取れていません。エラーの可能性があります（収集状況の「定期実行の様子」を確認）`);
   return out;
 }
 
@@ -67,9 +62,7 @@ export async function collectSupply() {
   const [m] = await q<{ queue: number; pages: number }>(`SELECT
     (SELECT COUNT(*)::int FROM sweep_queue WHERE status = 'new') AS queue,
     (SELECT COUNT(*)::int FROM crawl_pages WHERE status = 'pending' AND attempts < 3) AS pages`);
-  const today = new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
-  const fallback = (await getSetting('discover_fb_day', '')) === today ? Number(await getSetting('discover_fb_count', '0')) || 0 : 0;
-  return { queue: m?.queue ?? 0, pages: m?.pages ?? 0, batch: !!(await getSetting('sweep_batch', '')), fallback };
+  return { queue: m?.queue ?? 0, pages: m?.pages ?? 0, batch: !!(await getSetting('sweep_batch', '')) };
 }
 
 /** 問題があればメールで知らせる（設定があるときだけ・同じ日には1回まで） */
