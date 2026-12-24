@@ -18,7 +18,7 @@ export async function notifySnsDrafts(): Promise<string> {
   if (!slot) return '';
   const mark = `${todayJST()}:${slot}`;
   if ((await getSetting('sns_notify_slot', '')) === mark) return '';
-  const push = isPushDay(todayJST()); // 大晦日は朝から前日案内（明日からの初詣）もある
+  const push = isPushDay(todayJST()); // 大晦日・元日は朝から前日案内もある
   const kinds = push ? ['today', 'pre'] : slot === 'am' ? ['today'] : ['pre']; // 現地の投稿は notifyLiveDrafts がすぐ知らせる
   const drafts = await q<{ id: number; kind: string; text: string; name: string }>(`SELECT p.id, p.kind, p.text, e.name FROM sns_posts p JOIN events e ON e.id = p.event_id
     WHERE p.status = 'draft' AND p.kind IN ($1, $2) ORDER BY p.created_at LIMIT 10`, [kinds[0], kinds[1] ?? kinds[0]]);
@@ -30,7 +30,7 @@ export async function notifySnsDrafts(): Promise<string> {
     method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
       from: process.env.CONTACT_FROM || `${SITE_NAME} <onboarding@resend.dev>`, to: [to],
-      subject: `【${SITE_NAME}】X の投稿待ち ${drafts.length}件${push ? '（大晦日・残りはスマホの管理ページに）' : slot === 'am' ? '（本日の案内）' : '（明日の案内）'}`,
+      subject: `【${SITE_NAME}】X の投稿待ち ${drafts.length}件${push ? '（年末年始・残りはスマホの管理ページに）' : slot === 'am' ? '（本日の案内）' : '（明日の案内）'}`,
       text: `X の投稿待ちの下書きがあります。リンクを押して「ポスト」を押すだけで投稿できます（料金はかかりません）。\n\n${body}\n\n管理画面（投稿済みにする・文面を直す）：${admin}`,
     }),
     signal: AbortSignal.timeout(15000),

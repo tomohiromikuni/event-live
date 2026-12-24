@@ -62,7 +62,7 @@ function hatsumodeText(e: Ev, ctx: 'tomorrow' | 'today') {
     [t ? `初詣の${t}の情報をまとめました。` : '初詣の会場周辺の情報を地図にまとめました。', '現地に着いたら「空いてる・混んでる」をワンタップで教えてください。'],
     ['初詣に車で行く予定の方へ。', t ? `${t}の情報はこちら。` : '会場周辺の地図はこちら。'],
     [t ? `${t}、行く前に確認しておくと安心です。` : '行く前に、会場周辺の地図を確認しておくと安心です。', '混雑の様子も来場者の投稿でわかります。'],
-  ][e.id % 4];
+  ][(e.id + (ctx === 'today' ? 1 : 0)) % 4]; // 前日と当日で同じ文にしない
   return post([`【${e.name}】`, when, ...v], link(e, 'x_auto'), tags(e, ctx));
 }
 
@@ -135,9 +135,12 @@ export const draftsFor = (day: string) => (isDayOff(day) ? 5 : 2);
  * X の無料アカウントは1日50件まで（2026年5月〜・30分ごとの小分けの制限もある）なので、現地の投稿などの分に10件残す
  */
 export const DAY_CAP = 40;
-/** 大晦日はたくさん投稿する日（運営者の依頼 2026-12-24）：40件まで。朝6時・昼11時・夕方15時の3回に分けて作り、明日からの初詣も朝から出す */
-export const isPushDay = (day: string) => day.slice(5) === '12-31';
-const pushTarget = (h: number) => (h < 6 || h >= 21 ? 0 : h < 11 ? 14 : h < 15 ? 27 : DAY_CAP);
+/** 大晦日と元日はたくさん投稿する日（運営者の依頼 2026-12-24）：40件まで。朝6時・昼11時・夕方15時の3回に分けて作り、明日からのものも朝から出す。元日は午前に人が動くので朝を多めに */
+export const isPushDay = (day: string) => ['12-31', '01-01'].includes(day.slice(5));
+const pushTarget = (day: string, h: number) => {
+  const [am, noon] = day.slice(5) === '01-01' ? [20, 32] : [14, 27];
+  return h < 6 || h >= 21 ? 0 : h < 11 ? am : h < 15 ? noon : DAY_CAP;
+};
 const METRO_PREFS = ['東京都', '神奈川県', '埼玉県', '千葉県', '大阪府', '京都府', '兵庫県', '愛知県', '福岡県'];
 const hourJST = () => new Date(Date.now() + 9 * 3600_000).getUTCHours();
 
@@ -177,7 +180,7 @@ export async function buildDrafts(opts: { liveMinUsers: number; liveGapMin: numb
     AND NOT (${BIG_EVENT_SQL} OR e.police = 1)`, [dayStart]);
   const push = isPushDay(today);
   const limit = draftsFor(today);
-  let left = push ? 8 : limit - made.length; // 大晦日は、案内とは別に現地の投稿を1回8件まで
+  let left = push ? 8 : limit - made.length; // 大晦日・元日は、案内とは別に現地の投稿を1回8件まで
   let capLeft = DAY_CAP - ((await q<{ n: number }>("SELECT COUNT(*)::int AS n FROM sns_posts WHERE created_at >= $1 AND kind IN ('pre', 'today')", [dayStart]))[0]?.n ?? 0);
   const madeToday = made.filter((m) => m.kind === 'today').length;
   // 平日も当日・前日の案内を作る（運営者の依頼 2026-12：X の運用を毎日続けるため。前は平日は大型イベントだけだった）。
@@ -213,8 +216,8 @@ export async function buildDrafts(opts: { liveMinUsers: number; liveGapMin: numb
   }
 
   if (push) {
-    // 大晦日：今日のもの（年越し・除夜の鐘など）と明日からの初詣を、点数の高い順に決まった数まで
-    let room = pushTarget(h) - (DAY_CAP - capLeft);
+    // 大晦日・元日：今日のもの（年越し・除夜の鐘・初詣など）と明日からのものを、点数の高い順に決まった数まで
+    let room = pushTarget(today, h) - (DAY_CAP - capLeft);
     if (room <= 0) return out;
     const recent = new Set((await q<{ event_id: number }>(`SELECT event_id FROM sns_posts WHERE kind = 'today' AND created_at >= $1`, [Date.now() - 7 * 86400_000])).map((r) => r.event_id));
     const now = (await q<Ev>(`${EV_SELECT} AND e.status = 'scheduled' AND ${notStopped('$1')} AND e.start_date <= $1 AND e.end_date >= $1
