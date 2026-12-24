@@ -4,7 +4,7 @@ import { getSetting } from '@/lib/collect/run';
 import { BIG_EVENT_SQL } from '@/lib/tempFacilities';
 import { yearEndSql, yearEndWindow } from '@/lib/priority';
 import { newYearSeason, NEWYEAR_PATH } from '@/lib/areas';
-import { INDEX_GOAL, orderForIndex } from '@/lib/indexRank';
+import { INDEX_GOAL, newYearRush, orderForIndex } from '@/lib/indexRank';
 import { coverageText, gscRows, gscState } from '@/lib/gscIndex';
 import { siteUrl } from '@/lib/site';
 import { IndexList } from './IndexRow';
@@ -96,7 +96,8 @@ export default async function IndexRequests() {
         「🔎 検査を開く」を押す（URL を入れた状態で Search Console が開きます）→「インデックス登録をリクエスト」を押す。開かないときは「📋 コピー」して Search Console の上の検索欄に貼ってください。どちらも押した時点で済みになって消えます（1日{INDEX_DAILY}件・30日間は同じページを出しません）。
       </p>
       {check.state === 'none' ? <GscSetup /> : <GscSummary c={check} />}
-      {urgent > 0 && <p className="small" style={{ margin: '0 0 6px', fontWeight: 800, color: urgent > INDEX_DAILY * 7 ? '#b91c1c' : '#b45309' }}>⏰ 開催まで3週間以内で、まだ申請していないページ：のこり{urgent}件（目標は開催の3週間前まで）</p>}
+      {newYearRush(todayJST()) && <p className="small" style={{ margin: '0 0 6px', fontWeight: 800 }}>🎍 12/31まで、年越し・初詣のページだけを出しています（参拝者の多い所から）</p>}
+      {urgent > 0 && !newYearRush(todayJST()) && <p className="small" style={{ margin: '0 0 6px', fontWeight: 800, color: urgent > INDEX_DAILY * 7 ? '#b91c1c' : '#b45309' }}>⏰ 開催まで3週間以内で、まだ申請していないページ：のこり{urgent}件（目標は開催の3週間前まで）</p>}
       <IndexList rows={rows} />
     </div>
   );

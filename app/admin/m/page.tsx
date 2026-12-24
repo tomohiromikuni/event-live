@@ -1,3 +1,4 @@
+import { newYearRush } from '@/lib/indexRank';
 import { one, q } from '@/lib/db';
 import { addDays, todayJST } from '@/lib/dates';
 import { pendingCounts } from '@/lib/admin-data';
@@ -126,7 +127,8 @@ export default async function AdminMobile() {
       {gsc && (gsc.rows.length > 0 || gsc.doneToday > 0 || gsc.check.state !== 'none') && <section className="am-card am-xday">
         <div className="am-xhead"><span className="am-label">🔎 Google に登録</span><span className="am-xcount">{gsc.rows.length ? `のこり${gsc.rows.length}件` : ''}{gsc.doneToday ? ` · 済 ${gsc.doneToday}` : ''}</span></div>
         <GscSummary c={gsc.check} />
-        {gsc.urgent > 0 && <p className="am-sub" style={{ fontWeight: 800, color: '#b45309' }}>⏰ 開催まで3週間以内で、まだ申請していないページ：のこり{gsc.urgent}件</p>}
+        {newYearRush(today) && <p className="am-sub" style={{ fontWeight: 800 }}>🎍 12/31まで、年越し・初詣だけを出しています</p>}
+        {gsc.urgent > 0 && !newYearRush(today) && <p className="am-sub" style={{ fontWeight: 800, color: '#b45309' }}>⏰ 開催まで3週間以内で、まだ申請していないページ：のこり{gsc.urgent}件</p>}
         {gsc.rows.length > 0 && <p className="am-sub">「コピーして開く」→ Search Console の上の「URL を検査」欄に貼り付け → 結果が出たら「インデックス登録をリクエスト」。押した時点で済みになって消えます</p>}
         <MIndexList rows={gsc.rows} home={SC_HOME} />
       </section>}
