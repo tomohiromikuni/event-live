@@ -1,3 +1,4 @@
+import { tickRests } from '@/lib/tickRest';
 import { NextResponse } from 'next/server';
 import { guideSrcStep } from '@/lib/guidemap';
 import { officialXStep } from '@/lib/officialX';
@@ -89,6 +90,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true, region, unplaced, spendLog, lastError, last, mail: !!(process.env.RESEND_API_KEY && process.env.CONTACT_EMAIL), stats, themes,
       portal: await portalStats().catch(() => null), police: await policeStats().catch(() => null) });
   }
+  if (tickRests()) return NextResponse.json({ ok: true, job: null, skipped: 'rest' }); // 夜中の半分の回はデータベースを起こさない
   const out: Record<string, unknown> = {};
   try { out.sns = await runSnsCron(); } catch (e) { out.sns = { error: e instanceof Error ? e.message : String(e) }; }
   try { const m = await notifySnsDrafts(); if (m) out.snsMail = m; } catch { /* 知らせは無くてもよい */ }
