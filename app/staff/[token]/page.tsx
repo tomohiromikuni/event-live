@@ -4,6 +4,9 @@ import { q } from '@/lib/db';
 import { isStaffKind } from '@/lib/staffOptions';
 import StaffForm, { type StaffSpot } from './StaffForm';
 import { one } from '@/lib/db';
+import LeadForm from './LeadForm';
+import { currentNotices, noticeDays } from '@/lib/orgNotice';
+import { todayJST } from '@/lib/dates';
 import { hiddenCats } from '@/lib/hideCats';
 
 export const dynamic = 'force-dynamic';
@@ -30,12 +33,16 @@ export default async function StaffPage({ params }: { params: Promise<{ token: s
   const end = `${Number(e.end_date.slice(5, 7))}/${Number(e.end_date.slice(8, 10))}`;
   return (
     <div className="staff-page">
-      <div className="staff-top"><b>現地スタッフ入力</b><span>{e.name}・このリンクは {end} まで使えます</span></div>
-      {spots.length ? <StaffForm token={token} spots={spots} latest={latest} /> : <p className="staff-msg">入力できる場所（駐車場・トイレ・乗り場）がまだありません。運営にご連絡ください。</p>}
+      <div className="staff-top"><b>{e.lead ? '責任者の入力' : '現地スタッフ入力'}</b><span>{e.name}・このリンクは {end} まで使えます</span></div>
+      {e.lead ? <LeadForm token={token} today={todayJST()} days={noticeDays(e)} notices={await currentNotices(e.id)} spots={spots} latest={latest} />
+        : spots.length ? <StaffForm token={token} spots={spots} latest={latest} /> : <p className="staff-msg">入力できる場所（駐車場・トイレ・乗り場）がまだありません。運営にご連絡ください。</p>}
       <p className="staff-note">
-        ・選ぶだけで、すぐイベントのページに「現地スタッフ」の印つきで出ます（自由に書く欄はありません）<br />
+        {e.lead && <>・「イベントの状態」は、イベントのページの写真のすぐ下に「主催者からのお知らせ」として出ます。その日が終わると自動で消えます<br />
+          ・このリンクは<b>責任者の方だけ</b>がお使いください。中止も出せるため、当日のスタッフの方には「スタッフ用」のリンクを配ってください<br /></>}
+        ・場所の空き具合は、選ぶだけで、すぐイベントのページに「現地スタッフ」の印つきで出ます<br />
         ・30分たつと薄く表示され、3時間たつと消えます。状況が変わったら、また押してください<br />
-        ・このリンクは関係者だけに配ってください（漏れたときは運営が作り直せます）<br />
+        {!e.lead && <>・このリンクは関係者だけに配ってください<br /></>}
+        ・リンクが漏れたときは、運営が作り直せます<br />
         <a href={`/events/${e.slug}`} target="_blank" rel="noopener">イベントのページで見る ↗</a>
       </p>
     </div>

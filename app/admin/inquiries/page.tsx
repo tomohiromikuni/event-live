@@ -78,13 +78,13 @@ async function VenueDraft({ r }: { r: Row }) {
   );
 }
 
-type Ev = { id: number; slug: string; name: string; official: number; hide_cats: string; staff_ver: number; official_url: string };
+type Ev = { id: number; slug: string; name: string; official: number; hide_cats: string; staff_ver: number; lead_ver: number; official_url: string };
 const onOff = (v: boolean, on: string, off: string) => (v ? on : off);
 /** 下書き：いま → 切り替え後 */
 async function RequestDraft({ r }: { r: Row }) {
   const req = parseRequest(r.request);
   if (!req) return null;
-  const ev = r.event_id ? await one<Ev>('SELECT id, slug, name, official, hide_cats, staff_ver, official_url FROM events WHERE id = $1', [r.event_id]) : undefined;
+  const ev = r.event_id ? await one<Ev>('SELECT id, slug, name, official, hide_cats, staff_ver, lead_ver, official_url FROM events WHERE id = $1', [r.event_id]) : undefined;
   const applied = Number(r.applied_at) > 0;
   if (!ev) {
     return <div className="req-draft"><b>📝 ご依頼の下書き</b><p className="small" style={{ margin: '4px 0 0' }}>イベナウにまだ載っていないイベントのため、自動では切り替えられません。イベントを登録してから、イベント編集の「🤝 公認ページ・現地スタッフ」で切り替えてください。</p></div>;

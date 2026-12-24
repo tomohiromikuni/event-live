@@ -3,6 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { cookies, headers } from 'next/headers';
 import { one, q } from './db';
 import { isOngoing } from './dates';
+import { currentNotices, stopsToday } from './orgNotice';
 import type { ReportOption } from './types';
 
 /**
@@ -58,6 +59,7 @@ export async function createReport(spotId: number, value: string): Promise<PostR
   if (!spot.options) return { ok: false, error: 'この地点は投稿の対象外です' };
   if (spot.status === 'canceled') return { ok: false, error: 'このイベントは中止のため投稿できません' };
   if (!isOngoing(spot.start_date, spot.end_date)) return { ok: false, error: '投稿は開催期間中のみ受け付けています' };
+  if (stopsToday(await currentNotices(spot.event_id))) return { ok: false, error: '主催者のお知らせ（今日は中止・終了）が出ているため、投稿できません' };
   const opt = (JSON.parse(spot.options) as ReportOption[]).find((o) => o.value === value);
   if (!opt) return { ok: false, error: '選択肢が不正です' };
 

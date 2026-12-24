@@ -1,6 +1,6 @@
 import 'server-only';
 import { one, q } from '@/lib/db';
-import { staffToken } from '@/lib/fieldStaff';
+import { leadToken, staffToken } from '@/lib/fieldStaff';
 import { siteUrl } from '@/lib/site';
 
 /**
@@ -44,8 +44,8 @@ export function checkDomain(email: string, officialUrl: string | null | undefine
   return { level: 'mismatch', text: `⚠️ 公式サイト（${host}）とメール（${d}）のドメインが違います。公式の連絡先で確認してから切り替えてください` };
 }
 
-type Ev = { id: number; slug: string; name: string; official: number; hide_cats: string; staff_ver: number; official_url: string };
-const loadEv = (id: number) => one<Ev>('SELECT id, slug, name, official, hide_cats, staff_ver, official_url FROM events WHERE id = $1', [id]);
+type Ev = { id: number; slug: string; name: string; official: number; hide_cats: string; staff_ver: number; lead_ver: number; official_url: string };
+const loadEv = (id: number) => one<Ev>('SELECT id, slug, name, official, hide_cats, staff_ver, lead_ver, official_url FROM events WHERE id = $1', [id]);
 
 /** 切り替え後の状態（下書き） */
 export function plan(ev: Ev, r: OfficialRequest) {
@@ -53,6 +53,7 @@ export function plan(ev: Ev, r: OfficialRequest) {
     official: r.official ? 1 : ev.official,
     hide_cats: r.parkingOnly ? 'toilet,shuttle' : ev.hide_cats,
     staff_ver: r.staff && !(ev.staff_ver > 0) ? Math.abs(ev.staff_ver) + 1 : ev.staff_ver,
+    lead_ver: r.staff && (r.official || ev.official) && !(ev.lead_ver > 0) ? Math.abs(ev.lead_ver) + 1 : ev.lead_ver, // 責任者用（お知らせ）は公認ページだけ
   };
 }
 
@@ -65,9 +66,9 @@ export async function applyRequest(inquiryId: number): Promise<string | null> {
   const ev = await loadEv(iq.event_id);
   if (!ev) return 'イベントが見つかりません';
   const next = plan(ev, r);
-  await q('UPDATE events SET official = $2, hide_cats = $3, staff_ver = $4, updated_at = $5 WHERE id = $1', [ev.id, next.official, next.hide_cats, next.staff_ver, Date.now()]);
+  await q('UPDATE events SET official = $2, hide_cats = $3, staff_ver = $4, updated_at = $5, lead_ver = $6 WHERE id = $1', [ev.id, next.official, next.hide_cats, next.staff_ver, Date.now(), next.lead_ver]);
   await q('UPDATE inquiries SET applied_at = $2, applied_prev = $3 WHERE id = $1',
-    [inquiryId, Date.now(), JSON.stringify({ official: ev.official, hide_cats: ev.hide_cats, staff_ver: ev.staff_ver })]);
+    [inquiryId, Date.now(), JSON.stringify({ official: ev.official, hide_cats: ev.hide_cats, staff_ver: ev.staff_ver, lead_ver: ev.lead_ver })]);
   return null;
 }
 
@@ -75,11 +76,12 @@ export async function applyRequest(inquiryId: number): Promise<string | null> {
 export async function undoRequest(inquiryId: number): Promise<string | null> {
   const iq = await one<{ event_id: number | null; applied_prev: string }>('SELECT event_id, applied_prev FROM inquiries WHERE id = $1', [inquiryId]);
   if (!iq?.event_id || !iq.applied_prev) return '元に戻せる記録がありません';
-  const prev = JSON.parse(iq.applied_prev) as { official: number; hide_cats: string; staff_ver: number };
+  const prev = JSON.parse(iq.applied_prev) as { official: number; hide_cats: string; staff_ver: number; lead_ver?: number };
   const ev = await loadEv(iq.event_id);
   if (!ev) return 'イベントが見つかりません';
   const staff = prev.staff_ver > 0 ? ev.staff_ver : -Math.abs(ev.staff_ver);
-  await q('UPDATE events SET official = $2, hide_cats = $3, staff_ver = $4, updated_at = $5 WHERE id = $1', [ev.id, prev.official, prev.hide_cats, staff, Date.now()]);
+  const lead = prev.lead_ver === undefined || prev.lead_ver > 0 ? ev.lead_ver : -Math.abs(ev.lead_ver);
+  await q('UPDATE events SET official = $2, hide_cats = $3, staff_ver = $4, updated_at = $5, lead_ver = $6 WHERE id = $1', [ev.id, prev.official, prev.hide_cats, staff, Date.now(), lead]);
   await q("UPDATE inquiries SET applied_at = 0, applied_prev = '' WHERE id = $1", [inquiryId]);
   return null;
 }
@@ -109,6 +111,13 @@ export async function replyText(inquiryId: number): Promise<string> {
       '・開催が終わると自動で使えなくなります',
     ] : []),
     '',
+    ...(ev.official && ev.lead_ver > 0 ? [
+      '■ 責任者用のリンク（「予定どおり開催」「開始が遅れます」「中止」などのお知らせと、ひとことを出せます）',
+      `${siteUrl()}/staff/${leadToken(ev.id, ev.lead_ver)}`,
+      '・開催の前日から使えます。押すと、イベントのページの写真のすぐ下に「主催者からのお知らせ」としてすぐに出ます',
+      '・中止も出せるため、責任者の方だけがお使いください（スタッフの方には上のリンクをお配りください）',
+      '',
+    ] : []),
     '表示の変更や停止のご希望があれば、このメールにご返信ください。',
     '',
     'イベナウ！運営（Wide Link株式会社）',

@@ -37,6 +37,9 @@ import { eventTag, hashtagsFor, type TagContext } from '@/lib/hashtags';
 import { composePost, shareUrl } from '@/lib/share';
 import { q } from '@/lib/db';
 import { latestStaff } from '@/lib/fieldStaff';
+import { currentNotices, stopsToday } from '@/lib/orgNotice';
+import OrgNoticeCard from '@/components/OrgNoticeCard';
+import { noticeForeign } from '@/lib/noticeOptions';
 import { hiddenCats } from '@/lib/hideCats';
 import { areaWords, cityShort, stationArea } from '@/lib/areaWords';
 import { currentClientId, MIN_VIEWS_TO_SHOW, myViewsInEvent, recordViewsFor, viewerOf } from '@/lib/contrib';
@@ -205,7 +208,7 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
   if (viewer) after(() => recordViewsFor(e.id, viewer).catch(() => {}));
   // 読み取りはまとめて同時に（データベースとの往復を減らす）
   const hide = hiddenCats(raw?.hide_cats);
-  const [genres, categoriesAll, allSpotsRaw, reports, shapes, pins, myViews, views, staffNow] = await Promise.all([
+  const [genres, categoriesAll, allSpotsRaw, reports, shapes, pins, myViews, views, staffNow, notices] = await Promise.all([
     listGenres(), eventCategories(e.id, e.genre_id), eventSpots(e.id), recentReports(e.id, cid), eventShapes(e.id), pinStats(e.id).catch(() => ({})),
     // 前に投稿した人へ：その投稿が見られた回数（本人にだけ表示・実データのみ・少ないうちは出さない）
     cid && !e.is_sample ? myViewsInEvent(cid, e.id).catch(() => 0) : Promise.resolve(0),
@@ -214,7 +217,9 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
       COALESCE(SUM(visitors) FILTER (WHERE day = $2), 0)::int AS today, COALESCE(SUM(visitors), 0)::int AS total
     FROM event_views WHERE event_id = $1`, [e.id, todayJST()]).then((r) => r[0]).catch(() => undefined),
     // 公認ページの現地スタッフの入力（スタッフ用リンクを発行したイベントだけ）
-    (raw?.staff_ver ?? 0) > 0 ? latestStaff(e.id).catch(() => ({})) : Promise.resolve({}),
+    (raw?.staff_ver ?? 0) > 0 || (raw?.lead_ver ?? 0) > 0 ? latestStaff(e.id).catch(() => ({})) : Promise.resolve({}),
+    // 主催者からのお知らせ（公認ページだけ・今日と明日の分）
+    raw?.official && raw.lead_ver ? currentNotices(e.id).catch(() => []) : Promise.resolve([]),
   ]);
   // 主催者の要望で外した種類（トイレ・シャトルバス）は、地図・一覧・タブ・まとめに出さない（2026-12）
   const categories = categoriesAll.filter((c) => !hide.has(c.slug));
@@ -257,12 +262,14 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
   const liveTags = hashtagsFor({ ...raw!, genre_slug: genre.slug }, 'live');
   const talkTag = eventTag(raw!); // X で会話するときのイベント名のタグ
   const ongoing = isOngoing(e.start_date, e.end_date);
-  const postable = e.status === 'scheduled' && ongoing;
+  const stopped = ongoing ? stopsToday(notices) : undefined; // 主催者が「今日は中止」「終了しました」を出している
+  const postable = e.status === 'scheduled' && ongoing && !stopped;
   const blocked = isEn
-    ? (e.status === 'canceled' ? tx('This event is canceled.') : e.status === 'postponed' ? tx('This event is postponed.') : !ongoing ? tx('Reports open during the event ({d})', { d: fmt(e.start_date, e.end_date) }) : '')
+    ? (e.status === 'canceled' ? tx('This event is canceled.') : e.status === 'postponed' ? tx('This event is postponed.') : !ongoing ? tx('Reports open during the event ({d})', { d: fmt(e.start_date, e.end_date) }) : stopped ? noticeForeign(stopped, today, lang).title : '')
     : e.status === 'canceled' ? 'このイベントは中止のため、投稿を受け付けていません。'
     : e.status === 'postponed' ? 'このイベントは延期のため、投稿を受け付けていません。'
-    : !ongoing ? `投稿の受付は開催中（${fmtRange(e.start_date, e.end_date)}）だけです` : '';
+    : !ongoing ? `投稿の受付は開催中（${fmtRange(e.start_date, e.end_date)}）だけです`
+    : stopped ? `主催者から「${stopped.state === 'cancel' ? '今日は中止' : '今日は終了'}」のお知らせが出ているため、投稿を受け付けていません。` : '';
 
   // 駐車場・シャトルバス・交通・トイレ・飲食は「来場の情報」の見出しで出すので、開催概要の表からは外す
   const fieldKeys = (genre.info_fields || INFO_FIELDS.map((f) => f.key).join(',')).split(',').map((s) => s.trim())
@@ -408,6 +415,9 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
         </div>
       </div>
 
+      {/* 主催者からのお知らせ（公認ページ・責任者用リンクから・2026-12）：写真のすぐ下・自動で更新 */}
+      {raw?.official && raw.lead_ver ? <OrgNoticeCard initial={notices} serverNow={nowMs} lang={lang} /> : null}
+
       {/* 公式の大事なお知らせ（中止・変更・駐車場の閉鎖など・運営者の依頼 2026-12）：公式サイトを読んだときの短いまとめと確認した日・公式へのリンク。日本語版のみ */}
       {!isEn && e.notice?.trim() && (
         <p className="official-notice">
@@ -439,7 +449,7 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
       )}
       {/* 検索エンジン向けの見出し（画面には出さない。すぐ下の「いまの混雑」が同じ役目） */}
       <EventLive eventId={e.id} eventSlug={e.slug} eventName={e.name} canvas={{ w: e.map_w, h: e.map_h }} geo={e.map_mode === 'geo'} simple={e.map_mode === 'simple'} center={e.lat || e.lng ? [e.lat, e.lng] : undefined} venueLevel={venueLevel} venuePrev={raw?.loc_src === 'prev'} venueName={goodVenueName(e.venue_name) && e.venue_name.length <= 20 ? e.venue_name : undefined} areaName={areas[0] ? (areas[0] === cityShort(e.city) ? e.city : areas[0]) : undefined} categories={categories} spots={spots} shapes={shapes}
-        initialReports={reports} serverNow={nowMs} postable={postable} postBlockedReason={blocked}
+        initialReports={reports} serverNow={nowMs} postable={postable} stopped={!!stopped} postBlockedReason={blocked}
         official={{ parking: e.parking_info, shuttle: hide.has('shuttle') ? '' : e.shuttle_info, traffic: e.traffic_info, toilet: hide.has('toilet') ? '' : e.toilet_info, food: e.food_info }} hide={[...hide]}
         share={!e.is_sample && e.published ? { eventName: e.name, base, path: eventPath, tags: liveTags } : undefined}
         pins={pins} lang={lang} spotNames={en?.spots} staff={staffNow} officialUrl={e.official_url} officialX={e.official_x ?? ''} area={`${e.prefecture}${e.city ?? ''}`} />

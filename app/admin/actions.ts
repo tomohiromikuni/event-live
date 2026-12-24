@@ -396,6 +396,17 @@ export async function staffLinkAction(f: FormData) {
   redirect(`/admin/events/${id}?saved=1#official`);
 }
 
+/** 責任者用リンク（「主催者からのお知らせ」を出せる・公認ページだけ）：発行・作り直す・止める・いま出ているお知らせを消す（2026-12） */
+export async function leadLinkAction(f: FormData) {
+  await requireAdmin();
+  const id = n(f, 'id');
+  const op = s(f, 'op');
+  if (op === 'clear') await q('UPDATE org_notices SET canceled = 1 WHERE event_id = $1 AND canceled = 0', [id]);
+  else if (op === 'stop') await q('UPDATE events SET lead_ver = -ABS(lead_ver) WHERE id = $1 AND lead_ver > 0', [id]);
+  else await q('UPDATE events SET lead_ver = ABS(lead_ver) + 1 WHERE id = $1 AND official = 1', [id]);
+  redirect(`/admin/events/${id}?saved=1#official`);
+}
+
 /** 表示する種類（主催者の要望で「駐車場だけ」などにする・2026-12）。駐車場は外せない。データは消さず、表示だけ止める */
 export async function setHiddenCatsAction(f: FormData) {
   await requireAdmin();

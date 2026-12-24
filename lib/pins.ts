@@ -1,4 +1,5 @@
 import 'server-only';
+import { currentNotices, stopsToday } from './orgNotice';
 import { createHash } from 'node:crypto';
 import { one, q } from './db';
 import { isOngoing, todayJST } from './dates';
@@ -48,6 +49,7 @@ export async function createPin(eventId: number, kind: string, lat: number, lng:
     'SELECT id, lat, lng, start_date, end_date, status, map_mode FROM events WHERE id = $1 AND published = 1 AND is_sample = 0', [eventId]);
   if (!ev || ev.map_mode !== 'geo' || !(ev.lat || ev.lng)) return { ok: false, error: 'このイベントでは報告できません' };
   if (ev.status !== 'scheduled' || !isOngoing(ev.start_date, ev.end_date)) return { ok: false, error: '報告は開催中だけ受け付けています' };
+  if (stopsToday(await currentNotices(ev.id))) return { ok: false, error: '主催者のお知らせ（今日は中止・終了）が出ているため、報告できません' };
   if (accuracy > 150) return { ok: false, error: '現在地の精度が低いため報告できません（電波の良い場所でもう一度）' };
   if (distanceM([ev.lat, ev.lng], [lat, lng]) > MAX_KM * 1000) return { ok: false, error: '会場の近く（1.5km以内）にいるときだけ報告できます' };
 

@@ -70,6 +70,7 @@ export default function Organizers() {
           </div>
           <figcaption>スタッフの方が<strong>ご自分の携帯から</strong>、<br />いまの状況を投稿できます（QRコードを読むだけ・ログイン不要）</figcaption>
         </figure>
+        <p className="ofc-quick" style={{ background: '#eff4ff' }}><strong>📣 「予定どおり開催」「開始が遅れます」「中止」を、責任者の方がすぐに知らせられます</strong>（選ぶだけ・ひとことも添えられます・開催の前日から）。</p>
         <p className="ofc-quick" style={{ background: '#eff4ff' }}><strong>駐車場だけの表示にもできます</strong>（トイレ・シャトルバスを外せます）。</p>
         <p className="ofc-quick"><strong>導入費・利用料は無料</strong>（現在）。お申し込みから<strong>最短その日のうち</strong>に使えます。</p>
         <p><Link className="btn" href="/contact?official=1">公認の申請・相談をする</Link></p>

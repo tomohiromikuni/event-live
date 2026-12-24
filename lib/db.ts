@@ -752,7 +752,14 @@ const MIGRATIONS: (string | ((q: Q) => Promise<void>))[] = [SCHEMA, V2, V3, V4, 
   // V95：名前が重なった1件を直す
   `UPDATE events SET name = '成田山新勝寺 初詣' WHERE name = '成田山新勝寺 令和9年 成田山の初詣'`,
   // V96：Google に登録されたかの確認の結果（Search Console の URL検査 API・運営者の依頼 2026-12）
-  `CREATE TABLE IF NOT EXISTS gsc_index (slug TEXT PRIMARY KEY, indexed INTEGER NOT NULL DEFAULT 0, coverage TEXT NOT NULL DEFAULT '', crawled TEXT NOT NULL DEFAULT '', checked_at BIGINT NOT NULL DEFAULT 0)`];
+  `CREATE TABLE IF NOT EXISTS gsc_index (slug TEXT PRIMARY KEY, indexed INTEGER NOT NULL DEFAULT 0, coverage TEXT NOT NULL DEFAULT '', crawled TEXT NOT NULL DEFAULT '', checked_at BIGINT NOT NULL DEFAULT 0)`,
+  // V97：公認ページの「主催者からのお知らせ」と、責任者用リンクの版（運営者の判断 2026-12・lib/orgNotice.ts）
+  `ALTER TABLE events ADD COLUMN IF NOT EXISTS lead_ver INTEGER NOT NULL DEFAULT 0;
+   CREATE TABLE IF NOT EXISTS org_notices (
+     id SERIAL PRIMARY KEY, event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE, state TEXT NOT NULL,
+     delay TEXT NOT NULL DEFAULT '', reason TEXT NOT NULL DEFAULT '', extras TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '',
+     day TEXT NOT NULL, canceled INTEGER NOT NULL DEFAULT 0, created_at BIGINT NOT NULL);
+   CREATE INDEX IF NOT EXISTS org_notices_event ON org_notices (event_id, day)`];
 
 export type Param = string | number | null;
 /** SQL を実行して行を返す（プレースホルダは $1, $2 …） */

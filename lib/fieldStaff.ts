@@ -21,17 +21,27 @@ export function staffToken(eventId: number, ver: number) {
   return `${eventId}-${sig(eventId, ver)}`;
 }
 
-export type StaffEvent = { id: number; slug: string; name: string; end_date: string; start_date: string; staff_ver: number };
+/**
+ * 責任者用リンク（/staff/<イベントID>-m<署名>・2026-12）。スタッフの入力に加えて「主催者からのお知らせ」（開催・中止など）を出せる。
+ * スタッフ用とは別の版（events.lead_ver）なので、別々に作り直し・停止できる。公認ページだけで使える
+ */
+export function leadToken(eventId: number, ver: number) {
+  return `${eventId}-m${createHmac('sha256', secret()).update(`lead:${eventId}:${ver}`).digest('hex').slice(0, 32)}`;
+}
+
+export type StaffEvent = { id: number; slug: string; name: string; end_date: string; start_date: string; staff_ver: number; lead: boolean };
 
 /** リンクが正しく、いま使えるイベントなら返す（無効・終了・非公開なら null） */
 export async function eventForToken(token: string): Promise<StaffEvent | null> {
-  const m = /^(\d{1,9})-([0-9a-f]{32})$/.exec(token);
+  const m = /^(\d{1,9})-(m?[0-9a-f]{32})$/.exec(token);
   if (!m) return null;
-  const e = await one<StaffEvent & { published: number }>('SELECT id, slug, name, start_date, end_date, staff_ver, published FROM events WHERE id = $1', [Number(m[1])]);
-  if (!e || !(e.staff_ver > 0) || !e.published || isEnded(e.end_date)) return null;
-  const a = Buffer.from(sig(e.id, e.staff_ver));
-  const b = Buffer.from(m[2]);
-  return a.length === b.length && timingSafeEqual(a, b) ? e : null;
+  const e = await one<Omit<StaffEvent, 'lead'> & { published: number; lead_ver: number; official: number }>('SELECT id, slug, name, start_date, end_date, staff_ver, lead_ver, official, published FROM events WHERE id = $1', [Number(m[1])]);
+  if (!e || !e.published || isEnded(e.end_date)) return null;
+  const lead = m[2].startsWith('m');
+  if (lead ? !(e.lead_ver > 0 && e.official) : !(e.staff_ver > 0)) return null;
+  const a = Buffer.from(lead ? leadToken(e.id, e.lead_ver) : staffToken(e.id, e.staff_ver));
+  const b = Buffer.from(token);
+  return a.length === b.length && timingSafeEqual(a, b) ? { ...e, lead } : null;
 }
 
 /** 地点ごとのスタッフの最新の入力（3時間以内） */

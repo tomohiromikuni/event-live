@@ -29,6 +29,9 @@ const EV_SELECT = `SELECT e.id, e.slug, e.name, e.prefecture, e.start_date, e.en
   e.parking_info, e.shuttle_info, e.traffic_info, e.toilet_info, e.food_info
   FROM events e JOIN genres g ON g.id = e.genre_id WHERE e.published = 1 AND e.is_sample = 0`;
 
+/** 主催者のお知らせで、その日が中止・終了になっているものは「開催」の下書きを作らない（2026-12） */
+const notStopped = (day: string) => `(e.official = 0 OR COALESCE((SELECT n.state FROM org_notices n WHERE n.event_id = e.id AND n.day = ${day} AND n.canceled = 0 ORDER BY n.id DESC LIMIT 1), '') NOT IN ('cancel', 'end'))`;
+
 /** タグは3個まで（日本語は1文字が2文字分になるため本文を優先）：#イベナウ・イベント名・状況 */
 function tags(e: Ev, ctx: 'tomorrow' | 'today' | 'live' | 'default') {
   const nameTag = cleanTag(e.name.replace(/[【［\[].*?[】］\]]/g, ''));
@@ -158,7 +161,7 @@ export async function buildDrafts(opts: { liveMinUsers: number; liveGapMin: numb
   // 現地の投稿（開催中・直近の投稿が複数人から・前回から一定時間あいている）＝いちばん優先
   if (h >= 8 && h < 23) {
     const since = Date.now() - FRESH_MIN * 60_000;
-    const ongoing = await q<Ev>(`${EV_SELECT} AND e.status = 'scheduled' AND e.start_date <= $1 AND e.end_date >= $1`, [today]);
+    const ongoing = await q<Ev>(`${EV_SELECT} AND e.status = 'scheduled' AND ${notStopped('$1')} AND e.start_date <= $1 AND e.end_date >= $1`, [today]);
     const strongIds = new Set((await scoreEvents(ongoing)).filter((x) => x.strong).map((x) => x.e.id));
     for (const e of ongoing) {
       const strong = strongIds.has(e.id);
@@ -185,7 +188,7 @@ export async function buildDrafts(opts: { liveMinUsers: number; liveGapMin: numb
     let room = Math.min(left - 1, (limit >= 5 ? 3 : 1) - madeToday);
     {
       const recent = new Set((await q<{ event_id: number }>(`SELECT event_id FROM sns_posts WHERE kind = 'today' AND created_at >= $1`, [Date.now() - 7 * 86400_000])).map((r) => r.event_id));
-      const cands = (await q<Ev>(`${EV_SELECT} AND e.status = 'scheduled' AND e.start_date <= $1 AND e.end_date >= $1
+      const cands = (await q<Ev>(`${EV_SELECT} AND e.status = 'scheduled' AND ${notStopped('$1')} AND e.start_date <= $1 AND e.end_date >= $1
         AND e.end_date::date - e.start_date::date <= 14`, [today])).filter((e) => !recent.has(e.id));
       for (const { e, strong } of (await scoreEvents(cands))) {
         if (!strong && room <= 0) continue;
@@ -197,7 +200,7 @@ export async function buildDrafts(opts: { liveMinUsers: number; liveGapMin: numb
 
   // 前日案内（夕方）：明日から始まるもの
   if (h >= 15 && h < 21) {
-    const cands = await q<Ev>(`${EV_SELECT} AND e.status = 'scheduled' AND e.start_date = $1`, [tomorrow]);
+    const cands = await q<Ev>(`${EV_SELECT} AND e.status = 'scheduled' AND ${notStopped('$1')} AND e.start_date = $1`, [tomorrow]);
     for (const { e, strong } of (await scoreEvents(cands))) {
       if (!strong && left <= 0) continue;
       out.push({ event_id: e.id, kind: 'pre', text: preText(e), dedupe_key: `pre:${e.id}:${e.start_date}`, snapshot: '' });

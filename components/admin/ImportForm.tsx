@@ -52,7 +52,7 @@ export default function ImportForm({ events, defaultMode = 'new', defaultMapUrl 
         </div>
       )}
       <div style={{ display: 'flex', gap: 8 }}>
-        <button className="btn ghost" name="dry" value="1" disabled={pending}>内容をチェック</button>
+        <button className="btn ghost" formAction={(fd) => { fd.set('dry', '1'); action(fd); }} disabled={pending}>内容をチェック</button>
         <button className="btn" disabled={pending}>{pending ? '取り込み中…' : '取り込む'}</button>
       </div>
     </form>

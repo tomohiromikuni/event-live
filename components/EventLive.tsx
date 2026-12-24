@@ -60,6 +60,8 @@ type Props = {
   hide?: string[];
   /** 公認ページの現地スタッフの入力（地点ごとの最新・3時間以内） */
   staff?: Record<number, StaffNow>;
+  /** 主催者のお知らせ（今日は中止・終了）で投稿を止めている */
+  stopped?: boolean;
   /** イベントの公式サイト（臨時・仮設の出典が公式サイトなら「公式サイト」と書くため） */
   officialUrl?: string;
   /** 公式 X のアカウント名（公式サイトに貼ってあるものだけ） */
@@ -317,8 +319,9 @@ export default function EventLive(p: Props) {
     try {
       const res = await fetch(`/api/events/${p.eventId}/live`, { cache: 'no-store' });
       if (!res.ok) return;
-      const data = (await res.json()) as { now?: number; reports: Report[]; staff?: Record<number, StaffNow> };
+      const data = (await res.json()) as { now?: number; reports: Report[]; staff?: Record<number, StaffNow>; notices?: unknown[] };
       if (data.staff) setStaff(data.staff);
+      if (data.notices) dispatchEvent(new CustomEvent('evenow:notices', { detail: { notices: data.notices, now: data.now ?? Date.now() } })); // 主催者からのお知らせ（OrgNoticeCard）
       // 端末の控え（public/sw.js が返したもの）なら案内を出したまま、ネットから取れたら案内を消す
       const savedAt = Number(res.headers.get('x-evenow-saved') || 0);
       setOfflineAt(savedAt ? (data.now ?? savedAt) : null);
@@ -605,7 +608,7 @@ export default function EventLive(p: Props) {
       {/* ページのいちばん上の「最終更新 ○分前」「⚠️ ○分前の情報」は出さない（運営者の判断 2026-12：タブ・地図の札に何分前を出すようにしたため重なる）。
           投稿の受付外（開催前など）の理由だけ出す */}
       {nowSlot && !p.postable && newest && createPortal(<div className="now-bar"><span className="nb-sub one-line">{t(p.postBlockedReason)}</span></div>, nowSlot)}
-      {!newest && !p.postable && (
+      {!newest && !p.postable && (p.stopped ? <p className="nb-how">{p.postBlockedReason}</p> :
         <p className="nb-how">👥 {t('当日は、来場者の「空いてる・混んでる」がここに出ます。いまは地図で駐車場・トイレの場所を確認できます')}</p>
       )}
 

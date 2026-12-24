@@ -6,10 +6,13 @@ import EventForm from '@/components/admin/EventForm';
 import MapEditor from '@/components/admin/MapEditor';
 import { formData } from '@/lib/admin-data';
 import { eventCategories, eventShapes, eventSpots, getEventById } from '@/lib/queries';
-import { autoMapFromOsm, deleteEvent, importGuideMapAction, setOfficialAction, setHiddenCatsAction, staffLinkAction } from '../../actions';
+import { autoMapFromOsm, deleteEvent, importGuideMapAction, setOfficialAction, setHiddenCatsAction, staffLinkAction, leadLinkAction } from '../../actions';
 import { hiddenCats } from '@/lib/hideCats';
 import StaffLinkPanel from '@/components/admin/StaffLinkPanel';
-import { staffToken } from '@/lib/fieldStaff';
+import { leadToken, staffToken } from '@/lib/fieldStaff';
+import { currentNotices } from '@/lib/orgNotice';
+import { noticeTitle } from '@/lib/noticeOptions';
+import { todayJST } from '@/lib/dates';
 import { siteUrl } from '@/lib/site';
 import { one } from '@/lib/db';
 import { LOC_LABEL } from '@/lib/venueLocate';
@@ -25,6 +28,7 @@ export default async function EditEvent({ params, searchParams }: { params: Prom
   const [spots, cats, fd, shapes] = await Promise.all([eventSpots(e.id), eventCategories(e.id, e.genre_id), formData(e.id), eventShapes(e.id)]);
   // 公式サイトが情報源として登録済みか（登録すれば、公式ページの変更が「候補」として届く）
   const src = e.official_url ? await one<{ id: number; enabled: number }>('SELECT id, enabled FROM sources WHERE url = $1', [e.official_url]) : undefined;
+  const orgNotices = await currentNotices(e.id).catch(() => []);
   return (
     <>
       <div className="section-head">
@@ -68,11 +72,24 @@ export default async function EditEvent({ params, searchParams }: { params: Prom
           <span>現地スタッフ用リンク：{(e.staff_ver ?? 0) > 0 ? <b>発行中</b> : (e.staff_ver ?? 0) < 0 ? '止めています' : 'まだ発行していません'}</span>
           <span className="muted">（スタッフが自分の携帯でQRを読むだけで、駐車場・トイレ・乗り場の状況を入力できます。ログインなし・開催の終わりまで）</span>
           {(e.staff_ver ?? 0) > 0 && <StaffLinkPanel url={`${siteUrl()}/staff/${staffToken(e.id, e.staff_ver!)}`} name={e.name} />}
-          <form action={staffLinkAction} style={{ display: 'flex', gap: 8, marginTop: 6, flexWrap: 'wrap' }}>
-            <input type="hidden" name="id" value={e.id} />
-            <button className="btn sm ghost" name="op" value="new">{(e.staff_ver ?? 0) > 0 ? '作り直す（前のリンクは使えなくなります）' : 'スタッフ用リンクを発行する'}</button>
-            {(e.staff_ver ?? 0) > 0 && <button className="btn sm ghost" name="op" value="stop">止める</button>}
-          </form>
+          <div style={{ display: 'flex', gap: 8, marginTop: 6, flexWrap: 'wrap' }}>
+            <form action={staffLinkAction}><input type="hidden" name="id" value={e.id} /><input type="hidden" name="op" value="new" /><button className="btn sm ghost">{(e.staff_ver ?? 0) > 0 ? '作り直す（前のリンクは使えなくなります）' : 'スタッフ用リンクを発行する'}</button></form>
+            {(e.staff_ver ?? 0) > 0 && <form action={staffLinkAction}><input type="hidden" name="id" value={e.id} /><input type="hidden" name="op" value="stop" /><button className="btn sm ghost">止める</button></form>}
+          </div>
+        </div>
+        {/* 責任者用リンク：「主催者からのお知らせ」（開催・遅れ・中止など＋ひとこと）を出せる。公認ページだけ */}
+        <div style={{ marginTop: 12 }}>
+          <span>責任者用リンク：{!e.official ? '公認ページにすると発行できます' : (e.lead_ver ?? 0) > 0 ? <b>発行中</b> : (e.lead_ver ?? 0) < 0 ? '止めています' : 'まだ発行していません'}</span>
+          <span className="muted">（「予定どおり開催」「中止」などのお知らせとひとことを、開催の前日から出せます。主催者の責任者の方だけに渡してください）</span>
+          {!!e.official && (e.lead_ver ?? 0) > 0 && <StaffLinkPanel url={`${siteUrl()}/staff/${leadToken(e.id, e.lead_ver!)}`} name={`責任者用-${e.name}`} />}
+          {orgNotices.map((x) => <div key={x.id} style={{ marginTop: 6 }}>📣 いま出ているお知らせ：<b>{noticeTitle(x, todayJST())}</b>{x.note && `「${x.note}」`}</div>)}
+          {!!e.official && (
+            <div style={{ display: 'flex', gap: 8, marginTop: 6, flexWrap: 'wrap' }}>
+              <form action={leadLinkAction}><input type="hidden" name="id" value={e.id} /><input type="hidden" name="op" value="new" /><button className="btn sm ghost">{(e.lead_ver ?? 0) > 0 ? '作り直す（前のリンクは使えなくなります）' : '責任者用リンクを発行する'}</button></form>
+              {(e.lead_ver ?? 0) > 0 && <form action={leadLinkAction}><input type="hidden" name="id" value={e.id} /><input type="hidden" name="op" value="stop" /><button className="btn sm ghost">止める</button></form>}
+              {orgNotices.length > 0 && <form action={leadLinkAction}><input type="hidden" name="id" value={e.id} /><input type="hidden" name="op" value="clear" /><button className="btn sm ghost">お知らせを消す</button></form>}
+            </div>
+          )}
         </div>
       </div>
       <SimpleModePanel eventId={e.id} simple={e.map_mode === 'simple'} items={spots.filter((sp) => sp.generic).map((sp) => sp.name)} hasMap={spots.some((sp) => !sp.generic) || shapes.length > 0} />
