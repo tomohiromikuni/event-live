@@ -21,7 +21,8 @@ export function indexRank(e: { name: string; start_date: string }, today: string
 
 /** 参拝者がとくに多い寺社（検索も多い）。年末の申請はこの順に先に出す */
 const TOP_SHRINES = [/明治神宮/, /成田山/, /川崎大師/, /浅草寺/, /伏見稲荷/, /住吉大社/, /鶴岡八幡/, /熱田神宮/, /太宰府/, /氷川神社/, /生田神社/, /西新井大師/, /春日大社/, /出雲大社/, /厳島神社/, /宮地嶽/, /八坂神社/, /伊勢神宮/, /善光寺/, /豊川稲荷/];
-const topShrine = (name: string) => { if (/駅伝/.test(name)) return -1; // 正月の駅伝は日にちが決まっていて検索も多いので先に
+const RUSH_FIRST = /駅伝|GREEN×EXPO/;
+const topShrine = (name: string) => { if (RUSH_FIRST.test(name)) return -1; // 正月の駅伝（日にちが決まっていて検索も多い）・国際園芸博は先に
   const i = TOP_SHRINES.findIndex((re) => re.test(name)); return i < 0 || !/初詣|初もうで/.test(name) ? 99 : i; };
 /** 12/20〜12/31は、1日の申請を全部、年越し・初詣（1/3までに始まるもの）に使う（運営者の了承 2026-12-24） */
 export const newYearRush = (today: string) => today.slice(5) >= '12-20';
@@ -40,7 +41,7 @@ export function orderForIndex<T extends Rankable>(rows: T[], today: string, year
   const lateNy = all.filter((r) => r.untilStart < INDEX_LATE && r.rank === 1).sort(by);
   const rest = all.filter((r) => r.untilStart < INDEX_LATE && r.rank !== 1).sort(by);
   if (newYearRush(today)) {
-    const first = all.filter((r) => (r.rank === 1 || (/駅伝/.test(r.name) && r.start_date.slice(5) <= '01-03')) && r.untilStart >= 0 && r.start_date <= `${Number(today.slice(0, 4)) + 1}-01-03`)
+    const first = all.filter((r) => (r.rank === 1 || RUSH_FIRST.test(r.name)) && r.untilStart >= 0 && (r.name.includes('GREEN×EXPO') || r.start_date <= `${Number(today.slice(0, 4)) + 1}-01-03`))
       .sort((a, b) => topShrine(a.name) - topShrine(b.name) || by(a, b));
     const used = new Set(first);
     return [...first, ...[...ontime, ...lateNy, ...rest].filter((r) => !used.has(r))];

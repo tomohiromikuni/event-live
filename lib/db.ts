@@ -761,7 +761,9 @@ const MIGRATIONS: (string | ((q: Q) => Promise<void>))[] = [SCHEMA, V2, V3, V4, 
      day TEXT NOT NULL, canceled INTEGER NOT NULL DEFAULT 0, created_at BIGINT NOT NULL);
    CREATE INDEX IF NOT EXISTS org_notices_event ON org_notices (event_id, day)`,
   // V98：正月の駅伝2つ（箱根駅伝の芦ノ湖・ニューイヤー駅伝）のページを作る（運営者の依頼 2026-12・lib/addEkiden2027.ts）
-  async (q: Q) => { const { addEkiden2027 } = await import('./addEkiden2027'); await addEkiden2027(q); }];
+  async (q: Q) => { const { addEkiden2027 } = await import('./addEkiden2027'); await addEkiden2027(q); },
+  // V99：GREEN×EXPO 2027（横浜の国際園芸博）のページを作る（運営者の判断 2026-12-25・lib/addGreenExpo2027.ts）
+  async (q: Q) => { const { addGreenExpo2027 } = await import('./addGreenExpo2027'); await addGreenExpo2027(q); }];
 
 export type Param = string | number | null;
 /** SQL を実行して行を返す（プレースホルダは $1, $2 …） */
