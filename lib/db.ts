@@ -765,7 +765,10 @@ const MIGRATIONS: (string | ((q: Q) => Promise<void>))[] = [SCHEMA, V2, V3, V4, 
   // V99：GREEN×EXPO 2027（横浜の国際園芸博）のページを作る（運営者の判断 2026-12-25・lib/addGreenExpo2027.ts）
   async (q: Q) => { const { addGreenExpo2027 } = await import('./addGreenExpo2027'); await addGreenExpo2027(q); },
   // V100：大型のカウントダウン3つのページと X の下書き・市が違っていた2件の修正（運営者の依頼 2026-12-26・lib/addCountdown2027.ts）
-  async (q: Q) => { const { addCountdown2027 } = await import('./addCountdown2027'); await addCountdown2027(q); }];
+  async (q: Q) => { const { addCountdown2027 } = await import('./addCountdown2027'); await addCountdown2027(q); },
+  // V101：自動で会場の位置が見つからなかった2件を、地図データ（OpenStreetMap）の同じ名前の場所に決める（芝山仁王尊・上越国際はホテル前ゲレンデなのでホテルグリーンプラザ上越）
+  `UPDATE events SET lat = 35.692655, lng = 140.426753, loc_src = 'manual', automap_at = 0 WHERE slug = 'shibayama-countdown-hanabi' AND lat = 0;
+UPDATE events SET lat = 37.032434, lng = 138.821215, loc_src = 'manual', automap_at = 0 WHERE slug = 'ev-mxlk9hq744s' AND city = '南魚沼市' AND lat = 0;`];
 
 export type Param = string | number | null;
 /** SQL を実行して行を返す（プレースホルダは $1, $2 …） */
