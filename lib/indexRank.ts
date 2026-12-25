@@ -6,7 +6,10 @@
 export const NY_NAME_RE = /(初詣|初もうで|元朝|初日の出|歳旦|除夜|二年まいり|二年参り|元旦|元日|正月|新春|三が日|年越|年末年始|カウントダウン|COUNT ?DOWN|大晦日|New ?Year|RADIO CRAZY|十日.{0,3}(?:戎|えびす|ゑびす|恵比須)|初(?:えびす|ゑびす|戎))/i;
 export const XMAS_NAME_RE = /(クリスマス|Christmas|X'?mas|イルミ|ライトアップ|ドリミネーション|ルミナリエ|光の祭典)/i;
 
-type Rankable = { name: string; start_date: string; big: boolean };
+/** 冬に人が大勢集まる、全国で知られた行事（名簿 ROSTER に無いもの）。Google への申請を先に出す（運営者の依頼 2026-12-25「最新の大事なもの」） */
+export const WINTER_FAMOUS_RE = /(一般参賀|今宮戎|十日恵比須神社|京都ゑびす|京都えびす|西宮神社|オートサロン|白川郷|山焼き|ルミナリエ|さっぽろ雪まつり|ランタンフェスティバル|旭川冬まつり|雪あかりの路|氷濤まつり|十日町雪まつり|上杉雪灯篭|瑠璃絵|灯明まつり|糸川桜|湯河原梅林|大須観音節分|吉田神社.*節分|鷽替|ボロ市)/;
+
+type Rankable = { name: string; start_date: string; big: boolean; famous?: boolean };
 const dayDiff = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86400_000);
 /** 申請の目標＝開催の3週間前（2026-12 に1週間前から早めた・運営者の依頼：登録まで数日〜数週間かかるため）。1週間前を過ぎたら後回し */
 export const INDEX_GOAL = 21;
@@ -20,7 +23,7 @@ export function indexRank(e: { name: string; start_date: string }, today: string
 }
 
 /** 参拝者がとくに多い・全国で有名な寺社（検索も多い）。全国で知られた所を先に（運営者の依頼 2026-12-25）。年末の申請はこの順に先に出す */
-const TOP_SHRINES = [/明治神宮/, /成田山/, /川崎大師/, /浅草寺/, /伏見稲荷/, /住吉大社/, /鶴岡八幡/, /熱田神宮/, /太宰府/, /出雲大社/, /伊勢神宮/, /厳島神社/, /春日大社/, /八坂神社/, /善光寺/, /氷川神社/, /生田神社/, /西新井大師/, /宮地嶽/, /豊川稲荷/];
+const TOP_SHRINES = [/明治神宮/, /成田山/, /川崎大師/, /浅草寺/, /伏見稲荷/, /住吉大社/, /鶴岡八幡/, /熱田神宮/, /太宰府/, /出雲大社/, /伊勢神宮/, /厳島神社/, /春日大社/, /八坂神社/, /善光寺/, /氷川神社/, /生田神社/, /西新井大師/, /宮地嶽/, /豊川稲荷/, /金刀比羅宮/, /北海道神宮/, /寒川神社/, /三嶋大社/];
 const RUSH_FIRST = /駅伝|GREEN×EXPO/;
 const topShrine = (name: string) => { if (RUSH_FIRST.test(name)) return -1; // 正月の駅伝（日にちが決まっていて検索も多い）・国際園芸博は先に
   const i = TOP_SHRINES.findIndex((re) => re.test(name)); return i < 0 || !/初詣|初もうで/.test(name) ? 99 : i; };
@@ -56,15 +59,19 @@ export function orderForIndex<T extends Rankable>(rows: T[], today: string, year
   const ontime = all.filter((r) => r.untilStart >= INDEX_LATE).sort((a, b) => far(a) - far(b) || by(a, b));
   const lateNy = all.filter((r) => r.untilStart < INDEX_LATE && r.rank === 1).sort(by);
   const rest = all.filter((r) => r.untilStart < INDEX_LATE && r.rank !== 1).sort(by);
-  if (newYearRush(today)) {
-    const first = all.filter((r) => (r.rank === 1 || RUSH_FIRST.test(r.name)) && r.untilStart >= 0 && (r.name.includes('GREEN×EXPO') || r.start_date <= `${Number(today.slice(0, 4)) + 1}-01-03`))
-      .sort((a, b) => topShrine(a.name) - topShrine(b.name) || by(a, b));
-    const used = new Set(first);
-    return [...first, ...[...ontime, ...lateNy, ...rest].filter((r) => !used.has(r))];
-  }
+  // いちばん先：正月の駅伝・国際園芸博 → 有名な初詣と、全国で知られた行事（開催まで5日以上のものから・近い順）を交互に（運営者の依頼 2026-12-25）
+  const rush = newYearRush(today);
+  const soon = all.filter((r) => r.untilStart >= 0);
+  const top = rush ? soon.filter((r) => RUSH_FIRST.test(r.name)) : [];
+  const shrines = rush ? soon.filter((r) => { const t = topShrine(r.name); return t >= 0 && t < 99; }).sort((a, b) => topShrine(a.name) - topShrine(b.name) || by(a, b)) : [];
+  const famous = soon.filter((r) => r.famous && !top.includes(r) && !shrines.includes(r)).sort((a, b) => Number(a.untilStart < 5) - Number(b.untilStart < 5) || a.start_date.localeCompare(b.start_date));
+  const used = new Set([...top, ...shrines, ...famous]);
+  while (shrines.length || famous.length) { const a = shrines.shift(), b = famous.shift(); if (a) top.push(a); if (b) top.push(b); }
   const mixed: typeof all = [];
   while (ontime.length || lateNy.length) { const a = ontime.shift(), b = lateNy.shift(); if (a) mixed.push(a); if (b) mixed.push(b); }
-  return [...mixed, ...rest];
+  const others = [...mixed, ...rest].filter((r) => !used.has(r));
+  // そのほかは大きいものを先に（小さな行事は最後）
+  return [...top, ...others.filter((r) => r.big), ...others.filter((r) => !r.big)];
 }
 
 /** 行に出す「開催まで○日」（null＝特集のページなど） */
