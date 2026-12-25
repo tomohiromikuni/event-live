@@ -1,8 +1,9 @@
 import 'server-only';
 import Anthropic from '@anthropic-ai/sdk';
 import { one, q } from '../db';
-import { todayJST } from '../dates';
+import { addDays, todayJST } from '../dates';
 import { extractorReady } from './extract';
+import { ROSTER_TRIES, rosterActive, rosterGapDays } from './roster';
 import { notTarget } from './publish';
 import { getSetting, setSetting } from './run';
 import { addLog, addSpend, costYen, discoverSettings, listedNames, monthSpend, parseRanked, queuePage, searchOfficialPages, searchParams, METRO, themeGroupsFor, themesFor, type Target } from './discover';
@@ -163,79 +164,115 @@ const WINTER_BIG: [string, string, string, string][] = [
   ['北海道', '小樽雪あかりの路', '雪あかりの路', '開催（駐車場・交通の案内）'],
   ['京都府', '吉田神社 節分祭', '吉田神社', '節分祭（交通規制・駐車場の案内）'],
 ];
-type MustSpot = { pref: string; name: string; key: string; what?: string; ny: boolean };
-/** 必ず載せたい名所・行事の一覧（初詣は12/1〜1/10、冬の大きな行事は12/1〜2/15） */
+type MustSpot = {
+  pref: string; name: string; key: string; what?: string; ny: boolean;
+  from: string; to: string; // 探す・照らし合わせる期間（年月日）
+  roster?: boolean; // 全国の有名なイベントの名簿（lib/collect/roster.ts）のもの
+};
+const ROSTER_WHAT = '開催日・駐車場・シャトルバス・交通規制の案内';
+/**
+ * 必ず載せたい名所・行事の一覧：初詣（12/1〜1/10）・冬の大きな行事（12/1〜2/15）・
+ * 季節を問わない全国の有名なイベントの名簿（例年の時期の90日前から・運営者の依頼 2026-12・lib/collect/roster.ts）
+ */
 function mustSpots(today: string): MustSpot[] {
   const md = today.slice(5), nySeason = md >= '12-01' || md <= '01-10';
   const out: MustSpot[] = [];
-  if (nySeason) out.push(...NEW_YEAR_SPOTS.map(([pref, name, what]) => ({ pref, name, key: coreName(name), what, ny: true })));
-  out.push(...WINTER_BIG.map(([pref, name, key, what]) => ({ pref, name, key, what, ny: false })));
+  if (inSeason(today)) {
+    const year = nyYear(today), from = `${year}-12-20`;
+    if (nySeason) out.push(...NEW_YEAR_SPOTS.map(([pref, name, what]) => ({ pref, name, key: coreName(name), what, ny: true, from, to: `${Number(year) + 1}-01-15` })));
+    out.push(...WINTER_BIG.map(([pref, name, key, what]) => ({ pref, name, key, what, ny: false, from, to: `${Number(year) + 1}-02-28` })));
+  }
+  // 例年の時期は年によって動くので、前後20日まで広げて照らし合わせる
+  out.push(...rosterActive(today).map((r) => ({ pref: r.pref, name: r.name, key: r.key, what: ROSTER_WHAT, ny: false, from: addDays(r.from, -20), to: addDays(r.to, 20), roster: true })));
   return out;
 }
 const nyYear = (today: string) => String(Number(today.slice(0, 4)) - (today.slice(5) <= '02-15' ? 1 : 0));
 const inSeason = (today: string) => today.slice(5) >= '12-01' || today.slice(5) <= '02-15';
 
+/** 検索の記録の鍵（手で押した分）。名簿のものは年ごとに分ける（来年もまた探せるように） */
+export const mustKey = (m: { pref: string; name: string; what?: string; roster?: boolean; to: string }) =>
+  m.roster ? `名簿:${m.to.slice(0, 4)}:${m.pref}:${m.name}` : `初詣:${m.pref}:${m.name}:${m.what ?? ''}`;
+/** 自動で探した分の鍵（うしろに「:回数」が付く） */
+export const mustAutoKey = (m: Parameters<typeof mustKey>[0]) => mustKey(m).replace(/^(初詣|名簿):/, '$1自動:');
+/** 名前・都道府県から、いま探す時期の名所・行事を1つ取り出す（管理画面の「探して掲載」用） */
+export const findMust = (pref: string, name: string, what: string, today = todayJST()): MustSpot | undefined =>
+  mustSpots(today).find((m) => m.pref === pref && m.name === name && (m.what ?? '') === what);
+
 /**
- * まだ掲載していない年末年始の名所・冬の大きな行事（管理画面のホーム・運営者の依頼 2026-12：初詣に向けてページを充実）。12/1〜2/15 だけ。
- * 押すと公式サイトを探して自動収集へ（`lookupNewYear`）。
+ * まだ掲載していない名所・有名なイベント（管理画面のホーム・運営者の依頼 2026-12）。押すと公式サイトを探して自動収集へ（`lookupNewYear`）。
  */
-export async function newYearMissing(today = todayJST()): Promise<{ pref: string; name: string; what?: string }[]> {
-  if (!inSeason(today)) return [];
-  const year = nyYear(today);
-  const out: { pref: string; name: string; what?: string }[] = [];
-  for (const m of mustSpots(today)) if (!(await mustEvents(m, year)).length) out.push({ pref: m.pref, name: m.name, what: m.what });
-  return out;
+export async function newYearMissing(today = todayJST()): Promise<MustSpot[]> {
+  const find = await mustFinder(today);
+  return mustSpots(today).filter((m) => !find(m).length);
 }
 
 // 年末年始の行事らしい名前（名所の名前が会場名だけに合うイベント＝イルミネーションなどを、初詣のイベントとまちがえないため）
 const NY_WORD_RE = /(初詣|初詣で|初日の出|十日|えびす|戎|ゑびす|恵比須|歳旦|除夜|元旦|元日|正月|新春|三が日|年越|年末年始|カウントダウン|COUNTDOWN|大晦日|迎春|初春)/i;
-/** 名所・行事のイベント（同じ都道府県・名前か会場名に名所の名前・初詣は年末年始の行事らしい名前・期間に開かれる） */
-async function mustEvents(m: MustSpot, year: string) {
-  const rows = await q<{ id: number; name: string; venue_name: string | null; published: number; special: number; loc_src: string; automap_at: number; end_date: string }>(
-    `SELECT id, name, venue_name, published, special, loc_src, automap_at, end_date FROM events WHERE is_sample = 0 AND prefecture = $1 AND (name ILIKE $2 OR venue_name ILIKE $2)
-      AND end_date >= $3 AND start_date <= $4`, [m.pref, `%${m.key}%`, `${year}-12-20`, `${Number(year) + 1}-${m.ny ? '01-15' : '02-28'}`]);
-  const key = m.key.toLowerCase();
-  return rows.filter((r) => (m.ny ? NY_WORD_RE.test(r.name) || r.name.includes(m.key) : r.name.toLowerCase().includes(key)) && !notTarget(r.name, r.venue_name));
+type MustEvent = { id: number; name: string; venue_name: string | null; prefecture: string; start_date: string; end_date: string; published: number; special: number; loc_src: string; automap_at: number };
+const flat = (s: string | null) => (s ?? '').normalize('NFKC').toLowerCase();
+/**
+ * 名所・行事のイベントを探す関数（イベントは1回だけまとめて読む）。同じ都道府県・期間が重なり、
+ * 初詣は名前か会場名に名所の名前＋年末年始の行事らしい名前、ほかは名前に決めた言葉（| 区切り）が入るもの
+ */
+async function mustFinder(today: string) {
+  const all = await q<MustEvent>(`SELECT id, name, venue_name, prefecture, start_date, end_date, published, special, loc_src, automap_at FROM events
+    WHERE is_sample = 0 AND end_date >= $1`, [addDays(today, -60)]);
+  const rows = all.filter((r) => !notTarget(r.name, r.venue_name)).map((r) => ({ r, n: flat(r.name), v: flat(r.venue_name) }));
+  return (m: MustSpot): MustEvent[] => {
+    const keys = flat(m.key).split('|');
+    return rows.filter(({ r, n, v }) => r.prefecture === m.pref && r.end_date >= m.from && r.start_date <= m.to
+      && keys.some((k) => n.includes(k) || (m.ny && v.includes(k) && NY_WORD_RE.test(r.name)))).map((x) => x.r);
+  };
 }
 
 /**
- * 年末年始の名所・冬の大きな行事を必ず載せる（運営者の依頼 2026-12「本当に必要なものは必ず入れる」・tick の newyear_fix・30分ごと・12/1〜2/15）。
+ * 年末年始の名所・冬の大きな行事・全国の有名なイベントを必ず載せる（運営者の依頼 2026-12「本当に必要なものは必ず入れる」・tick の newyear_fix・30分ごと）。
  * ①イベントが見つかっていれば「特別（広く探す）」にして大型扱い（駐車場・トイレを広く探す・臨時駐車場の Web 検索・5か所以下でも公開）にし、地図を作り直す（0円）
- * ②まだイベントが無いものは、1回に1か所だけ名前を指定して公式サイトを探し、自動収集の「AI整理待ち」へ（約5円・1か所3回まで・2日おき・月の上限の内側）
+ * ②まだイベントが無いものは、1回に1つだけ名前を指定して公式サイトを探し、自動収集の「AI整理待ち」へ（約5円・月の上限の内側）
+ *   初詣・冬の行事は3回まで・2日おき。名簿は5回まで・例年の時期の90日前から21日おき（30日を切ったら7日おき）
  */
 export async function newYearFixStep(): Promise<string | null> {
   const today = todayJST();
-  if (!inSeason(today)) return null;
-  const year = nyYear(today);
+  const spots = mustSpots(today);
+  if (!spots.length) return null;
+  const find = await mustFinder(today);
   const out: string[] = [];
   let marked = 0;
   const missing: MustSpot[] = [];
-  for (const m of mustSpots(today)) {
-    const evs = await mustEvents(m, year);
+  const done = new Set<number>();
+  for (const m of spots) {
+    const evs = find(m);
     if (!evs.length) { missing.push(m); continue; }
     for (const e of evs) {
-      if (e.special || e.end_date < today) continue;
+      if (e.special || e.end_date < today || done.has(e.id)) continue;
+      done.add(e.id);
       await q('UPDATE events SET special = 1, automap_at = 0, updated_at = $1 WHERE id = $2', [Date.now(), e.id]);
       marked++;
     }
   }
-  if (marked) { out.push(`名所のイベント${marked}件を大型扱いにして地図を作り直します`); await addLog(`年末年始の名所・冬の大きな行事：${marked}件を「特別（広く探す）」にしました（駐車場・トイレを広く探し、5か所以下でも公開）`); }
+  if (marked) { out.push(`名所のイベント${marked}件を大型扱いにして地図を作り直します`); await addLog(`必ず載せたい名所・有名なイベント：${marked}件を「特別（広く探す）」にしました（駐車場・トイレを広く探し、5か所以下でも公開）`); }
   // まとめ探しの結果待ちのあいだは、同じ名所を二重に探さない
   if (missing.length && extractorReady() && (await getSetting('sweep_batch', '')) === '') {
     const now = Date.now();
+    // 半年より前の記録は見ない（初詣は去年の分を数えると、2年目から探さなくなるため）
+    const log = await q<{ query: string; at: number }>("SELECT query, at FROM search_lookups WHERE at > $1 AND (query LIKE '初詣%' OR query LIKE '名簿%')", [now - 180 * 86400_000]);
+    const { budgetYen } = await discoverSettings();
     for (const m of missing) {
-      const base = `初詣自動:${m.pref}:${m.name}:${m.what ?? ''}:`;
-      const tries = await q<{ at: number }>('SELECT at FROM search_lookups WHERE query LIKE $1 OR query = $2', [`${base}%`, `初詣:${m.pref}:${m.name}:${m.what ?? ''}`]);
-      if (tries.length >= 3 || tries.some((t) => now - Number(t.at) < 2 * 86400_000)) continue;
-      const { budgetYen } = await discoverSettings();
-      if ((await monthSpend()) + 8 > budgetYen) { out.push('上限金額に近いため名所の検索は休み'); break; }
-      await q('INSERT INTO search_lookups (query, at, found) VALUES ($1, $2, 0) ON CONFLICT (query) DO NOTHING', [`${base}${tries.length + 1}`, now]);
+      const base = `${mustAutoKey(m)}:`, hand = mustKey(m);
+      const tries = log.filter((t) => t.query.startsWith(base) || t.query === hand);
+      const gap = m.roster ? rosterGapDays(addDays(m.from, 20), today) : 2;
+      if (tries.length >= (m.roster ? ROSTER_TRIES : 3) || tries.some((t) => now - Number(t.at) < gap * 86400_000)) continue;
+      // 名簿の検索は、まとめ探し・毎日の処理の分を残して使う
+      const keep = m.roster ? (await sweepReserveYen()) + dailyFloorYen(budgetYen) : 0;
+      if ((await monthSpend()) + 8 + keep > budgetYen) { out.push('上限金額に近いため名所の検索は休み'); break; }
+      const key = `${base}${tries.length + 1}`;
+      await q('INSERT INTO search_lookups (query, at, found) VALUES ($1, $2, 0) ON CONFLICT (query) DO UPDATE SET at = $2, found = 0', [key, now]);
       try {
-        const { urls, usage } = await searchOfficialPages({ pref: m.pref, theme: newYearTheme(m.name, m.what), from: today, to: `${Number(year) + 1}-${m.ny ? '01-15' : '02-28'}`, max: 2 });
+        const { urls, usage } = await searchOfficialPages({ pref: m.pref, theme: newYearTheme(m.name, m.what), from: m.from > today ? m.from : today, to: m.to, max: 2 });
         await addSpend(costYen(usage));
         let queued = 0;
         for (const url of urls.slice(0, 3)) if ((await queuePage(url, true)) === 'queued') queued++;
-        await q('UPDATE search_lookups SET found = $1 WHERE query = $2', [urls.length, `${base}${tries.length + 1}`]);
+        await q('UPDATE search_lookups SET found = $1 WHERE query = $2', [urls.length, key]);
         await addLog(`必ず載せたい名所・行事「${m.name}」（${m.pref}）を自動で探しました（${tries.length + 1}回目）：公式ページ ${urls.length}件 → ${queued}件をAI整理待ちへ・約${Math.round(costYen(usage))}円`);
         out.push(`「${m.name}」を探した：${urls.length}件`);
       } catch (e) {
@@ -249,11 +286,10 @@ export async function newYearFixStep(): Promise<string | null> {
 
 /** 名所・行事で、イベントはあるのに公開できていないもの（管理画面のホーム・理由つき） */
 export async function newYearHidden(today = todayJST()): Promise<{ pref: string; name: string; eventId: number; eventName: string; reason: string }[]> {
-  if (!inSeason(today)) return [];
-  const year = nyYear(today);
+  const find = await mustFinder(today);
   const out: { pref: string; name: string; eventId: number; eventName: string; reason: string }[] = [];
   for (const m of mustSpots(today)) {
-    const evs = (await mustEvents(m, year)).filter((e) => e.end_date >= today);
+    const evs = find(m).filter((e) => e.end_date >= today);
     if (!evs.length || evs.some((e) => e.published)) continue;
     const e = evs[0];
     const reason = e.loc_src === 'none' ? '会場の場所が分からないため非公開'

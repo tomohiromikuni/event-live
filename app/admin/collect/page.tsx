@@ -20,7 +20,7 @@ type Run = { id: number; trigger: string; started_at: number; finished_at: numbe
 /** 定期実行（15分ごと）の各処理（app/api/cron/tick/route.ts の JOBS と同じ鍵）。間隔は分 */
 const TICK_JOBS: [string, string, number][] = [
   ['automap', '会場マップの自動作成（毎回）', 15], ['collect', '自動収集（公式サイトの読み取り→公開）', 30], ['discover', 'AIで探す・まとめ探し', 30],
-  ['portal', 'まとめサイトの名簿', 15], ['police', '警察の交通規制のお知らせ', 30], ['police_search', '警察だけに載っているイベントを探す', 30], ['newyear_fix', '年末年始の名所を必ず載せる', 30], ['gsc_check', 'Google に登録されたかの確認', 60], ['official_x', '公式サイトの公式Xのリンクを拾う', 60], ['photo_season', '会場の写真が季節に合うか', 60], ['guide_src', 'ガイドマップの出典のページを探し直す', 60],
+  ['portal', 'まとめサイトの名簿', 15], ['police', '警察の交通規制のお知らせ', 30], ['police_search', '警察だけに載っているイベントを探す', 30], ['newyear_fix', '初詣・全国の有名なイベントを必ず載せる', 30], ['gsc_check', 'Google に登録されたかの確認', 60], ['official_x', '公式サイトの公式Xのリンクを拾う', 60], ['photo_season', '会場の写真が季節に合うか', 60], ['guide_src', 'ガイドマップの出典のページを探し直す', 60],
   ['temp_search', '臨時駐車場のWeb検索', 15], ['temp_final', '前日の最終確認', 15], ['translate', '翻訳', 30],
   ['health', '点検（1日1回）', 1440], ['indexnow', 'IndexNow', 60],
 ];

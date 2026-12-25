@@ -86,7 +86,7 @@ export function eventDescription(e: EventCard, f?: Facts) {
   return [
     lead,
     `${fmtRange(e.start_date, e.end_date)}・${place}。`,
-    counts && `${counts}の場所を地図で確認できます。`,
+    counts && `${counts}の場所がわかります。`,
     fact && `${fact}。`,
     (e.hide_cats ?? '').includes('toilet') ? '当日は駐車場の空き・満車の投稿をリアルタイムで見られます。' : '当日は来場者の投稿で、空き・満車・混雑をリアルタイムで見られます。',
   ].filter(Boolean).join('');

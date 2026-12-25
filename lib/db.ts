@@ -759,7 +759,9 @@ const MIGRATIONS: (string | ((q: Q) => Promise<void>))[] = [SCHEMA, V2, V3, V4, 
      id SERIAL PRIMARY KEY, event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE, state TEXT NOT NULL,
      delay TEXT NOT NULL DEFAULT '', reason TEXT NOT NULL DEFAULT '', extras TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '',
      day TEXT NOT NULL, canceled INTEGER NOT NULL DEFAULT 0, created_at BIGINT NOT NULL);
-   CREATE INDEX IF NOT EXISTS org_notices_event ON org_notices (event_id, day)`];
+   CREATE INDEX IF NOT EXISTS org_notices_event ON org_notices (event_id, day)`,
+  // V98：正月の駅伝2つ（箱根駅伝の芦ノ湖・ニューイヤー駅伝）のページを作る（運営者の依頼 2026-12・lib/addEkiden2027.ts）
+  async (q: Q) => { const { addEkiden2027 } = await import('./addEkiden2027'); await addEkiden2027(q); }];
 
 export type Param = string | number | null;
 /** SQL を実行して行を返す（プレースホルダは $1, $2 …） */
