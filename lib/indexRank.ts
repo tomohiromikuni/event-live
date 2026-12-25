@@ -46,6 +46,11 @@ export function topHatsumode<T extends { name: string }>(events: T[], n = 10): {
 /** 12/20〜12/31は、1日の申請を全部、年越し・初詣（1/3までに始まるもの）に使う（運営者の了承 2026-12-24） */
 export const newYearRush = (today: string) => today.slice(5) >= '12-20';
 
+/** 年末年始の行事か（1/3までに始まる、初詣・カウントダウン・初日の出・除夜の鐘など） */
+const NY_MAIN_RE = /(初詣|初もうで|カウントダウン|COUNT ?DOWN|初日の出|二年まいり|二年参り|一般参賀)/i;
+export const isNewYearEvent = (e: { name: string; start_date: string }, today: string) =>
+  (NY_NAME_RE.test(e.name) || NY_MAIN_RE.test(e.name)) && e.start_date >= today && e.start_date <= `${Number(today.slice(0, 4)) + 1}-01-03`;
+
 /**
  * 申請をお願いする順番（運営者の依頼 2026-12：もっと早めに登録・開催の1週間前には必ず申請が済んでいるように）。untilStart＝開催まであと何日。
  * ①開催の1週間以上前のもの：3週間前の目標を過ぎた・もうすぐのもの（4週間以内）を先に → 年越しの行事 → 大きいイベント → 開催が近い順
@@ -59,14 +64,16 @@ export function orderForIndex<T extends Rankable>(rows: T[], today: string, year
   const ontime = all.filter((r) => r.untilStart >= INDEX_LATE).sort((a, b) => far(a) - far(b) || by(a, b));
   const lateNy = all.filter((r) => r.untilStart < INDEX_LATE && r.rank === 1).sort(by);
   const rest = all.filter((r) => r.untilStart < INDEX_LATE && r.rank !== 1).sort(by);
-  // いちばん先：正月の駅伝・国際園芸博 → 有名な初詣と、全国で知られた行事（開催まで5日以上のものから・近い順）を交互に（運営者の依頼 2026-12-25）
+  // 年末（12/20〜12/31）：正月の駅伝・国際園芸博 → 年末年始（1/3までに始まる初詣・カウントダウンなど）2件ごとに、全国で知られた行事を1件（運営者の指摘 2026-12-25：
+  // 有名な寺社をコピーし終えると、残りの年末年始が1〜2月の行事の後ろに回って出なくなっていた）。年末以外は、全国で知られた行事 → そのほか
   const rush = newYearRush(today);
   const soon = all.filter((r) => r.untilStart >= 0);
   const top = rush ? soon.filter((r) => RUSH_FIRST.test(r.name)) : [];
-  const shrines = rush ? soon.filter((r) => { const t = topShrine(r.name); return t >= 0 && t < 99; }).sort((a, b) => topShrine(a.name) - topShrine(b.name) || by(a, b)) : [];
-  const famous = soon.filter((r) => r.famous && !top.includes(r) && !shrines.includes(r)).sort((a, b) => Number(a.untilStart < 5) - Number(b.untilStart < 5) || a.start_date.localeCompare(b.start_date));
-  const used = new Set([...top, ...shrines, ...famous]);
-  while (shrines.length || famous.length) { const a = shrines.shift(), b = famous.shift(); if (a) top.push(a); if (b) top.push(b); }
+  const ny = rush ? soon.filter((r) => !top.includes(r) && isNewYearEvent(r, today)).sort((a, b) => topShrine(a.name) - topShrine(b.name)
+    || Number(!!b.famous) - Number(!!a.famous) || Number(NY_MAIN_RE.test(b.name)) - Number(NY_MAIN_RE.test(a.name)) || by(a, b)) : [];
+  const famous = soon.filter((r) => r.famous && !top.includes(r) && !ny.includes(r)).sort((a, b) => Number(a.untilStart < 5) - Number(b.untilStart < 5) || a.start_date.localeCompare(b.start_date));
+  const used = new Set([...top, ...ny, ...famous]);
+  while (ny.length || famous.length) top.push(...ny.splice(0, 2), ...famous.splice(0, 1));
   const mixed: typeof all = [];
   while (ontime.length || lateNy.length) { const a = ontime.shift(), b = lateNy.shift(); if (a) mixed.push(a); if (b) mixed.push(b); }
   const others = [...mixed, ...rest].filter((r) => !used.has(r));

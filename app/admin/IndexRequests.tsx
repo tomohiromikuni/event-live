@@ -5,7 +5,7 @@ import { BIG_EVENT_SQL } from '@/lib/tempFacilities';
 import { yearEndSql, yearEndWindow } from '@/lib/priority';
 import { newYearSeason, NEWYEAR_PATH } from '@/lib/areas';
 import { ROSTER } from '@/lib/collect/roster';
-import { INDEX_GOAL, WINTER_FAMOUS_RE, newYearRush, orderForIndex } from '@/lib/indexRank';
+import { INDEX_GOAL, WINTER_FAMOUS_RE, isNewYearEvent, newYearRush, orderForIndex } from '@/lib/indexRank';
 import { coverageText, gscRows, gscState } from '@/lib/gscIndex';
 import { GSC_KEEP_DAYS } from '@/lib/gscDone';
 import { siteUrl } from '@/lib/site';
@@ -41,6 +41,8 @@ export async function indexRequestState() {
   const ordered = orderForIndex(all.map((r) => ({ ...r, famous: isFamous(r) })), today, yearEndWindow(today));
   // 目標（開催の3週間前）を過ぎているのに、まだ申請していないもの（1週間以上前＝まだ間に合うもの）
   const urgent = ordered.filter((r) => r.untilStart >= 7 && r.untilStart <= INDEX_GOAL).length;
+  // 年末年始のページで、まだコピーしていない数（全部済んだのか、出ていないだけなのか分かるように・2026-12-25）
+  const nyLeft = newYearRush(today) ? ordered.filter((r) => isNewYearEvent(r, today)).length : null;
   const rows = ordered.slice(0, left);
   const base = siteUrl();
   const out = rows.map((r) => ({ ...r, untilStart: r.untilStart as number | null, state: gsc.has(r.slug) ? coverageText(gsc.get(r.slug)!.coverage) : '', url: `${base}/events/${r.slug}`, inspect: scInspect(`${base}/events/${r.slug}`) }));
@@ -55,7 +57,7 @@ export async function indexRequestState() {
   const seen = up.filter((e) => gsc.has(e.slug));
   const check = { state: gscState(), total: up.length, seen: seen.length, indexed: seen.filter((e) => gsc.get(e.slug)!.indexed).length,
     late: seen.filter((e) => !gsc.get(e.slug)!.indexed && e.start_date >= today && e.start_date <= addDays(today, 7)).length, message: await getSetting('tick_msg_gsc_check', '') };
-  return { doneToday, urgent, check, rows: out.slice(0, left) };
+  return { doneToday, nyLeft, urgent, check, rows: out.slice(0, left) };
 }
 export type GscCheck = Awaited<ReturnType<typeof indexRequestState>>['check'];
 /** 登録の確認の結果を1〜2行で（パソコン・スマホ共用） */
@@ -86,7 +88,7 @@ function GscSetup() {
 export async function indexRequestRows() { return (await indexRequestState()).rows; }
 
 export default async function IndexRequests() {
-  const { rows, doneToday, urgent, check } = await indexRequestState();
+  const { rows, doneToday, nyLeft, urgent, check } = await indexRequestState();
   if (!rows.length && !doneToday && check.state === 'none') return null;
   return (
     <div className="panel small" style={{ margin: '8px 0 12px' }}>
@@ -98,7 +100,7 @@ export default async function IndexRequests() {
         「🔎 検査を開く」を押す（URL を入れた状態で Search Console が開きます）→「インデックス登録をリクエスト」を押す。開かないときは「📋 コピー」して Search Console の上の検索欄に貼ってください。どちらも押した時点で済みになって消えます（1日{INDEX_DAILY}件・一度コピーしたページは、もう出しません）。
       </p>
       {check.state === 'none' ? <GscSetup /> : <GscSummary c={check} />}
-      {newYearRush(todayJST()) && <p className="small" style={{ margin: '0 0 6px', fontWeight: 800 }}>✨ まだコピーしていない大事なページから出しています（有名な初詣と、1〜2月の全国で有名な行事を交互に）</p>}
+      {newYearRush(todayJST()) && <p className="small" style={{ margin: '0 0 6px', fontWeight: 800 }}>{nyLeft ? `🎍 年末年始を先に出しています（まだコピーしていない年末年始のページ：のこり${nyLeft}件）` : '✅ 年末年始のページは全部コピー済みです。いまは1〜2月の有名な行事を出しています'}</p>}
       {urgent > 0 && !newYearRush(todayJST()) && <p className="small" style={{ margin: '0 0 6px', fontWeight: 800, color: urgent > INDEX_DAILY * 7 ? '#b91c1c' : '#b45309' }}>⏰ 開催まで3週間以内で、まだ申請していないページ：のこり{urgent}件（目標は開催の3週間前まで）</p>}
       <IndexList rows={rows} />
     </div>

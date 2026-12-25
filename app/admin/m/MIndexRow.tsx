@@ -39,7 +39,7 @@ function MIndexRow({ slug, name, big, untilStart, state, url, home, onDone }: Ro
   };
   return (
     <div className="am-xrow" style={{ opacity: done ? 0.55 : 1 }}>
-      <div className="am-xname" style={{ fontSize: 14, fontWeight: 700 }}>{big ? '⭐ ' : ''}{name}{untilStart !== null && <span style={{ marginLeft: 6, fontSize: 11, color: untilColor(untilStart) }}>{untilLabel(untilStart)}</span>}{state && <span style={{ display: 'block', fontSize: 11, fontWeight: 500, color: '#6b7280' }}>{state}</span>}</div>
+      <div className="am-xname" style={{ fontSize: 14, fontWeight: 700, whiteSpace: 'normal' }}>{big ? '⭐ ' : ''}{name}{untilStart !== null && <span style={{ marginLeft: 6, fontSize: 11, whiteSpace: 'nowrap', color: untilColor(untilStart) }}>{untilLabel(untilStart)}</span>}{state && <span style={{ display: 'block', fontSize: 11, fontWeight: 500, color: '#6b7280' }}>{state}</span>}</div>
       <div className="am-xacts">
         <a className="am-xbtn" href={home} target="_blank" rel="noopener noreferrer" onClick={copy}>{done ? '✓ コピーしました' : '📋 コピーして開く'}</a>
         <button type="button" className="am-xmini" style={{ width: 72 }} onClick={copy}>{done ? '✓' : 'コピー'}</button>
