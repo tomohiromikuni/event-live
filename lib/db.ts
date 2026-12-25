@@ -768,7 +768,9 @@ const MIGRATIONS: (string | ((q: Q) => Promise<void>))[] = [SCHEMA, V2, V3, V4, 
   async (q: Q) => { const { addCountdown2027 } = await import('./addCountdown2027'); await addCountdown2027(q); },
   // V101：自動で会場の位置が見つからなかった2件を、地図データ（OpenStreetMap）の同じ名前の場所に決める（芝山仁王尊・上越国際はホテル前ゲレンデなのでホテルグリーンプラザ上越）
   `UPDATE events SET lat = 35.692655, lng = 140.426753, loc_src = 'manual', automap_at = 0 WHERE slug = 'shibayama-countdown-hanabi' AND lat = 0;
-UPDATE events SET lat = 37.032434, lng = 138.821215, loc_src = 'manual', automap_at = 0 WHERE slug = 'ev-mxlk9hq744s' AND city = '南魚沼市' AND lat = 0;`];
+UPDATE events SET lat = 37.032434, lng = 138.821215, loc_src = 'manual', automap_at = 0 WHERE slug = 'ev-mxlk9hq744s' AND city = '南魚沼市' AND lat = 0;`,
+  // V102：上越国際のトイレ・駐車場を次の定期実行ですぐ入れ直す（0円）
+  `UPDATE events SET osm_built = '', automap_at = 0 WHERE slug = 'ev-mxlk9hq744s'`];
 
 export type Param = string | number | null;
 /** SQL を実行して行を返す（プレースホルダは $1, $2 …） */

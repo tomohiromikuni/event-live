@@ -49,13 +49,13 @@ export async function autoMap(eventId: number, opts: { guide?: boolean; recheckV
 }
 
 /**
- * 手で位置を決めた名所（特別・まだ地図なし）に、まず地図データの駐車場・トイレだけを入れる（1か所1秒ほど・0円・AIなし・2026-12）。
+ * 手で位置を決めたイベント（まだ地図なし）に、まず地図データの駐車場・トイレだけを入れる（1か所1秒ほど・0円・AIなし・2026-12）。
  * くわしい地図づくり（公式サイト・ガイドマップの読み取り）はこのあと autoMapPending が1件ずつ進める。
  */
 export async function quickMapSpecial(ms: number): Promise<string[]> {
   const t = Date.now(), out: string[] = [];
-  const evs = await q<{ id: number; name: string }>(`SELECT id, name FROM events WHERE special = 1 AND loc_src = 'manual' AND map_mode = 'simple' AND automap_at = 0
-    AND lat <> 0 AND published = 1 AND end_date >= $1 ORDER BY id LIMIT 50`, [todayJST()]);
+  const evs = await q<{ id: number; name: string }>(`SELECT id, name FROM events WHERE loc_src = 'manual' AND map_mode = 'simple' AND automap_at = 0
+    AND lat <> 0 AND published = 1 AND is_sample = 0 AND end_date >= $1 ORDER BY special DESC, id LIMIT 50`, [todayJST()]);
   for (const e of evs) {
     if (Date.now() - t > ms) break;
     try { await importOsmFacilities(q, e.id); await q('UPDATE events SET updated_at = $1 WHERE id = $2', [Date.now(), e.id]); out.push(e.name); } catch { /* 次の回にまた */ }
