@@ -6,6 +6,7 @@ import { yearEndSql, yearEndWindow } from '@/lib/priority';
 import { newYearSeason, NEWYEAR_PATH } from '@/lib/areas';
 import { INDEX_GOAL, newYearRush, orderForIndex } from '@/lib/indexRank';
 import { coverageText, gscRows, gscState } from '@/lib/gscIndex';
+import { GSC_KEEP_DAYS } from '@/lib/gscDone';
 import { siteUrl } from '@/lib/site';
 import { IndexList } from './IndexRow';
 
@@ -18,7 +19,7 @@ const scInspect = (url: string) => `https://search.google.com/search-console/ins
 /**
  * Google に登録をお願いするページ（毎日10件（2026-12 に3件から増やした・URL検査の回数には Google 側の上限があるため、増やしすぎない）・運営者の判断 2026-12）。
  * Search Console の「URL検査」に貼り、「インデックス登録をリクエスト」を押してもらう（Google の API は求人・ライブ配信専用で使えないため手作業）。
- * 選び方：年末年始の特集のページ（7日に1回）→ 開催の3週間前までに申請が済むように（順番の決まりは lib/indexRank.ts の orderForIndex）。12/20〜1/10はクリスマス・イルミネーションを出さない。数日で終わるものは登録が間に合わないため出さない（2026-12）。公開中・開催90日以内。押した時点で済み・30日間出さない。
+ * 選び方：年末年始の特集のページ（1シーズンに1回）→ 開催の3週間前までに申請が済むように（順番の決まりは lib/indexRank.ts の orderForIndex）。12/20〜1/10はクリスマス・イルミネーションを出さない。数日で終わるものは登録が間に合わないため出さない（2026-12）。公開中・開催90日以内。押した時点で済み・もう出さない。
  */
 /** 今日お願いするページ（1日10件・済みにした分は消え、次の日まで補充しない＝運営者の依頼 2026-12）。パソコン版のホームとスマホの管理ページで共用 */
 export async function indexRequestState() {
@@ -28,25 +29,24 @@ export async function indexRequestState() {
   // 「次の10件を出す」を押した分（その日だけ・運営者の依頼 2026-12）
   const more = JSON.parse(await getSetting('gsc_more', '{}')) as { day?: string; n?: number };
   const left = Math.max(0, INDEX_DAILY + (more.day === today ? more.n ?? 0 : 0) - doneToday);
-  // 本当に登録されたか（自動の確認・lib/gscIndex.ts）。登録済みは一覧から外し、申請から7日たっても未登録ならもう一度出す
+  // 本当に登録されたか（自動の確認・lib/gscIndex.ts）。登録済みは一覧から外す。一度コピーしたページは、未登録でももう出さない（運営者の依頼 2026-12-25「コピーされていないものだけ・重複しないように」）
   const gsc = await gscRows();
-  const again = (s: string) => { const g = gsc.get(s), d = done[s]; return !!(g && !g.indexed && d && d <= addDays(today, -7) && g.checked_at > Date.parse(`${d}T00:00:00+09:00`) + 6 * 86400_000); };
-  const recent = new Set(Object.entries(done).filter(([, d]) => d >= addDays(today, -30)).map(([s]) => s));
+  const recent = new Set(Object.entries(done).filter(([, d]) => d >= addDays(today, -GSC_KEEP_DAYS)).map(([s]) => s));
   const all = (await q<{ slug: string; name: string; start_date: string; big: boolean }>(`SELECT e.slug, e.name, e.start_date, ${BIG_EVENT_SQL} AS big FROM events e
     WHERE e.published = 1 AND e.is_sample = 0 AND e.end_date >= $1 AND e.start_date <= $2
       AND ((e.start_date <= $7 AND e.end_date >= $6) OR e.end_date >= $5)
-    ORDER BY (e.start_date <= $7 AND e.end_date >= $6) DESC, ${yearEndSql('$3', '$4')} DESC, ${BIG_EVENT_SQL} DESC, e.start_date, e.id LIMIT 400`, [today, addDays(today, 90), ...yearEndWindow(today), addDays(today, 7), `${yearEndWindow(today)[0].slice(0, 4)}-12-29`, `${Number(yearEndWindow(today)[0].slice(0, 4)) + 1}-01-03`]).catch(() => [])).filter((r) => !gsc.get(r.slug)?.indexed && (!recent.has(r.slug) || again(r.slug)));
+    ORDER BY (e.start_date <= $7 AND e.end_date >= $6) DESC, ${yearEndSql('$3', '$4')} DESC, ${BIG_EVENT_SQL} DESC, e.start_date, e.id LIMIT 400`, [today, addDays(today, 90), ...yearEndWindow(today), addDays(today, 7), `${yearEndWindow(today)[0].slice(0, 4)}-12-29`, `${Number(yearEndWindow(today)[0].slice(0, 4)) + 1}-01-03`]).catch(() => [])).filter((r) => !gsc.get(r.slug)?.indexed && !recent.has(r.slug));
   const ordered = orderForIndex(all, today, yearEndWindow(today));
   // 目標（開催の3週間前）を過ぎているのに、まだ申請していないもの（1週間以上前＝まだ間に合うもの）
   const urgent = ordered.filter((r) => r.untilStart >= 7 && r.untilStart <= INDEX_GOAL).length;
   const rows = ordered.slice(0, left);
   const base = siteUrl();
-  const out = rows.map((r) => ({ ...r, untilStart: r.untilStart as number | null, again: again(r.slug), state: gsc.has(r.slug) ? coverageText(gsc.get(r.slug)!.coverage) : '', url: `${base}/events/${r.slug}`, inspect: scInspect(`${base}/events/${r.slug}`) }));
-  // 年末年始の特集は先頭に（1ページの登録で、つながっている年末年始のイベントをまとめて見つけてもらう・7日に1回・2026-12）
+  const out = rows.map((r) => ({ ...r, untilStart: r.untilStart as number | null, state: gsc.has(r.slug) ? coverageText(gsc.get(r.slug)!.coverage) : '', url: `${base}/events/${r.slug}`, inspect: scInspect(`${base}/events/${r.slug}`) }));
+  // 年末年始の特集は先頭に（1ページの登録で、つながっている年末年始のイベントをまとめて見つけてもらう・1シーズンに1回・2026-12）
   const hub = `page:${NEWYEAR_PATH}`;
-  if (left > 0 && newYearSeason(today) && !gsc.get(hub)?.indexed && !(done[hub] && done[hub] >= addDays(today, -6))) {
+  if (left > 0 && newYearSeason(today) && !gsc.get(hub)?.indexed && !recent.has(hub)) {
     const url = `${base}${NEWYEAR_PATH}`;
-    out.unshift({ slug: hub, name: '年末年始の特集（いちばん先に）', start_date: today, big: true, rank: 1, untilStart: null as number | null, again: false, state: '', url, inspect: scInspect(url) });
+    out.unshift({ slug: hub, name: '年末年始の特集（いちばん先に）', start_date: today, big: true, rank: 1, untilStart: null as number | null, state: '', url, inspect: scInspect(url) });
   }
   // これから90日以内に始まる公開中のイベントのうち、確かめた数・登録済みの数・開催まで1週間以内なのに未登録の数
   const up = gsc.size ? await q<{ slug: string; start_date: string }>('SELECT slug, start_date FROM events WHERE published = 1 AND is_sample = 0 AND end_date >= $1 AND start_date <= $2', [today, addDays(today, 90)]).catch(() => []) : [];
@@ -93,7 +93,7 @@ export default async function IndexRequests() {
         <a className="btn small" href={SC_HOME} target="_blank" rel="noopener noreferrer">Search Console を開く ↗</a>
       </div>
       <p className="muted small" style={{ margin: '4px 0 6px' }}>
-        「🔎 検査を開く」を押す（URL を入れた状態で Search Console が開きます）→「インデックス登録をリクエスト」を押す。開かないときは「📋 コピー」して Search Console の上の検索欄に貼ってください。どちらも押した時点で済みになって消えます（1日{INDEX_DAILY}件・30日間は同じページを出しません）。
+        「🔎 検査を開く」を押す（URL を入れた状態で Search Console が開きます）→「インデックス登録をリクエスト」を押す。開かないときは「📋 コピー」して Search Console の上の検索欄に貼ってください。どちらも押した時点で済みになって消えます（1日{INDEX_DAILY}件・一度コピーしたページは、もう出しません）。
       </p>
       {check.state === 'none' ? <GscSetup /> : <GscSummary c={check} />}
       {newYearRush(todayJST()) && <p className="small" style={{ margin: '0 0 6px', fontWeight: 800 }}>🎍 12/31まで、正月の駅伝・国際園芸博と、年越し・初詣のページを出しています（参拝者の多い所から）</p>}
