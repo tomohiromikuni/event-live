@@ -16,8 +16,8 @@ import { BIG_EVENT_SQL } from '../tempFacilities';
  * 種類：pre（前日案内）／ today（当日案内）／ live（現地の投稿）／ status（中止・延期）
  * 同じ下書きは二度作らない（dedupe_key がDBで一意）。取り消した下書きも同じキーで残るので、作り直されない。
  */
-export type SnsKind = 'pre' | 'today' | 'live' | 'status';
-export const KIND_LABEL: Record<SnsKind, string> = { pre: '前日案内', today: '当日案内', live: '現地の投稿', status: '中止・延期' };
+export type SnsKind = 'pre' | 'today' | 'live' | 'status' | 'new'; // new＝ページを作ったお知らせ（2日で取り消し・2026-12）
+export const KIND_LABEL: Record<SnsKind, string> = { pre: '前日案内', today: '当日案内', live: '現地の投稿', status: '中止・延期', new: 'ページのお知らせ' };
 
 type Ev = {
   id: number; slug: string; name: string; prefecture: string; start_date: string; end_date: string; status: string; hashtags: string;

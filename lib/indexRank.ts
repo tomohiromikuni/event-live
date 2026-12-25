@@ -48,8 +48,11 @@ export const newYearRush = (today: string) => today.slice(5) >= '12-20';
 
 /** 年末年始の行事か（1/3までに始まる、初詣・カウントダウン・初日の出・除夜の鐘など） */
 const NY_MAIN_RE = /(初詣|初もうで|カウントダウン|COUNT ?DOWN|初日の出|二年まいり|二年参り|一般参賀)/i;
+/** 全国から人が集まる大型のカウントダウン（運営者の依頼 2026-12-26）。もう始まっていても大晦日までは先に出す */
+const COUNTDOWN_BIG_RE = /COUNTDOWN JAPAN|ハウステンボス カウントダウン|芝山カウントダウン花火|カウントダウン花火.*UBE|GREENLAND COUNTDOWN|徳島カウントダウン|Kobe New Year Countdown|RADIO CRAZY|RAMPAGE COUNTDOWN/i;
+const bigCountdown = (e: { name: string; start_date: string }, today: string) => COUNTDOWN_BIG_RE.test(e.name) && e.start_date >= `${today.slice(0, 4)}-12-20`;
 export const isNewYearEvent = (e: { name: string; start_date: string }, today: string) =>
-  (NY_NAME_RE.test(e.name) || NY_MAIN_RE.test(e.name)) && e.start_date >= today && e.start_date <= `${Number(today.slice(0, 4)) + 1}-01-03`;
+  bigCountdown(e, today) || (NY_NAME_RE.test(e.name) || NY_MAIN_RE.test(e.name)) && e.start_date >= today && e.start_date <= `${Number(today.slice(0, 4)) + 1}-01-03`;
 
 /**
  * 申請をお願いする順番（運営者の依頼 2026-12：もっと早めに登録・開催の1週間前には必ず申請が済んでいるように）。untilStart＝開催まであと何日。
@@ -67,8 +70,9 @@ export function orderForIndex<T extends Rankable>(rows: T[], today: string, year
   // 年末（12/20〜12/31）：正月の駅伝・国際園芸博 → 年末年始（1/3までに始まる初詣・カウントダウンなど）2件ごとに、全国で知られた行事を1件（運営者の指摘 2026-12-25：
   // 有名な寺社をコピーし終えると、残りの年末年始が1〜2月の行事の後ろに回って出なくなっていた）。年末以外は、全国で知られた行事 → そのほか
   const rush = newYearRush(today);
-  const soon = all.filter((r) => r.untilStart >= 0);
-  const top = rush ? soon.filter((r) => RUSH_FIRST.test(r.name)) : [];
+  const soon = all.filter((r) => r.untilStart >= 0 || (rush && bigCountdown(r, today)));
+  // 大型のカウントダウンは大晦日までしか検索されないので、駅伝・園芸博のすぐあと、残りの初詣より先に（2026-12-26）
+  const top = rush ? [...soon.filter((r) => RUSH_FIRST.test(r.name)), ...soon.filter((r) => bigCountdown(r, today)).sort((a, b) => Number(!!b.big) - Number(!!a.big))] : [];
   const ny = rush ? soon.filter((r) => !top.includes(r) && isNewYearEvent(r, today)).sort((a, b) => topShrine(a.name) - topShrine(b.name)
     || Number(!!b.famous) - Number(!!a.famous) || Number(NY_MAIN_RE.test(b.name)) - Number(NY_MAIN_RE.test(a.name)) || by(a, b)) : [];
   const famous = soon.filter((r) => r.famous && !top.includes(r) && !ny.includes(r)).sort((a, b) => Number(a.untilStart < 5) - Number(b.untilStart < 5) || a.start_date.localeCompare(b.start_date));
