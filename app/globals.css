@@ -1541,6 +1541,9 @@ details.tc-off[open] > summary { margin-bottom: 4px; }
 .ny-pref { scroll-margin-top: 70px; }
 .home-areas { display: flex; flex-wrap: wrap; gap: 8px 14px; justify-content: center; margin: 10px 0 0; font-size: 14px; }
 .home-areas a { text-decoration: underline; }
+/* トップの「初詣の駐車場・トイレ」（11/20〜1/3・2026-12） */
+.home-ny { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.home-ny a { display: inline-flex; align-items: center; gap: 4px; min-height: 40px; padding: 6px 12px; border: 2px solid var(--ink); border-radius: 999px; background: #fff; color: var(--ink); font-size: 14px; font-weight: 700; text-decoration: none; }
 /* トップの主催者向けの帯（案A・2026-12） */
 .home-org { display: flex; align-items: center; gap: 12px; margin: 18px 0 0; padding: 12px 14px; border: var(--pop-border); border-radius: 18px; background: #fff3b8; box-shadow: var(--shadow); color: var(--ink); text-decoration: none; }
 .home-org .ho-i { flex: none; font-size: 26px; line-height: 1; }

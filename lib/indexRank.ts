@@ -19,11 +19,27 @@ export function indexRank(e: { name: string; start_date: string }, today: string
   return e.start_date >= today ? 2 : 3;
 }
 
-/** 参拝者がとくに多い寺社（検索も多い）。年末の申請はこの順に先に出す */
-const TOP_SHRINES = [/明治神宮/, /成田山/, /川崎大師/, /浅草寺/, /伏見稲荷/, /住吉大社/, /鶴岡八幡/, /熱田神宮/, /太宰府/, /氷川神社/, /生田神社/, /西新井大師/, /春日大社/, /出雲大社/, /厳島神社/, /宮地嶽/, /八坂神社/, /伊勢神宮/, /善光寺/, /豊川稲荷/];
+/** 参拝者がとくに多い・全国で有名な寺社（検索も多い）。全国で知られた所を先に（運営者の依頼 2026-12-25）。年末の申請はこの順に先に出す */
+const TOP_SHRINES = [/明治神宮/, /成田山/, /川崎大師/, /浅草寺/, /伏見稲荷/, /住吉大社/, /鶴岡八幡/, /熱田神宮/, /太宰府/, /出雲大社/, /伊勢神宮/, /厳島神社/, /春日大社/, /八坂神社/, /善光寺/, /氷川神社/, /生田神社/, /西新井大師/, /宮地嶽/, /豊川稲荷/];
 const RUSH_FIRST = /駅伝|GREEN×EXPO/;
 const topShrine = (name: string) => { if (RUSH_FIRST.test(name)) return -1; // 正月の駅伝（日にちが決まっていて検索も多い）・国際園芸博は先に
   const i = TOP_SHRINES.findIndex((re) => re.test(name)); return i < 0 || !/初詣|初もうで/.test(name) ? 99 : i; };
+/**
+ * トップに置く「有名な初詣」（運営者の了承 2026-12-25：トップからの直接のリンクが1件しか無く、Google に見つけてもらいにくかった）。
+ * 上の順に1つの寺社につき1件・n 件まで。label＝リンクの文字（寺社の名前だけ）
+ */
+export function topHatsumode<T extends { name: string }>(events: T[], n = 10): { e: T; label: string }[] {
+  const out: { e: T; label: string }[] = [];
+  for (const re of TOP_SHRINES) {
+    if (out.length >= n) break;
+    const hit = events.filter((e) => /初詣|初もうで/.test(e.name) && re.test(e.name));
+    const e = hit.find((x) => /\s初詣$/.test(x.name)) ?? hit[0]; // 「○○ 初詣」の形のページを先に
+    if (!e) continue;
+    const m = e.name.match(/^(.+?)\s初詣$/);
+    out.push({ e, label: m ? m[1].split(/\s/).pop()! : e.name.match(re)![0] });
+  }
+  return out;
+}
 /** 12/20〜12/31は、1日の申請を全部、年越し・初詣（1/3までに始まるもの）に使う（運営者の了承 2026-12-24） */
 export const newYearRush = (today: string) => today.slice(5) >= '12-20';
 

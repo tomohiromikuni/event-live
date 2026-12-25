@@ -9,6 +9,8 @@ import SearchSuggest from '@/components/SearchSuggest';
 import KindIcon from '@/components/Icon';
 import { ldScript, orgJsonLd, siteJsonLd } from '@/lib/structured';
 import type { EventCard as EventCardT } from '@/lib/types';
+import { topHatsumode } from '@/lib/indexRank';
+import { todayJST } from '@/lib/dates';
 import { newYearEvents, newYearSeason, NEWYEAR_PATH } from '@/lib/areas';
 
 export const dynamic = 'force-dynamic';
@@ -80,6 +82,9 @@ export default async function Home() {
   const now = Date.now();
   const examples = pickExamples([...featured, ...upcoming]);
   const nySeason = newYearSeason();
+  // 有名な初詣への直接のリンク（11/20〜1/3・運営者の了承 2026-12-25）
+  const md = todayJST().slice(5);
+  const shrines = nySeason && (md >= '11-20' || md <= '01-03') ? topHatsumode(newYear) : [];
 
   return (
     <div className="container hero-wrap home">
@@ -112,6 +117,15 @@ export default async function Home() {
       </Link>
 
       <FavList />
+
+      {shrines.length > 0 && (
+        <section className="section">
+          <div className="section-head"><h2>初詣の駐車場・トイレ</h2><Link href={NEWYEAR_PATH}>すべて見る</Link></div>
+          <ul className="home-ny">
+            {shrines.map(({ e, label }) => <li key={e.id}><Link href={`/events/${e.slug}`}>{/寺|大師|成田山/.test(label) ? '🔔' : '⛩️'} {label}の初詣</Link></li>)}
+          </ul>
+        </section>
+      )}
 
       {/* ③ イベナウで確認できる情報 */}
       <section className="section">
