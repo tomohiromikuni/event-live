@@ -28,6 +28,8 @@ export type TempItem = { kind: Kind; name: string; note: string; is_place?: bool
 export const NOT_PLACE_RE = /(汁|鍋|焼き|そば|うどん|丼|ラーメン|カレー|弁当|ぜんざい|甘酒|おでん|販売|抽選|ステージ|ショー|ライブ|体験|コーナー|ブース|屋台|出店|キッチンカー|グルメ)/;
 /** 場所らしい言葉（これがあれば上の言葉が入っていても場所とみる） */
 export const PLACE_WORD_RE = /(駐車|パーキング|^P\s?\d|Ｐ|トイレ|乗り場|乗降|バス停|ロータリー|ターミナル|学校|校|大学|公園|園|グラウンド|グランド|広場|センター|ホール|会館|館|駅|役場|役所|庁舎|庁|署|運動場|球場|競技場|スタジアム|アリーナ|ドーム|体育|河川敷|河原|川|緑地|港|埠頭|ふ頭|岸壁|桟橋|海岸|海浜|浜|ビーチ|神社|寺|院|宮|社|城|道の駅|病院|丁目|番地|通り|沿い|側|口|跡|団地|工場|倉庫|市場|農協|ＪＡ|JA|銀行|郵便局|店|モール|スーパー|イオン|ホテル|旅館|プラザ|パーク|スクエア|ガーデン|ビル|タワー|エリア|ゾーン|地区|会場|町|村|里|台|丘|山|空き地|用地|敷地)/;
+/** VIP・関係者用の駐車、チケット売り場、図の凡例の英語だけ（「Restroom」）。臨時駐車場・仮設トイレとして出すと来場者をまちがえさせる */
+export const NOT_FOR_VISITORS = /(^VIP|関係者(専用|用|駐車)|チケット(販売所|売り?場)|^(restrooms?|toilets?|wc|parking)$)/i;
 export const notPlaceName = (name: string) => NOT_PLACE_RE.test(name) && !PLACE_WORD_RE.test(name);
 /** 場所らしい言葉が1つも無い名前（「由志園」のような固有の名前もあるので、これだけでは外さない。地図で見つからなかったときに外す） */
 export const noPlaceWord = (name: string) => !PLACE_WORD_RE.test(name.normalize('NFKC'));
@@ -95,7 +97,9 @@ export async function locateByName(name: string, ev: { prefecture: string; city:
   const base = place.replace(/(の)?(グラウンド|グランド|運動場|校庭|跡地|敷地|特設会場|周辺|付近|前|横|裏|内)$/, '').trim();
   const variants = [...new Set([place, base, base.replace(/ー(センター|ハウス|ホール)/, '$1')].filter((v) => v.length >= 2))].slice(0, 3);
   // まず会場の近く（3km以内）で、名前が部分的に合う場所を探す（運営者の依頼 2026-12・完全に同じ名前でなくてよい）
-  const near = await findNearbyByPartialName(center, place).catch(() => null);
+  // 「東京駅 丸の内南口」のような駅の名前は部分一致で探さない（近くの別の場所に置いてしまう・2026-12-26。近くの駅は先に findStopByName で見つかる）
+  const station = /駅($|\s|.{0,6}口)/.test(place);
+  const near = station ? null : await findNearbyByPartialName(center, place).catch(() => null);
   if (near) return near;
   const area = ev.city || ev.prefecture;
   for (const v of variants) {
@@ -143,6 +147,7 @@ export async function saveTempItems(tq: Q, eventId: number, items: TempItem[], f
     const name = it.name.trim().slice(0, 60);
     if (!catId || name.length < 2) continue;
     if (it.kind === 'parking' && /タクシー/.test(name)) continue; // タクシー乗り場は駐車場ではない
+    if (NOT_FOR_VISITORS.test(name.normalize('NFKC').trim())) continue; // 来場者向けではないもの・図の凡例だけ（2026-12-26）
     if (it.kind !== 'shuttle' && notPlaceName(name)) continue; // 料理・催しの名前は場所ではない
     const ext = `temp:${it.kind}:${norm(name)}`;
     // 常設のもの（駅・公衆トイレなどを案内しているだけ）はオレンジの臨時・仮設にしない（運営者の指摘 2026-12：「鎌倉駅 トイレ（東口）」が仮設になっていた）

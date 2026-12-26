@@ -778,7 +778,9 @@ UPDATE events SET lat = 37.032434, lng = 138.821215, loc_src = 'manual', automap
     WHERE e.id = s.event_id AND c.id = s.category_id AND s.source = 'official_temp' AND s.generic = 0 AND c.slug IN ('parking', 'toilet') AND (e.lat <> 0 OR e.lng <> 0)
       AND s.name ~ '(地下|立体|屋上|[県市町村区]営)' AND e.end_date >= '2026-12-26'
       AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.spot_id = s.id)
-      AND sqrt(power((s.lat - e.lat) * 111000, 2) + power((s.lng - e.lng) * 111000 * cos(radians(e.lat)), 2)) > 1500`];
+      AND sqrt(power((s.lat - e.lat) * 111000, 2) + power((s.lng - e.lng) * 111000 * cos(radians(e.lat)), 2)) > 1500`,
+  // V105：RADIO CRAZY・コミケの X の下書きと、2つのページの手直し（運営者の依頼 2026-12-26）
+  async (q) => { const { fixRadioComike } = await import('./fixRadioComike'); await fixRadioComike(q); }];
 
 export type Param = string | number | null;
 /** SQL を実行して行を返す（プレースホルダは $1, $2 …） */
