@@ -9,6 +9,7 @@ import { cleanTag, hashtagsFor, OFFICIAL_TAG } from '../hashtags';
 import { composePost } from '../share';
 import { consensus } from '../consensus';
 import { siteUrl } from '../site';
+import { hiddenCats } from '../hideCats';
 import { BIG_EVENT_SQL } from '../tempFacilities';
 
 /**
@@ -21,11 +22,11 @@ export const KIND_LABEL: Record<SnsKind, string> = { pre: '前日案内', today:
 
 type Ev = {
   id: number; slug: string; name: string; prefecture: string; start_date: string; end_date: string; status: string; hashtags: string;
-  genre_slug: string; police?: number; parking_info: string; shuttle_info: string; traffic_info: string; toilet_info: string; food_info: string;
+  genre_slug: string; venue_name: string | null; hide_cats: string; time_text: string; notice: string; police?: number; parking_info: string; shuttle_info: string; traffic_info: string; toilet_info: string; food_info: string;
 };
 export type Draft = { event_id: number; kind: SnsKind; text: string; dedupe_key: string; snapshot: string };
 
-const EV_SELECT = `SELECT e.id, e.slug, e.name, e.prefecture, e.start_date, e.end_date, e.status, e.hashtags, g.slug AS genre_slug, e.police,
+const EV_SELECT = `SELECT e.id, e.slug, e.name, e.prefecture, e.start_date, e.end_date, e.status, e.hashtags, g.slug AS genre_slug, e.venue_name, e.hide_cats, e.time_text, e.notice, e.police,
   e.parking_info, e.shuttle_info, e.traffic_info, e.toilet_info, e.food_info
   FROM events e JOIN genres g ON g.id = e.genre_id WHERE e.published = 1 AND e.is_sample = 0`;
 
@@ -85,6 +86,50 @@ function todayText(e: Ev, ongoing = false) {
     t.length ? `${t.join('・')}の情報と、現地の混雑状況はこちら。` : '現地の混雑状況はこちら。',
     '参加予定の方は事前にご確認ください。',
   ], link(e, 'x_auto'), tags(e, 'today'));
+}
+
+/**
+ * フェス・大きな展示場の催し（2〜8日間）は、開催中に毎日1回、来場者に投稿を呼びかける下書きを作る
+ * （運営者の依頼 2026-12-26：COUNTDOWN JAPAN・RADIO CRAZY が X からよく見られたため）。屋内の歌手のツアー・長い催しは入らない
+ */
+const FEST_RE = /(ROCK|ロック(フェス|・?イン)|音楽フェス|ミュージックフェス|MUSIC FES|COUNTDOWN JAPAN|RADIO CRAZY|SUMMER SONIC|サマーソニック|LOVE SHOWER|MONSTER baSH|WILD BUNCH|京都大作戦|コミックマーケット)/i;
+const EXPO_HALL_RE = /(幕張メッセ|ビッグサイト|東京国際展示場|インテックス大阪|ポートメッセ|Sky ?Expo|パシフィコ横浜|マリンメッセ|ツインメッセ|北九州メッセ)/i;
+/** 開催時間の文に、その日が休みと書かれているか（「12/28は休演日」「28日（月）休み」） */
+export function closedOn(time: string | null | undefined, day: string): boolean {
+  const m = Number(day.slice(5, 7)), d = Number(day.slice(8, 10));
+  return new RegExp(`(?<![0-9])(${m}/${d}|${m}月${d}日|(?<!月)${d}日)(?![0-9])\\s*([（(][^）)]*[）)])?\\s*(は|：|:)?\\s*(休演|休み|休業|休館|休場|お休み|開催なし|中休み)`).test((time ?? '').normalize('NFKC'));
+}
+const FEST_MARK = '{"fest":1}'; // 下書きの印（中身は JSON として読まれる）
+export const FEST_DAILY = 6; // 1日に作る呼びかけの上限（ほかの案内の数には入れない・全体の40件には入れる）
+export function isFest(e: Pick<Ev, 'name' | 'genre_slug' | 'venue_name' | 'time_text' | 'start_date' | 'end_date'>, today: string): boolean {
+  const days = spanDays(e.start_date, e.end_date);
+  if (days < 2 || days > 8 || today < e.start_date || today > e.end_date) return false;
+  // 年越しの催しの元日は、明け方に終わっているので出さない
+  if (today === e.end_date && today.slice(5) === '01-01') return false;
+  // 期間の途中の休み（「12/28は休演日」など）は出さない
+  if (closedOn(e.time_text, today)) return false;
+  return e.genre_slug === 'music' || FEST_RE.test(e.name) || EXPO_HALL_RE.test(e.venue_name ?? '');
+}
+/** X でそのまま通じる短いタグ（イベント名のタグは長くて使われないため）。無ければイベント名のタグ */
+const SHORT_TAG: [RegExp, string][] = [[/RADIO CRAZY/i, '#RADIOCRAZY'], [/コミックマーケット/, '#コミケ']];
+/** n：その日の何件目か（同じ日に同じ文を並べない。2つずつずらすので、次の日に順番が1つ変わっても前日と同じ文にならない） */
+export function festText(e: Ev, today: string, n = 0) {
+  const last = today === e.end_date;
+  const wc = !hiddenCats(e.hide_cats).has('toilet');
+  const see = wc ? 'トイレの列' : '駐車場の空き';
+  const head = `【${e.name}｜${last ? '最終日' : '開催中'}】`;
+  // 車で来られない・駐車場が無いと公式が案内しているものは、駐車場をすすめない
+  const noCar = /(駐車場はありません|駐車場(は|が)?(ない|無い|なし|無し)|駐車場はなく|(車|バイク)[^／。]*(お断り|禁止|控え|遠慮|できません))/.test(`${e.notice}／${e.parking_info}`);
+  // 毎日ちがう文（同じ文のくり返しは迷惑な投稿とみなされやすい）
+  const v = [
+    [`会場にいる方へ。${see}はどうですか？`, '「空いてる・混んでる」をワンタップで教えてください（登録不要）。', '次に来る人の助けになります。'],
+    [`いまの${see}、見えていたら教えてください。`, '選んで押すだけ・登録不要です。', '投稿は、会場まわりの地図にすぐ出ます。'],
+    ['今日行く方へ。', `会場まわりの${[wc && 'トイレ', !noCar && '駐車場'].filter(Boolean).join('・') || '地図'}を地図で見られます。`, `着いたら、${see}をワンタップで教えてください（登録不要）。`],
+    [`${see}、来た人どうしで教え合いませんか？`, '地図から場所を選んで押すだけ。登録はいりません。'],
+  ][(Math.floor(Date.parse(today) / 86400_000) + n * 2) % 4];
+  const cdj = e.name.match(/COUNTDOWN JAPAN\s*(\d\d)\/(\d\d)/i); // 毎年変わる：26/27 → #CDJ2627
+  const tag = cdj ? `#CDJ${cdj[1]}${cdj[2]}` : SHORT_TAG.find(([re]) => re.test(e.name))?.[1];
+  return post([head, ...v], link(e, 'x_auto'), tag ? [OFFICIAL_TAG, tag] : tags(e, 'today').slice(0, 2));
 }
 
 function statusText(e: Ev) {
@@ -177,7 +222,7 @@ export async function buildDrafts(opts: { liveMinUsers: number; liveGapMin: numb
   const dayStart = Date.parse(`${today}T00:00:00+09:00`);
   // 大型イベント（交通規制・特別・名簿で「大」）の下書きは数えない＝上限なく作る（運営者の判断・2026-12：大型イベントが重なる日は全部知らせる）
   const made = await q<{ kind: string }>(`SELECT p.kind FROM sns_posts p JOIN events e ON e.id = p.event_id WHERE p.created_at >= $1 AND p.kind IN ('pre', 'today', 'live')
-    AND NOT (${BIG_EVENT_SQL} OR e.police = 1)`, [dayStart]);
+    AND p.snapshot <> '${FEST_MARK}' AND NOT (${BIG_EVENT_SQL} OR e.police = 1)`, [dayStart]); // フェスの呼びかけも数えない
   const push = isPushDay(today);
   const limit = draftsFor(today);
   let left = push ? 8 : limit - made.length; // 大晦日・元日は、案内とは別に現地の投稿を1回8件まで
@@ -215,13 +260,27 @@ export async function buildDrafts(opts: { liveMinUsers: number; liveGapMin: numb
     }
   }
 
+  // フェス・大きな展示場の催し：開催中は毎朝1回、投稿の呼びかけ（7日に1回の決まりは使わない）
+  if (h >= 6 && h < 12) {
+    const had = new Set((await q<{ event_id: number }>("SELECT event_id FROM sns_posts WHERE kind IN ('today', 'new') AND created_at >= $1", [dayStart])).map((r) => r.event_id));
+    const all = (await q<Ev>(`${EV_SELECT} AND e.status = 'scheduled' AND ${notStopped('$1')} AND e.start_date <= $1 AND e.end_date >= $1`, [today])).filter((e) => isFest(e, today));
+    let n = 0;
+    let room = FEST_DAILY - all.filter((e) => had.has(e.id)).length;
+    for (const { e } of await scoreEvents(all.filter((x) => !had.has(x.id)))) {
+      if (room-- <= 0 || capLeft <= 0) break;
+      out.push({ event_id: e.id, kind: 'today', text: festText(e, today, n++), dedupe_key: `today:${e.id}:${today}`, snapshot: FEST_MARK });
+      capLeft--;
+    }
+  }
+  const done = new Set(out.filter((d) => d.kind === 'today').map((d) => d.event_id)); // 上で作ったものは、ふつうの当日案内を重ねない
+
   if (push) {
     // 大晦日・元日：今日のもの（年越し・除夜の鐘・初詣など）と明日からのものを、点数の高い順に決まった数まで
     let room = pushTarget(today, h) - (DAY_CAP - capLeft);
     if (room <= 0) return out;
     const recent = new Set((await q<{ event_id: number }>(`SELECT event_id FROM sns_posts WHERE kind = 'today' AND created_at >= $1`, [Date.now() - 7 * 86400_000])).map((r) => r.event_id));
     const now = (await q<Ev>(`${EV_SELECT} AND e.status = 'scheduled' AND ${notStopped('$1')} AND e.start_date <= $1 AND e.end_date >= $1
-      AND e.end_date::date - e.start_date::date <= 14`, [today])).filter((e) => !recent.has(e.id));
+      AND e.end_date::date - e.start_date::date <= 14`, [today])).filter((e) => !recent.has(e.id) && !done.has(e.id) && !closedOn(e.time_text, today));
     const next = await q<Ev>(`${EV_SELECT} AND e.status = 'scheduled' AND ${notStopped('$1')} AND e.start_date = $1`, [tomorrow]);
     const had = new Set((await q<{ dedupe_key: string }>("SELECT dedupe_key FROM sns_posts WHERE created_at >= $1 AND kind = 'pre'", [dayStart])).map((r) => r.dedupe_key));
     const nowIds = new Set(now.map((e) => e.id));
@@ -242,7 +301,7 @@ export async function buildDrafts(opts: { liveMinUsers: number; liveGapMin: numb
     {
       const recent = new Set((await q<{ event_id: number }>(`SELECT event_id FROM sns_posts WHERE kind = 'today' AND created_at >= $1`, [Date.now() - 7 * 86400_000])).map((r) => r.event_id));
       const cands = (await q<Ev>(`${EV_SELECT} AND e.status = 'scheduled' AND ${notStopped('$1')} AND e.start_date <= $1 AND e.end_date >= $1
-        AND e.end_date::date - e.start_date::date <= 14`, [today])).filter((e) => !recent.has(e.id));
+        AND e.end_date::date - e.start_date::date <= 14`, [today])).filter((e) => !recent.has(e.id) && !done.has(e.id) && !closedOn(e.time_text, today));
       for (const { e, strong } of (await scoreEvents(cands))) {
         if (capLeft <= 5) break; // 夕方の前日案内に5件残す
         if (!strong && room <= 0) continue;
