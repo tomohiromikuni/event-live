@@ -796,7 +796,9 @@ UPDATE events SET lat = 37.032434, lng = 138.821215, loc_src = 'manual', automap
   // V112：有名な会場の館内図6つ（lib/venueFloorArenas.ts）と、そこで開かれる近い大型の催しのページ（運営者の依頼 2026-12-26・lib/addArenas2027.ts）
   async (q) => { const { addArenas2027 } = await import('./addArenas2027'); await addArenas2027(q); },
   // V113：東京ビッグサイトの館内図（lib/venueFloorArenas.ts）と HARU COMIC CITY のページ
-  async (q) => { const { addArenas2027 } = await import('./addArenas2027'); await addArenas2027(q, 'bigsight'); }];
+  async (q) => { const { addArenas2027 } = await import('./addArenas2027'); await addArenas2027(q, 'bigsight'); },
+  // V114：みずほPayPayドーム福岡の近い催し9件（館内図は作らない）
+  async (q) => { const { addArenas2027 } = await import('./addArenas2027'); await addArenas2027(q, 'paypay'); }];
 
 export type Param = string | number | null;
 /** SQL を実行して行を返す（プレースホルダは $1, $2 …） */

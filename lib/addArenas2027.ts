@@ -25,6 +25,9 @@ const VENUES = {
   bigsight: { venue: '東京ビッグサイト', pref: '東京都', city: '江東区', address: '東京都江東区有明3-11-1', lat: 35.629763, lng: 139.793982, src: 'https://www.bigsight.jp/visitor/',
     parking: '会場には駐車場（P1〜P3）がありますが、催しの日に使えるかは未確認です。会場の公式サイトでご確認ください。', notice: '',
     toilet: '館内のトイレは、東・西・南の各展示棟と会議棟にあります。催しで使っていないホールのトイレは使えないことがあります。' },
+  // PayPayドームは規約に差し止めが書かれているので館内図は作らず、まわりの駐車場・トイレだけ（運営者の依頼 2026-12-26）
+  paypay: { venue: 'みずほPayPayドーム福岡', pref: '福岡県', city: '福岡市中央区', address: '福岡県福岡市中央区地行浜2-2-2', lat: 33.59528, lng: 130.36222, src: 'https://www.softbankhawks.co.jp/stadium/event_schedule/2027/',
+    parking: '会場の駐車場は約1,700台。土日祝のコンサートの日は、開場してすぐ満車になり入れないことがあります。コンサートの日の予約は受け付けていません。公式は地下鉄・臨時バスをすすめています。となりの商業施設の駐車場は使えません（公式）。', notice: '会場の駐車場はすぐ満車になる見込み（予約なし・公式は地下鉄や臨時バスをすすめています）', toilet: '' },
 } satisfies Record<string, V>;
 type E = { v: keyof typeof VENUES; slug: string; /** 同じ催しがもうあるかを見る言葉 */ like: string; name: string; what: string; from: string; to: string; time: string; genre?: 'sports' | 'music'; url?: string; parking?: string; notice?: string };
 const EVENTS: E[] = [
@@ -62,6 +65,15 @@ const EVENTS: E[] = [
   { v: 'osakajo', slug: 'sakurazaka46-osakajo-hall', like: '櫻坂', name: '櫻坂46 大阪城ホール公演', what: '櫻坂46 の大阪公演', from: '2027-03-20', to: '2027-03-21', time: '' },
   { v: 'ajinomoto', slug: 'ketsumeishi-ajinomoto-stadium', like: 'ケツメイシ', name: 'ケツメイシ 味の素スタジアム公演', what: 'ケツメイシの味の素スタジアム公演', from: '2027-04-17', to: '2027-04-18', time: '' },
   { v: 'bigsight', slug: 'haru-comic-city', like: 'HARU COMIC|COMIC CITY', name: 'HARU COMIC CITY 東京（東京ビッグサイト）', what: '同人誌即売会 HARU COMIC CITY', from: '2027-03-21', to: '2027-03-21', time: '' },
+  { v: 'paypay', slug: 'tomica-paypay-dome', like: 'トミカ博', name: 'トミカ博 in FUKUOKA（みずほPayPayドーム福岡）', what: 'トミカ博 in FUKUOKA', from: '2027-01-01', to: '2027-01-04', time: '1/1〜3 9:00〜17:00（最終入場16:30）、1/4 9:00〜15:00（最終入場14:30）', genre: 'sports' },
+  { v: 'paypay', slug: 'number-i-paypay-dome', like: 'Number_i', name: 'Number_i みずほPayPayドーム公演', what: 'Number_i LIVE TOUR No.III の福岡公演', from: '2027-01-16', to: '2027-01-17', time: '両日とも 17:00開演' },
+  { v: 'paypay', slug: 'bruno-mars-paypay-dome', like: 'Bruno Mars|ブルーノ', name: 'ブルーノ・マーズ みずほPayPayドーム公演', what: 'Bruno Mars – The Romantic Tour の福岡公演', from: '2027-01-23', to: '2027-01-24', time: '1/23 15:00開場・17:00開演、1/24 14:30開場・16:30開演' },
+  { v: 'paypay', slug: 'fukuoka-music-fes', like: 'FUKUOKA MUSIC FES|福フェス', name: 'FUKUOKA MUSIC FES.（みずほPayPayドーム福岡）', what: 'FUKUOKA MUSIC FES.2027', from: '2027-01-30', to: '2027-01-31', time: '両日とも 9:00開場・10:20開演・20:20終演予定' },
+  { v: 'paypay', slug: 'enhypen-paypay-dome', like: 'ENHYPEN', name: 'ENHYPEN みずほPayPayドーム公演', what: 'ENHYPEN の福岡公演', from: '2027-02-06', to: '2027-02-07', time: '2/6 15:00開場・17:00開演、2/7 14:00開場・16:00開演' },
+  { v: 'paypay', slug: 'befirst-paypay-dome', like: 'BE:FIRST', name: 'BE:FIRST みずほPayPayドーム公演', what: 'BE:FIRST の福岡公演', from: '2027-02-13', to: '2027-02-14', time: '両日とも 15:00開場・17:00開演' },
+  { v: 'paypay', slug: 'sixtones-paypay-dome', like: 'SixTONES', name: 'SixTONES みずほPayPayドーム公演', what: 'SixTONES の福岡公演', from: '2027-02-20', to: '2027-02-21', time: '2/20 18:00開演、2/21 17:00開演' },
+  { v: 'paypay', slug: 'anisama-fukuoka', like: 'ANISAMA|アニサマ', name: 'ANISAMA FUKUOKA（みずほPayPayドーム福岡）', what: 'アニソンのライブ ANISAMA FUKUOKA 2027', from: '2027-03-13', to: '2027-03-14', time: '' },
+  { v: 'paypay', slug: 'mrchildren-paypay-dome', like: 'Mr.Children|ミスチル', name: 'Mr.Children みずほPayPayドーム公演', what: 'Mr.Children の福岡公演', from: '2027-04-24', to: '2027-04-25', time: '4/24 15:00開場・17:00開演、4/25 14:00開場・16:00開演' },
 ];
 
 export async function addArenas2027(q: Q, only?: keyof typeof VENUES) {
