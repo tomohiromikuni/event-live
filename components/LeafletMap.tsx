@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react';
 import type * as L from 'leaflet';
 import { shapeStyle, type MapShape } from '@/lib/shapes';
 import { makeTx, type Lang } from '@/lib/i18n';
+import { FT } from '@/lib/venueFloor';
 
 /** live：いまの投稿がある施設（まとめた丸に入れず、いつも1つずつ出す＝どこが空いているか分かるように・2026-12） */
 export type MapMarker = { id: number; lat: number; lng: number; html: string; title: string; draggable?: boolean; live?: boolean };
@@ -37,6 +38,8 @@ type Props = {
   still?: boolean;
   /** 会場の印：sure＝旗のピン／vague＝ぼかした円「会場のあたり」／none＝出さない */
   venueLevel?: 'sure' | 'vague' | 'none';
+  /** 会場の旗・範囲を押したとき（館内図のある会場だけ渡す） */
+  onVenueClick?: () => void;
   /** ページの途中に置く地図：マウスのホイールは、地図を押す・動かすまで効かせない（指では最初から動かせる） */
   wheelAfterTouch?: boolean;
 };
@@ -91,13 +94,15 @@ export default function LeafletMap(props: Props) {
         const vc = vl0 !== 'none' ? cbRef.current.center ?? null : null;
         // 最初の表示：施設と会場がどちらも入るように
         const all: [number, number][] = [...pts, ...(vc ? [vc] : [])];
+        // 館内図のある会場は、地図の下に黄色い帯が重なるので、その分を空けて収める
+        const pad = { paddingTopLeft: [36, 36] as [number, number], paddingBottomRight: [36, cbRef.current.onVenueClick ? 96 : 36] as [number, number] };
         const fitAll = () => {
-          if (all.length > 1) m0.fitBounds(lib.latLngBounds(all), { padding: [36, 36], maxZoom: 17 });
+          if (all.length > 1) m0.fitBounds(lib.latLngBounds(all), { ...pad, maxZoom: 17 });
           else m0.setView(all[0] ?? [36.5, 138], all.length ? 16 : 5);
         };
         // 「会場へ」：会場そのもの（範囲があれば範囲、無ければ会場の位置）。施設（臨時駐車場など）には寄せない（運営者の指摘 2026-12）
         homeRef.current = () => {
-          if (ring) m0.fitBounds(lib.latLngBounds(ring), { padding: [36, 36], maxZoom: 17 });
+          if (ring) m0.fitBounds(lib.latLngBounds(ring), { ...pad, maxZoom: 17 });
           else if (vc) m0.setView(vc, vl0 === 'vague' ? 15.5 : 16);
           else fitAll();
         };
@@ -347,12 +352,13 @@ export default function LeafletMap(props: Props) {
     for (const s of cbRef.current.shapes ?? []) {
       if (s.coords.length < 2) continue;
       const st = shapeStyle(s.style);
-      const common = { color: st.color, weight: s.kind === 'line' ? 5 : 2, dashArray: st.dashed ? '8 6' : undefined, interactive: false };
+      const common = { color: st.color, weight: s.kind === 'line' ? 5 : 2, dashArray: st.dashed ? '8 6' : undefined, interactive: s.style === 'venue' && !!cbRef.current.onVenueClick };
       const layerShape = s.kind === 'area'
-        ? lib.polygon(s.coords, s.style === 'venue' ? { ...common, weight: small(s.coords) ? 3 : 4, opacity: 0.95, dashArray: small(s.coords) ? undefined : '10 6', fillColor: st.color, fillOpacity: 0.16 } : { ...common, fillColor: st.color, fillOpacity: 0.18 })
+        ? lib.polygon(s.coords, s.style === 'venue' ? { ...common, weight: small(s.coords) ? 3 : 4, opacity: 0.95, dashArray: small(s.coords) ? undefined : '10 6', ...(cbRef.current.onVenueClick ? { fillColor: '#ffd23f', fillOpacity: 0.5 } : { fillColor: st.color, fillOpacity: 0.16 }) } : { ...common, fillColor: st.color, fillOpacity: 0.18 })
         : lib.polyline(s.coords, { ...common, opacity: 0.85, lineCap: 'round' });
       // 会場の範囲には札を重ねない（範囲が隠れないように）。代わりに範囲の上の端に旗のピンを立てる（案V2）
       if (s.label && s.style !== 'venue') layerShape.bindTooltip(s.label, { permanent: true, direction: 'center', className: `shape-label ${s.kind}`, opacity: 1 });
+      if (s.style === 'venue' && cbRef.current.onVenueClick) layerShape.on('click', () => cbRef.current.onVenueClick?.());
       layerShape.addTo(layer);
     }
     // 会場の旗のピン（案V2・運営者の判断 2026-12）：しずく形のピンク。範囲があれば、その上の端の真ん中に先を合わせて範囲を隠さない。
@@ -373,11 +379,12 @@ export default function LeafletMap(props: Props) {
         ? [Math.max(...venue.coords.map((c) => c[0])), (Math.min(...venue.coords.map((c) => c[1])) + Math.max(...venue.coords.map((c) => c[1]))) / 2]
         : cbRef.current.center ?? null;
       if (at) {
-        const label = cbRef.current.lang && cbRef.current.lang !== 'ja' ? 'Venue' : '会場';
+        const label = cbRef.current.onVenueClick ? FT.go[cbRef.current.lang ?? 'ja'] : cbRef.current.lang && cbRef.current.lang !== 'ja' ? 'Venue' : '会場';
         const marker = lib.marker(at, {
-          interactive: false, keyboard: false, zIndexOffset: -500,
+          interactive: !!cbRef.current.onVenueClick, keyboard: false, zIndexOffset: cbRef.current.onVenueClick ? 600 : -500, // 押せる旗は施設のピンより手前に
           icon: flagIcon(label, false),
         }).addTo(layer);
+        if (cbRef.current.onVenueClick) marker.on('click', () => cbRef.current.onVenueClick?.());
         flagRef.current = { marker, ring: venue ? venue.coords : null, base: at, label };
         placeFlag();
       } else flagRef.current = null;
@@ -385,7 +392,7 @@ export default function LeafletMap(props: Props) {
   }
 
   function flagIcon(label: string, left: boolean) {
-    return libRef.current!.divIcon({ className: 'venue-pin-wrap', html: `<div class="venue-pin${left ? ' left' : ''}"><span class="vp-head"><span class="vp-flag">🚩</span></span><span class="vp-label">${label}</span></div>`, iconSize: [0, 0], iconAnchor: [0, 0] });
+    return libRef.current!.divIcon({ className: 'venue-pin-wrap', html: `<div class="venue-pin${left ? ' left' : ''}${cbRef.current.onVenueClick ? ' tap' : ''}"><span class="vp-head"><span class="vp-flag">🚩</span></span><span class="vp-label">${label}</span></div>`, iconSize: [0, 0], iconAnchor: [0, 0] });
   }
 
   /**

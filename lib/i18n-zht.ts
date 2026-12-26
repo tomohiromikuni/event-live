@@ -36,6 +36,7 @@ export const ZHT: Record<string, string> = {
  "Show {n} more": "顯示其他{n}處",
  "Not confirmed": "未確認",
  "🚧 Traffic restrictions: ": "🚧 交通管制：",
+ "Indoor": "館內",
  "Official info": "官方資訊",
  "More": "展開",
  "Report {x} now": "報告{x}的現況",

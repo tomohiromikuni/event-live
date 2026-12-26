@@ -43,7 +43,7 @@ const EN: Record<string, string> = {
   'ほかの{n}か所を表示': 'Show {n} more', '未確認': 'Not confirmed', '🚧 交通規制：': '🚧 Traffic restrictions: ', '公式情報': 'Official info', '公式X': 'Official X', '当日の変更は公式の案内でご確認ください': 'Check the official info for same-day changes', '🕒 時刻表は公式サイトで': '🕒 Timetable on official site', '運行時間・時刻の変更は公式の案内でご確認ください': 'Check the official info for timetable changes', '続きを見る': 'More',
   '{x}のいまを投稿する': 'Report {x} now', '{x}の状況を見る': 'See {x} status',
   '屋台・飲食エリア': 'Food stalls & areas', '場所の案内のみ': 'Location only', '地図で見る ›': 'See on map ›', '地図のオレンジの範囲が、屋台・飲食エリアです': 'Orange areas on the map are food stall areas',
-  '仮設': 'Temporary', '臨時': 'Temporary', '公式案内': 'Official', '1人の報告': '1 visitor report', '{n}人が確認': '{n} confirmed',
+  '仮設': 'Temporary', '臨時': 'Temporary', '公式案内': 'Official', '館内': 'Indoor', '1人の報告': '1 visitor report', '{n}人が確認': '{n} confirmed',
   // 地図
   '{x}の地図': '{x} map', '会場の地図': 'Venue map', '地点をタップで、状況の確認・投稿ができます': 'Tap a place to see or report its status', '地図を読み込み中…': 'Loading map…',
   '地図にないトイレ・駐車場を報告': 'Report a toilet/parking not on the map', 'いる場所で押すだけ・位置はこの1回だけ送信': 'Tap where you are · location sent only this once',

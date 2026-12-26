@@ -1,5 +1,6 @@
 import { distM } from './fromMe';
 import type { Spot } from './types';
+import { floorToilet } from './venueFloor';
 
 /**
  * 同じ種類の施設が同じ場所（40m以内）に重なっていたら、1つだけ出す（運営者の判断・2026-12）。
@@ -10,7 +11,7 @@ import type { Spot } from './types';
  * かっこの外が種類の言葉だけのもの、「○○公園（北）」「（南）」のように書き分けているものはまとめない。残すのは 位置が分かるもの＞名前の長い（詳しい）もの＞新しいもの。
  */
 const NEAR_M = 40;
-const rank = (s: Spot) => (s.source === 'official_temp' ? 0 : s.source === 'guide' ? 1 : s.source === 'osm' ? 2 : 3);
+const rank = (s: Spot) => (s.source === 'official_temp' ? 0 : s.source === 'guide' || s.source === 'venue' ? 1 : s.source === 'osm' ? 2 : 3);
 
 const baseName = (n: string) => n.normalize('NFKC').replace(/\s*\([^()]*\)\s*$/, '').replace(/[\s・]/g, '');
 const GENERIC = /第?\d+|臨時|仮設|特設|駐車場|パーキング|トイレ|シャトルバス|バス|乗り場|のりば|会場|イベント/g;
@@ -47,8 +48,9 @@ export function dedupeSpots(all: Spot[], reported: Set<number>): Spot[] {
   const same = sameNameTemps(all, reported);
   const spots = all.filter((s) => !same.has(s.id));
   const placed = (s: Spot) => !s.generic && !!(s.lat || s.lng);
+  // 館内（階のある所）のトイレは、同じ場所の別の階・別のホールのことがあるのでまとめない
   // 強いもの（優先の高い順・同じなら新しい順＝id の大きい順）から置いていき、近くに同じ種類がもう置かれていれば外す
-  const order = spots.filter((s) => placed(s) && s.source !== 'user').sort((a, b) => rank(a) - rank(b) || b.id - a.id);
+  const order = spots.filter((s) => placed(s) && s.source !== 'user' && !(s.source === 'venue' && floorToilet(s.ext_id)?.floor)).sort((a, b) => rank(a) - rank(b) || b.id - a.id);
   const kept: Spot[] = [], drop = new Set<number>();
   for (const s of order) {
     const dup = kept.some((k) => k.category_id === s.category_id && distM([k.lat, k.lng], [s.lat, s.lng]) < NEAR_M);

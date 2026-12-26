@@ -7,6 +7,7 @@ import { addDays, todayJST, weekendRange } from './dates';
 import { FEED_HOURS, FRESH_MIN } from './freshness';
 import type { MapShape } from './shapes';
 import { dedupeSpots } from './dedupe';
+import { floorInside } from './venueFloor';
 import type { Category, EventCard, EventRow, Genre, Report, ReportOption, Spot, SpotStatus } from './types';
 
 const CARD_SELECT = `SELECT e.*, g.name AS genre_name, g.icon AS genre_icon, g.slug AS genre_slug, g.color AS genre_color
@@ -100,6 +101,7 @@ export async function cardFacts(eventIds: number[]): Promise<Map<number, CardFac
   const rep = new Set(reported.map((r) => r.spot_id));
   for (const id of ids) {
     for (const sp of dedupeSpots(rows.filter((r) => r.event_id === id), rep) as (Spot & { cat_slug: string })[]) {
+      if (floorInside(sp)) continue; // 館内図だけのトイレ
       const f = get(id);
       const k = sp.cat_slug as 'parking' | 'toilet' | 'shuttle';
       f[k] += 1;

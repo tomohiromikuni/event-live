@@ -14,6 +14,8 @@ import ShareButtons from './ShareButtons';
 import { composePost, shareUrl } from '@/lib/share';
 import { distM, fromMeText, nameFromMe, type Geo } from '@/lib/fromMe';
 import { PUBLIC_SPOT_CATS, simplifyShapes, type MapShape } from '@/lib/shapes';
+import VenueFloor, { type FloorPin } from './VenueFloor';
+import { floorInside, floorName, floorPart, floorToilet, FT } from '@/lib/venueFloor';
 import { STAFF_SHOW_MS, STAFF_STALE_MS, staffLevel, staffQueueText, type StaffNow } from '@/lib/staffOptions';
 
 const LeafletMap = dynamic(() => import('./LeafletMap'), {
@@ -98,6 +100,7 @@ const isTemp = (s: Spot) => s.source === 'official_temp' && !/常設/.test(s.not
 
 /** 公式の臨時・仮設、来場者の報告の目印（常設の施設と見分けるため） */
 function originTag(s: Spot, catSlug: string | undefined, pin?: { yes: number }, t: T = makeT()): { text: string; cls: string } | null {
+  if (s.source === 'venue') return { text: floorToilet(s.ext_id)?.floor ? t('館内') : t('公式案内'), cls: 'official' };
   if (s.source === 'official_temp' && !isTemp(s)) return { text: t('公式案内'), cls: 'official' };
   if (s.source === 'official_temp') {
     const txt = s.name + s.note;
@@ -111,6 +114,7 @@ function originTag(s: Spot, catSlug: string | undefined, pin?: { yes: number }, 
 
 /** 公式の臨時・仮設の出典（読んだページ・PDF）と確認した日（2026-12：名前だけでは不安なので出す） */
 function srcOf(s: Spot, officialUrl = ''): { host: string; url: string; date: string; guide?: boolean; name?: string } | null {
+  if (s.source === 'venue') { const d = new Date((Number(s.src_at) || 0) + 9 * 3600_000); return { host: '会場の公式サイト', url: s.src_url ?? '', date: `${d.getUTCMonth() + 1}/${d.getUTCDate()}`, name: '会場の公式サイト' }; }
   if (s.source !== 'official_temp') return null;
   const hostOf = (u: string) => { try { return u ? new URL(u).hostname.replace(/^www\./, '') : ''; } catch { return ''; } };
   // 出典のページが記録されていないもの（古いデータ）は、イベントの公式サイトを出典にする。それも無ければ取り込んだときの書き方（「公式・自治体・主催者のページ」）
@@ -141,7 +145,7 @@ export default function EventLive(p: Props) {
   const gmapTarget = ios ? {} : { target: '_blank' };
   const rel = (ts: number, n: number) => (lang !== 'ja' ? relTimeL(ts, n, lang) : relTime(ts, n));
   const lab = (l: string) => trLabel(l, lang);
-  const nm = (x: string) => trAuto(p.spotNames?.[x] ?? x, lang);
+  const nm = (x: string) => floorName(x, lang) ?? trAuto(p.spotNames?.[x] ?? x, lang);
   const [reports, setReports] = useState<Report[]>(p.initialReports);
   const [staff, setStaff] = useState<Record<number, StaffNow>>(p.staff ?? {});
   // 端末時計のずれを補正。ただし大きくずれているのは、電波が弱くて端末に控えたページを出しているとき（そのときは補正しない）
@@ -269,7 +273,7 @@ export default function EventLive(p: Props) {
       const x = part.replace(/^位置は名前からの目安$/, '位置は目安').replace(/^規模：(大|中|小)（約(\d+)台）$/, '約$2台').replace(/^規模：(大|中|小)（目安）$/, '$1規模');
       // 車いす・おむつ替えは印を付けて見つけやすく（地図データに書かれているものだけ）
       const mark = x === '車いす対応' ? '♿ ' : x === 'おむつ替え台' ? '🍼 ' : '';
-      out.push({ text: mark + trAuto(x, lang) });
+      out.push({ text: mark + (floorPart(x, lang) ?? trAuto(x, lang)) });
     }
     return out;
   };
@@ -395,7 +399,7 @@ export default function EventLive(p: Props) {
   };
   const isStoreToilet = (s: Spot) => !!storeTag(s);
   const tabTemps = visibleSpots.filter((s) => isTemp(s) && (!tabCats || tabCats.includes(catById.get(s.category_id)?.slug ?? '')));
-  const markers: MapMarker[] = useMemo(() => visibleSpots.filter((s) => !s.generic && (PUBLIC_SPOT_CATS.includes(catById.get(s.category_id)?.slug ?? '') || tab === 'food')
+  const markers: MapMarker[] = useMemo(() => visibleSpots.filter((s) => !s.generic && (!floorInside(s) || (!!latestBySpot.get(s.id) && freshness(latestBySpot.get(s.id)!.created_at, now) !== 'stale')) && (PUBLIC_SPOT_CATS.includes(catById.get(s.category_id)?.slug ?? '') || tab === 'food')
     && (!tabCats || tabCats.includes(catById.get(s.category_id)?.slug ?? '')) && (tab !== 'toilet' || catById.get(s.category_id)?.slug !== 'toilet' || sexOk(s))).map((s) => {
     const c = catById.get(s.category_id)!;
     const latest = latestBySpot.get(s.id);
@@ -408,6 +412,21 @@ export default function EventLive(p: Props) {
       html: `<div class="mk${selected === s.id ? ' selected' : ''}${stale ? ' stale' : ''}${s.source === 'guide' ? ' est' : ''}${isTemp(s) ? ' temp' : ''}${s.source === 'user' ? ` userpin${(pins[s.id]?.yes ?? 1) < 2 ? ' faint' : ''}` : ''}" style="border-color:${isStoreToilet(s) && !latest ? '#0d9488' : border}">${iconHtml('category', c.slug, c.icon, 18)}${badge || oldBadge || (isStoreToilet(s) ? `<span class="mk-tag shop">${escapeHtml(storeTag(s))}</span>` : '') || (originTag(s, c.slug, pins[s.id], t) ? `<span class="mk-tag ${originTag(s, c.slug, pins[s.id], t)!.cls}">${originTag(s, c.slug, pins[s.id], t)!.text}</span>` : '')}</div>`,
     };
   }), [visibleSpots, catById, latestBySpot, selected, now, tabCats, tab, pins]);
+
+  // 館内図（会場をタップすると開く・運営者の依頼 2026-12-26。まず幕張メッセ＝lib/venueFloor.ts）
+  const [floorOpen, setFloorOpen] = useState(false);
+  const swipeFloor = useSwipeClose(() => setFloorOpen(false));
+  const floorSpots = (p.hide ?? []).includes('toilet') || p.simple ? [] : visibleSpots.filter((s) => s.source === 'venue' && floorToilet(s.ext_id));
+  const floor = floorToilet(floorSpots[0]?.ext_id)?.fl;
+  const floorPins: FloorPin[] = floorSpots.map((s) => {
+    const x = floorToilet(s.ext_id)!, c = catById.get(s.category_id)!, r = latestBySpot.get(s.id);
+    const old = r && freshness(r.created_at, now) === 'stale';
+    const badge = !r || (old && ageMinutes(r.created_at, now) >= 60) ? '' : old ? `<span class="mk-badge old">⚠️ ${escapeHtml(rel(r.created_at, now))}</span>`
+      : `<span class="mk-badge" style="background:${levelColor(r.level)}">${escapeHtml(lab(r.label))}<em class="mk-time">${escapeHtml(rel(r.created_at, now))}</em></span>`;
+    return { id: s.id, x: x.x, y: x.y, level: x.floor, title: nm(s.name), label: lang === 'ja' ? x.short : x.shortEn,
+      html: `<span class="mk${old ? ' stale' : ''}" style="border-color:${levelColor(r?.level)}">${iconHtml('category', c.slug, c.icon, 15)}${badge}</span>` };
+  });
+  const openFloor = () => setFloorOpen(true);
 
   async function post(spotId: number, value: string) {
     if (posting) return;
@@ -646,9 +665,9 @@ export default function EventLive(p: Props) {
               <span className="et-name">{tp.id === 'shuttle' ? t('バス') : t(tp.title)}</span></span>
               {/* 何か所載っているか（臨時・仮設は別に）。ファーストビューで「何が得られるか」が一目で分かるように */}
               {(() => {
-                const temp = spots.filter(isTemp).length;
+                const temp = spots.filter(isTemp).length, count = spots.filter((s) => !floorInside(s)).length; // 館内図だけのトイレは数えない（下の一覧と同じ数に）
                 if (!spots.length) return <span className="et-count">{t('公式の案内')}</span>;
-                return <span className="et-count">{tp.id === 'shuttle' ? t('乗り場 {n}', { n: spots.length }) : t('{n}か所', { n: spots.length })}
+                return <span className="et-count">{tp.id === 'shuttle' ? t('乗り場 {n}', { n: count }) : t('{n}か所', { n: count })}
                   {temp && tp.id !== 'shuttle' ? <em>{t(tp.id === 'toilet' ? '（仮設{n}）' : '（臨時{n}）', { n: temp })}</em> : null}</span>;
               })()}
               {/* 投稿があるときだけ、タブの右上の角に札（案B・運営者の判断 2026-12：タブの高さをそろえ、投稿があることを目立たせる）。
@@ -691,7 +710,15 @@ export default function EventLive(p: Props) {
             <button type="button" className="map-full-btn" onClick={() => setMapFull((v) => { if (!v) window.dispatchEvent(new Event('evenow:map-full')); return !v; })}
               aria-label={t(mapFull ? '地図を閉じる' : '地図を大きく見る')}>{mapFull ? `✕ ${t('閉じる')}` : `⤢ ${t('大きく')}`}</button>
             <LeafletMap canvas={p.canvas} geo={p.geo} center={p.center} venueLevel={level} markers={markers} shapes={level === 'sure' ? mapShapes : mapShapes.filter((sh) => sh.style !== 'venue')} wheelAfterTouch
-              onMarkerClick={setSelected} focus={sel && !sel.generic ? { lat: sel.lat, lng: sel.lng } : null} flyTo={flyTo} locate={p.geo} lang={lang} />
+              onMarkerClick={setSelected} focus={sel && !sel.generic ? { lat: sel.lat, lng: sel.lng } : null} flyTo={flyTo} locate={p.geo} lang={lang} onVenueClick={floor ? openFloor : undefined} />
+            {/* 会場の中へ（案C・運営者の判断 2026-12-26）：旗の「中へ ›」と、地図の下の黄色い帯。どちらも1回押すと館内図が開く。帯はトイレのタブだけ */}
+            {floor && tab === 'toilet' && (
+              <button type="button" className="floor-bar" onClick={openFloor}>
+                <span className="fb-ic" aria-hidden>🚪</span>
+                <span className="fb-tx">{lang === 'ja' ? `${floor.venue}${FT.inside.ja}` : `${FT.inside[lang]}: ${floor.en}`}<small>{FT.sub[lang].replace('{n}', String(floorPins.length))}</small></span>
+                <b aria-hidden>›</b>
+              </button>
+            )}
             <div className="legend">
               {/* 色の意味は、いま選んでいるタブの投稿の選択肢そのもの（駐車場なら 空きあり／残りわずか／満車）。1行に収めるため短い言い方 */}
               {legendOpts.map((o) => { const full = lab(o.label); return <span key={o.value} title={full}><i style={{ background: levelColor(o.level) }} />{full.split(/[・（(]/)[0]}</span>; })}
@@ -736,7 +763,7 @@ export default function EventLive(p: Props) {
       )}
 
       {TOPICS.map((tp) => {
-        const spots = visibleSpots.filter((s) => (tp.cats as readonly string[]).includes(catById.get(s.category_id)?.slug ?? '') && catById.get(s.category_id)!.options.length > 0 && (tp.id !== 'toilet' || sexOk(s)));
+        const spots = visibleSpots.filter((s) => !floorInside(s) && (tp.cats as readonly string[]).includes(catById.get(s.category_id)?.slug ?? '') && catById.get(s.category_id)!.options.length > 0 && (tp.id !== 'toilet' || sexOk(s)));
         const official = p.official?.[tp.id]?.trim() ?? '';
         if (hiddenSet.has(tp.id) || (!spots.length && !official && !tp.always)) return null;
         const cat = p.categories.find((c) => (tp.cats as readonly string[]).includes(c.slug));
@@ -898,6 +925,15 @@ export default function EventLive(p: Props) {
         </div>
       )}
 
+      {floor && floorOpen && (
+        <>
+          <div className="sheet-backdrop" onClick={() => setFloorOpen(false)} />
+          <div className="sheet floor-sheet" role="dialog" aria-label={`${lang === 'ja' ? floor.venue : floor.en}${FT.title[lang]}`} {...swipeFloor}>
+            <VenueFloor floor={floor} pins={floorPins} lang={lang} onPick={setSelected} onClose={() => setFloorOpen(false)} />
+          </div>
+        </>
+      )}
+
       {sel && selCat && (
         <>
           <div className="sheet-backdrop" onClick={() => setSelected(null)} />
@@ -924,7 +960,7 @@ export default function EventLive(p: Props) {
                   const src = srcOf(sel, p.officialUrl);
                   if (!src) return null;
                   // 出典は「出典：公式サイト🔗」のように文字そのものをリンクに（運営者の依頼 2026-12）
-                  const word = src.guide ? t('ガイドマップ') : src.url ? (src.name && /[^\x00-\x7f]/.test(src.name) ? t(src.name) : src.name || src.host) : src.host;
+                  const word = src.guide ? t('ガイドマップ') : src.url ? (src.name && /[^\x00-\x7f]/.test(src.name) ? (sel.source === 'venue' ? FT.site[lang] : t(src.name)) : src.name || src.host) : src.host;
                   return <div className="src-line in-sheet">{lang === 'ja' ? '出典：' : 'Source: '}{src.url ? <a href={src.url} target="_blank" rel="noopener noreferrer">{word}🔗</a> : word}{src.date ? (lang === 'ja' ? `・${src.date} 確認` : ` (${src.date})`) : ''}
                     {lang === 'ja' && <span className="src-hint">当日の変更は公式の案内でご確認ください</span>}</div>;
                 })()}
@@ -1042,7 +1078,9 @@ export default function EventLive(p: Props) {
               </dl>
               <div className="thanks-actions">
                 <button className="btn" onClick={() => {
-                  setHighlight(thanks.spotId); setThanks(null);
+                  const inside = floorInside(spotById.get(thanks.spotId) ?? {});
+                  setHighlight(thanks.spotId); setThanks(null); setFloorOpen(inside);
+                  if (inside) return;
                   setTimeout(() => document.getElementById(`spot-${thanks.spotId}`)?.closest('.topic-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50);
                 }}>{t('自分の投稿を見る')}</button>
                 <a className="btn ghost" href="/me">{t('この端末の貢献実績を見る')}</a>
@@ -1108,7 +1146,7 @@ function useSwipeClose(onClose: () => void) {
   return {
     onTouchStart(e: React.TouchEvent<HTMLDivElement>) {
       const el = e.currentTarget;
-      if (el.scrollTop > 0 || (e.target as HTMLElement).closest('.leaflet-container')) { st.current = null; return; }
+      if (el.scrollTop > 0 || (e.target as HTMLElement).closest('.leaflet-container, .vf-scroll')) { st.current = null; return; }
       st.current = { y: e.touches[0].clientY, t: Date.now(), dy: 0, on: false };
     },
     onTouchMove(e: React.TouchEvent<HTMLDivElement>) {

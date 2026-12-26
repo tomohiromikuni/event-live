@@ -42,6 +42,7 @@ export const DICT: Record<string, [zh: string, ko: string]> = {
   "Show {n} more": ["显示其他{n}处", "{n}곳 더 보기"],
   "Not confirmed": ["未确认", "미확인"],
   "🚧 Traffic restrictions: ": ["🚧 交通管制：", "🚧 교통 통제: "],
+  "Indoor": ["馆内", "실내"],
   "Official info": ["官方信息", "공식 정보"],
   "More": ["展开", "더 보기"],
   "Report {x} now": ["报告{x}的现况", "{x} 지금 상황 제보"],

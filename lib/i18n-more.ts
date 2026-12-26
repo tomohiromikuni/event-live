@@ -79,6 +79,7 @@ export const MORE: Record<'vi', Record<string, string>> = {
     "(nearest first)": "(gần nhất trước)",
     "Visitor reports + official temporary parking & toilets": "Báo cáo của khách ＋ bãi đỗ xe tạm và nhà vệ sinh tạm chính thức",
     "On the day, live “empty / crowded” reports from visitors show up here. For now, check parking and toilet locations on the map.": "Vào ngày diễn ra, báo cáo “vắng / đông” trực tiếp của khách sẽ hiện ở đây. Hiện tại bạn có thể xem vị trí bãi đỗ xe và nhà vệ sinh trên bản đồ.",
+    "Indoor": "Trong nhà",
     "Official info": "Thông tin chính thức",
     " ({n} temporary)": " ({n} tạm thời)",
     "Live “empty / crowded” reports from visitors show up here. At the venue? Share with one tap (no sign-up).": "Báo cáo “vắng / đông” trực tiếp của khách sẽ hiện ở đây. Đang ở hội trường? Chia sẻ chỉ với một chạm (không cần đăng ký).",

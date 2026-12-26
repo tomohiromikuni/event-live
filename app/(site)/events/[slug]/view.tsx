@@ -27,6 +27,7 @@ import MapThumb from '@/components/MapThumb';
 import ThemeThumb from '@/components/ThemeThumb';
 import { themeFor } from '@/lib/themes';
 import { crowdSummary } from '@/lib/summary';
+import { floorInside } from '@/lib/venueFloor';
 import { eventFaq, facilitiesJsonLd, faqJsonLd, ldScript, webPageJsonLd } from '@/lib/structured';
 import { goodVenueName, MIN_VENUE_SPOTS, venuePath } from '@/lib/venues';
 import { areaPath, newYearSeason, NEWYEAR_PATH } from '@/lib/areas';
@@ -283,7 +284,8 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
   const shortTime = firstTime.length <= 16 ? firstTime : '';
 
   // 「概要」タブの中身（開催概要）
-  const summary = crowdSummary(e, spots, categories);
+  const outer = spots.filter((s) => !floorInside(s)); // まとめ・よくある質問には、館内図だけのトイレを入れない
+  const summary = crowdSummary(e, outer, categories);
   const shuttleCat = categories.find((c) => c.slug === 'shuttle');
   const hasShuttle = !hide.has('shuttle') && !!e.shuttle_info?.trim() || (!!shuttleCat && spots.some((s) => s.category_id === shuttleCat.id && s.source !== 'user'));
   // 会場ページがある会場か（常設の施設が3件以上）
@@ -299,7 +301,7 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
   // 開催エリアの言葉（名前の頭の地名・近くの駅・市区町村）。「大曲 臨時駐車場」のように地名で調べた人にも当たるように（運営者の依頼 2026-12）
   const areas = isEn ? [] : areaWords(e, stationArea(spots, venueLevel !== 'none' && (e.lat || e.lng) ? [e.lat, e.lng] : null));
   const areaLabel = areas[0] ? (areas[0] === cityShort(e.city) ? e.city : `${areas[0]}${e.city && !areas[0].includes(cityShort(e.city)) ? `（${e.city}）` : ''}`) : '';
-  const faq = !isEn && !e.is_sample ? eventFaq(e, spots, categories, summary, hide, areaLabel) : [];
+  const faq = !isEn && !e.is_sample ? eventFaq(e, outer, categories, summary, hide, areaLabel) : [];
   const placeName = goodVenueName(e.venue_name) ? e.venue_name : `${e.prefecture}${e.city}`;
   const ldDesc = `${e.name}（${fmtRange(e.start_date, e.end_date)}・${e.prefecture}${e.city}）の駐車場・トイレ${hasShuttle ? '・シャトルバス' : ''}の場所と、来場者が投稿する当日の混雑状況。`;
   const ld = e.is_sample ? [] : [
@@ -307,7 +309,7 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
     breadcrumbJsonLd(e, pageUrl, venueOk ? { name: raw!.venue_name, url: `${siteUrl()}${venuePath(raw!.prefecture, raw!.venue_name)}` } : null),
     ...(isEn ? [] : [webPageJsonLd({ url: pageUrl, name: `${e.name}の駐車場・トイレ・混雑状況`, description: ldDesc, modified: Number(raw?.updated_at ?? 0), about: `${pageUrl}#event` })]),
     ...(faq.length ? [faqJsonLd(faq, pageUrl)] : []),
-    ...(() => { const f = facilitiesJsonLd(e.name, pageUrl, spots, categories, venueLevel !== 'none' && (e.lat || e.lng) ? [e.lat, e.lng] : null); return f ? [f] : []; })(),
+    ...(() => { const f = facilitiesJsonLd(e.name, pageUrl, outer, categories, venueLevel !== 'none' && (e.lat || e.lng) ? [e.lat, e.lng] : null); return f ? [f] : []; })(),
   ];
   const overview = (
     <>
