@@ -61,7 +61,7 @@ export default function LeafletMap(props: Props) {
   const el = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const libRef = useRef<typeof L | null>(null);
-  const homeRef = useRef<(() => void) | null>(null);
+  const homeRef = useRef<((still?: boolean) => void) | null>(null);
   const venueRef = useRef<L.LatLng | null>(null);
   const markerLayer = useRef<L.LayerGroup | null>(null);
   const shapeLayer = useRef<L.LayerGroup | null>(null);
@@ -101,9 +101,10 @@ export default function LeafletMap(props: Props) {
           else m0.setView(all[0] ?? [36.5, 138], all.length ? 16 : 5);
         };
         // 「会場へ」：会場そのもの（範囲があれば範囲、無ければ会場の位置）。施設（臨時駐車場など）には寄せない（運営者の指摘 2026-12）
-        homeRef.current = () => {
-          if (ring) m0.fitBounds(lib.latLngBounds(ring), { ...pad, maxZoom: 17 });
-          else if (vc) m0.setView(vc, vl0 === 'vague' ? 15.5 : 16);
+        homeRef.current = (still = false) => {
+          const an = still ? { animate: false } : {};
+          if (ring) m0.fitBounds(lib.latLngBounds(ring), { ...pad, ...an, maxZoom: 17 });
+          else if (vc) m0.setView(vc, vl0 === 'vague' ? 15.5 : 16, an);
           else fitAll();
         };
         venueRef.current = pts.length ? lib.latLngBounds(pts).getCenter() : cbRef.current.center ? lib.latLng(cbRef.current.center) : null;
@@ -281,7 +282,7 @@ export default function LeafletMap(props: Props) {
         // 地図の外の大きなボタン（EventLive）からも押せるようにし、状態・うまくいかない理由を知らせる
         const tell = (on: boolean, error = '', far = 0) => window.dispatchEvent(new CustomEvent('evenow:locate-state', { detail: { on, error, far } }));
         let last: L.LatLng | null = null;
-        window.addEventListener('evenow:home', () => homeRef.current?.());
+        window.addEventListener('evenow:home', (e) => homeRef.current?.(!!(e as CustomEvent<{ still?: boolean } | null>).detail?.still));
         window.addEventListener('evenow:show-me', () => { if (last) map.setView(last, 16); });
         const stop = () => {
           if (watch != null) navigator.geolocation.clearWatch(watch);
@@ -335,8 +336,11 @@ export default function LeafletMap(props: Props) {
         const b = lib.DomUtil.create('button', 'locate-btn home-btn');
         b.type = 'button'; const tx = makeTx(cbRef.current.lang ?? 'ja'), ja = (cbRef.current.lang ?? 'ja') === 'ja';
         b.type = 'button'; b.textContent = ja ? '🚩 会場へ' : tx('🚩 Venue'); b.title = ja ? '会場の表示に戻る' : tx('Back to the venue');
+        // 館内図のある会場は「会場内へ」＝会場に吸い込まれて館内図が開く（運営者の依頼 2026-12-26・lib/venueDive.ts）
+        const go = cbRef.current.onVenueClick;
+        if (go) { b.classList.add('go-in'); b.textContent = `🚪 ${FT.into[cbRef.current.lang ?? 'ja']}`; b.title = FT.into[cbRef.current.lang ?? 'ja']; }
         lib.DomEvent.disableClickPropagation(b);
-        b.onclick = () => homeRef.current?.();
+        b.onclick = () => (go ? cbRef.current.onVenueClick?.() : homeRef.current?.());
         return b;
       },
     });
@@ -352,7 +356,7 @@ export default function LeafletMap(props: Props) {
     for (const s of cbRef.current.shapes ?? []) {
       if (s.coords.length < 2) continue;
       const st = shapeStyle(s.style);
-      const common = { color: st.color, weight: s.kind === 'line' ? 5 : 2, dashArray: st.dashed ? '8 6' : undefined, interactive: s.style === 'venue' && !!cbRef.current.onVenueClick };
+      const common = { className: s.style === 'venue' ? 'venue-area' : undefined, color: st.color, weight: s.kind === 'line' ? 5 : 2, dashArray: st.dashed ? '8 6' : undefined, interactive: s.style === 'venue' && !!cbRef.current.onVenueClick };
       const layerShape = s.kind === 'area'
         ? lib.polygon(s.coords, s.style === 'venue' ? { ...common, weight: small(s.coords) ? 3 : 4, opacity: 0.95, dashArray: small(s.coords) ? undefined : '10 6', ...(cbRef.current.onVenueClick ? { fillColor: '#ffd23f', fillOpacity: 0.5 } : { fillColor: st.color, fillOpacity: 0.16 }) } : { ...common, fillColor: st.color, fillOpacity: 0.18 })
         : lib.polyline(s.coords, { ...common, opacity: 0.85, lineCap: 'round' });

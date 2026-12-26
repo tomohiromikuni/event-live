@@ -1963,3 +1963,20 @@ html:has(.admin-m), html:has(.admin-m) body, html:has(.event-page), html:has(.ev
 .vf-note { margin: 8px 0 0; font-size: 12.5px; line-height: 1.6; color: #4b4560; font-weight: 700; }
 .vf-note.small { font-size: 11.5px; }
 .vf-src { display: block; margin-top: 10px; text-align: center; }
+
+/* 会場の中へ吸い込まれる動き（lib/venueDive.ts・運営者の判断 2026-12-26） */
+.vdive { position: fixed; inset: 0; z-index: 1990; overflow: hidden; background: #e5e7eb; }
+.vdive-map { position: absolute; inset: 0; will-change: transform; }
+.vdive-area { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.vdive-glow { position: absolute; inset: 0; background: #fff3c4; opacity: 0; }
+.home-btn.go-in { background: #ffd23f; }
+.floor-sheet.dive { animation: floorin .34s cubic-bezier(.2, .8, .3, 1); transform-origin: 50% 45%; }
+.floor-sheet.leave { animation: floorout .17s ease-in forwards; transform-origin: 50% 45%; }
+.sheet-backdrop.leave { animation: vfhide .17s forwards; }
+@keyframes floorin { from { opacity: 0; scale: .55; } 45% { opacity: 1; } to { opacity: 1; scale: 1; } }
+@keyframes floorout { from { opacity: 1; scale: 1; } to { opacity: 0; scale: .55; } }
+@keyframes vfhide { to { opacity: 0; } }
+/* 全画面の地図（2600）から開いたときは、館内図・動きを地図より手前に（2026-12-26 修正：地図の裏に開いていた） */
+body:has(.map-card.map-top.full) .vdive { z-index: 2690; }
+body:has(.map-card.map-top.full) .sheet-backdrop { z-index: 2700; }
+body:has(.map-card.map-top.full) .sheet { z-index: 2701; }

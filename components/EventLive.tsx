@@ -14,6 +14,7 @@ import ShareButtons from './ShareButtons';
 import { composePost, shareUrl } from '@/lib/share';
 import { distM, fromMeText, nameFromMe, type Geo } from '@/lib/fromMe';
 import { PUBLIC_SPOT_CATS, simplifyShapes, type MapShape } from '@/lib/shapes';
+import { venueDive } from '@/lib/venueDive';
 import VenueFloor, { type FloorPin } from './VenueFloor';
 import { floorInside, floorName, floorPart, floorToilet, FT } from '@/lib/venueFloor';
 import { STAFF_SHOW_MS, STAFF_STALE_MS, staffLevel, staffQueueText, type StaffNow } from '@/lib/staffOptions';
@@ -415,7 +416,13 @@ export default function EventLive(p: Props) {
 
   // 館内図（会場をタップすると開く・運営者の依頼 2026-12-26。まず幕張メッセ＝lib/venueFloor.ts）
   const [floorOpen, setFloorOpen] = useState(false);
-  const swipeFloor = useSwipeClose(() => setFloorOpen(false));
+  /** 館内図の出方：dive＝吸い込まれて開いた / leave＝外へ戻る途中 */
+  const [floorMove, setFloorMove] = useState<'' | 'dive' | 'leave'>('');
+  const closeFloor = () => {
+    if (venueDive(document.getElementById('map'), 'out', () => { setFloorOpen(false); setFloorMove(''); })) setFloorMove('leave');
+    else { setFloorOpen(false); setFloorMove(''); }
+  };
+  const swipeFloor = useSwipeClose(() => { setFloorOpen(false); setFloorMove(''); window.dispatchEvent(new CustomEvent('evenow:home', { detail: { still: true } })); });
   const floorSpots = (p.hide ?? []).includes('toilet') || p.simple ? [] : visibleSpots.filter((s) => s.source === 'venue' && floorToilet(s.ext_id));
   const floor = floorToilet(floorSpots[0]?.ext_id)?.fl;
   const floorPins: FloorPin[] = floorSpots.map((s) => {
@@ -426,7 +433,9 @@ export default function EventLive(p: Props) {
     return { id: s.id, x: x.x, y: x.y, side: x.side, level: x.floor, title: nm(s.name), label: lang === 'ja' ? x.short : x.shortEn,
       html: `<span class="mk${old ? ' stale' : ''}" style="border-color:${levelColor(r?.level)}">${iconHtml('category', c.slug, c.icon, 15)}${badge}</span>` };
   });
-  const openFloor = () => setFloorOpen(true);
+  const openFloor = () => {
+    if (!venueDive(document.getElementById('map'), 'in', () => { setFloorMove('dive'); setFloorOpen(true); })) { setFloorMove(''); setFloorOpen(true); }
+  };
 
   async function post(spotId: number, value: string) {
     if (posting) return;
@@ -927,9 +936,9 @@ export default function EventLive(p: Props) {
 
       {floor && floorOpen && (
         <>
-          <div className="sheet-backdrop" onClick={() => setFloorOpen(false)} />
-          <div className="sheet floor-sheet" role="dialog" aria-label={`${lang === 'ja' ? floor.venue : floor.en}${FT.title[lang]}`} {...swipeFloor}>
-            <VenueFloor floor={floor} pins={floorPins} lang={lang} onPick={setSelected} onClose={() => setFloorOpen(false)} />
+          <div className={`sheet-backdrop ${floorMove}`} onClick={closeFloor} />
+          <div className={`sheet floor-sheet ${floorMove}`} role="dialog" aria-label={`${lang === 'ja' ? floor.venue : floor.en}${FT.title[lang]}`} {...swipeFloor}>
+            <VenueFloor floor={floor} pins={floorPins} lang={lang} onPick={setSelected} onClose={closeFloor} />
           </div>
         </>
       )}

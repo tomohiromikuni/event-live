@@ -133,6 +133,7 @@ type W = Record<Lang, string>;
 const w = (ja: string, en: string, zh: string, zht: string, ko: string, vi: string): W => ({ ja, en, zh, 'zh-tw': zht, ko, vi });
 export const FT = {
   go: w('中へ ›', 'Inside ›', '馆内 ›', '館內 ›', '실내 ›', 'Bên trong ›'),
+  into: w('会場内へ', 'Go inside', '进入馆内', '進入館內', '실내로', 'Vào trong'),
   inside: w('の中を見る', 'See inside', '查看馆内', '查看館內', '실내 보기', 'Xem bên trong'),
   sub: w('トイレ {n}か所・混み具合', '{n} toilets · how busy they are', '{n}处厕所・拥挤情况', '{n}處廁所・擁擠情況', '화장실 {n}곳 · 혼잡도', '{n} nhà vệ sinh · tình trạng đông'),
   title: w('の館内トイレ', ' toilets', ' 馆内厕所', ' 館內廁所', ' 실내 화장실', ' – nhà vệ sinh'),
