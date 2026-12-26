@@ -150,7 +150,6 @@ export const DICT: Record<string, [zh: string, ko: string]> = {
   "Close the map": ["关闭地图", "지도 닫기"],
   "Enlarge": ["放大", "크게"],
   "Go": ["前往", "가기"],
-  "Tap the map to move it": ["点击地图后即可拖动", "지도를 누르면 움직일 수 있어요"],
   "📍 Go here": ["📍 前往这里", "📍 여기로 가기"],
   "📍 Go near here": ["📍 前往这附近", "📍 이 근처로 가기"],
   "Blue dot = you": ["蓝点是你", "파란 점이 나"],

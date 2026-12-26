@@ -607,9 +607,6 @@ button[aria-busy="true"] { opacity: .75; cursor: wait; }
 .map-card.map-top .live-map { margin: 0; border-top: 0; }
 .map-card.map-top .live-map .map { height: 46vh; min-height: 280px; max-height: 440px; border-top: 0; }
 .map-card.map-top .locate-far, .map-card.map-top .locate-err { margin: 0 12px 10px; }
-.map-lock-hint { position: absolute; left: 50%; bottom: 30px; transform: translateX(-50%); z-index: 800; background: #ffd23f; color: var(--ink); border: 2.5px solid var(--ink); box-shadow: 0 3px 0 var(--ink); font-size: 14px; font-weight: 900; padding: 7px 16px; border-radius: 999px; white-space: nowrap; cursor: pointer; animation: hintPulse 1.6s ease-in-out infinite; }
-@keyframes hintPulse { 0%, 100% { transform: translateX(-50%) scale(1); } 50% { transform: translateX(-50%) scale(1.06); } }
-@media (prefers-reduced-motion: reduce) { .map-lock-hint { animation: none; } }
 .map-card .live-map { margin: 0 -14px -12px; border-top: 1.5px solid var(--border); border-radius: 0 0 var(--radius) var(--radius); overflow: hidden; }
 .sheet-posts { margin-top: 12px; border-top: 1.5px solid var(--border); padding-top: 8px; }
 .sheet-posts .feed-item { padding: 6px 0; }

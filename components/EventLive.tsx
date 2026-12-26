@@ -682,7 +682,7 @@ export default function EventLive(p: Props) {
           <button type="button" className={toiletSex === 'male' ? 'on' : ''} aria-pressed={toiletSex === 'male'} onClick={() => setToiletSex('male')}>🚹 {t('男性用')}{sexStatus('male')}</button>
         </div>
       )}
-      {/* 地図（タブのすぐ下・選んだ種類だけ）。最初はページのスクロールを妨げないよう固定し、地図をタップすると動かせる */}
+      {/* 地図（タブのすぐ下・選んだ種類だけ）。最初から指で動かせる（運営者の依頼 2026-12-26） */}
       {/* 会場の位置も、位置の分かる施設も無いとき（会場が市区町村までしか分からない・2026-12）は地図を出さない（一覧だけ） */}
       {!p.simple && !(p.geo && !p.center && !p.spots.some((s) => !s.generic && (s.lat || s.lng))) && (
         <div className={`topic-card map-card map-top ${mapFull ? 'full' : ''}`} id="map" style={{ scrollMarginTop: 70 }}>
@@ -690,7 +690,7 @@ export default function EventLive(p: Props) {
             {/* 地図を大きく（全画面）／元に戻す */}
             <button type="button" className="map-full-btn" onClick={() => setMapFull((v) => { if (!v) window.dispatchEvent(new Event('evenow:map-full')); return !v; })}
               aria-label={t(mapFull ? '地図を閉じる' : '地図を大きく見る')}>{mapFull ? `✕ ${t('閉じる')}` : `⤢ ${t('大きく')}`}</button>
-            <LeafletMap canvas={p.canvas} geo={p.geo} center={p.center} venueLevel={level} markers={markers} shapes={level === 'sure' ? mapShapes : mapShapes.filter((sh) => sh.style !== 'venue')} lockUntilTap
+            <LeafletMap canvas={p.canvas} geo={p.geo} center={p.center} venueLevel={level} markers={markers} shapes={level === 'sure' ? mapShapes : mapShapes.filter((sh) => sh.style !== 'venue')} wheelAfterTouch
               onMarkerClick={setSelected} focus={sel && !sel.generic ? { lat: sel.lat, lng: sel.lng } : null} flyTo={flyTo} locate={p.geo} lang={lang} />
             <div className="legend">
               {/* 色の意味は、いま選んでいるタブの投稿の選択肢そのもの（駐車場なら 空きあり／残りわずか／満車）。1行に収めるため短い言い方 */}

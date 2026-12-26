@@ -142,7 +142,6 @@ export const ZHT: Record<string, string> = {
  "Close the map": "關閉地圖",
  "Enlarge": "放大",
  "Go": "前往",
- "Tap the map to move it": "點選地圖後即可拖動",
  "📍 Go here": "📍 前往這裡",
  "📍 Go near here": "📍 前往這附近",
  "Blue dot = you": "藍點是你",

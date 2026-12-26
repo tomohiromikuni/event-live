@@ -37,8 +37,8 @@ type Props = {
   still?: boolean;
   /** 会場の印：sure＝旗のピン／vague＝ぼかした円「会場のあたり」／none＝出さない */
   venueLevel?: 'sure' | 'vague' | 'none';
-  /** 最初は動かさない（指1本でページをスクロールできる）。地図をタップすると動かせるようになる */
-  lockUntilTap?: boolean;
+  /** ページの途中に置く地図：マウスのホイールは、地図を押す・動かすまで効かせない（指では最初から動かせる） */
+  wheelAfterTouch?: boolean;
 };
 
 /**
@@ -133,7 +133,7 @@ export default function LeafletMap(props: Props) {
       renderMarkers();
       if (cbRef.current.geo && cbRef.current.locate) addLocateControl(map, lib);
       if (cbRef.current.mini) showMini(map, lib);
-      if (cbRef.current.lockUntilTap) lockUntilTap(map, lib);
+      if (cbRef.current.wheelAfterTouch) wheelAfterTouch(map);
       // 地図の枠の大きさが変わったら（全画面の切り替えなど）、地図を描き直す
       if (typeof ResizeObserver !== 'undefined') { const ro = new ResizeObserver(() => map.invalidateSize()); ro.observe(map.getContainer()); }
       cbRef.current.onReady?.(map, lib);
@@ -146,20 +146,16 @@ export default function LeafletMap(props: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  /** 最初は地図を固定（ページのスクロールが地図に吸われない）。地図をタップすると動かせる */
-  function lockUntilTap(map: L.Map, lib: typeof L) {
-    const parts = [map.dragging, map.touchZoom, map.scrollWheelZoom, map.doubleClickZoom];
-    parts.forEach((h) => h.disable());
-    const c = map.getContainer();
-    c.classList.add('map-locked');
-    const hint = lib.DomUtil.create('div', 'map-lock-hint', c);
-    const lang = cbRef.current.lang ?? 'ja';
-    hint.textContent = lang === 'ja' ? '👆 地図をタップすると動かせます' : `👆 ${makeTx(lang)('Tap the map to move it')}`;
-    const unlock = () => { parts.forEach((h) => h.enable()); c.classList.remove('map-locked'); hint.remove(); };
-    map.once('click', unlock);
-    lib.DomEvent.on(hint, 'click', (e) => { lib.DomEvent.stop(e); unlock(); });
-    window.addEventListener('evenow:locate', () => { if (!(window as unknown as { __evenowQuiet?: boolean }).__evenowQuiet) unlock(); }, { once: true });
-    window.addEventListener('evenow:map-full', unlock, { once: true }); // 全画面にしたら自由に動かせるように // 現在地ボタンを押したら自由に動かせるように（自動の現在地では固定のまま）
+  /**
+   * 地図は最初から指で動かせる（運営者の依頼 2026-12-26：「タップすると動かせます」の固定はやめた）。
+   * パソコンのマウスのホイールだけは、ページを読み進める途中で地図が拡大・縮小しないよう、地図を押す・動かすまで効かせない
+   */
+  function wheelAfterTouch(map: L.Map) {
+    map.scrollWheelZoom.disable();
+    const on = () => map.scrollWheelZoom.enable();
+    map.once('click', on);
+    map.once('dragstart', on);
+    window.addEventListener('evenow:map-full', on, { once: true });
   }
 
   /**

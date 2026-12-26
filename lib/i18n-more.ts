@@ -145,7 +145,6 @@ export const MORE: Record<'vi', Record<string, string>> = {
     "Close the map": "Đóng bản đồ",
     "Enlarge": "Phóng to",
     "Go": "Đi",
-    "Tap the map to move it": "Chạm vào bản đồ để di chuyển",
     "📍 Go here": "📍 Đi đến đây",
     "📍 Go near here": "📍 Đi đến gần đây",
     "Blue dot = you": "Chấm xanh = bạn",

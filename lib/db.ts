@@ -772,7 +772,13 @@ UPDATE events SET lat = 37.032434, lng = 138.821215, loc_src = 'manual', automap
   // V102：上越国際のトイレ・駐車場を次の定期実行ですぐ入れ直す（0円）
   `UPDATE events SET osm_built = '', automap_at = 0 WHERE slug = 'ev-mxlk9hq744s'`,
   // V103：場所の分からない名前を直す（運営者の了承 2026-12-26）
-  `UPDATE events SET name = '上越国際スキー場 大晦日カウントダウン2026', updated_at = (extract(epoch from now()) * 1000)::bigint WHERE slug = 'ev-mxlk9hq744s'`];
+  `UPDATE events SET name = '上越国際スキー場 大晦日カウントダウン2026', updated_at = (extract(epoch from now()) * 1000)::bigint WHERE slug = 'ev-mxlk9hq744s'`,
+  // V104：どこにでもある名前（「地下駐車場」など）だけで、会場から1.5kmより遠くに置かれた公式の駐車場・トイレを「位置未確認」にもどす（幕張の駐車場が船橋に置かれていた・2026-12-26）
+  `UPDATE spots s SET generic = 1, lat = 0, lng = 0, note = regexp_replace(s.note, '位置は[^・]*', '地図の位置は未確認') FROM events e, spot_categories c
+    WHERE e.id = s.event_id AND c.id = s.category_id AND s.source = 'official_temp' AND s.generic = 0 AND c.slug IN ('parking', 'toilet') AND (e.lat <> 0 OR e.lng <> 0)
+      AND s.name ~ '(地下|立体|屋上|[県市町村区]営)' AND e.end_date >= '2026-12-26'
+      AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.spot_id = s.id)
+      AND sqrt(power((s.lat - e.lat) * 111000, 2) + power((s.lng - e.lng) * 111000 * cos(radians(e.lat)), 2)) > 1500`];
 
 export type Param = string | number | null;
 /** SQL を実行して行を返す（プレースホルダは $1, $2 …） */

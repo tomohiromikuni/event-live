@@ -127,6 +127,10 @@ export function distToRing(p: Geo, ring: Geo[]): number {
 /** 会場の範囲から、この距離までを探す（範囲が分かるとき） */
 export const RING_MARGIN_M = 300;
 
+/** どこにでもある言葉（地下・市営・第2・北 など）だけの駐車場・トイレの名前か。固有の部分が2文字以上残らないもの */
+export const plainLotName = (name: string) => name.normalize('NFKC')
+  .replace(/駐車場|パーキング|トイレ|お手洗い?|公衆|公共|地下|地上|立体|平面|屋上|屋外|屋内|有料|無料|月極|来客用?|来場者用?|お客様用?|一般|専用|共同|臨時|仮設|特設|[県市町村区公民]営|公園|広場|会場|男子|女子|男女|多目的|多機能|車椅子|車いす|第?[0-9一二三四五六七八九十]+|[東西南北左右前後横裏上下中用の]|[a-z]/gi, '').length < 2;
+
 /** 全国の抽出データから、名前が一致するトイレ・駐車場を探す（会場から3km以内）。公式が案内する駐車場の位置合わせに使う */
 export async function findFacilityByName(center: Geo, name: string, kind: 'toilet' | 'parking', radius = 3000): Promise<Geo | null> {
   const n = (s: string) => s.normalize('NFKC').replace(/[\s・()（）「」]/g, '').toLowerCase();
@@ -139,7 +143,14 @@ export async function findFacilityByName(center: Geo, name: string, kind: 'toile
   const core = (s: string) => s.replace(/^(駐車場|パーキング|トイレ|会場)[:：]?/, '').replace(/(第?[0-9０-９一二三四五六七八九十]+)?(駐車場|パーキング|トイレ|お手洗い|グラウンド|グランド|校庭|運動場|広場|前|横|裏)$/g, '').replace(/(第?[0-9０-９一二三四五六七八九十]+)$/, '');
   const wc = core(want);
   const same = (o: string) => o === want || o.includes(want) || (want.includes(o) && o.length >= 4) || (wc.length >= 3 && core(o) === wc);
-  const hits = els.filter((e) => e.tags?.amenity === amen && e.tags?.name && same(n(e.tags.name)));
+  // 「地下駐車場」「市営駐車場」のように、どこにでもある言葉だけの名前は手がかりにしない（2026-12-26：幕張の「県営第二地下駐車場」が7km離れた船橋の「地下駐車場」に置かれた）。
+  // 名前がまったく同じで、会場から500m以内のときだけ使う
+  const hits = els.filter((e) => {
+    if (e.tags?.amenity !== amen || !e.tags?.name) return false;
+    const o = n(e.tags.name);
+    if (!plainLotName(want) && !plainLotName(o)) return same(o);
+    return o === want && distanceM(center, [e.lat!, e.lon!]) <= 500;
+  });
   if (!hits.length) return null;
   hits.sort((a, b) => distanceM(center, [a.lat!, a.lon!]) - distanceM(center, [b.lat!, b.lon!]));
   return [hits[0].lat!, hits[0].lon!];
