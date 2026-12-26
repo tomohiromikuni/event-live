@@ -4,6 +4,7 @@ import { floorLabel, FT, MK, MK_HALLS, type Floor, type FloorToilet } from '@/li
 import { IX, IX_62, IX_63, IX_C2 } from '@/lib/venueFloorIntex';
 import { SD } from '@/lib/venueFloorSapporo';
 import { NS } from '@/lib/venueFloorNissan';
+import { KK, kk } from '@/lib/venueFloorKokuritsu';
 import type { Lang } from '@/lib/i18n';
 
 /**
@@ -228,7 +229,44 @@ function Nissan({ ja, level }: { ja: boolean; level: number }) {
   );
 }
 
-const DRAW: Record<string, (p: { ja: boolean; level: number }) => ReactNode> = { makuhari: Makuhari, intex: Intex, sapporo: Sapporo, nissan: Nissan };
+/** 国立競技場：だ円に近い形だけの簡単な図（向きは公式と同じ＝上が青山門） */
+function Kokuritsu({ ja, level }: { ja: boolean; level: number }) {
+  /** 四角に少し近いだ円（rx, ry は公式の図の大きさ） */
+  const ring = (rx: number, ry: number, n = 2.4) => Array.from({ length: 73 }, (_, i) => {
+    const a = (i / 72) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
+    return `${(KK.x + Math.sign(c) * Math.abs(c) ** (2 / n) * rx * KK.k).toFixed(1)},${(KK.y + Math.sign(s) * Math.abs(s) ** (2 / n) * ry * KK.k).toFixed(1)}`;
+  }).join(' ');
+  const t = (px: number, py: number, a: string, b: string, o: { s?: number; c?: string; w?: number; a?: 'start' | 'middle' | 'end' } = {}) => { const [x, y] = kk(px, py); return <T key={a + px} x={x} y={y + 4} s={o.s ?? 12} c={o.c ?? SOFT} w={o.w} a={o.a}>{ja ? a : b}</T>; };
+  const box = (x0: number, y0: number, x1: number, y1: number, on = true) => { const [x, y] = kk(x0, y0); return <rect x={x} y={y} width={(x1 - x0) * KK.k} height={(y1 - y0) * KK.k} fill={on ? '#fff3c4' : '#efeadf'} stroke={INK} strokeWidth={2} strokeOpacity={on ? 1 : 0.35} />; };
+  const one = level === 1, two = level === 2, g = { s: 15, w: 900, c: INK }, bb = { s: 10.5, c: '#8a6d00' };
+  const seats = one ? [['131', 763, 318], ['128', 908, 324], ['126', 1008, 348], ['124', 1080, 392], ['122', 1128, 450], ['120', 1158, 554], ['117', 1128, 734], ['115', 1080, 794], ['113', 1008, 836], ['111', 908, 862], ['108', 763, 866], ['105', 618, 862], ['103', 516, 836], ['101', 440, 794], ['145', 396, 734], ['142', 362, 562], ['140', 396, 450], ['138', 440, 392], ['136', 516, 348], ['134', 618, 324]]
+    : two ? [['237', 763, 288], ['234', 908, 296], ['231', 1040, 336], ['228', 1118, 392], ['225', 1180, 486], ['222', 1200, 614], ['219', 1164, 742], ['216', 1098, 820], ['213', 1002, 868], ['210', 908, 892], ['206', 763, 900], ['202', 616, 892], ['261', 526, 868], ['258', 428, 820], ['255', 362, 742], ['252', 328, 614], ['249', 346, 486], ['246', 402, 392], ['243', 486, 336], ['240', 616, 296]]
+      : [['338', 763, 262], ['335', 912, 268], ['331', 1080, 332], ['328', 1160, 400], ['325', 1216, 524], ['322', 1216, 660], ['319', 1160, 784], ['316', 1080, 852], ['312', 912, 916], ['309', 763, 922], ['306', 612, 916], ['302', 446, 852], ['357', 366, 784], ['354', 310, 660], ['351', 310, 524], ['348', 366, 400], ['345', 446, 332], ['341', 612, 268]];
+  return (
+    <>
+      {!one && !two ? null : <>{box(140, 445, 262, 738)}{box(1264, 445, 1386, 738)}{box(662, 112, 864, 200)}</>}
+      <polygon points={one ? ring(526, 414) : two ? ring(526, 420) : ring(562, 446)} fill="#fff3c4" stroke={INK} strokeWidth={2} />
+      <polygon points={one ? ring(426, 304) : two ? ring(458, 334) : ring(478, 356)} fill="#fff" stroke={INK} strokeWidth={2} />
+      <polygon points={ring(346, 226)} fill="#e6eddd" stroke={INK} strokeWidth={2} strokeOpacity={0.35} />
+      <rect x={KK.x - 186 * KK.k} y={KK.y - 121 * KK.k} width={372 * KK.k} height={242 * KK.k} fill="none" stroke={INK} strokeOpacity={0.3} strokeWidth={2} />
+      {t(763, 588, 'ピッチ', 'Pitch', { s: 24, w: 900 })}
+      {t(763, 398, 'バックスタンド', 'Back stand')}{t(763, 786, 'メインスタンド', 'Main stand')}{t(490, 588, '北サイド', 'North')}{t(1036, 588, '南サイド', 'South')}
+      {(seats as [string, number, number][]).map(([n, x, y]) => t(x, y, n, n, { s: 11.5 }))}
+      {/* 入口（公式の名前） */}
+      {one && <>
+        {t(198, 575, 'A', 'A', { s: 20, w: 900, c: INK })}{t(198, 606, '千駄ケ谷門', 'Sendagaya', { s: 10.5 })}{t(1328, 575, 'E', 'E', { s: 20, w: 900, c: INK })}{t(1328, 606, '外苑門', 'Gaien', { s: 10.5 })}
+        {t(763, 92, 'G 青山門', 'G Aoyama Gate', g)}{t(763, 1030, 'C 中央門', 'C Central Gate', g)}{t(334, 268, 'H', 'H', g)}{t(1190, 268, 'F', 'F', g)}{t(334, 920, 'B', 'B', g)}{t(1190, 920, 'D', 'D', g)}
+        {t(420, 336, 'H1・H2', 'H1–H2', { s: 11, w: 900, c: INK })}{t(1106, 336, 'F1・F2', 'F1–F2', { s: 11, w: 900, c: INK })}{t(420, 850, 'B1・B2', 'B1–B2', { s: 11, w: 900, c: INK })}{t(1106, 850, 'D1・D2', 'D1–D2', { s: 11, w: 900, c: INK })}
+      </>}
+      {two && <>{t(198, 590, 'A1', 'A1', g)}{t(1328, 590, 'E1', 'E1', g)}{t(763, 140, 'G1 青山門', 'G1 Aoyama', g)}</>}
+      {level === 4 && <>{t(284, 382, 'A2', 'A2', g)}{t(284, 806, 'A6', 'A6', g)}{t(1242, 382, 'E6', 'E6', g)}{t(1242, 806, 'E2', 'E2', g)}</>}
+      {/* ベビーケアルーム（公式の図の場所。使えるかは催しごとにちがう） */}
+      {(one ? [[1098, 276], [300, 474], [1202, 808], [540, 882]] : two ? [[336, 388], [1190, 388]] : [[296, 440], [1226, 756]]).map(([x, y]) => t(x, y, 'ベビーケア', 'Baby care', bb))}
+    </>
+  );
+}
+
+const DRAW: Record<string, (p: { ja: boolean; level: number }) => ReactNode> = { makuhari: Makuhari, intex: Intex, sapporo: Sapporo, nissan: Nissan, kokuritsu: Kokuritsu };
 /** 行きたい所へ寄るボタン（at＝図の上の範囲 x0, y0, x1, y1・level を指定すると階も切り替える） */
 const JUMPS: Record<string, { ja: string; en: string; at: [number, number, number, number]; level?: number }[]> = {
   makuhari: ([
@@ -241,6 +279,10 @@ const JUMPS: Record<string, { ja: string; en: string; at: [number, number, numbe
     { ja: '5号館', en: 'Hall 5', at: [370, 570, 725, 775], level: 1 }, { ja: '6号館A・B', en: 'Hall 6 A/B', at: [940, 540, 1290, 1095], level: 1 },
     { ja: '6号館C・D', en: 'Hall 6 C/D', at: [1015, 540, 1290, 1095], level: 3 }, { ja: '2階 会議場', en: '2F rooms', at: [360, 480, 670, 775], level: 2 },
   ] as { ja: string; en: string; at: [number, number, number, number]; level?: number }[]).map((j) => ({ ...j, at: [IX.x(j.at[0]), IX.y(j.at[1]), IX.x(j.at[2]), IX.y(j.at[3])] })),
+  kokuritsu: [
+    { ja: '北（A）', en: 'North (A)', at: [20, 110, 400, 690] }, { ja: '南（E）', en: 'South (E)', at: [570, 110, 950, 690] },
+    { ja: '東（G）', en: 'East (G)', at: [215, 20, 755, 330] }, { ja: '西（C）', en: 'West (C)', at: [215, 470, 755, 750] },
+  ],
   nissan: [
     { ja: '東側', en: 'East', at: [175, 15, 755, 330] }, { ja: '西側', en: 'West', at: [175, 415, 755, 750] },
     { ja: '北側', en: 'North', at: [25, 100, 420, 645] }, { ja: '南側', en: 'South', at: [510, 100, 905, 645] },
