@@ -8,12 +8,12 @@ import type { Floor, FloorToilet } from './venueFloor';
  * - 緯度経度は、会場の真ん中の位置と図の向きから計算した目安（館内図の外には出さない）
  */
 type Side = FloorToilet['side'];
-type Opt = Partial<Pick<FloorToilet, 'wc' | 'os' | 'baby' | 'babyW'>> & { only?: 'f' | 'm'; /** 多目的トイレだけの所 */ multi?: true; side?: Side; short?: string; shortEn?: string };
+type Opt = Partial<Pick<FloorToilet, 'wc' | 'os' | 'baby' | 'babyW'>> & { only?: 'f' | 'm'; /** 多目的トイレだけの所 */ multi?: true; /** 男女共用・車いす対応の所 */ uni?: true; side?: Side; short?: string; shortEn?: string };
 /** 階ごとの合わせ方：公式の図の (ox, oy) を、館内図の真ん中 (cx, cy) に置いて k 倍 */
 export type Fit = { ox: number; oy: number; k: number; /** この階だけ、館内図の1が何mかがちがうとき */ m?: number };
 type Venue = { key: string; cx: number; cy: number; lat: number; lng: number; /** 館内図の1が何mか */ m: number; /** 図の上の方角（北＝0・東＝90） */ up: number; fit: Record<number, Fit> };
 
-export const ARENA: Record<'vantelin' | 'yokoari' | 'karena' | 'osakajo' | 'escon' | 'ajinomoto' | 'bigsight', Venue> = {
+export const ARENA: Record<'vantelin' | 'yokoari' | 'karena' | 'osakajo' | 'escon' | 'ajinomoto' | 'bigsight' | 'ariake' | 'portmesse' | 'marinemesse', Venue> = {
   vantelin: { key: 'vantelin', cx: 465, cy: 420, lat: 35.185955, lng: 136.947395, m: 0.377, up: 105, fit: { 2: { ox: 683, oy: 718, k: 300 / 593 }, 3: { ox: 661, oy: 695, k: 300 / 553 }, 4: { ox: 535, oy: 537, k: 300 / 477 }, 5: { ox: 709, oy: 673, k: 300 / 597 } } },
   yokoari: { key: 'yokoari', cx: 465, cy: 410, lat: 35.51227, lng: 139.62019, m: 0.194, up: 45, fit: { 1: { ox: 354, oy: 215, k: 0.95 }, 2: { ox: 1070, oy: 411, k: 0.95 }, 3: { ox: 353, oy: 1141, k: 0.95 } } },
   karena: { key: 'karena', cx: 465, cy: 330, lat: 35.46444, lng: 139.63056, m: 0.165, up: 60, fit: { 1: { ox: 345, oy: 285, k: 1.35 }, 3: { ox: 1045, oy: 285, k: 1.35 }, 4: { ox: 345, oy: 855, k: 1.35 }, 5: { ox: 1045, oy: 855, k: 1.35 }, 7: { ox: 345, oy: 1435, k: 1.35 } } },
@@ -22,16 +22,20 @@ export const ARENA: Record<'vantelin' | 'yokoari' | 'karena' | 'osakajo' | 'esco
   ajinomoto: { key: 'ajinomoto', cx: 465, cy: 400, lat: 35.664185, lng: 139.52708, m: 0.41, up: 64, fit: { 99: { ox: 427, oy: 402, k: 1.12 } } },
   // 1〜4階は全部の棟（右が会議棟・西・南）、6〜8階は会議棟だけを大きく
   bigsight: { key: 'bigsight', cx: 480, cy: 375, lat: 35.6309, lng: 139.79765, m: 0.98, up: 160, fit: { ...Object.fromEntries([1, 2, 3, 4].map((n) => [n, { ox: 1520, oy: 330, k: 0.7 }])), ...Object.fromEntries([6, 7, 8].map((n) => [n, { ox: 1960, oy: 540, k: 2.5, m: 0.275 }])) } },
+  ariake: { key: 'ariake', cx: 465, cy: 420, lat: 35.64327, lng: 139.79453, m: 0.158, up: 237, fit: { 1: { ox: 403, oy: 453, k: 1.25 }, 2: { ox: 434, oy: 393, k: 1.5 }, 3: { ox: 425, oy: 390, k: 1.333 }, 4: { ox: 481, oy: 397, k: 1.646 } } },
+  // 点は公式の図から直した「第3展示館の真ん中からの距離（m）」（右が北・下が東）。第1展示館だけは向きと位置を見やすく変えてある＝pmAt
+  portmesse: { key: 'portmesse', cx: 465, cy: 500, lat: 35.048133, lng: 136.845806, m: 1 / 2.2, up: 270, fit: { 1: { ox: 120, oy: 133, k: 2.2 }, 2: { ox: 120, oy: 133, k: 2.2 } } },
+  marinemesse: { key: 'marinemesse', cx: 465, cy: 450, lat: 33.607263, lng: 130.402104, m: 0.186, up: 310, fit: { 1: { ox: 570, oy: 500, k: 0.85 }, 2: { ox: 575, oy: 527, k: 0.85 } } },
 };
 
 const maker = (v: Venue) => (id: string, floor: number, px: number, py: number, place: string, placeEn: string, short: string, shortEn: string, o: Opt = {}): FloorToilet => {
-  const { only, multi, side, ...rest } = o, f = v.fit[floor], dx = (px - f.ox) * f.k, dy = (py - f.oy) * f.k, a = (v.up * Math.PI) / 180;
+  const { only, multi, uni, side, ...rest } = o, f = v.fit[floor], dx = (px - f.ox) * f.k, dy = (py - f.oy) * f.k, a = (v.up * Math.PI) / 180;
   const m = f.m ?? v.m, e = (dx * Math.cos(a) - dy * Math.sin(a)) * m, n = (-dx * Math.sin(a) - dy * Math.cos(a)) * m;
-  const kind = multi ? '多目的' : only === 'f' ? '女子' : only === 'm' ? '男子' : '', kindEn = multi ? ' (accessible)' : only === 'f' ? " (women's)" : only === 'm' ? " (men's)" : '';
+  const kind = uni ? '男女共用・車いす対応' : multi ? '多目的' : only === 'f' ? '女子' : only === 'm' ? '男子' : '', kindEn = uni ? ' (all-gender / accessible)' : multi ? ' (accessible)' : only === 'f' ? " (women's)" : only === 'm' ? " (men's)" : '';
   return { ext: `floor:${v.key}:${floor}-${id}`, floor, name: `${floor === 99 ? '' : `${floor}階 `}${place}の${kind}トイレ`, en: floor === 99 ? `${placeEn[0].toUpperCase()}${placeEn.slice(1)}${kindEn}` : `${floor}F, ${placeEn}${kindEn}`,
     short: only ? `${short}（${kind}）` : short, shortEn: only ? `${shortEn} (${only === 'f' ? 'W' : 'M'})` : shortEn,
     lat: Number((v.lat + n / 111000).toFixed(6)), lng: Number((v.lng + e / (111320 * Math.cos((v.lat * Math.PI) / 180))).toFixed(6)),
-    approx: true, inside: true, x: Math.round(v.cx + dx), y: Math.round(v.cy + dy), side, ...rest, ...(multi ? { wc: true } : {}) };
+    approx: true, inside: true, x: Math.round(v.cx + dx), y: Math.round(v.cy + dy), side, ...rest, ...(multi || uni ? { wc: true } : {}) };
 };
 const W = { wc: true } as const, WO = { wc: true, os: true } as const, B = { baby: true } as const;
 const L = { side: 'left' } as const, R = { side: 'right' } as const, U = { side: 'up' } as const;
@@ -145,6 +149,49 @@ const bigsight: FloorToilet[] = [
   bg('a', 8, '8', 1263, 143, '会議棟・801の近く', 'Conference Tower, near 801', '801の近く', 'Near 801', { os: true, baby: true, ...U }), bg('b', 8, '8', 1194, 180, '会議棟・レストランの近く', 'Conference Tower, near the restaurant', 'レストランの近く', 'Near restaurant', ALL),
 ];
 
+/* ───── 有明アリーナ（公式のフロアマップ。メインアリーナの側だけ＝サブアリーナ・レストランの側は入れない） ───── */
+const ak = maker(ARENA.ariake);
+const gate = (id: string, floor: number, x: number, y: number, n: string, o: Opt = {}) => ak(id, floor, x, y, `${n.replace('-', '・')}番ゲートの近く`, `near Gate ${n}`, `${n.replace('-', '・')}番`, `Gate ${n}`, o);
+const ariake: FloorToilet[] = [
+  gate('6u', 1, 631, 338, '6', { uni: true, baby: true, short: '6番 共用', shortEn: 'Gate 6 all', ...R }), gate('6f', 1, 618, 403, '6', { only: 'f', ...L }), gate('5m', 1, 624, 552, '5', { only: 'm', ...WO, ...R }),
+  gate('9u', 2, 285, 188, '9-10', { uni: true, os: true, short: '9・10番 共用', shortEn: 'Gate 9-10 all', ...U }), gate('89', 2, 419, 190, '8-9', U), gate('7u', 2, 565, 188, '7-8', { uni: true, os: true, baby: true, short: '7・8番 共用', shortEn: 'Gate 7-8 all', ...U }),
+  ak('ent', 2, 228, 331, '入口（10番ゲートの側）', 'by the entrance (Gate 10 side)', '入口', 'Entrance', { ...W, ...L }), gate('7f', 2, 619, 306, '7', { only: 'f', ...R }), gate('4m', 2, 618, 473, '4', { only: 'm', ...W, ...R }),
+  gate('2u', 2, 282, 597, '1-2', { uni: true, os: true, baby: true, short: '1・2番 共用', shortEn: 'Gate 1-2 all' }), gate('23', 2, 419, 597, '2-3'), gate('3u', 2, 562, 597, '3-4', { uni: true, os: true, short: '3・4番 共用', shortEn: 'Gate 3-4 all' }),
+  gate('21u', 3, 205, 202, '21', { uni: true, os: true, short: '21番 共用', shortEn: 'Gate 21 all', ...L }), gate('21m', 3, 280, 187, '21', { only: 'm', ...U }), gate('20f', 3, 382, 181, '19-20', { only: 'f' }), gate('18m', 3, 462, 183, '18-19', { only: 'm', ...W, ...U }), gate('17m', 3, 568, 187, '17', { only: 'm' }),
+  gate('16u', 3, 640, 202, '16-17', { uni: true, os: true, baby: true, short: '16・17番 共用', shortEn: 'Gate 16-17 all', ...R }), gate('15m', 3, 667, 274, '15-16', { only: 'm', ...R }), gate('14f', 3, 667, 352, '14-15', { only: 'f', ...R }), gate('13f', 3, 667, 428, '13-14', { only: 'f', ...R }), gate('12f', 3, 667, 507, '12-13', { only: 'f', ...R }),
+  gate('12u', 3, 640, 578, '12', { uni: true, os: true, short: '12番 共用', shortEn: 'Gate 12 all', ...R }), gate('11m', 3, 568, 594, '11-12', { only: 'm' }), gate('26m', 3, 280, 594, '26-27', { only: 'm' }), gate('25u', 3, 205, 578, '25-26', { uni: true, os: true, baby: true, short: '25・26番 共用', shortEn: 'Gate 25-26 all', ...L }),
+  gate('24f', 3, 185, 507, '24-25', { only: 'f', ...L }), gate('22m', 3, 185, 274, '22', { only: 'm', ...L }),
+  gate('33', 4, 328, 243, '33', { multi: true, ...L }), gate('30', 4, 635, 551, '30', { multi: true, ...R }),
+];
+
+/* ───── ポートメッセなごや（第1〜第3展示館。イベント館・コンベンションセンター・交流センターは入れない） ───── */
+/** 公式の図の点 → 第3展示館の真ん中からの距離（m）。第1展示館は入口の側を上にして、近くに大きめに置く */
+export const pmAt = (hall: 1 | 2 | 3, x: number, y: number, level = 1): [number, number] => hall === 3 ? [(x - 163) * 0.3315, (y - 351) * 0.3315] : hall === 2 ? [223 - (y - 297) * 0.22, 89 + (x - 240) * 0.22] : [120 - (x - 525) * 0.51, 245 - (y - (level === 2 ? 864 : 231)) * 0.51];
+const pt = maker(ARENA.portmesse);
+const pm = (hall: 1 | 2 | 3, id: string, floor: number, x: number, y: number, place: string, placeEn: string, short: string, shortEn: string, o: Opt = {}): FloorToilet => {
+  const f = pt(`${hall}${id}`, floor, ...pmAt(hall, x, y, floor), `第${hall}展示館 ${place}`, `Exhibition Hall ${hall}, ${placeEn}`, hall === 1 ? short : `第${hall} ${short}`, hall === 1 ? shortEn : `Hall ${hall} ${shortEn}`, o);
+  if (hall !== 1) return f;
+  const u = (x - 525) * 0.33, v = (y - (floor === 2 ? 864 : 231)) * 0.33; // 第1展示館の本当の位置（地図データの建物の向き）
+  return { ...f, lat: Number((35.047177 + (-0.71 * u - 0.71 * v) / 111000).toFixed(6)), lng: Number((136.848962 + (0.71 * u - 0.71 * v) / 91000).toFixed(6)) };
+};
+const portmesse: FloorToilet[] = [
+  pm(1, 'fa', 1, 353, 392, '入口側・ホールAの前', 'entrance side, Hall A', 'A 入口側', 'A front', { only: 'm', ...W, ...U }), pm(1, 'fb', 1, 457, 392, '入口側・ホールBの前', 'entrance side, Hall B', 'B 入口側', 'B front', { only: 'f', ...U }), pm(1, 'fc', 1, 565, 392, '入口側・ホールCの前', 'entrance side, Hall C', 'C 入口側', 'C front', { only: 'm', ...U }), pm(1, 'fd', 1, 682, 392, '入口側・ホールDの前', 'entrance side, Hall D', 'D 入口側', 'D front', { ...W, ...U }),
+  pm(1, 'ba', 1, 375, 62, '奥・ホールAの側', 'far side, Hall A', 'A 奥', 'A far', { only: 'f' }), pm(1, 'bb', 1, 481, 62, '奥・ホールBの側', 'far side, Hall B', 'B 奥', 'B far', { only: 'm' }), pm(1, 'bc', 1, 587, 62, '奥・ホールCの側', 'far side, Hall C', 'C 奥', 'C far', { only: 'f' }),
+  pm(1, 'bd', 1, 697, 62, '奥・ホールDの側（D1搬入口の左）', 'far side, Hall D', 'D 奥', 'D far'), pm(1, 'be', 1, 755, 62, '奥・ホールDの角の側', 'far side, Hall D corner', 'D 奥の角', 'D far corner', { only: 'm', ...L }),
+  pm(1, 'ga', 2, 353, 1020, 'ホールAの前', 'Hall A', 'A', 'A', { only: 'f', ...W, ...U }), pm(1, 'gb', 2, 457, 1020, 'ホールBの前', 'Hall B', 'B', 'B', { only: 'm', ...U }), pm(1, 'gc', 2, 564, 1020, 'ホールCの前', 'Hall C', 'C', 'C', { only: 'f', ...U }), pm(1, 'gd', 2, 669, 1020, 'ホールDの前', 'Hall D', 'D', 'D', { only: 'm', ...W, ...U }), pm(1, 'ge', 2, 718, 1026, '206号室の横', 'by room 206', '206の横', 'by 206', L),
+  pm(2, 'nw', 1, 88, 33, '北西の角', 'north-west corner', '北西', 'NW', { ...W, ...U }), pm(2, 'ne', 1, 390, 33, '北東の角', 'north-east corner', '北東', 'NE'), pm(2, 'sw', 1, 88, 560, '南西の角', 'south-west corner', '南西', 'SW', U), pm(2, 'se', 1, 390, 563, '南東の角', 'south-east corner', '南東', 'SE', W),
+  pm(3, 'a', 1, 286, 111, '北側・西の端', 'north side, west end', '北側 1', 'north 1', { ...W, ...R }), pm(3, 'b', 1, 286, 267, '北側・真ん中より西', 'north side, west of the middle', '北側 2', 'north 2', R), pm(3, 'c', 1, 286, 432, '北側・真ん中より東', 'north side, east of the middle', '北側 3', 'north 3', R), pm(3, 'd', 1, 286, 591, '北側・東の端', 'north side, east end', '北側 4', 'north 4', { ...W, ...R }),
+];
+
+/* ───── マリンメッセ福岡A館 ───── */
+const mm = maker(ARENA.marinemesse);
+const marinemesse: FloorToilet[] = [
+  mm('l', 1, 278, 574, '展示室の左（入口から見て）', 'left of the hall (from the entrance)', '左', 'Left', { ...W, ...L }), mm('r', 1, 898, 574, '展示室の右（入口から見て）', 'right of the hall (from the entrance)', '右', 'Right', { ...W, ...R }), mm('out', 1, 985, 926, '屋外（建物の外・右の角）', 'outdoors, right corner of the building', '屋外', 'Outdoor'),
+  mm('conf', 2, 803, 85, '大会議室の横（奥）', 'by the Large Conference Room (far side)', '大会議室の横', 'By conf. room', W),
+  mm('sea2', 2, 290, 325, '海のモールの奥', 'Oceans Mall, far part', '海のモール 奥', 'Oceans Mall far', { ...W, ...L }), mm('sea1', 2, 285, 735, '海のモールの手前（入口側）', 'Oceans Mall, entrance side', '海のモール 手前', 'Oceans Mall near', { ...W, ...L }),
+  mm('mt2', 2, 896, 325, '山のモールの奥', 'Mountain Mall, far part', '山のモール 奥', 'Mountain Mall far', R), mm('mt1', 2, 895, 735, '山のモールの手前（入口側）', 'Mountain Mall, entrance side', '山のモール 手前', 'Mountain Mall near', { ...W, ...R }),
+];
+
 const day = '2026-12-26';
 export const ARENAS: Floor[] = [
   { key: 'vantelin', venue: 'バンテリンドーム', title: 'バンテリンドーム ナゴヤ', en: 'Vantelin Dome Nagoya', prefecture: '愛知県', src: 'https://www.nagoya-dome.co.jp/guidemap.php', guide: 'https://www.nagoya-dome.co.jp/guidemap.php', checked: day, w: 930, h: 800, levels: [2, 3, 4, 5], toilets: vantelin },
@@ -154,4 +201,8 @@ export const ARENAS: Floor[] = [
   { key: 'escon', venue: 'エスコンフィールド', title: 'エスコンフィールド HOKKAIDO', en: 'ES CON FIELD HOKKAIDO', prefecture: '北海道', src: 'https://www.hkdballpark.com/pdf/floormap.pdf', guide: 'https://www.hkdballpark.com/pdf/floormap.pdf', checked: day, w: 930, h: 890, levels: [1, 2, 3], toilets: escon },
   { key: 'ajinomoto', venue: '味の素スタジアム', en: 'Ajinomoto Stadium', prefecture: '東京都', src: 'https://www.ajinomotostadium.com/seat/', guide: 'https://www.ajinomotostadium.com/seat/', checked: day, w: 930, h: 780, levels: [99], toilets: ajinomoto },
   { key: 'bigsight', venue: 'ビッグサイト', title: '東京ビッグサイト', en: 'Tokyo Big Sight', prefecture: '東京都', src: 'https://www.bigsight.jp/visitor/floormap/', guide: 'https://www.bigsight.jp/visitor/floormap/', checked: day, w: 960, h: 760, levels: [1, 2, 3, 4, 6, 7, 8], toilets: bigsight },
+  { key: 'ariake', venue: '有明アリーナ', en: 'Ariake Arena', prefecture: '東京都', src: 'https://ariake-arena.tokyo/floor/', guide: 'https://ariake-arena.tokyo/floor/', checked: day, w: 930, h: 840, levels: [1, 2, 3, 4], toilets: ariake },
+  // リンクはトップページへ・「名古屋市国際展示場」と書く、が会場の決まり
+  { key: 'portmesse', venue: 'ポートメッセ', title: 'ポートメッセなごや', en: 'Port Messe Nagoya', prefecture: '愛知県', src: 'https://portmesse.com/', guide: 'https://portmesse.com/', checked: day, w: 930, h: 1010, levels: [1, 2], toilets: portmesse },
+  { key: 'marinemesse', venue: 'マリンメッセ福岡A館', en: 'Marine Messe Fukuoka Hall A', prefecture: '福岡県', src: 'https://www.marinemesse.or.jp/messe/facilities', guide: 'https://www.marinemesse.or.jp/messe/facilities', checked: day, w: 930, h: 940, levels: [1, 2], toilets: marinemesse },
 ];

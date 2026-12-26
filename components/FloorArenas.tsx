@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ARENA, flat } from '@/lib/venueFloorArenas';
+import { ARENA, flat, pmAt } from '@/lib/venueFloorArenas';
 
 /**
  * 有名な会場の館内図（運営者の依頼 2026-12-26）。公式の図の色・アイコン・細かい線は使わず、位置だけを合わせた簡単な線で描く。
@@ -233,6 +233,62 @@ export function BigSight({ ja, level }: P) {
   </>;
 }
 
+/** 有明アリーナ：四角いメインアリーナ。数字はゲートの番号 */
+export function Ariake({ ja, level }: P) {
+  const { t, X, Y, poly, box } = kit('ariake', level, ja);
+  const big = { s: 20, w: 900, c: INK }, gates = (g: [string, number, number][]) => g.map(([n, x, y]) => <g key={n}><rect x={X(x) - 15} y={Y(y) - 12} width={30} height={24} rx={6} fill={INK} /><text x={X(x)} y={Y(y) + 6} fontSize={15} fontWeight={900} fill="#fff" textAnchor="middle">{n}</text></g>);
+  if (level === 1) return <>
+    {box(68, 230, 738, 676, '#fffdf5', 10)}{poly([[68, 230], [582, 230], [582, 676], [68, 676]], SEAT, { so: 0.4 })}
+    {poly([[167, 316], [503, 316], [530, 343], [530, 562], [503, 589], [167, 589], [140, 562], [140, 343]], '#fff')}{t(330, 440, 'メインアリーナ', 'Main Arena', big)}{t(330, 466, '（1階はアリーナ席へ入る人の階）', '(1F: for arena-floor seats)', {})}
+    {gates([['6', 634, 258], ['5', 634, 648]])}{t(700, 453, '広場', 'Lobby', { c: PALE })}
+  </>;
+  if (level === 2) return <>
+    {box(182, 136, 700, 650, HALL, 10)}{poly([[232, 218], [635, 218], [635, 570], [232, 570]], SEAT, { so: 0.4 })}{poly([[290, 280], [545, 280], [573, 308], [573, 480], [545, 508], [290, 508], [264, 480], [264, 308]], '#fff')}
+    {t(419, 385, 'メインアリーナ', 'Main Arena', big)}{t(419, 408, '（この階のゲートは1〜10番）', '(Gates 1-10)', {})}{t(207, 448, '入口', 'Entrance', { s: 16, w: 900, c: INK })}
+    {gates([['9', 342, 155], ['8', 496, 155], ['10', 207, 268], ['7', 650, 268], ['1', 207, 519], ['4', 650, 519], ['2', 342, 632], ['3', 496, 632]])}
+  </>;
+  if (level === 3) return <>
+    {poly([[225, 126], [625, 126], [709, 210], [709, 570], [625, 655], [225, 655], [141, 570], [141, 210]], HALL)}{box(208, 212, 645, 572, SEAT)}{box(265, 215, 588, 570, '#fff')}{t(425, 385, 'メインアリーナ', 'Main Arena', big)}{t(425, 412, '（この階のゲートは11〜27番）', '(Gates 11-27)', {})}
+    {gates([['21', 261, 147], ['19', 424, 147], ['17', 587, 147], ['22', 156, 314], ['23', 156, 390], ['24', 156, 466], ['15', 698, 314], ['14', 698, 390], ['13', 698, 466], ['26', 261, 636], ['12', 587, 636]])}
+  </>;
+  return <>
+    {box(251, 185, 711, 610, HALL, 10)}{box(362, 268, 600, 526, '#fff')}{t(481, 392, 'メインアリーナ', 'Main Arena', big)}{t(481, 414, '（この階のゲートは28〜33番）', '(Gates 28-33)', {})}
+    {gates([['33', 270, 270], ['32', 428, 230], ['31', 534, 230], ['28', 428, 565], ['29', 534, 565], ['30', 696, 526]])}
+  </>;
+}
+
+/** ポートメッセなごや：第1〜第3展示館（右が北）。第1展示館は入口の側を上にして近くに描く */
+export function PortMesse({ ja, level }: P) {
+  const { t, poly } = kit('portmesse', level, ja);
+  const b = (h: 1 | 2 | 3, x0: number, y0: number, x1: number, y1: number, fill: string, o = {}) => poly([[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y]) => pmAt(h, x, y)), fill, o);
+  const g = { s: 22, w: 900, c: INK }, two = level === 2;
+  return <>
+    <g opacity={two ? 0.4 : 1}>
+      {b(3, 26, 79, 300, 623, '#fffdf5')}{b(3, 52, 79, 275, 623, two ? '#fff' : HALL)}{t(0, 0, '第3展示館', 'Hall 3', g)}{t(66, -64, '← 入口', '← Entrance', { s: 12 })}{t(66, 1, '← 入口', '← Entrance', { s: 12 })}
+      {b(2, 70, 22, 413, 573, '#fffdf5')}{b(2, 104, 47, 376, 535, two ? '#fff' : HALL)}{t(223, 89, '第2展示館', 'Hall 2', g)}{t(223, 42, '入口（ロビー）▼', 'Entrance ▼', { s: 12 })}
+      {t(108, 72, '← 交流センター →', '← Main Hall →', { s: 13 })}
+    </g>
+    {two && t(120, 20, '2階があるのは第1展示館だけ', '2F: Exhibition Hall 1 only', { s: 16, w: 900, c: INK })}
+    {b(1, 206, 50, 843, 410, '#fffdf5')}{two ? b(1, 206, 87, 843, 375, '#fff') : (['A', 'B', 'C', 'D'] as const).map((n, i) => { const e = [206, 418, 525, 631, 843]; return <g key={n}>{b(1, e[i], 87, e[i + 1], 375, HALL)}{t(pmAt(1, (e[i] + e[i + 1]) / 2, 231)[0], 262, `ホール${n}`, `Hall ${n}`, { s: 16, w: 900, c: INK })}</g>; })}
+    {t(two ? 120 : 12, two ? 250 : 232, two ? '第1展示館（ホールの上）' : '第1展示館', 'Exhibition Hall 1', g)}
+    {t(120, 352, '第1展示館は、本当はもっと離れています（入口・歩行者デッキの側が上）', 'Hall 1 is actually farther away (entrance side is up)', { s: 14 })}{t(150, -60, '図の右が北（第2・第3展示館）', 'North is right (Halls 2-3)', { s: 12, c: PALE, a: 'start' })}
+  </>;
+}
+
+/** マリンメッセ福岡A館：1階は多目的展示室、2階はまわりの通路（海のモール・山のモール） */
+export function MarineMesse({ ja, level }: P) {
+  const { t, box, poly } = kit('marinemesse', level, ja);
+  const g = { s: 22, w: 900, c: INK };
+  if (level === 1) return <>
+    {poly([[180, 4], [957, 4], [957, 948], [872, 948], [872, 905], [796, 905], [796, 965], [726, 965], [726, 994], [454, 994], [454, 965], [385, 965], [385, 925], [315, 925], [315, 941], [180, 941]], '#fffdf5')}{box(331, 103, 845, 792, HALL)}
+    {t(588, 420, '多目的展示室', 'Exhibition hall', g)}{t(588, 860, 'エントランスロビー', 'Entrance lobby', { s: 17, w: 900, c: INK })}{t(588, 1022, '▲ 入口', '▲ Entrance', { s: 15, w: 900 })}
+  </>;
+  return <>
+    {poly([[186, 4], [319, 4], [319, 69], [396, 69], [396, 4], [784, 4], [784, 69], [928, 69], [928, 22], [963, 22], [963, 990], [797, 990], [797, 1052], [385, 1052], [385, 990], [186, 990]], HALL)}{poly([[347, 191], [836, 191], [854, 270], [854, 800], [836, 844], [338, 844], [327, 800], [327, 270]], '#fff')}
+    {t(590, 510, '1階の展示室の上', 'Above the 1F hall', g)}{box(444, 28, 617, 108, '#fff')}{t(530, 68, '大会議室', 'Conference Rm', { s: 13 })}{t(252, 530, '海のモール', 'Oceans Mall', { s: 15, w: 900, c: INK })}{t(910, 530, '山のモール', 'Mountain Mall', { s: 15, w: 900, c: INK })}{t(590, 945, 'エントランスロビーの上', 'Above the lobby', { s: 15 })}
+  </>;
+}
+
 type Jump = { ja: string; en: string; at: [number, number, number, number]; level?: number };
 /** 行きたい所へ寄るボタン（場所は館内図の点） */
 export const ARENA_JUMPS: Record<string, Jump[]> = {
@@ -242,5 +298,8 @@ export const ARENA_JUMPS: Record<string, Jump[]> = {
   osakajo: [{ ja: '入口4・5', en: 'Ent. 4–5', at: [130, 60, 560, 400], level: 1 }, { ja: '入口2・3', en: 'Ent. 2–3', at: [540, 190, 880, 560], level: 1 }, { ja: '入口1', en: 'Ent. 1', at: [330, 420, 760, 660], level: 1 }, { ja: '入口5・6', en: 'Ent. 5–6', at: [60, 170, 400, 520], level: 1 }],
   escon: [{ ja: '3塁側', en: '3B side', at: [110, 200, 440, 850] }, { ja: '1塁側', en: '1B side', at: [500, 200, 830, 850] }, { ja: '外野', en: 'Outfield', at: [150, 30, 800, 300] }, { ja: 'ネット裏', en: 'Home side', at: [190, 560, 760, 860] }],
   bigsight: [{ ja: '東', en: 'East', at: [10, 380, 520, 660], level: 1 }, { ja: '会議棟', en: 'Tower', at: [590, 430, 950, 720], level: 1 }, { ja: '西', en: 'West', at: [650, 240, 910, 430], level: 1 }, { ja: '南', en: 'South', at: [760, 5, 960, 250], level: 1 }],
+  ariake: [{ ja: '入口・10番', en: 'Entrance', at: [60, 130, 420, 710], level: 2 }, { ja: '4・7番', en: 'Gates 4/7', at: [520, 130, 880, 710], level: 2 }, { ja: '3階 13〜16番', en: '3F G13–16', at: [560, 170, 900, 680], level: 3 }, { ja: '3階 21〜25番', en: '3F G21–25', at: [60, 170, 400, 680], level: 3 }],
+  portmesse: [{ ja: '第1展示館', en: 'Hall 1', at: [90, 520, 840, 990], level: 1 }, { ja: '第2展示館', en: 'Hall 2', at: [540, 310, 850, 520], level: 1 }, { ja: '第3展示館', en: 'Hall 3', at: [90, 0, 330, 440], level: 1 }, { ja: '第1 2階', en: 'Hall 1 2F', at: [90, 520, 840, 990], level: 2 }],
+  marinemesse: [{ ja: '1階 左', en: '1F left', at: [110, 360, 420, 680], level: 1 }, { ja: '1階 右', en: '1F right', at: [560, 360, 880, 860], level: 1 }, { ja: '海のモール', en: 'Oceans Mall', at: [110, 160, 440, 730], level: 2 }, { ja: '山のモール', en: 'Mountain Mall', at: [520, 40, 840, 730], level: 2 }],
   ajinomoto: [{ ja: 'バック', en: 'Back', at: [230, 60, 720, 330] }, { ja: 'メイン', en: 'Main', at: [200, 520, 740, 770] }, { ja: '北', en: 'North', at: [40, 170, 340, 640] }, { ja: '南', en: 'South', at: [590, 170, 890, 640] }],
 };

@@ -28,6 +28,24 @@ const VENUES = {
   // PayPayドームは規約に差し止めが書かれているので館内図は作らず、まわりの駐車場・トイレだけ（運営者の依頼 2026-12-26）
   paypay: { venue: 'みずほPayPayドーム福岡', pref: '福岡県', city: '福岡市中央区', address: '福岡県福岡市中央区地行浜2-2-2', lat: 33.59528, lng: 130.36222, src: 'https://www.softbankhawks.co.jp/stadium/event_schedule/2027/',
     parking: '会場の駐車場は約1,700台。土日祝のコンサートの日は、開場してすぐ満車になり入れないことがあります。コンサートの日の予約は受け付けていません。公式は地下鉄・臨時バスをすすめています。となりの商業施設の駐車場は使えません（公式）。', notice: '会場の駐車場はすぐ満車になる見込み（予約なし・公式は地下鉄や臨時バスをすすめています）', toilet: '' },
+  ariake: { venue: '有明アリーナ', pref: '東京都', city: '江東区', address: '東京都江東区有明1-11-1', lat: 35.643429, lng: 139.794402, src: 'https://ariake-arena.tokyo/event/',
+    parking: 'イベントに来る人のための駐車場はありません。公共交通機関をご利用ください（公式）。', notice: '会場に来場者用の駐車場はありません',
+    toilet: '館内のトイレは1〜4階にあります（4階は車いす対応だけ）。3階がいちばん多く、女子は13〜15番・19番・24番のゲートの近くです。' },
+  port1: { venue: 'ポートメッセなごや 第1展示館', pref: '愛知県', city: '名古屋市港区', address: '愛知県名古屋市港区金城ふ頭2-2', lat: 35.047177, lng: 136.848962, src: 'https://portmesse.com/',
+    parking: '会場の立体駐車場は、一般の人は使えません。車のときは金城ふ頭駐車場へ（場所の指定はできません・車高の低い車は入れません・公式）。', notice: '会場の立体駐車場は使えません（車は金城ふ頭駐車場へ）',
+    toilet: '第1展示館のトイレは、1階の入口側と奥、2階の通路にあります。' },
+  port23: { venue: 'ポートメッセなごや 第2・第3展示館', pref: '愛知県', city: '名古屋市港区', address: '愛知県名古屋市港区金城ふ頭2-2', lat: 35.048, lng: 136.8449, src: 'https://portmesse.com/',
+    parking: '会場の立体駐車場は、一般の人は使えません。車のときは金城ふ頭駐車場へ（場所の指定はできません・車高の低い車は入れません・公式）。', notice: '会場の立体駐車場は使えません（車は金城ふ頭駐車場へ）',
+    toilet: '第2展示館のトイレは四すみ、第3展示館のトイレは北側の4か所です。' },
+  marinemesse: { venue: 'マリンメッセ福岡A館', pref: '福岡県', city: '福岡市博多区', address: '福岡県福岡市博多区沖浜町7-1', lat: 33.607263, lng: 130.402104, src: 'https://www.marinemesse.or.jp/messe/event',
+    parking: '駐車場の開く時間・料金は、会場の公式サイトの「駐車場」の案内でご確認ください。', notice: '',
+    toilet: '館内のトイレは、1階の左右と、2階の通路（海のモール・山のモール・大会議室の横）。建物の外にも1か所あります。' },
+  // 日本武道館は公式にトイレの場所の図が無い・TOYOTA ARENA TOKYO は規約に法的措置と書かれている＝館内図は作らない
+  budokan: { venue: '日本武道館', pref: '東京都', city: '千代田区', address: '東京都千代田区北の丸公園2-3', lat: 35.693274, lng: 139.749976, src: 'https://www.nipponbudokan.or.jp/event/',
+    parking: '来館者用の駐車場はありません。北の丸公園の第三駐車場は、コンサートの日は開場時間の1時間前から普通車が入れます（それより前は第一・第二駐車場へ）。とても混み合うことがあります（公式）。', notice: '会場に駐車場はありません（北の丸公園の第三駐車場は開場の1時間前から）',
+    toilet: '入場前のトイレは、中道場棟の中・北の丸公園第三駐車場の中・北の丸公園の中（レストハウスの裏）を使うよう案内されています（公式）。' },
+  toyota: { venue: 'TOYOTA ARENA TOKYO', pref: '東京都', city: '江東区', address: '東京都江東区青海1-3-1', lat: 35.626398, lng: 139.780572, src: 'https://www.toyota-arena-tokyo.jp/events/',
+    parking: '会場に一般の来場者用の駐車場はありません。公式が案内している近くの駐車場：青海東臨時駐車場（徒歩4分・普通車975台・1日1回2,000円・7:00〜22:00）、青海北臨時駐車場（徒歩7分・366台・24時間）、ダイバーシティ東京 プラザ（徒歩12分・約1,400台）。', notice: '会場に来場者用の駐車場はありません（近くの青海東臨時駐車場などへ）', toilet: '' },
 } satisfies Record<string, V>;
 type E = { v: keyof typeof VENUES; slug: string; /** 同じ催しがもうあるかを見る言葉 */ like: string; name: string; what: string; from: string; to: string; time: string; genre?: 'sports' | 'music'; url?: string; parking?: string; notice?: string };
 const EVENTS: E[] = [
@@ -74,15 +92,51 @@ const EVENTS: E[] = [
   { v: 'paypay', slug: 'sixtones-paypay-dome', like: 'SixTONES', name: 'SixTONES みずほPayPayドーム公演', what: 'SixTONES の福岡公演', from: '2027-02-20', to: '2027-02-21', time: '2/20 18:00開演、2/21 17:00開演' },
   { v: 'paypay', slug: 'anisama-fukuoka', like: 'ANISAMA|アニサマ', name: 'ANISAMA FUKUOKA（みずほPayPayドーム福岡）', what: 'アニソンのライブ ANISAMA FUKUOKA 2027', from: '2027-03-13', to: '2027-03-14', time: '' },
   { v: 'paypay', slug: 'mrchildren-paypay-dome', like: 'Mr.Children|ミスチル', name: 'Mr.Children みずほPayPayドーム公演', what: 'Mr.Children の福岡公演', from: '2027-04-24', to: '2027-04-25', time: '4/24 15:00開場・17:00開演、4/25 14:00開場・16:00開演' },
+  { v: 'ariake', slug: 'larc-en-ciel-ariake-arena', like: 'L.Arc|ラルク', name: 'L’Arc〜en〜Ciel 有明アリーナ公演', what: 'L’Arc〜en〜Ciel の東京公演', from: '2026-12-26', to: '2026-12-27', time: '12/26 16:00開場・17:00開演、12/27 15:00開場・16:00開演', url: 'https://ariake-arena.tokyo/event/' },
+  { v: 'ariake', slug: 'starz-ariake-arena', like: 'STARZ', name: 'STARZ 2026（有明アリーナ）', what: 'STARZ 2026', from: '2026-12-29', to: '2026-12-29', time: '13:00開場・14:00開演', url: 'https://ariake-arena.tokyo/event/' },
+  { v: 'ariake', slug: 'momoiro-utagassen-ariake-arena', like: 'ももいろ歌合戦', name: '第10回 ももいろ歌合戦（有明アリーナ）', what: '大晦日の第10回 ももいろ歌合戦', from: '2026-12-31', to: '2026-12-31', time: '11:30開場・13:00開演・20:30終演予定', url: 'https://ariake-arena.tokyo/event/' },
+  { v: 'ariake', slug: 'ado-ariake-arena', like: '^Ado', name: 'Ado 有明アリーナ公演', what: 'Ado の東京公演', from: '2027-01-10', to: '2027-01-11', time: '1/10 15:30開場・17:00開演、1/11 14:30開場・16:00開演', url: 'https://ariake-arena.tokyo/event/next/' },
+  { v: 'ariake', slug: 'nogizaka-star-tanjo-ariake-arena', like: '乃木坂スター誕生', name: '乃木坂スター誕生！LIVE（有明アリーナ）', what: '乃木坂スター誕生！LIVE', from: '2027-01-16', to: '2027-01-17', time: '1/16 16:30開場・18:00開演、1/17 10:30開場・12:00開演／16:30開場・18:00開演', url: 'https://ariake-arena.tokyo/event/next/' },
+  { v: 'ariake', slug: 'touken-ranbusai-ariake-arena', like: '真剣乱舞祭', name: '真剣乱舞祭2026 東京公演（ミュージカル『刀剣乱舞』・有明アリーナ）', what: 'ミュージカル『刀剣乱舞』～真剣乱舞祭2026～ の東京公演', from: '2027-01-28', to: '2027-01-31', time: '1/28・29 17:30開場・18:30開演、1/30・31 12:00開場・13:00開演／17:30開場・18:30開演', url: 'https://ariake-arena.tokyo/event/next/' },
+  { v: 'ariake', slug: 'urashimasakatasen-ariake-arena', like: '浦島坂田船', name: '浦島坂田船 有明アリーナ公演', what: '浦島坂田船 の東京公演', from: '2027-02-06', to: '2027-02-07', time: '2/6 16:00開場・17:00開演、2/7 14:00開場・15:00開演', url: 'https://ariake-arena.tokyo/event/two/' },
+  { v: 'ariake', slug: 'ini-ariake-arena', like: '^INI ', name: 'INI ファンミーティング（有明アリーナ）', what: 'INI の5周年ファンミーティング', from: '2027-02-10', to: '2027-02-10', time: '18:00開場・19:00開演', url: 'https://ariake-arena.tokyo/event/two/' },
+  { v: 'ariake', slug: 'ayafubumi-ariake-arena', like: 'AyaFubuMi|あやふぶみ', name: 'AyaFubuMi 1st Live（有明アリーナ）', what: 'AyaFubuMi 1st Live「百花繚乱あやふぶみ」', from: '2027-02-13', to: '2027-02-14', time: '両日とも 16:30開場・18:00開演', url: 'https://ariake-arena.tokyo/event/two/' },
+  { v: 'ariake', slug: 'liella-ariake-arena', like: 'Liella', name: 'ラブライブ！スーパースター!! Liella! 有明アリーナ公演', what: 'ラブライブ！スーパースター!! Liella! 8th LoveLive! Tour の東京公演', from: '2027-03-06', to: '2027-03-07', time: '3/6 16:30開場・17:30開演、3/7 16:00開場・17:00開演', url: 'https://ariake-arena.tokyo/event/three/' },
+  { v: 'ariake', slug: 'zerobaseone-ariake-arena', like: 'ZEROBASEONE', name: 'ZEROBASEONE 有明アリーナ公演', what: 'ZEROBASEONE の東京公演', from: '2027-03-12', to: '2027-03-14', time: '3/12 18:00開場・19:00開演、3/13 17:00開場・18:00開演、3/14 15:00開場・16:00開演', url: 'https://ariake-arena.tokyo/event/three/' },
+  { v: 'ariake', slug: 'creepy-nuts-ariake-arena', like: 'Creepy Nuts', name: 'Creepy Nuts 有明アリーナ公演', what: 'Creepy Nuts の東京公演', from: '2027-03-16', to: '2027-03-17', time: '両日とも 18:00開場・19:00開演', url: 'https://ariake-arena.tokyo/event/three/' },
+  { v: 'ariake', slug: 'toto-ariake-arena', like: '^TOTO ', name: 'TOTO 有明アリーナ公演', what: 'TOTO の東京公演', from: '2027-03-23', to: '2027-03-24', time: '両日とも 18:00開場・19:00開演', url: 'https://ariake-arena.tokyo/event/three/' },
+  { v: 'port1', slug: 'yamashita-tomohisa-port-messe', like: '山下智久|TOMOHISA YAMASHITA', name: '山下智久 ポートメッセなごや公演', what: '山下智久 TOUR 2026 DREAMING の名古屋公演', from: '2026-12-26', to: '2026-12-27', time: '' },
+  { v: 'port1', slug: 'inaba-port-messe', like: '稲葉浩志|INABA', name: '稲葉浩志 ポートメッセなごや公演', what: '稲葉浩志 LIVE 2026-2027～enV～ の名古屋公演', from: '2027-01-16', to: '2027-01-17', time: '' },
+  { v: 'port23', slug: 'creators-market-nagoya', like: 'クリエーターズマーケット', name: 'クリエーターズマーケット（ポートメッセなごや）', what: 'ものづくりの展示・販売 クリエーターズマーケット vol.55', from: '2027-01-16', to: '2027-01-17', time: '' },
+  { v: 'port23', slug: 'nagoya-camping-car-fair', like: 'キャンピングカーフェア', name: '名古屋キャンピングカーフェア2027 SPRING（ポートメッセなごや）', what: '名古屋キャンピングカーフェア2027 SPRING（会場は第3展示館）', from: '2027-02-20', to: '2027-02-21', time: '', genre: 'sports' },
+  { v: 'marinemesse', slug: 'uverworld-marine-messe', like: 'UVERworld', name: 'UVERworld マリンメッセ福岡公演', what: 'UVERworld LIVE TOUR 2026 の福岡公演', from: '2026-12-30', to: '2026-12-31', time: '12/30 17:00開演、12/31 16:00開演（カウントダウンライブではありません）' },
+  { v: 'marinemesse', slug: 'touken-ranbusai-marine-messe', like: '真剣乱舞祭', name: '真剣乱舞祭2026 福岡公演（ミュージカル『刀剣乱舞』・マリンメッセ福岡）', what: 'ミュージカル『刀剣乱舞』～真剣乱舞祭2026～ の福岡公演', from: '2027-01-22', to: '2027-01-24', time: '1/22 18:00開演、1/23 13:00開演／18:00開演、1/24 13:00開演' },
+  { v: 'marinemesse', slug: 'misia-marine-messe', like: 'MISIA', name: 'MISIA マリンメッセ福岡公演', what: 'MISIA の福岡公演', from: '2027-01-30', to: '2027-01-31', time: '1/30 17:00開演、1/31 16:00開演' },
+  { v: 'budokan', slug: 'yellow-monkey-budokan', like: 'YELLOW MONKEY|イエローモンキー', name: 'THE YELLOW MONKEY 日本武道館公演', what: 'THE YELLOW MONKEY の日本武道館公演', from: '2026-12-28', to: '2026-12-28', time: '17:30開場・18:30開演' },
+  { v: 'budokan', slug: 'buck-tick-budokan', like: 'BUCK.TICK', name: 'BUCK∞TICK 日本武道館公演', what: 'BUCK∞TICK の日本武道館公演', from: '2026-12-29', to: '2026-12-29', time: '17:30開場・18:30開演' },
+  { v: 'budokan', slug: 'hotei-budokan', like: '布袋', name: '布袋寅泰 日本武道館公演', what: '布袋寅泰 の日本武道館公演', from: '2026-12-30', to: '2026-12-31', time: '12/30 17:00開場・18:00開演、12/31 15:00開場・16:00開演' },
+  { v: 'budokan', slug: 'tm-revolution-budokan', like: 'T.M.Revolution|西川貴教', name: 'T.M.Revolution 日本武道館公演', what: 'T.M.Revolution の日本武道館公演', from: '2027-01-01', to: '2027-01-01', time: '16:00開場・17:00開演' },
+  { v: 'budokan', slug: 'seikima2-budokan', like: '聖飢魔', name: '聖飢魔II 日本武道館公演', what: '聖飢魔II の日本武道館公演', from: '2027-01-09', to: '2027-01-10', time: '1/9 17:00開場・18:00開演、1/10 16:00開場・17:00開演' },
+  { v: 'budokan', slug: 'hinatazaka46-budokan', like: '日向坂', name: '日向坂46 日本武道館公演', what: '日向坂46 の日本武道館公演', from: '2027-01-16', to: '2027-01-17', time: '両日とも 14:30開場・16:00開演' },
+  { v: 'budokan', slug: 'lovelive-budokan', like: 'ラブライブ', name: 'ラブライブ！ 日本武道館公演', what: 'ラブライブ！ の日本武道館公演', from: '2027-01-22', to: '2027-01-24', time: '1/22・23 16:00開場・17:00開演、1/24 14:30開場・15:30開演' },
+  { v: 'budokan', slug: 'aiko-budokan', like: 'aiko', name: 'aiko 日本武道館公演', what: 'aiko の日本武道館公演', from: '2027-01-29', to: '2027-01-30', time: '1/29 17:30開場・18:30開演、1/30 16:30開場・17:30開演' },
+  { v: 'budokan', slug: 'skapara-budokan', like: 'スカパラ', name: '東京スカパラダイスオーケストラ 日本武道館公演', what: '東京スカパラダイスオーケストラ の日本武道館公演', from: '2027-02-11', to: '2027-02-12', time: '両日とも 17:00開場・18:00開演' },
+  { v: 'budokan', slug: 'megadeth-budokan', like: 'メガデス|MEGADETH', name: 'メガデス 日本武道館公演', what: 'メガデス の日本武道館公演', from: '2027-02-24', to: '2027-02-25', time: '両日とも 18:00開場・19:00開演' },
+  { v: 'toyota', slug: 'new-horizon-fest-toyota-arena', like: 'NEW HORIZON FEST', name: 'NEW HORIZON FEST 2026（TOYOTA ARENA TOKYO）', what: '音楽フェス NEW HORIZON FEST 2026', from: '2026-12-28', to: '2026-12-28', time: '9:30開場・11:00開演' },
+  { v: 'toyota', slug: 'lisa-toyota-arena', like: '^LiSA ', name: 'LiSA TOYOTA ARENA TOKYO公演', what: 'LiSA の東京公演', from: '2027-01-09', to: '2027-01-10', time: '1/9 16:00開場・17:00開演、1/10 15:00開場・16:00開演', url: 'https://www.toyota-arena-tokyo.jp/events/?year=2027&month=01' },
+  { v: 'toyota', slug: 'prime-video-boxing-toyota-arena', like: 'PRIME VIDEO BOXING', name: 'PRIME VIDEO BOXING（TOYOTA ARENA TOKYO）', what: 'ボクシング PRIME VIDEO BOXING 17', from: '2027-01-11', to: '2027-01-11', time: '15:00開場・第1試合 16:00開始予定', genre: 'sports', url: 'https://www.toyota-arena-tokyo.jp/events/?year=2027&month=01' },
+  { v: 'toyota', slug: 'roselia-toyota-arena', like: 'Roselia', name: 'Roselia TOYOTA ARENA TOKYO公演', what: 'Roselia の10周年ライブツアーの東京公演', from: '2027-01-30', to: '2027-01-30', time: '16:30開場・18:00開演（予定）', url: 'https://www.toyota-arena-tokyo.jp/events/?year=2027&month=01' },
+  { v: 'toyota', slug: 'hakuho-cup-toyota-arena', like: '白鵬杯', name: '第17回 世界相撲大会 白鵬杯（TOYOTA ARENA TOKYO）', what: '第17回 世界相撲大会 白鵬杯', from: '2027-02-13', to: '2027-02-14', time: '', genre: 'sports', url: 'https://www.toyota-arena-tokyo.jp/events/?year=2027&month=02' },
+  { v: 'toyota', slug: 'lisani-toyota-arena', like: 'LISANI|リスアニ', name: 'LISANI！ TOKYO 2027（TOYOTA ARENA TOKYO）', what: 'アニソンのライブ LISANI！TOKYO 2027', from: '2027-02-20', to: '2027-02-21', time: '両日とも 15:00開場・16:00開演', url: 'https://www.toyota-arena-tokyo.jp/events/?year=2027&month=02' },
 ];
 
-export async function addArenas2027(q: Q, only?: keyof typeof VENUES) {
+export async function addArenas2027(q: Q, only?: (keyof typeof VENUES)[]) {
   const now = Date.now();
   const genres = new Map((await q<{ id: number; slug: string }>("SELECT id, slug FROM genres WHERE slug IN ('music', 'sports')")).map((g) => [g.slug, g.id]));
   if (genres.size < 2) return; // まだ何も入っていない新しいデータベース
   const { enableSimpleMode } = await import('./simple');
   for (const e of EVENTS) {
-    if (only && e.v !== only) continue;
+    if (only && !only.includes(e.v)) continue;
     const v: V = VENUES[e.v];
     // 自動収集ですでに公開していれば作らない（同じ催しのページを2つにしない）
     const [same] = await q('SELECT id FROM events WHERE prefecture = $4 AND name ~* $1 AND start_date <= $3 AND end_date >= $2 AND is_sample = 0 AND published = 1', [e.like, e.from, e.to, v.pref]);
