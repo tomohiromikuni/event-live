@@ -52,6 +52,8 @@ const GSI_TILE = 'https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png';
 const GSI_ATTR_SHORT = '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">国土地理院</a>';
 const GSI_ATTR = '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">出典：国土地理院（地理院タイル）</a>';
 
+/** 地図の拡大の上限。背景の画像は18までなので、それより先は引き伸ばす（すぐ近くに並んだピンを分けて見るため） */
+const MAX_ZOOM = 20;
 export default function LeafletMap(props: Props) {
   const el = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -78,10 +80,10 @@ export default function LeafletMap(props: Props) {
           ...(cbRef.current.shapes ?? []).flatMap((s) => s.coords),
         ];
         // keyboard: false … タップで地図にフォーカスが移ると、iPhone の Safari が地図の位置へページを勝手にスクロールするため
-        map = lib.map(el.current, { minZoom: 5, maxZoom: 18, zoomSnap: 0.25, zoomDelta: 0.5, zoomControl: false, keyboard: false,
+        map = lib.map(el.current, { minZoom: 5, maxZoom: MAX_ZOOM, zoomSnap: 0.25, zoomDelta: 0.5, zoomControl: false, keyboard: false,
           ...(cbRef.current.still ? { dragging: false, touchZoom: false, scrollWheelZoom: false, doubleClickZoom: false, boxZoom: false, keyboard: false } : {}) });
         map.attributionControl.setPrefix(false);
-        lib.tileLayer(GSI_TILE, { maxZoom: 18, maxNativeZoom: 18, attribution: cbRef.current.still ? GSI_ATTR_SHORT : GSI_ATTR }).addTo(map);
+        lib.tileLayer(GSI_TILE, { maxZoom: MAX_ZOOM, maxNativeZoom: 18, attribution: cbRef.current.still ? GSI_ATTR_SHORT : GSI_ATTR }).addTo(map);
         // 会場の表示（最初の表示・「会場へ」ボタンで戻る先）
         const m0 = map;
         const vl0 = cbRef.current.venueLevel ?? 'sure';
@@ -439,16 +441,33 @@ export default function LeafletMap(props: Props) {
    * 拡大しきったとき・ピンを動かせる編集用の地図・選んでいる施設は、まとめない。
    */
   const CLUSTER_MIN = 16, CELL_PX = 52, NO_CLUSTER_ZOOM = 17;
-  function renderMarkers() {
+  /**
+   * まとめた丸を押したとき：必ず1つずつに分かれる所まで寄る（運営者の指摘 2026-12-26：近づくだけで分かれなかった）。
+   * まとめるのをやめる拡大（17）以上で、いちばん近い2つのピンが重ならない（46px以上あく）所まで。全部が画面に入らないほど広い丸は、全部が入る所まで（そこで小さな丸に分かれる）
+   */
+  function openCluster(map: L.Map, lib: typeof L, group: MapMarker[]) {
+    const bounds = lib.latLngBounds(group.map((m) => [m.lat, m.lng] as [number, number]));
+    const fit = map.getBoundsZoom(bounds, false, lib.point(96, 96));
+    const at = group.map((m) => map.project([m.lat, m.lng], NO_CLUSTER_ZOOM));
+    let near = Infinity;
+    at.forEach((p, i) => at.slice(i + 1).forEach((o) => { near = Math.min(near, p.distanceTo(o)); }));
+    const apart = NO_CLUSTER_ZOOM + Math.max(0, Math.ceil(Math.log2(46 / Math.max(near, 1)) * 4) / 4);
+    const zoom = Math.min(MAX_ZOOM, fit, Math.max(apart, NO_CLUSTER_ZOOM));
+    const to = Math.max(zoom, Math.min(MAX_ZOOM, map.getZoom() + 0.5));
+    renderMarkers(to); // 押した瞬間に分ける（運営者の指摘 2026-12-26：時間差で分かれていた）
+    map.setView(bounds.getCenter(), to);
+  }
+  /** toZoom：これから拡大する先。丸を押した瞬間に、拡大の動きが終わるのを待たずに分けて出す */
+  function renderMarkers(toZoom?: number) {
     const lib = libRef.current, layer = markerLayer.current, map = mapRef.current;
     if (!lib || !layer) return;
     layer.clearLayers();
     const all = cbRef.current.markers;
     const f = cbRef.current.focus;
-    const clustering = !!map && !!cbRef.current.geo && all.length >= CLUSTER_MIN && !all.some((m) => m.draggable) && map.getZoom() < NO_CLUSTER_ZOOM;
+    const clustering = !!map && !!cbRef.current.geo && all.length >= CLUSTER_MIN && !all.some((m) => m.draggable) && (toZoom ?? map.getZoom()) < NO_CLUSTER_ZOOM;
     let singles = all;
     if (clustering && map) {
-      const z = map.getZoom();
+      const z = toZoom ?? map.getZoom();
       const cells = new Map<string, MapMarker[]>();
       singles = [];
       for (const m of all) {
@@ -462,7 +481,7 @@ export default function LeafletMap(props: Props) {
         const lat = group.reduce((a, m) => a + m.lat, 0) / group.length, lng = group.reduce((a, m) => a + m.lng, 0) / group.length;
         const icon = lib.divIcon({ className: 'mk-wrap', html: `<span class="mk-cluster">${group.length}</span>`, iconSize: [38, 38], iconAnchor: [19, 19] });
         const c = lib.marker([lat, lng], { icon, title: `${group.length}か所`, keyboard: false });
-        c.on('click', () => map.fitBounds(lib.latLngBounds(group.map((m) => [m.lat, m.lng] as [number, number])), { padding: [48, 48], maxZoom: Math.min(18, z + 3) }));
+        c.on('click', () => openCluster(map, lib, group));
         c.addTo(layer);
       }
     }
