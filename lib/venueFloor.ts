@@ -4,6 +4,7 @@ import { todayJST } from './dates';
 import { INTEX } from './venueFloorIntex';
 import { SAPPORO } from './venueFloorSapporo';
 import { NISSAN } from './venueFloorNissan';
+import { ARENAS } from './venueFloorArenas';
 import { KOKURITSU } from './venueFloorKokuritsu';
 
 /**
@@ -94,7 +95,7 @@ export const FLOORS: Floor[] = [{
   key: 'makuhari', venue: '幕張メッセ', en: 'Makuhari Messe', prefecture: '千葉県',
   src: 'https://www.m-messe.co.jp/facility/', guide: 'https://www.m-messe.co.jp/docs/facility/messe_facilityguide.pdf', checked: '2026-12-26',
   w: 1070, h: 880, levels: [1, 2, 3], toilets: makuhari,
-}, INTEX, SAPPORO, NISSAN, KOKURITSU];
+}, INTEX, SAPPORO, NISSAN, KOKURITSU, ...ARENAS];
 
 /** 図は会場ごとに1つだけ作って使い回す。公式の案内と見比べるのは年1回（運営者の判断 2026-12-26）＝前の確認から1年たった会場 */
 export const floorsToCheck = (now = Date.now()) => FLOORS.filter((fl) => now - Date.parse(fl.checked) > 365 * 86400e3);
@@ -108,9 +109,9 @@ export const floorToilet = (ext?: string | null) => (ext ? TOILETS.get(ext) : un
 export const isBigVenue = (name: string) => FLOORS.some((f) => name.includes(f.venue)) || /スタジアム|ドーム|アリーナ|競技場|球場|サーキット|メッセ|展示場|ビッグサイト|武道館|国技館/.test(name);
 
 /** 階の書き方（B2F＝地下2階） */
-export const floorLabel = (n: number, ja: boolean) => (n < 0 ? `B${-n}F` : ja ? `${n}階` : `${n}F`);
+export const floorLabel = (n: number, ja: boolean) => (n === 99 ? (ja ? 'コンコース' : 'Concourse') : n < 0 ? `B${-n}F` : ja ? `${n}階` : `${n}F`);
 
-const noteOf = (x: FloorToilet) => [x.floor ? `館内${x.floor < 0 ? `B${-x.floor}` : x.floor}階` : '屋外', x.f ? `女性用 個室${x.f}` : '', x.m ? `男性用 個室${x.m}` : '', x.wc ? '車いす対応' : '', x.wcSide ? `車いす用は${x.wcSide === 'f' ? '女子' : '男子'}トイレ内` : '', x.os ? 'オストメイト対応' : '', x.baby ? (x.babyW ? '女子トイレ内におむつ替え台' : 'おむつ替え台') : '', x.limited ? '使えない日あり' : '', x.approx ? '位置は目安' : ''].filter(Boolean).join('・');
+const noteOf = (x: FloorToilet) => [x.floor === 99 ? '館内コンコース' : x.floor ? `館内${x.floor < 0 ? `B${-x.floor}` : x.floor}階` : '屋外', x.f ? `女性用 個室${x.f}` : '', x.m ? `男性用 個室${x.m}` : '', x.wc ? '車いす対応' : '', x.wcSide ? `車いす用は${x.wcSide === 'f' ? '女子' : '男子'}トイレ内` : '', x.os ? 'オストメイト対応' : '', x.baby ? (x.babyW ? '女子トイレ内におむつ替え台' : 'おむつ替え台') : '', x.limited ? '使えない日あり' : '', x.approx ? '位置は目安' : ''].filter(Boolean).join('・');
 
 /**
  * 館内図をすぐ消す・もどす（運営者の依頼 2026-12-26：会場から止めてほしいと言われたらスマホから1回で消せるように）。
@@ -193,6 +194,7 @@ export const FT = {
   site: w('会場の公式サイト', 'Venue official site', '会场官网', '會場官網', '행사장 공식 사이트', 'Trang chính thức của địa điểm'),
 };
 const PART: [RegExp, (m: string[]) => W][] = [
+  [/^館内コンコース$/, () => w('', 'Inside, concourse', '馆内大厅通道', '館內大廳通道', '실내 콩코스', 'Bên trong, hành lang chính')],
   [/^館内(\d)階$/, (m) => w('', `Inside, floor ${m[1]}`, `馆内${m[1]}楼`, `館內${m[1]}樓`, `실내 ${m[1]}층`, `Bên trong, tầng ${m[1]}`)],
   [/^館内B(\d)階$/, (m) => w('', `Inside, B${m[1]}F`, `馆内地下${m[1]}楼`, `館內地下${m[1]}樓`, `실내 지하 ${m[1]}층`, `Bên trong, tầng hầm ${m[1]}`)],
   [/^車いす用は女子トイレ内$/, () => w('', "Wheelchair stall in the women's", '轮椅隔间在女厕内', '輪椅隔間在女廁內', '휠체어 칸은 여자 화장실 안', 'Buồng xe lăn trong WC nữ')],

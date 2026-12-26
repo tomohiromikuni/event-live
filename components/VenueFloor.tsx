@@ -1,4 +1,5 @@
 'use client';
+import { Ajinomoto, ARENA_JUMPS, Escon, KArena, OsakaJo, Vantelin, Yokoari } from './FloorArenas';
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { floorLabel, FT, MK, MK_HALLS, type Floor, type FloorToilet } from '@/lib/venueFloor';
 import { IX, IX_62, IX_63, IX_C2 } from '@/lib/venueFloorIntex';
@@ -266,9 +267,10 @@ function Kokuritsu({ ja, level }: { ja: boolean; level: number }) {
   );
 }
 
-const DRAW: Record<string, (p: { ja: boolean; level: number }) => ReactNode> = { makuhari: Makuhari, intex: Intex, sapporo: Sapporo, nissan: Nissan, kokuritsu: Kokuritsu };
+const DRAW: Record<string, (p: { ja: boolean; level: number }) => ReactNode> = { makuhari: Makuhari, intex: Intex, sapporo: Sapporo, nissan: Nissan, kokuritsu: Kokuritsu, vantelin: Vantelin, yokoari: Yokoari, karena: KArena, osakajo: OsakaJo, escon: Escon, ajinomoto: Ajinomoto };
 /** 行きたい所へ寄るボタン（at＝図の上の範囲 x0, y0, x1, y1・level を指定すると階も切り替える） */
 const JUMPS: Record<string, { ja: string; en: string; at: [number, number, number, number]; level?: number }[]> = {
+  ...ARENA_JUMPS,
   makuhari: ([
     { ja: 'ホール1〜4', en: 'Halls 1–4', at: [849, 172, 1390, 476], level: 1 }, { ja: 'ホール5〜8', en: 'Halls 5–8', at: [320, 172, 849, 476], level: 1 },
     { ja: 'ホール9〜11', en: 'Halls 9–11', at: [870, 810, 1225, 1318], level: 1 }, { ja: 'イベントホール', en: 'Event Hall', at: [850, 460, 1122, 712] },
