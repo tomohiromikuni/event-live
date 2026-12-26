@@ -1,6 +1,7 @@
 'use client';
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { FT, MK, MK_HALLS, type Floor, type FloorToilet } from '@/lib/venueFloor';
+import { IX, IX_62, IX_63, IX_C2 } from '@/lib/venueFloorIntex';
 import type { Lang } from '@/lib/i18n';
 
 /**
@@ -88,7 +89,74 @@ function Makuhari({ ja, level }: { ja: boolean; level: number }) {
   );
 }
 
-const DRAW: Record<string, (p: { ja: boolean; level: number }) => ReactNode> = { makuhari: Makuhari };
+/** インテックス大阪：1〜6号館・センタービル・広場を四角だけで描く。2階・3階は1階の建物（うすい線）の上に重ねる */
+function Intex({ ja, level }: { ja: boolean; level: number }) {
+  type P = [number, number];
+  const X = IX.x, Y = IX.y, one = level === 1;
+  const box = (x0: number, y0: number, x1: number, y1: number): P[] => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+  const poly = (v: P[], fill: string, on = true) => <polygon points={v.map(([x, y]) => `${X(x)},${Y(y)}`).join(' ')} fill={fill} stroke={INK} strokeWidth={2} strokeOpacity={on ? 1 : 0.35} strokeLinejoin="round" />;
+  const t = (x: number, y: number, a: string, b: string, o: { s?: number; c?: string; w?: number; a?: 'start' | 'middle' | 'end'; dy?: number } = {}) => (
+    <T x={X(x)} y={Y(y) + (o.dy ?? 0)} s={o.s ?? 12} c={o.c ?? SOFT} w={o.w} a={o.a}>{ja ? a : b}</T>
+  );
+  const dim = one ? INK : '#8a849b', room = one ? '#fff' : '#efeadf', walk = one ? '#fff3c4' : '#f7f2e3';
+  const hall = (n: string, r: [number, number, number, number], z = '') => (
+    <g key={n + z}>{poly(box(...r), room, one)}
+      <T x={X((r[0] + r[2]) / 2)} y={Y((r[1] + r[3]) / 2) + 6} s={z === 'B' && n === '5' ? 26 : 34} w={900} c={dim}>{n}{z && <tspan fontSize={16}>{z}</tspan>}</T></g>
+  );
+  /** 上の階の部屋（公式の図の場所 → 1階の建物の上） */
+  const up = (f: (x: number, y: number) => P, r: [number, number, number, number], fill = '#fff') => poly([f(r[0], r[1]), f(r[2], r[1]), f(r[2], r[3]), f(r[0], r[3])], fill);
+  const label = (f: (x: number, y: number) => P, x: number, y: number, a: string, b: string, s: number, dy = 0, w = 700, c = SOFT) => { const [px, py] = f(x, y); return t(px, py, a, b, { s, dy, w, c }); };
+  return (
+    <>
+      {/* 広場・アーケード（1階の通路） */}
+      {poly([[380, 772], [440, 745], [462, 730], [718, 730], [718, 588], [733, 588], [733, 742], [997, 742], [997, 782], [1267, 782], [1284, 802], [1284, 838], [1267, 857], [943, 857], [943, 793], [780, 793], [780, 1058], [713, 1058], [713, 900], [464, 900], [464, 1042], [443, 1042], [443, 885], [310, 885], [310, 866], [380, 866]], walk, one)}
+      {poly(box(447, 755, 597, 868), one ? '#f7f2e3' : '#efeadf', false)}
+      {t(522, 806, 'インテックス', 'INTEX', { c: dim })}{t(522, 806, 'プラザ', 'Plaza', { c: dim, dy: 15 })}
+      {t(690, 818, 'スカイプラザ', 'Sky Plaza', { c: dim })}
+      {t(880, 772, 'アーケード2', 'Arcade 2', { c: dim, s: 11 })}
+      {t(372, 818, '西ゲート', 'West Gate', { a: 'end', w: 900, c: dim })}
+      {one && <polygon points={`${X(384)},${Y(815)} ${X(376)},${Y(810)} ${X(376)},${Y(820)}`} fill={INK} />}
+      {t(1244, 824, '東ゲート', 'East Gate', { w: 900, c: dim, s: 11 })}
+      {/* センタービル・展示館 */}
+      {poly(box(380, 575, 440, 772), room, one)}
+      {one && <>{t(410, 690, 'センター', 'Center')}{t(410, 690, 'ビル', 'Bldg', { dy: 14 })}{t(410, 752, 'コンビニ', 'Store', { s: 10 })}</>}
+      {hall('1', [250, 885, 443, 1042])}{hall('2', [464, 900, 713, 1058])}{hall('3', [780, 793, 935, 980])}{hall('4', [733, 588, 980, 742])}
+      {hall('5', [462, 575, 520, 730], 'B')}{hall('5', [520, 575, 718, 730], 'A')}
+      {level < 3 && <>{hall('6', [1033, 545, 1267, 782], 'B')}{hall('6', [1033, 857, 1267, 1090], 'A')}</>}
+      {one && <>{poly(box(413, 885, 443, 906), '#fde8ef')}{t(436, 922, 'ベビールーム', 'Baby room', { a: 'end', s: 10.5 })}
+        {t(859, 1032, '屋外展示場', 'Outdoor space', { s: 11 })}
+        {t(1180, 824, '6号館1階', 'Hall 6 1F', { s: 11, w: 900, c: INK })}</>}
+      {level === 2 && (
+        <>
+          {/* センタービル2階・5号館2階 */}
+          {up(IX_C2, [67, 217, 190, 271])}{up(IX_C2, [112, 271, 190, 582], '#fff3c4')}{up(IX_C2, [67, 325, 112, 582])}{up(IX_C2, [140, 582, 190, 662])}
+          {up(IX_C2, [190, 340, 303, 422], '#fff3c4')}{up(IX_C2, [270, 107, 311, 340], '#fff3c4')}{up(IX_C2, [270, 107, 454, 124], '#fff3c4')}{up(IX_C2, [270, 321, 434, 340], '#fff3c4')}
+          {up(IX_C2, [311, 40, 430, 107])}{up(IX_C2, [311, 124, 430, 295])}{up(IX_C2, [430, 62, 454, 107])}{up(IX_C2, [430, 124, 454, 260])}
+          {up(IX_C2, [303, 340, 346, 408])}{up(IX_C2, [346, 340, 434, 392])}
+          {label(IX_C2, 362, 74, '会議室C〜E', 'Rooms C–E', 8, 3)}
+          {label(IX_C2, 370, 205, '国際会議', 'Conference', 10, 0)}{label(IX_C2, 370, 205, 'ホール', 'Hall', 10, 13)}
+          {label(IX_C2, 390, 366, '会議室A・B', 'Rooms A/B', 8, 3)}
+          {label(IX_C2, 90, 450, '会議室', 'Rooms', 7.5, 3)}
+          {t(376, 566, 'センタービル2階', 'Center Bldg 2F', { s: 12, w: 900, c: INK, a: 'start' })}
+          {t(588, 600, '5号館2階', 'Hall 5 2F', { s: 13, w: 900, c: INK, a: 'start' })}
+          {/* 6号館2階 */}
+          {poly([IX_62(1378, 746), IX_62(1668, 746), IX_62(1690, 790), IX_62(1690, 846), IX_62(1668, 890), IX_62(1378, 890)], '#fff3c4')}
+          {up(IX_62, [1516, 762, 1592, 874])}{up(IX_62, [1592, 762, 1644, 874])}
+          {label(IX_62, 1554, 818, '会議室F', 'Room F', 11, 4)}{label(IX_62, 1447, 818, '6号館2階', 'Hall 6 2F', 13, 4, 900, INK)}
+        </>
+      )}
+      {level === 3 && (
+        <>
+          {up(IX_63, [1748, 586, 1983, 783])}{up(IX_63, [1748, 855, 1983, 1048])}{up(IX_63, [1735, 786, 1890, 850], '#fff3c4')}
+          {([['D', 684], ['C', 952]] as const).map(([z, y]) => { const [px, py] = IX_63(1866, y); return <T key={z} x={X(px)} y={Y(py) + 12} s={34} w={900}>6<tspan fontSize={16}>{z}</tspan></T>; })}
+          {label(IX_63, 1812, 818, '6号館3階', 'Hall 6 3F', 13, 4, 900, INK)}
+        </>
+      )}
+    </>
+  );
+}
+
+const DRAW: Record<string, (p: { ja: boolean; level: number }) => ReactNode> = { makuhari: Makuhari, intex: Intex };
 /** 行きたい所へ寄るボタン（at＝図の上の範囲 x0, y0, x1, y1・level を指定すると階も切り替える） */
 const JUMPS: Record<string, { ja: string; en: string; at: [number, number, number, number]; level?: number }[]> = {
   makuhari: ([
@@ -96,6 +164,11 @@ const JUMPS: Record<string, { ja: string; en: string; at: [number, number, numbe
     { ja: 'ホール9〜11', en: 'Halls 9–11', at: [870, 810, 1225, 1318], level: 1 }, { ja: 'イベントホール', en: 'Event Hall', at: [850, 460, 1122, 712] },
     { ja: '国際会議場', en: 'Conference', at: [235, 465, 610, 760] }, { ja: '駐車場', en: 'Parking', at: [1390, 350, 1592, 530] },
   ] as { ja: string; en: string; at: [number, number, number, number]; level?: number }[]).map((j) => ({ ...j, at: [MK.x(j.at[0]), MK.y(j.at[1]), MK.x(j.at[2]), MK.y(j.at[3])] })),
+  intex: ([
+    { ja: '1・2号館', en: 'Halls 1–2', at: [245, 840, 720, 1062], level: 1 }, { ja: '3・4号館', en: 'Halls 3–4', at: [700, 582, 990, 985], level: 1 },
+    { ja: '5号館', en: 'Hall 5', at: [370, 570, 725, 775], level: 1 }, { ja: '6号館A・B', en: 'Hall 6 A/B', at: [940, 540, 1290, 1095], level: 1 },
+    { ja: '6号館C・D', en: 'Hall 6 C/D', at: [1015, 540, 1290, 1095], level: 3 }, { ja: '2階 会議場', en: '2F rooms', at: [360, 480, 670, 775], level: 2 },
+  ] as { ja: string; en: string; at: [number, number, number, number]; level?: number }[]).map((j) => ({ ...j, at: [IX.x(j.at[0]), IX.y(j.at[1]), IX.x(j.at[2]), IX.y(j.at[3])] })),
 };
 /** これより小さいときは「全体」：名前を出さない */
 const NAME_K = 0.66;

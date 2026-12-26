@@ -1,6 +1,7 @@
 import type { Q } from './db';
 import type { Lang } from './i18n';
 import { todayJST } from './dates';
+import { INTEX } from './venueFloorIntex';
 
 /**
  * 大きな会場の館内トイレ（運営者の依頼 2026-12-26：会場をタップすると館内図が開く。まず幕張メッセ）。
@@ -88,7 +89,7 @@ export const FLOORS: Floor[] = [{
   key: 'makuhari', venue: '幕張メッセ', en: 'Makuhari Messe', prefecture: '千葉県',
   src: 'https://www.m-messe.co.jp/facility/', guide: 'https://www.m-messe.co.jp/docs/facility/messe_facilityguide.pdf', checked: '2026-12-26',
   w: 1070, h: 880, levels: [1, 2, 3], toilets: makuhari,
-}];
+}, INTEX];
 
 /** 図は会場ごとに1つだけ作って使い回す。公式の案内と見比べるのは年1回（運営者の判断 2026-12-26）＝前の確認から1年たった会場 */
 export const floorsToCheck = (now = Date.now()) => FLOORS.filter((fl) => now - Date.parse(fl.checked) > 365 * 86400e3);
