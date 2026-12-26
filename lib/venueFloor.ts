@@ -26,64 +26,68 @@ export type FloorToilet = {
   lat: number; lng: number;
   /** 地図の上の位置が図からの目安か（屋外の2か所は地図データのトイレと同じ場所） */
   approx?: boolean;
-  /** 館内図の中の位置（px） */
-  x: number; y: number;
+  /** オストメイト対応 / おむつ替え台が女子トイレの中だけ */
+  os?: boolean; babyW?: boolean;
+  /** 館内図の中の位置（px）と、名前を書く向き（なし＝下） */
+  x: number; y: number; side?: 'up' | 'left' | 'right';
 };
 export type Floor = { key: string; venue: string; en: string; prefecture: string; src: string; guide: string; checked: string; w: number; h: number; levels: number[]; toilets: FloorToilet[] };
 
 /**
- * 幕張メッセ：公式の施設ガイド（PDF）で、どの建物のどの辺り・何階にあるかを数えた（2026-12-26・全40か所）。
+ * 幕張メッセ：公式の施設ガイド（PDF）で、どの建物のどの辺り・何階にあるかを数えた（2026-12-26・全41か所）。
  * 位置は施設ガイドの縮尺（1＝約0.49m）から計算。会場の外形（地図データ）の南西の角に合わせ、屋外の2か所で地図データと12〜45mの差だった
  */
-export const MK = { x: (v: number) => (v - 215) * 0.5, y: (v: number) => (v - 183) * 0.56 + 44 };
+export const MK_K = 0.74;
+export const MK = { x: (v: number) => (v - 175) * MK_K, y: (v: number) => (v - 183) * MK_K + 26 };
 const mkGeo = (x: number, y: number) => {
   const t = (1390 - x) * 0.49, n = (y - 195) * 0.49;
   return { lat: Number((35.6482 + (-0.67 * t + 0.744 * n) / 111000).toFixed(6)), lng: Number((140.03149 + (0.744 * t + 0.67 * n) / 90200).toFixed(6)) };
 };
-type MkOpt = Partial<FloorToilet> & { at?: [number, number] };
-/** gx, gy＝施設ガイドの上の場所。at＝館内図で少しずらして描く場所（印が重ならないように） */
+type MkOpt = Partial<FloorToilet>;
+/** gx, gy＝施設ガイドの上の場所（館内図でも同じ場所に出す） */
 const mk = (key: string, floor: number, gx: number, gy: number, name: string, en: string, short: string, shortEn: string, o: MkOpt = {}): FloorToilet => {
-  const { at, ...rest } = o, [px, py] = at ?? [gx, gy];
-  return { ext: `floor:makuhari:${key}`, floor, name, en, short, shortEn, ...mkGeo(gx, gy), approx: true, x: MK.x(px), y: MK.y(py), ...rest };
+  return { ext: `floor:makuhari:${key}`, floor, name, en, short, shortEn, ...mkGeo(gx, gy), approx: true, x: MK.x(gx), y: MK.y(gy), ...o };
 };
 /** ホール1〜8の左の辺（施設ガイドの上） */
 export const MK_HALLS: [number, number][] = [[8, 320], [7, 446], [6, 597], [5, 723], [4, 849], [3, 1012], [2, 1138], [1, 1264]];
-const IN = { inside: true } as const, FULL = { inside: true, wc: true, baby: true } as const;
+const IN = { inside: true } as const, B = { inside: true, baby: true } as const, WB = { ...B, wc: true } as const, ALL = { ...WB, os: true } as const;
+const R = { side: 'right' } as const, L = { side: 'left' } as const;
 const makuhari: FloorToilet[] = [
   ...MK_HALLS.flatMap(([n, x]) => [
-    mk(`h${n}b`, 1, x + 63, 215, `展示ホール${n} 奥のトイレ`, `Hall ${n}, far end`, `ホール${n} 奥`, `Hall ${n} far`, { ...IN, baby: true, wc: [3, 4, 6, 7].includes(n), at: [x + 63, 213] }),
-    mk(`h${n}f`, 1, x + 63, 386, `展示ホール${n} モール側のトイレ`, `Hall ${n}, mall side`, `ホール${n}\nモール側`, `Hall ${n}\nmall`, { ...FULL, at: [x + 63, 332] }),
+    mk(`h${n}b`, 1, x + 63, 217, `展示ホール${n} 奥のトイレ`, `Hall ${n}, far end`, `ホール${n} 奥`, `Hall ${n} far`, { ...B, wc: [3, 4, 6, 7].includes(n) }),
+    mk(`h${n}f`, 1, x + 63, 380, `展示ホール${n} モール側のトイレ`, `Hall ${n}, mall side`, `ホール${n} モール側`, `Hall ${n} mall`, { ...ALL, side: 'up' }),
   ]),
-  mk('h9ls', 1, 960, 885, '展示ホール9 通路側（南）のトイレ', 'Hall 9, esplanade side (south)', 'ホール9\n通路側・南', 'Hall 9\nesplanade S', { ...FULL, at: [986, 868] }),
-  mk('h9ln', 1, 972, 1036, '展示ホール9 通路側（北）のトイレ', 'Hall 9, esplanade side (north)', 'ホール9\n通路側・北', 'Hall 9\nesplanade N', { ...IN, baby: true, at: [986, 990] }),
-  mk('h9rs', 1, 1127, 847, '展示ホール9 奥（南）のトイレ', 'Hall 9, far end (south)', 'ホール9\n奥・南', 'Hall 9\nfar S', { ...FULL, at: [1113, 868] }),
-  mk('h9rn', 1, 1127, 1036, '展示ホール9 奥（北）のトイレ', 'Hall 9, far end (north)', 'ホール9\n奥・北', 'Hall 9\nfar N', { ...IN, baby: true, at: [1113, 990] }),
-  mk('h10l', 1, 972, 1154, '展示ホール10 通路側のトイレ', 'Hall 10, esplanade side', 'ホール10\n通路側', 'Hall 10\nesplanade', { ...IN, baby: true, at: [986, 1085] }),
-  mk('h10r', 1, 1127, 1140, '展示ホール10 奥のトイレ', 'Hall 10, far end', 'ホール10\n奥', 'Hall 10\nfar', { ...FULL, at: [1113, 1085] }),
-  mk('h11l', 1, 972, 1249, '展示ホール11 通路側のトイレ', 'Hall 11, esplanade side', 'ホール11\n通路側', 'Hall 11\nesplanade', { ...IN, baby: true, at: [986, 1202] }),
-  mk('h11r', 1, 1127, 1256, '展示ホール11 奥のトイレ', 'Hall 11, far end', 'ホール11\n奥', 'Hall 11\nfar', { ...FULL, at: [1113, 1202] }),
-  mk('e1s', 1, 1040, 473, '幕張イベントホール1階 海側のトイレ', 'Event Hall 1F, sea side', '海側', 'Sea side', { ...IN, baby: true, at: [1058, 518] }),
-  mk('e1a', 1, 1015, 516, '幕張イベントホール1階 海側・アリーナ寄りのトイレ', 'Event Hall 1F, sea side near the arena', 'アリーナ\n寄り', 'By arena', { ...IN, at: [968, 524] }),
-  mk('e1w', 1, 884, 563, '幕張イベントホール1階 中央エントランス側のトイレ', 'Event Hall 1F, central entrance side', '入口側', 'Entrance', { ...FULL, at: [894, 575] }),
-  mk('e1n', 1, 1022, 627, '幕張イベントホール1階 道路側のトイレ', 'Event Hall 1F, road side', '道路側', 'Road side', { ...IN, at: [1010, 620] }),
-  mk('c1a', 1, 523, 537, '国際会議場1階 会議室105側のトイレ', 'Conference Hall 1F, by room 105', '105側', 'By 105', { ...IN, baby: true, at: [540, 575] }),
-  mk('c1b', 1, 455, 627, '国際会議場1階 ラウンジ側のトイレ', 'Conference Hall 1F, by the lounge', 'ラウンジ側', 'By lounge', { ...FULL, at: [400, 592] }),
-  mk('hall1', 2, 1310, 448, '展示ホール1前のトイレ', 'Toilet by Hall 1', 'ホール1前', 'By Hall 1', { f: 8, m: 4, wc: true, baby: true, at: [1310, 446] }),
-  mk('hall6', 2, 716, 468, '展示ホール6前のトイレ', 'Toilet by Hall 6', 'ホール6前', 'By Hall 6', { f: 7, m: 4, wc: true, baby: true, at: [690, 446] }),
-  mk('hall10', 2, 934, 1211, '展示ホール10前のトイレ', 'Toilet by Hall 10', 'ホール10前', 'By Hall 10', { f: 5, m: 2, wc: true, baby: true, limited: true, at: [914, 1190] }),
-  mk('e2s', 2, 952, 498, '幕張イベントホール2階 海側のトイレ', 'Event Hall 2F, sea side', '海側', 'Sea side', { ...FULL, at: [960, 525] }),
-  mk('e2n', 2, 952, 657, '幕張イベントホール2階 道路側のトイレ', 'Event Hall 2F, road side', '道路側', 'Road side', { ...IN, baby: true, at: [960, 615] }),
-  mk('c2a', 2, 430, 590, '国際会議場2階 会議室201側のトイレ', 'Conference Hall 2F, by room 201', '201側', 'By 201', { ...FULL, at: [380, 560] }),
-  mk('c2b', 2, 490, 662, '国際会議場2階 コンベンションホール側のトイレ', 'Conference Hall 2F, by Convention Hall', 'コンベンション\nホール側', 'By Conv. Hall', { ...FULL, at: [500, 610] }),
-  mk('c3', 3, 415, 540, '国際会議場3階のトイレ', 'Conference Hall 3F', '3階', '3F', { ...FULL, at: [461, 580] }),
-  mk('conf', 0, 260, 713, '国際会議場前のトイレ（屋外）', 'Toilet by the Conference Hall (outdoor)', '会議場前\n（屋外）', 'Outdoor', { f: 3, m: 1, wc: true, lat: 35.646626, lng: 140.037824, approx: false, at: [262, 705] }),
-  mk('parking', 0, 1537, 412, '幕張メッセ駐車場のトイレ（屋外）', 'Toilet in the Messe parking lot (outdoor)', '駐車場\n（屋外）', 'Parking lot', { f: 30, m: 9, wc: true, lat: 35.64975, lng: 140.030877, approx: false, at: [1515, 425] }),
+  mk('h9ls', 1, 962, 889, '展示ホール9 通路側（南）のトイレ', 'Hall 9, esplanade side (south)', 'ホール9\n通路側・南', 'Hall 9\nesplanade S', { ...WB, babyW: true, ...R }),
+  mk('h9ln', 1, 968, 1036, '展示ホール9 通路側（北）のトイレ', 'Hall 9, esplanade side (north)', 'ホール9\n通路側・北', 'Hall 9\nesplanade N', { ...B, ...R }),
+  mk('h9rs', 1, 1128, 847, '展示ホール9 奥（南）のトイレ', 'Hall 9, far end (south)', 'ホール9\n奥・南', 'Hall 9\nfar S', { ...ALL, babyW: true, ...R }),
+  mk('h9rn', 1, 1128, 1034, '展示ホール9 奥（北）のトイレ', 'Hall 9, far end (north)', 'ホール9\n奥・北', 'Hall 9\nfar N', { ...B, babyW: true, ...R }),
+  mk('h10l', 1, 968, 1150, '展示ホール10 通路側のトイレ', 'Hall 10, esplanade side', 'ホール10\n通路側', 'Hall 10\nesplanade', { ...B, ...R }),
+  mk('h10r', 1, 1128, 1138, '展示ホール10 奥のトイレ', 'Hall 10, far end', 'ホール10\n奥', 'Hall 10\nfar', { ...ALL, ...R }),
+  mk('h11l', 1, 968, 1249, '展示ホール11 通路側のトイレ', 'Hall 11, esplanade side', 'ホール11\n通路側', 'Hall 11\nesplanade', { ...B, ...R }),
+  mk('h11r', 1, 1128, 1256, '展示ホール11 奥のトイレ', 'Hall 11, far end', 'ホール11\n奥', 'Hall 11\nfar', { ...ALL, ...R }),
+  mk('e1s', 1, 1035, 490, '幕張イベントホール1階 海側のトイレ', 'Event Hall 1F, sea side', '海側', 'Sea side', { ...B, ...R }),
+  mk('e1a', 1, 1013, 532, '幕張イベントホール1階 海側・アリーナ寄りのトイレ', 'Event Hall 1F, sea side near the arena', 'アリーナ寄り', 'By arena', { ...IN, ...L }),
+  mk('e1w', 1, 876, 574, '幕張イベントホール1階 中央エントランス側のトイレ', 'Event Hall 1F, central entrance side', '入口側', 'Entrance', { ...ALL, ...R }),
+  mk('e1n', 1, 1020, 637, '幕張イベントホール1階 道路側のトイレ', 'Event Hall 1F, road side', '道路側', 'Road side', { ...IN, ...R }),
+  mk('c1a', 1, 552, 549, '国際会議場1階 会議室105側のトイレ', 'Conference Hall 1F, by room 105', '105側', 'By 105', { ...B, ...L }),
+  mk('c1b', 1, 490, 650, '国際会議場1階 ラウンジ側のトイレ', 'Conference Hall 1F, by the lounge', 'ラウンジ側', 'By lounge', { ...ALL, babyW: true, ...L }),
+  mk('hall1', 2, 1310, 448, '展示ホール1前のトイレ', 'Toilet by Hall 1', 'ホール1前', 'By Hall 1', { f: 8, m: 4, wc: true, os: true, baby: true, ...L }),
+  mk('hall6', 2, 716, 468, '展示ホール6前のトイレ', 'Toilet by Hall 6', 'ホール6前', 'By Hall 6', { f: 7, m: 4, wc: true, os: true, baby: true, side: 'up' }),
+  mk('hall10', 2, 934, 1211, '展示ホール10前のトイレ', 'Toilet by Hall 10', 'ホール10前', 'By Hall 10', { f: 5, m: 2, wc: true, os: true, baby: true, limited: true, ...L }),
+  mk('e2s', 2, 952, 498, '幕張イベントホール2階 海側のトイレ', 'Event Hall 2F, sea side', '海側', 'Sea side', { ...B, ...R }),
+  mk('e2w', 2, 899, 560, '幕張イベントホール2階 中央エントランス側のバリアフリートイレ', 'Event Hall 2F, barrier-free toilet (entrance side)', 'バリアフリー\n（入口側）', 'Barrier-free', { ...ALL, ...R }),
+  mk('e2n', 2, 952, 657, '幕張イベントホール2階 道路側のトイレ', 'Event Hall 2F, road side', '道路側', 'Road side', { ...B, ...R }),
+  mk('c2a', 2, 430, 590, '国際会議場2階 会議室201側のトイレ', 'Conference Hall 2F, by room 201', '201側', 'By 201', { ...ALL, babyW: true, side: 'up' }),
+  mk('c2b', 2, 490, 660, '国際会議場2階 コンベンションホール側のトイレ', 'Conference Hall 2F, by Convention Hall', 'コンベンション\nホール側', 'By Conv. Hall', { ...ALL, babyW: true, ...L }),
+  mk('c3', 3, 415, 541, '国際会議場3階のトイレ', 'Conference Hall 3F', '3階', '3F', { ...ALL, babyW: true, ...R }),
+  mk('conf', 0, 271, 713, '国際会議場前のトイレ（屋外）', 'Toilet by the Conference Hall (outdoor)', '会議場前\n（屋外）', 'Outdoor', { f: 3, m: 1, wc: true, lat: 35.646626, lng: 140.037824, approx: false }),
+  mk('parking', 0, 1537, 412, '幕張メッセ駐車場のトイレ（屋外）', 'Toilet in the Messe parking lot (outdoor)', '駐車場\n（屋外）', 'Parking lot', { f: 30, m: 9, wc: true, lat: 35.64975, lng: 140.030877, approx: false }),
 ];
 
 export const FLOORS: Floor[] = [{
   key: 'makuhari', venue: '幕張メッセ', en: 'Makuhari Messe', prefecture: '千葉県',
   src: 'https://www.m-messe.co.jp/facility/', guide: 'https://www.m-messe.co.jp/docs/facility/messe_facilityguide.pdf', checked: '2026-12-26',
-  w: 690, h: 672, levels: [1, 2, 3], toilets: makuhari,
+  w: 1070, h: 880, levels: [1, 2, 3], toilets: makuhari,
 }];
 
 const TOILETS = new Map(FLOORS.flatMap((fl) => fl.toilets.map((x) => [x.ext, { ...x, fl }] as const)));
@@ -91,7 +95,7 @@ const TOILETS = new Map(FLOORS.flatMap((fl) => fl.toilets.map((x) => [x.ext, { .
 export const floorInside = (s: { source?: string; ext_id?: string }) => s.source === 'venue' && !!TOILETS.get(s.ext_id ?? '')?.inside;
 export const floorToilet = (ext?: string | null) => (ext ? TOILETS.get(ext) : undefined);
 
-const noteOf = (x: FloorToilet) => [x.floor ? `館内${x.floor}階` : '屋外', x.f ? `女性用 個室${x.f}` : '', x.m ? `男性用 個室${x.m}` : '', x.wc ? '車いす対応' : '', x.baby ? 'おむつ替え台' : '', x.limited ? '使えない日あり' : '', x.approx ? '位置は目安' : ''].filter(Boolean).join('・');
+const noteOf = (x: FloorToilet) => [x.floor ? `館内${x.floor}階` : '屋外', x.f ? `女性用 個室${x.f}` : '', x.m ? `男性用 個室${x.m}` : '', x.wc ? '車いす対応' : '', x.os ? 'オストメイト対応' : '', x.baby ? (x.babyW ? '女子トイレ内におむつ替え台' : 'おむつ替え台') : '', x.limited ? '使えない日あり' : '', x.approx ? '位置は目安' : ''].filter(Boolean).join('・');
 
 /**
  * その会場で開かれるイベント（これから・開催中・地図あり）に、館内のトイレを施設として入れる（0円・AIなし・何回呼んでも同じ）。
@@ -106,11 +110,11 @@ export async function syncVenueFloors(q: Q): Promise<number> {
     const evs = await q<{ id: number }>(`SELECT id FROM events WHERE is_sample = 0 AND map_mode = 'geo' AND end_date >= $1 AND prefecture = $2 AND venue_name LIKE $3`, [today, fl.prefecture, `%${fl.venue}%`]);
     const at = Date.parse(`${fl.checked}T12:00:00+09:00`);
     for (const e of evs) {
-      const have = new Map((await q<{ ext_id: string; note: string; lat: number; lng: number }>("SELECT ext_id, note, lat, lng FROM spots WHERE event_id = $1 AND source = 'venue'", [e.id])).map((s) => [s.ext_id, s]));
+      const have = new Map((await q<{ ext_id: string; name: string; note: string; lat: number; lng: number }>("SELECT ext_id, name, note, lat, lng FROM spots WHERE event_id = $1 AND source = 'venue'", [e.id])).map((s) => [s.ext_id, s]));
       let changed = 0;
       for (const [i, x] of fl.toilets.entries()) {
         const h = have.get(x.ext), note = noteOf(x);
-        if (h && h.note === note && h.lat === x.lat && h.lng === x.lng) continue;
+        if (h && h.name === x.name && h.note === note && h.lat === x.lat && h.lng === x.lng) continue;
         if (h) await q("UPDATE spots SET name = $1, note = $2, lat = $3, lng = $4, src_url = $5, src_at = $6 WHERE event_id = $7 AND source = 'venue' AND ext_id = $8", [x.name, note, x.lat, x.lng, x.f ? fl.src : fl.guide, at, e.id, x.ext]);
         else await q(`INSERT INTO spots (event_id, category_id, name, note, lat, lng, sort, generic, source, ext_id, src_url, src_at)
           VALUES ($1, $2, $3, $4, $5, $6, $7, 0, 'venue', $8, $9, $10)`, [e.id, cat.id, x.name, note, x.lat, x.lng, 50 + i, x.ext, x.f ? fl.src : fl.guide, at]);
@@ -135,6 +139,8 @@ export const FT = {
   lead: w('トイレを押すと、混み具合を見る・投稿ができます', 'Tap a toilet to see or report how busy it is', '点击厕所可查看或上报拥挤情况', '點擊廁所可查看或回報擁擠情況', '화장실을 누르면 혼잡도를 보거나 알릴 수 있습니다', 'Chạm vào nhà vệ sinh để xem hoặc báo tình trạng đông'),
   num: w('催しで使っていないホール・階のトイレは使えません。入れない場所もあるので、当日は会場の案内に従ってください。', 'Toilets in halls or floors not used by the event are closed. Some areas may be off limits; follow the signs at the venue.', '活动未使用的展厅或楼层的厕所无法使用，部分区域可能禁止进入，请以现场指引为准。', '活動未使用的展廳或樓層的廁所無法使用，部分區域可能禁止進入，請以現場指引為準。', '행사에 쓰이지 않는 홀이나 층의 화장실은 사용할 수 없습니다. 들어갈 수 없는 곳도 있으니 현장 안내를 따라 주세요.', 'Nhà vệ sinh ở hội trường hoặc tầng không dùng cho sự kiện sẽ đóng. Một số khu vực có thể không được vào; hãy theo chỉ dẫn tại chỗ.'),
   pan: w('指で動かせます', 'Drag to move', '可拖动', '可拖動', '손가락으로 움직일 수 있습니다', 'Kéo để di chuyển'),
+  zoom: w('見たい所を押すと大きくなります', 'Tap a spot to zoom in', '点击想看的位置放大', '點擊想看的位置放大', '보고 싶은 곳을 누르면 커집니다', 'Chạm vào chỗ muốn xem để phóng to'),
+  whole: w('全体を見る', 'Whole map', '查看全图', '查看全圖', '전체 보기', 'Xem toàn bộ'),
   own: w('イベナウが簡単に描いた図です（公式の図ではありません）。', 'Simplified drawing by EVENOW (not an official map).', 'EVENOW 绘制的简图（非官方地图）。', 'EVENOW 繪製的簡圖（非官方地圖）。', 'EVENOW가 간단히 그린 그림입니다 (공식 지도가 아닙니다).', 'Sơ đồ đơn giản do EVENOW vẽ (không phải bản đồ chính thức).'),
   official: w('公式のフロアマップを見る', 'See the official map', '查看官方地图', '查看官方地圖', '공식 안내도 보기', 'Xem bản đồ chính thức'),
   site: w('会場の公式サイト', 'Venue official site', '会场官网', '會場官網', '행사장 공식 사이트', 'Trang chính thức của địa điểm'),
@@ -144,6 +150,8 @@ const PART: [RegExp, (m: string[]) => W][] = [
   [/^屋外$/, () => w('', 'Outdoors', '室外', '室外', '실외', 'Ngoài trời')],
   [/^女性用 個室(\d+)$/, (m) => w('', `Women: ${m[1]} stalls`, `女厕 ${m[1]}间`, `女廁 ${m[1]}間`, `여성용 ${m[1]}칸`, `Nữ: ${m[1]} buồng`)],
   [/^男性用 個室(\d+)$/, (m) => w('', `Men: ${m[1]} stalls`, `男厕隔间 ${m[1]}间`, `男廁隔間 ${m[1]}間`, `남성용 ${m[1]}칸`, `Nam: ${m[1]} buồng`)],
+  [/^オストメイト対応$/, () => w('', 'Ostomy facilities', '造口人士设施', '造口人士設施', '장루 설비', 'Thiết bị cho người có hậu môn nhân tạo')],
+  [/^女子トイレ内におむつ替え台$/, () => w('', "Baby changing (women's)", '女厕内换尿布台', '女廁內尿布台', '여자 화장실 내 기저귀 교환대', 'Bàn thay tã (nhà vệ sinh nữ)')],
   [/^位置は目安$/, () => w('', 'Approx. location', '位置为大致', '位置為大致', '위치는 대략', 'Vị trí gần đúng')],
   [/^使えない日あり$/, () => w('', 'Closed on some days', '部分日期不开放', '部分日期不開放', '사용할 수 없는 날 있음', 'Có ngày không dùng được')],
 ];

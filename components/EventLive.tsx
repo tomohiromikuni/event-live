@@ -272,7 +272,7 @@ export default function EventLive(p: Props) {
       if (s.source === 'osm' && catById.get(s.category_id)?.slug === 'parking' && !/^(立体|地下|有料|無料|料金：|規模：|車いす|位置)/.test(part)) continue;
       const x = part.replace(/^位置は名前からの目安$/, '位置は目安').replace(/^規模：(大|中|小)（約(\d+)台）$/, '約$2台').replace(/^規模：(大|中|小)（目安）$/, '$1規模');
       // 車いす・おむつ替えは印を付けて見つけやすく（地図データに書かれているものだけ）
-      const mark = x === '車いす対応' ? '♿ ' : x === 'おむつ替え台' ? '🍼 ' : '';
+      const mark = x === '車いす対応' ? '♿ ' : /おむつ替え台$/.test(x) ? '🍼 ' : '';
       out.push({ text: mark + (floorPart(x, lang) ?? trAuto(x, lang)) });
     }
     return out;
@@ -423,7 +423,7 @@ export default function EventLive(p: Props) {
     const old = r && freshness(r.created_at, now) === 'stale';
     const badge = !r || (old && ageMinutes(r.created_at, now) >= 60) ? '' : old ? `<span class="mk-badge old">⚠️ ${escapeHtml(rel(r.created_at, now))}</span>`
       : `<span class="mk-badge" style="background:${levelColor(r.level)}">${escapeHtml(lab(r.label))}<em class="mk-time">${escapeHtml(rel(r.created_at, now))}</em></span>`;
-    return { id: s.id, x: x.x, y: x.y, level: x.floor, title: nm(s.name), label: lang === 'ja' ? x.short : x.shortEn,
+    return { id: s.id, x: x.x, y: x.y, side: x.side, level: x.floor, title: nm(s.name), label: lang === 'ja' ? x.short : x.shortEn,
       html: `<span class="mk${old ? ' stale' : ''}" style="border-color:${levelColor(r?.level)}">${iconHtml('category', c.slug, c.icon, 15)}${badge}</span>` };
   });
   const openFloor = () => setFloorOpen(true);

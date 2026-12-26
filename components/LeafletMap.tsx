@@ -142,7 +142,7 @@ export default function LeafletMap(props: Props) {
       if (cbRef.current.mini) showMini(map, lib);
       if (cbRef.current.wheelAfterTouch) wheelAfterTouch(map);
       // 地図の枠の大きさが変わったら（全画面の切り替えなど）、地図を描き直す
-      if (typeof ResizeObserver !== 'undefined') { const ro = new ResizeObserver(() => map.invalidateSize()); ro.observe(map.getContainer()); }
+      if (typeof ResizeObserver !== 'undefined') { const ro = new ResizeObserver(() => { if (!disposed) map.invalidateSize(); }); ro.observe(map.getContainer()); }
       cbRef.current.onReady?.(map, lib);
     });
     return () => {
