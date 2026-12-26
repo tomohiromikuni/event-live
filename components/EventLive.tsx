@@ -1003,7 +1003,7 @@ export default function EventLive(p: Props) {
                     {lang === 'ja' && <span className="src-hint">当日の変更は公式の案内でご確認ください</span>}</div>;
                 })()}
               </div>
-              {p.geo && !sel.generic && (sel.lat || sel.lng) ? (
+              {sel.source === 'venue' && !!floorToilet(sel.ext_id)?.floor ? null /* 館内のトイレは館内図で足りる（運営者の依頼 2026-12-26） */ : p.geo && !sel.generic && (sel.lat || sel.lng) ? (
                 <a className="go-round" href={`https://www.google.com/maps/dir/?api=1&destination=${sel.lat.toFixed(6)}%2C${sel.lng.toFixed(6)}`} {...gmapTarget} rel="noopener noreferrer"
                   aria-label={t(sel.source === 'guide' ? '📍 この辺りへ行く' : '📍 ここへ行く')}>
                   <span className="go-round-i" aria-hidden>
