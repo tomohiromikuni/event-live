@@ -3,6 +3,7 @@ import type { Lang } from './i18n';
 import { todayJST } from './dates';
 import { INTEX } from './venueFloorIntex';
 import { SAPPORO } from './venueFloorSapporo';
+import { NISSAN } from './venueFloorNissan';
 
 /**
  * 大きな会場の館内トイレ（運営者の依頼 2026-12-26：会場をタップすると館内図が開く。まず幕張メッセ）。
@@ -92,7 +93,7 @@ export const FLOORS: Floor[] = [{
   key: 'makuhari', venue: '幕張メッセ', en: 'Makuhari Messe', prefecture: '千葉県',
   src: 'https://www.m-messe.co.jp/facility/', guide: 'https://www.m-messe.co.jp/docs/facility/messe_facilityguide.pdf', checked: '2026-12-26',
   w: 1070, h: 880, levels: [1, 2, 3], toilets: makuhari,
-}, INTEX, SAPPORO];
+}, INTEX, SAPPORO, NISSAN];
 
 /** 図は会場ごとに1つだけ作って使い回す。公式の案内と見比べるのは年1回（運営者の判断 2026-12-26）＝前の確認から1年たった会場 */
 export const floorsToCheck = (now = Date.now()) => FLOORS.filter((fl) => now - Date.parse(fl.checked) > 365 * 86400e3);
@@ -101,6 +102,9 @@ const TOILETS = new Map(FLOORS.flatMap((fl) => fl.toilets.map((x) => [x.ext, { .
 /** 館内図だけに出すトイレか（まわりの地図・一覧・件数には入れない） */
 export const floorInside = (s: { source?: string; ext_id?: string }) => s.source === 'venue' && !!TOILETS.get(s.ext_id ?? '')?.inside;
 export const floorToilet = (ext?: string | null) => (ext ? TOILETS.get(ext) : undefined);
+
+/** スタジアム・ドーム・展示場など、形の決まった大きな会場か（「公式のガイドマップを教えてください」の枠を出さない・運営者の依頼 2026-12-26） */
+export const isBigVenue = (name: string) => FLOORS.some((f) => name.includes(f.venue)) || /スタジアム|ドーム|アリーナ|競技場|球場|サーキット|メッセ|展示場|ビッグサイト|武道館|国技館/.test(name);
 
 /** 階の書き方（B2F＝地下2階） */
 export const floorLabel = (n: number, ja: boolean) => (n < 0 ? `B${-n}F` : ja ? `${n}階` : `${n}F`);

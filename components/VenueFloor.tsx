@@ -3,6 +3,7 @@ import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode }
 import { floorLabel, FT, MK, MK_HALLS, type Floor, type FloorToilet } from '@/lib/venueFloor';
 import { IX, IX_62, IX_63, IX_C2 } from '@/lib/venueFloorIntex';
 import { SD } from '@/lib/venueFloorSapporo';
+import { NS } from '@/lib/venueFloorNissan';
 import type { Lang } from '@/lib/i18n';
 
 /**
@@ -199,7 +200,35 @@ function Sapporo({ ja, level }: { ja: boolean; level: number }) {
   );
 }
 
-const DRAW: Record<string, (p: { ja: boolean; level: number }) => ReactNode> = { makuhari: Makuhari, intex: Intex, sapporo: Sapporo };
+/** 日産スタジアム：外形・客席・ピッチだけの簡単な図（向きは公式と同じ＝上が東ゲート） */
+function Nissan({ ja, level }: { ja: boolean; level: number }) {
+  const { x: cx, y: cy, k } = NS;
+  const p = (x: number, y: number) => `${cx + x * k},${cy + y * k}`;
+  /** 上下が平らで左右がふくらんだ形（a＝平らな所の半分・b＝上下・c＝左右の端・d＝角のふくらみ） */
+  const oval = (a: number, b: number, c: number, d: number) => `M${p(-a, -b)} L${p(a, -b)} Q${p(c, -d)} ${p(c, 0)} Q${p(c, d)} ${p(a, b)} L${p(-a, b)} Q${p(-c, d)} ${p(-c, 0)} Q${p(-c, -d)} ${p(-a, -b)} Z`;
+  const t = (x: number, y: number, a: string, b: string, o: { s?: number; c?: string; w?: number; a?: 'start' | 'middle' | 'end' } = {}) => <T x={cx + x * k} y={cy + y * k + 5} s={o.s ?? 13} c={o.c ?? SOFT} w={o.w} a={o.a}>{ja ? a : b}</T>;
+  const g = { s: 15, w: 900, c: INK };
+  const six = level === 6;
+  return (
+    <>
+      <path d={six ? oval(150, 196, 250, 165) : oval(150, 205, 264, 172)} fill="#fff3c4" stroke={INK} strokeWidth={2} />
+      <path d={oval(128, 146, 180, 122)} fill="#fff" stroke={INK} strokeWidth={2} />
+      <path d={oval(112, 106, 150, 88)} fill="#e6eddd" stroke={INK} strokeWidth={2} strokeOpacity={0.35} />
+      <rect x={cx - 84 * k} y={cy - 54 * k} width={168 * k} height={108 * k} fill="none" stroke={INK} strokeOpacity={0.3} strokeWidth={2} />
+      <line x1={cx} x2={cx} y1={cy - 54 * k} y2={cy + 54 * k} stroke={INK} strokeOpacity={0.3} strokeWidth={2} />
+      {t(0, 0, 'ピッチ', 'Pitch', { s: 24, w: 900 })}
+      {t(0, -94, 'バックスタンド', 'Back stand')}{t(0, 94, 'メインスタンド', 'Main stand')}{t(-117, 0, '北サイド', 'North')}{t(117, 0, '南サイド', 'South')}
+      {/* 座席のブロック（1階席・4階と5階から入る） */}
+      {!six && ([['E16', -112, -126], ['E15', -68, -126], ['E14', -22, -126], ['E13', 22, -126], ['E12', 68, -126], ['E11', 112, -126], ['W11', -112, 126], ['W12', -68, 126], ['W13', -22, 126], ['W14', 22, 126], ['W15', 68, 126], ['W16', 112, 126],
+        ['N11', -146, -92], ['N12', -158, -56], ['N13', -164, -20], ['N14', -164, 20], ['N15', -158, 56], ['N16', -146, 92], ['S16', 146, -92], ['S15', 158, -56], ['S14', 164, -20], ['S13', 164, 20], ['S12', 158, 56], ['S11', 146, 92]] as const).map(([n, x, y]) => <T key={n} x={cx + x * k} y={cy + y * k + 5} s={12} c={SOFT}>{n}</T>)}
+      {six && <>{t(0, -126, '2階席へは7階から（7階にトイレはありません）', 'Upper seats: enter from 7F (no toilets on 7F)', { s: 12 })}</>}
+      {level === 4 ? <>{t(0, -216, '東ゲート', 'East Gate', g)}{t(0, 216, '西ゲート', 'West Gate', g)}{t(-225, 0, '北ゲート', 'North Gate', g)}{t(225, 0, '南ゲート', 'South Gate', g)}</>
+        : <>{t(0, -216, '東ゲート側', 'East Gate side', { c: '#8a849b' })}{t(0, 216, '西ゲート側', 'West Gate side', { c: '#8a849b' })}</>}
+    </>
+  );
+}
+
+const DRAW: Record<string, (p: { ja: boolean; level: number }) => ReactNode> = { makuhari: Makuhari, intex: Intex, sapporo: Sapporo, nissan: Nissan };
 /** 行きたい所へ寄るボタン（at＝図の上の範囲 x0, y0, x1, y1・level を指定すると階も切り替える） */
 const JUMPS: Record<string, { ja: string; en: string; at: [number, number, number, number]; level?: number }[]> = {
   makuhari: ([
@@ -212,6 +241,10 @@ const JUMPS: Record<string, { ja: string; en: string; at: [number, number, numbe
     { ja: '5号館', en: 'Hall 5', at: [370, 570, 725, 775], level: 1 }, { ja: '6号館A・B', en: 'Hall 6 A/B', at: [940, 540, 1290, 1095], level: 1 },
     { ja: '6号館C・D', en: 'Hall 6 C/D', at: [1015, 540, 1290, 1095], level: 3 }, { ja: '2階 会議場', en: '2F rooms', at: [360, 480, 670, 775], level: 2 },
   ] as { ja: string; en: string; at: [number, number, number, number]; level?: number }[]).map((j) => ({ ...j, at: [IX.x(j.at[0]), IX.y(j.at[1]), IX.x(j.at[2]), IX.y(j.at[3])] })),
+  nissan: [
+    { ja: '東側', en: 'East', at: [175, 15, 755, 330] }, { ja: '西側', en: 'West', at: [175, 415, 755, 750] },
+    { ja: '北側', en: 'North', at: [25, 100, 420, 645] }, { ja: '南側', en: 'South', at: [510, 100, 905, 645] },
+  ],
   sapporo: [
     { ja: '北ゲート側', en: 'North side', at: [5, 120, 330, 660], level: 1 }, { ja: '西ゲート側', en: 'West side', at: [215, 520, 755, 860], level: 1 },
     { ja: '南ゲート側', en: 'South side', at: [640, 120, 965, 660], level: 1 },
@@ -372,7 +405,7 @@ export function FloorMini({ floor, toilet, lang }: { floor: Floor; toilet: Floor
 }
 
 /** 名前から階・「（屋外）」を外す（階の札を別に出すため） */
-export const floorTitle = (name: string) => name.replace(/([ぁ-んァ-ヶ一-龠ー])[1-3]階 ?/, '$1 ').replace(/^(?:地下)?[1-3]階 /, '').replace(/^B?[1-3]F, (.)/, (_, c) => c.toUpperCase()).replace(/（屋外）| ?\(outdoor\)/, '').replace(/ [1-3]F\b/, '').replace(/ の/, 'の').trim();
+export const floorTitle = (name: string) => name.replace(/([ぁ-んァ-ヶ一-龠ー])[1-7]階 ?/, '$1 ').replace(/^(?:地下)?[1-7]階 /, '').replace(/^B?[1-7]F, (.)/, (_, c) => c.toUpperCase()).replace(/（屋外）| ?\(outdoor\)/, '').replace(/ [1-3]F\b/, '').replace(/ の/, 'の').trim();
 export const FloorBadge = ({ toilet, lang }: { toilet: FloorToilet; lang: Lang }) => <span className={`fl-badge ${toilet.floor ? '' : 'out'}`}>{toilet.floor ? floorLabel(toilet.floor, lang === 'ja') : lang === 'ja' ? '屋外' : 'Outdoor'}</span>;
 /** 設備（会場の公式の案内にあるものだけ）。list＝一覧の行では絵だけ */
 export function FloorFacts({ toilet: x, lang, list = false }: { toilet: FloorToilet; lang: Lang; list?: boolean }) {
@@ -406,7 +439,7 @@ export default function VenueFloor({ floor, pins, lang, onPick, onClose, onBig }
           </button>
         ))}
       </div>
-      <div className="vf-jump">
+      <div className={`vf-jump${(JUMPS[floor.key] ?? []).length === 4 ? " four" : ""}`}>
         {(JUMPS[floor.key] ?? []).map((j) => <button key={j.ja} type="button" onClick={() => { if (j.level) setLevel(j.level); pz.region(j.at); }}>{ja ? j.ja : j.en}</button>)}
       </div>
       <div className="vf-box">

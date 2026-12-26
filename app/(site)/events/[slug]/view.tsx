@@ -1,3 +1,4 @@
+import { isBigVenue } from '@/lib/venueFloor';
 import { dedupeSpots } from '@/lib/dedupe';
 import PullRefresh from '@/components/PullRefresh';
 import { nameVariants } from '@/lib/searchWords';
@@ -456,8 +457,8 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
         share={!e.is_sample && e.published ? { eventName: e.name, base, path: eventPath, tags: liveTags } : undefined}
         pins={pins} lang={lang} spotNames={en?.spots} staff={staffNow} officialUrl={e.official_url} officialX={e.official_x ?? ''} area={`${e.prefecture}${e.city ?? ''}`} />
 
-      {/* ガイドマップの受け付け（案B・運営者の依頼 2026-12：独立させて「みんなに伝える」の上に。ガイドマップから置いた施設がまだ無いときだけ） */}
-      {lang === 'ja' && !e.is_sample && e.published && !spots.some((s) => s.source === 'guide') && (
+      {/* ガイドマップの受け付け（案B・運営者の依頼 2026-12：独立させて「みんなに伝える」の上に。ガイドマップから置いた施設がまだ無いときだけ。スタジアム・ドームなどの会場では出さない） */}
+      {lang === 'ja' && !e.is_sample && e.published && !spots.some((s) => s.source === 'guide') && !isBigVenue(e.venue_name) && (
         <a className="guide-ask-b" href={`/contact?${new URLSearchParams({ topic: 'ガイドマップ（会場図）を送る', event: e.slug, guide: '1' })}`}>
           <span className="gab-rib">お願い</span>
           <span className="gab-body">

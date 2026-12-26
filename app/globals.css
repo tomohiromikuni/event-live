@@ -2029,3 +2029,6 @@ body:has(.map-card.map-top.full) .sheet { z-index: 2701; }
 .fl-sw button { min-height: 42px; padding: 0 16px; border-radius: 12px; font-weight: 700; font-size: 14px; font-family: inherit; white-space: nowrap; background: #fff; cursor: pointer; }
 .fl-sw-off { border: 1.5px solid #dc2626; color: #b91c1c; }
 .fl-sw-on { border: 1.5px solid var(--ink); color: var(--ink); }
+/* 館内図のボタンが4つのときは1行に（日産スタジアム・2026-12-26） */
+.vf-jump.four { display: grid; grid-template-columns: repeat(4, 1fr); }
+.vf-jump.four button { min-width: 0; padding-left: 4px; padding-right: 4px; }
