@@ -1999,3 +1999,10 @@ body:has(.map-card.map-top.full) .sheet { z-index: 2701; }
 .around-card > .topic-card { margin: 0 10px 12px; }
 .around-card > .around-seg { margin: 0 10px 12px; }
 .tc-row.in-row .spot-name { white-space: normal; overflow: visible; text-overflow: clip; -webkit-line-clamp: unset; }
+
+/* 施設の画面：「いま見た状況をタップ」のボタンは、開いた瞬間からいつも下に見える（運営者の依頼 2026-12-26） */
+.sheet-post { position: sticky; bottom: calc(-20px - env(safe-area-inset-bottom)); z-index: 1100; margin: 0 -16px; padding: 10px 16px calc(12px + env(safe-area-inset-bottom)); background: #fff; border-top: 2px solid var(--border); box-shadow: 0 -8px 14px rgba(27, 21, 48, .07); }
+.sheet-post .sheet-now { margin: 0 0 7px; font-size: 14px; }
+.sheet .sheet-cta { margin-bottom: 14px; }
+.sheet-post .sheet-now-val { font-size: 12.5px; }
+.sheet-post .sheet-now-val i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--ink); margin-right: 4px; }

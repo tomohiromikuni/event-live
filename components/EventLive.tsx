@@ -1055,9 +1055,12 @@ export default function EventLive(p: Props) {
                     <span className="sheet-cta-tx">{lang === 'ja' ? <>あなたのワンタップが、<br />同じ会場にいる誰かの役に立ちます。</> : t('あなたのワンタップが、同じ会場にいる誰かの役に立ちます。')}</span>
                   </div>
                 )}
-                {p.postable && <div className="sheet-now"><span>{t('いま見た状況をタップ')}</span></div>}
                 {p.postable ? (
                   <>
+                    {/* 投稿のボタンは、開いた瞬間に必ず見えるように画面の下に貼りつける（運営者の依頼 2026-12-26） */}
+                    <div className="sheet-post">
+                    <div className="sheet-now"><span>{t('いま見た状況をタップ')}</span>
+                      {selLatest && <span className="sheet-now-val">{freshness(selLatest.created_at, now) === 'stale' ? '⚠️ ' : <i style={{ background: levelColor(selLatest.level) }} />}{lab(selLatest.label).split(/[・（(]/)[0]} {rel(selLatest.created_at, now)}</span>}</div>
                     {/* 信号機の帯：色だけで分かるように横一列（緑→オレンジ→赤） */}
                     <div className="option-band" role="group" aria-label={t('あなたが見た、いまの状況は？')}>
                       {selCat.options.map((o) => {
@@ -1070,6 +1073,7 @@ export default function EventLive(p: Props) {
                           </button>
                         );
                       })}
+                    </div>
                     </div>
                     <p className="muted small band-note">{t('実際に見た状況を選んでください・匿名で時刻とともに公開')}</p>
                   </>
