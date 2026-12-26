@@ -1,6 +1,6 @@
 'use client';
-import { useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
-import { FT, MK, MK_HALLS, type Floor } from '@/lib/venueFloor';
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { FT, MK, MK_HALLS, type Floor, type FloorToilet } from '@/lib/venueFloor';
 import type { Lang } from '@/lib/i18n';
 
 /**
@@ -89,47 +89,180 @@ function Makuhari({ ja, level }: { ja: boolean; level: number }) {
 }
 
 const DRAW: Record<string, (p: { ja: boolean; level: number }) => ReactNode> = { makuhari: Makuhari };
-/** 行きたい所へ動かすボタン（x, y は図の上の真ん中・level を指定すると階も切り替える） */
-const JUMPS: Record<string, { ja: string; en: string; x: number; y: number; level?: number }[]> = {
-  makuhari: [
-    { ja: 'ホール1〜4', en: 'Halls 1–4', x: 1130, y: 330, level: 1 }, { ja: 'ホール5〜8', en: 'Halls 5–8', x: 560, y: 330, level: 1 },
-    { ja: 'ホール9〜11', en: 'Halls 9–11', x: 1070, y: 1050, level: 1 }, { ja: 'イベントホール', en: 'Event Hall', x: 985, y: 580 },
-    { ja: '国際会議場', en: 'Conference', x: 470, y: 590 }, { ja: '駐車場', en: 'Parking', x: 1500, y: 430 },
-  ].map((j) => ({ ...j, x: MK.x(j.x), y: MK.y(j.y) })),
+/** 行きたい所へ寄るボタン（at＝図の上の範囲 x0, y0, x1, y1・level を指定すると階も切り替える） */
+const JUMPS: Record<string, { ja: string; en: string; at: [number, number, number, number]; level?: number }[]> = {
+  makuhari: ([
+    { ja: 'ホール1〜4', en: 'Halls 1–4', at: [849, 172, 1390, 476], level: 1 }, { ja: 'ホール5〜8', en: 'Halls 5–8', at: [320, 172, 849, 476], level: 1 },
+    { ja: 'ホール9〜11', en: 'Halls 9–11', at: [870, 810, 1225, 1318], level: 1 }, { ja: 'イベントホール', en: 'Event Hall', at: [850, 460, 1122, 712] },
+    { ja: '国際会議場', en: 'Conference', at: [235, 465, 610, 760] }, { ja: '駐車場', en: 'Parking', at: [1390, 350, 1592, 530] },
+  ] as { ja: string; en: string; at: [number, number, number, number]; level?: number }[]).map((j) => ({ ...j, at: [MK.x(j.at[0]), MK.y(j.at[1]), MK.x(j.at[2]), MK.y(j.at[3])] })),
 };
+/** これより小さいときは「全体」：名前を出さない */
+const NAME_K = 0.66;
+const MAX_K = 2.4;
+
+/**
+ * 図を指で動かす（1本指で移動・2本指で拡大縮小・2回続けて押すと拡大。パソコンはドラッグとホイール）。
+ * 枠の中のスクロールは使わない：うしろの画面のスクロールとぶつかって、とても動かしにくかったため（運営者の指摘 2026-12-26）
+ */
+function usePanZoom(w: number, h: number, onWhole: (v: boolean) => void, onPick: (id: number) => void) {
+  const box = useRef<HTMLDivElement>(null), canvas = useRef<HTMLDivElement>(null);
+  const v = useRef({ k: 0.3, x: 0, y: 0 }), raf = useRef(0), moved = useRef(false), fitted = useRef(true);
+  const cb = useRef(onWhole); cb.current = onWhole;
+  const pick = useRef(onPick); pick.current = onPick;
+  const fitK = () => { const b = box.current; return b ? Math.min(b.clientWidth / w, b.clientHeight / h) : 0.3; };
+  const put = (k: number, x: number, y: number) => {
+    const b = box.current, c = canvas.current;
+    if (!b || !c) return;
+    k = Math.min(MAX_K, Math.max(fitK(), k));
+    // 図が枠の外へ行ってしまわないように（枠より小さいときは真ん中）
+    const lim = (p: number, size: number, frame: number) => (size <= frame ? (frame - size) / 2 : Math.min(36, Math.max(frame - size - 36, p)));
+    x = lim(x, w * k, b.clientWidth); y = lim(y, h * k, b.clientHeight);
+    v.current = { k, x, y };
+    c.style.transform = `translate(${x}px, ${y}px)`;
+    c.style.setProperty('--k', String(k)); c.style.setProperty('--p', String(Math.min(1.35, Math.max(0.42, k))));
+    c.classList.toggle('whole', k < NAME_K);
+    fitted.current = k <= fitK() * 1.02;
+    cb.current(fitted.current);
+  };
+  const stop = () => cancelAnimationFrame(raf.current);
+  /** 図の上の場所 (cx, cy) が枠の真ん中に来るように、なめらかに動かす */
+  const go = (k: number, cx: number, cy: number, ms = 320) => {
+    const b = box.current; if (!b) return;
+    stop();
+    k = Math.min(MAX_K, Math.max(fitK(), k));
+    const f = { ...v.current }, bw = b.clientWidth / 2, bh = b.clientHeight / 2;
+    const fx = (bw - f.x) / f.k, fy = (bh - f.y) / f.k, t0 = performance.now();
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) ms = 0;
+    const step = () => {
+      const t = ms ? Math.min(1, (performance.now() - t0) / ms) : 1, e = 1 - Math.pow(1 - t, 3);
+      const kk = f.k * Math.pow(k / f.k, e), x = fx + (cx - fx) * e, y = fy + (cy - fy) * e;
+      put(kk, bw - x * kk, bh - y * kk);
+      if (t < 1) raf.current = requestAnimationFrame(step);
+    };
+    step();
+  };
+  const whole = () => go(fitK(), w / 2, h / 2);
+  const region = (r: [number, number, number, number]) => {
+    const b = box.current; if (!b) return;
+    go(Math.min(1.5, Math.max(NAME_K + 0.04, Math.min((b.clientWidth - 16) / (r[2] - r[0]), (b.clientHeight - 16) / (r[3] - r[1])))), (r[0] + r[2]) / 2, (r[1] + r[3]) / 2);
+  };
+  useLayoutEffect(() => {
+    const b = box.current; if (!b) return;
+    put(0, 0, 0);
+    const ro = new ResizeObserver(() => (fitted.current ? put(0, 0, 0) : put(v.current.k, v.current.x, v.current.y)));
+    ro.observe(b);
+    const pts = new Map<number, { x: number; y: number }>();
+    let tapAt: { x: number; y: number } | null = null;
+    let start = { x: 0, y: 0 }, vel = { x: 0, y: 0, t: 0 }, lastTap = { t: 0, x: 0, y: 0 };
+    const at = (e: { clientX: number; clientY: number }) => { const r = b.getBoundingClientRect(); return { x: e.clientX - r.left - b.clientLeft, y: e.clientY - r.top - b.clientTop }; };
+    const zoomAt = (p: { x: number; y: number }, k: number) => { const c = v.current; k = Math.min(MAX_K, Math.max(fitK(), k)); put(k, p.x - ((p.x - c.x) / c.k) * k, p.y - ((p.y - c.y) / c.k) * k); };
+    const down = (e: PointerEvent) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      stop(); tapAt = null;
+      if (!pts.size) { moved.current = false; start = at(e); }
+      else moved.current = true; // 2本目の指
+      pts.set(e.pointerId, at(e)); vel = { x: 0, y: 0, t: performance.now() };
+    };
+    const move = (e: PointerEvent) => {
+      const was = pts.get(e.pointerId); if (!was) return;
+      const now = at(e);
+      if (pts.size === 1) {
+        if (!moved.current) { if (Math.hypot(now.x - start.x, now.y - start.y) < 7) return; moved.current = true; }
+        const c = v.current, dx = now.x - was.x, dy = now.y - was.y, t = performance.now(), dt = Math.max(1, t - vel.t);
+        vel = { x: vel.x * 0.6 + (dx / dt) * 0.4, y: vel.y * 0.6 + (dy / dt) * 0.4, t };
+        put(c.k, c.x + dx, c.y + dy);
+      } else {
+        const other = [...pts].find(([id]) => id !== e.pointerId)![1];
+        const d0 = Math.hypot(was.x - other.x, was.y - other.y), d1 = Math.hypot(now.x - other.x, now.y - other.y);
+        const c = v.current; put(c.k, c.x + (now.x - was.x) / 2, c.y + (now.y - was.y) / 2);
+        if (d0 > 10) zoomAt({ x: (now.x + other.x) / 2, y: (now.y + other.y) / 2 }, v.current.k * (d1 / d0));
+      }
+      pts.set(e.pointerId, now);
+    };
+    const up = (e: PointerEvent) => {
+      if (!pts.delete(e.pointerId) || pts.size) return;
+      if (e.type === 'pointercancel') return;
+      if (moved.current) { // 指を離したあと、少しすべらせる
+        if (performance.now() - vel.t > 60 || Math.hypot(vel.x, vel.y) < 0.15) return;
+        let last = performance.now();
+        const glide = () => {
+          const t = performance.now(), dt = Math.min(40, t - last); last = t;
+          const c = v.current; put(c.k, c.x + vel.x * dt, c.y + vel.y * dt);
+          const f = Math.pow(0.995, dt); vel.x *= f; vel.y *= f;
+          if (Math.hypot(vel.x, vel.y) > 0.03) raf.current = requestAnimationFrame(glide);
+        };
+        raf.current = requestAnimationFrame(glide);
+        return;
+      }
+      tapAt = { x: e.clientX, y: e.clientY };
+    };
+    /**
+     * 押した所から、いちばん近いトイレを自分で決めて開く（印か、その名前の上）。
+     * ブラウザの「押したボタン」は使わない：印は大きさ0のボタンなので、iPhone では離れた別のトイレが選ばれることがあった（2026-12-26 修正）
+     */
+    const tap = (q: { x: number; y: number }) => {
+      const p = at({ clientX: q.x, clientY: q.y }), c = v.current, t = performance.now(), small = c.k < NAME_K;
+      const x = (p.x - c.x) / c.k, y = (p.y - c.y) / c.k;
+      let best = 0, near = small ? 20 : 30;
+      for (const el of b.querySelectorAll<HTMLElement>('.vf-pin')) {
+        const r = el.getBoundingClientRect(), n = small ? null : el.querySelector(':scope > em')?.getBoundingClientRect();
+        const onName = n && q.x >= n.left - 2 && q.x <= n.right + 2 && q.y >= n.top - 2 && q.y <= n.bottom + 2;
+        const far = onName ? 0 : Math.hypot(r.x - q.x, r.y - q.y);
+        if (far < near) { near = far; best = Number(el.dataset.id); }
+      }
+      if (best) { lastTap.t = 0; pick.current(best); return; }
+      if (small) { go(1, x, y); lastTap.t = 0; return; } // 全体のときに何も無い所を押したら、そこへ寄る
+      if (t - lastTap.t < 320 && Math.hypot(p.x - lastTap.x, p.y - lastTap.y) < 30) { go(c.k * 1.6, x, y); lastTap.t = 0; return; }
+      lastTap = { t, ...p };
+    };
+    // 指：離したときにここで決める（あとから来る click は止める＝開いたばかりの画面のボタンを押してしまわないように）
+    const lift = (e: TouchEvent) => { if (e.cancelable) e.preventDefault(); const q = tapAt; if (e.touches.length || !q) return; tapAt = null; tap(q); };
+    // マウス：click で決める。キーボード（detail 0）はボタンのまま
+    const click = (e: MouseEvent) => { if (e.detail === 0) return; e.stopPropagation(); e.preventDefault(); const q = tapAt; tapAt = null; if (q) tap(q); };
+    const wheel = (e: WheelEvent) => { e.preventDefault(); stop(); zoomAt(at(e), v.current.k * Math.exp(-e.deltaY * 0.0018)); };
+    const hold = (e: TouchEvent) => { if (e.cancelable) e.preventDefault(); };
+    const still = () => { b.scrollLeft = 0; b.scrollTop = 0; };
+    b.addEventListener('pointerdown', down); window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
+    b.addEventListener('click', click, true); b.addEventListener('wheel', wheel, { passive: false }); b.addEventListener('touchmove', hold, { passive: false }); b.addEventListener('scroll', still); b.addEventListener('touchend', lift, { passive: false });
+    return () => {
+      stop(); ro.disconnect();
+      b.removeEventListener('pointerdown', down); window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up);
+      b.removeEventListener('click', click, true); b.removeEventListener('wheel', wheel); b.removeEventListener('touchmove', hold); b.removeEventListener('scroll', still); b.removeEventListener('touchend', lift);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [w, h]);
+  return { box, canvas, whole, region };
+}
+
+/** 施設の画面の上に出す小さな館内図：押したトイレのまわりと、その場所（まちがえて別のトイレを開いていないか一目で分かるように） */
+export function FloorMini({ floor, toilet, lang }: { floor: Floor; toilet: FloorToilet; lang: Lang }) {
+  const Draw = DRAW[floor.key], ja = lang === 'ja', W = 330, H = 176;
+  const x = Math.min(floor.w - W, Math.max(0, toilet.x - W / 2)), y = Math.min(floor.h - H, Math.max(0, toilet.y - H / 2));
+  return (
+    <div className="vf-mini">
+      <svg viewBox={`${x} ${y} ${W} ${H}`} role="img" aria-label={ja ? toilet.name : toilet.en}>
+        {Draw && <Draw ja={ja} level={toilet.floor || 1} />}
+        <circle cx={toilet.x} cy={toilet.y} r={21} fill="#e0245e" fillOpacity={0.22} />
+        <circle cx={toilet.x} cy={toilet.y} r={11} fill="#e0245e" stroke="#fff" strokeWidth={3} />
+      </svg>
+      <span>{toilet.floor ? (ja ? `${toilet.floor}階` : `${toilet.floor}F`) : ja ? '屋外' : 'Outdoor'}・{ja ? 'ここ' : 'here'} 🔴</span>
+    </div>
+  );
+}
 
 export default function VenueFloor({ floor, pins, lang, onPick, onClose }: { floor: Floor; pins: FloorPin[]; lang: Lang; onPick: (id: number) => void; onClose: () => void }) {
   const Draw = DRAW[floor.key];
   const ja = lang === 'ja';
   const [, mo, d] = floor.checked.split('-').map(Number);
   const [level, setLevel] = useState(floor.levels[0]);
-  const box = useRef<HTMLDivElement>(null);
-  // 最初は全体（公式の図と見比べられるように）。押した所・ボタンの所へ寄る
-  const [at, setAt] = useState<{ x: number; y: number } | null>(null);
-  const [fit, setFit] = useState(0.32);
-  useLayoutEffect(() => {
-    const f = () => { if (box.current) setFit(Math.min(1, box.current.clientWidth / floor.w)); };
-    f(); window.addEventListener('resize', f);
-    return () => window.removeEventListener('resize', f);
-  }, [floor.w]);
-  useLayoutEffect(() => {
-    const el = box.current;
-    if (el && at) el.scrollTo(at.x - el.clientWidth / 2, at.y - el.clientHeight / 2);
-  }, [at]);
-  const k = at ? 1 : fit;
-  const zoomTo = (e: MouseEvent<HTMLDivElement>) => {
-    if (at) return;
-    e.stopPropagation(); e.preventDefault();
-    const r = e.currentTarget.getBoundingClientRect();
-    setAt({ x: (e.clientX - r.left) / fit, y: (e.clientY - r.top) / fit });
-  };
+  const [all, setAll] = useState(true);
+  const pz = usePanZoom(floor.w, floor.h, setAll, onPick);
   const lv = (n: number) => (ja ? `${n}階` : `${n}F`);
   return (
     <>
       <div className="sheet-xbar"><button type="button" className="sheet-x" aria-label={ja ? '閉じる' : 'Close'} onClick={onClose}>✕</button></div>
-      <div className="sheet-grip" />
       <h3 className="vf-title">{ja ? floor.venue : floor.en}{FT.title[lang]}</h3>
-      <p className="vf-lead">{FT.lead[lang]}</p>
       <div className="vf-lv" role="group" aria-label={ja ? '階' : 'Floor'}>
         {floor.levels.map((n) => (
           <button key={n} type="button" className={level === n ? 'on' : ''} aria-pressed={level === n} onClick={() => setLevel(n)}>
@@ -138,25 +271,24 @@ export default function VenueFloor({ floor, pins, lang, onPick, onClose }: { flo
         ))}
       </div>
       <div className="vf-jump">
-        {(JUMPS[floor.key] ?? []).map((j) => <button key={j.ja} type="button" onClick={() => { if (j.level) setLevel(j.level); setAt({ x: j.x, y: j.y }); }}>{ja ? j.ja : j.en}</button>)}
+        {(JUMPS[floor.key] ?? []).map((j) => <button key={j.ja} type="button" onClick={() => { if (j.level) setLevel(j.level); pz.region(j.at); }}>{ja ? j.ja : j.en}</button>)}
       </div>
       <div className="vf-box">
-        <div className="vf-scroll" ref={box} tabIndex={0} aria-label={ja ? '館内図' : 'Floor map'}>
-          <div className={`vf-canvas${at ? '' : ' whole'}`} style={{ width: floor.w * k, height: floor.h * k }} onClickCapture={zoomTo}>
-            <svg width={floor.w * k} height={floor.h * k} viewBox={`0 0 ${floor.w} ${floor.h}`} aria-hidden="true">{Draw && <Draw ja={ja} level={level} />}</svg>
+        <div className="vf-scroll" ref={pz.box} role="group" aria-label={ja ? '館内図' : 'Floor map'}>
+          <div className="vf-canvas whole" ref={pz.canvas} style={{ '--w': `${floor.w}px`, '--h': `${floor.h}px` } as CSSProperties}>
+            <svg viewBox={`0 0 ${floor.w} ${floor.h}`} aria-hidden="true">{Draw && <Draw ja={ja} level={level} />}</svg>
             {pins.filter((p) => p.level === level || p.level === 0).map((p) => (
-              <button key={p.id} type="button" className={`vf-pin ${p.side ?? ''}`} style={{ left: p.x * k, top: p.y * k }} aria-label={p.title} onClick={() => onPick(p.id)}>
+              <button key={p.id} type="button" data-id={p.id} className={`vf-pin ${p.side ?? ''}`} style={{ '--x': `${p.x}px`, '--y': `${p.y}px` } as CSSProperties} aria-label={p.title} onClick={() => onPick(p.id)}>
                 <span dangerouslySetInnerHTML={{ __html: p.html }} /><em>{p.label}</em>
               </button>
             ))}
           </div>
         </div>
-        {at && <button type="button" className="vf-whole" onClick={() => setAt(null)}>⤢ {FT.whole[lang]}</button>}
-        <span key={at ? 'p' : 'z'} className="vf-hint">👆 {at ? FT.pan[lang] : FT.zoom[lang]}</span>
+        {!all && <button type="button" className="vf-whole" onClick={pz.whole}>⤢ {FT.whole[lang]}</button>}
+        <span className="vf-hint">👆 {FT.zoom[lang]}</span>
       </div>
       <p className="vf-note">{FT.num[lang]}</p>
-      <a className="tc-link vf-src" href={floor.guide} target="_blank" rel="noopener noreferrer">{FT.official[lang]} ↗</a>
-      <p className="vf-note small">{FT.own[lang]}{ja ? `出典：${FT.site.ja}・${mo}/${d} 確認` : ` ${FT.site[lang]} (${mo}/${d})`}</p>
+      <p className="vf-note small">{FT.own[lang]} <a href={floor.guide} target="_blank" rel="noopener noreferrer">{FT.official[lang]} ↗</a>{ja ? `（${mo}/${d} 確認）` : ` (${mo}/${d})`}</p>
     </>
   );
 }

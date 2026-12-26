@@ -15,7 +15,7 @@ import { composePost, shareUrl } from '@/lib/share';
 import { distM, fromMeText, nameFromMe, type Geo } from '@/lib/fromMe';
 import { PUBLIC_SPOT_CATS, simplifyShapes, type MapShape } from '@/lib/shapes';
 import { venueDive } from '@/lib/venueDive';
-import VenueFloor, { type FloorPin } from './VenueFloor';
+import VenueFloor, { FloorMini, type FloorPin } from './VenueFloor';
 import { floorInside, floorName, floorPart, floorToilet, FT } from '@/lib/venueFloor';
 import { STAFF_SHOW_MS, STAFF_STALE_MS, staffLevel, staffQueueText, type StaffNow } from '@/lib/staffOptions';
 
@@ -261,7 +261,8 @@ export default function EventLive(p: Props) {
     const out: { text: string; dist?: boolean; kind?: boolean }[] = [];
     const k = kindOf(s);
     if (k) out.push({ text: k, kind: true });
-    if (placed(s) && me) { const d = distM(me, [s.lat, s.lng]); out.push({ text: d < 60 ? t('あなたのすぐ近く') : t('あなたから約{d}', { d: fmtD(d) }), dist: true }); }
+    if (floorInside(s)) { /* 会場の中のトイレに「会場から約450m」は変なので、距離は出さない */ }
+    else if (placed(s) && me) { const d = distM(me, [s.lat, s.lng]); out.push({ text: d < 60 ? t('あなたのすぐ近く') : t('あなたから約{d}', { d: fmtD(d) }), dist: true }); }
     else if (placed(s) && distBase) { const d = distM(distBase, [s.lat, s.lng]); out.push({ text: level === 'vague' ? (d < 150 ? t('会場付近') : t('会場付近から約{d}', { d: fmtD(d) })) : d < 100 ? t('会場のすぐ近く') : t('会場から約{d}', { d: fmtD(d) }), dist: true }); }
     // 「・」で区切る（かっこの中の「・」では切らない）
     const parts: string[] = []; let cur = '', depth = 0;
@@ -951,7 +952,7 @@ export default function EventLive(p: Props) {
             <div className="sheet-xbar"><button type="button" className="sheet-x" aria-label={t('閉じる')} onClick={() => setSelected(null)}>✕</button></div>
             <div className="sheet-grip" />
             {/* 上：地図（施設と現在地が一緒に入る）、その下に名前・説明と丸い「行く」ボタン */}
-            {placed(sel) && !p.simple && (
+            {sel.source === 'venue' && floorToilet(sel.ext_id) ? <FloorMini floor={floorToilet(sel.ext_id)!.fl} toilet={floorToilet(sel.ext_id)!} lang={lang} /> : placed(sel) && !p.simple && (
               <div className="sheet-map">
                 {/* 会場の印は本当の会場の位置に（施設の位置を渡すと「会場」が施設に重なっていた・2026-12 修正） */}
                 <LeafletMap key={sel.id} mini canvas={p.canvas} geo={p.geo} center={p.center} venueLevel={level} me={me}
