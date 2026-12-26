@@ -786,7 +786,9 @@ UPDATE events SET lat = 37.032434, lng = 138.821215, loc_src = 'manual', automap
   // V107：国立競技場の1月の試合5日分のページ（運営者の依頼 2026-12-26・lib/addKokuritsu2027.ts）
   async (q) => { const { addKokuritsu2027 } = await import('./addKokuritsu2027'); await addKokuritsu2027(q); },
   // V108：インテックス大阪の館内トイレ（公式サイトのトイレの案内図から・運営者の依頼 2026-12-26・開催中の RADIO CRAZY にすぐ出す）
-  async (q) => { const { syncVenueFloors } = await import('./venueFloor'); await syncVenueFloors(q); }];
+  async (q) => { const { syncVenueFloors } = await import('./venueFloor'); await syncVenueFloors(q); },
+  // V109：札幌ドームの大きな催し5つのページ（運営者の依頼 2026-12-26・館内のトイレは定期実行が入れる・lib/addSapporoDome2027.ts）
+  async (q) => { const { addSapporoDome2027 } = await import('./addSapporoDome2027'); await addSapporoDome2027(q); }];
 
 export type Param = string | number | null;
 /** SQL を実行して行を返す（プレースホルダは $1, $2 …） */

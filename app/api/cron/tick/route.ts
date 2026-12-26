@@ -104,8 +104,8 @@ export async function POST(req: Request) {
   const lastHeavy = Number(await getSetting('tick_last_heavy', '0')) || 0;
   if (started - lastHeavy < (jstHour < 6 ? 25 : 10) * 60_000) return NextResponse.json({ ok: true, job: null, skipped: jstHour < 6 ? 'night' : 'recent', ...out });
   await setSetting('tick_last_heavy', String(started));
-  try { const n = await syncVenueFloors(q); if (n) out.venueFloor = n; } catch { /* 次の回にまた */ }
   try { const r = await quickMapSpecial(20_000); if (r.length) out.quickMap = r; } catch { /* 次の回にまた */ }
+  try { const n = await syncVenueFloors(q); if (n) out.venueFloor = n; } catch { /* 次の回にまた */ } // 地図ができたばかりのイベントにも、同じ回で館内のトイレを入れる
   // 自動収集が後回しにされ続けないように（2026-12：地図の処理が毎回30秒を超えると、収集・名簿が何日も動かないことがあった）。
   // 自動収集・名簿・AIで探すのどれかが2時間以上動いていなければ、この回は地図の処理を飛ばしてそちらを先に回す
   // 2026-12 見直し：収集の3つだけでなく、どの処理も「間隔の3倍（最低2時間）」を超えて動いていなければ、この回は地図の処理を飛ばしてそれを先に回す

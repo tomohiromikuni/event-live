@@ -22,7 +22,7 @@ export default async function FloorSwitch({ mobile }: { mobile?: boolean }) {
         return (
           <form key={fl.key} action={flip} className="fl-sw">
             <input type="hidden" name="key" value={fl.key} /><input type="hidden" name="show" value={hidden ? '1' : '0'} />
-            <span><b>{fl.venue}</b><small>{hidden ? '⚪ 消しています' : '🟢 掲載中'}</small></span>
+            <span><b>{(fl.title ?? fl.venue)}</b><small>{hidden ? '⚪ 消しています' : '🟢 掲載中'}</small></span>
             <button className={hidden ? 'fl-sw-on' : 'fl-sw-off'}>{hidden ? 'もう一度のせる' : 'すぐ消す'}</button>
           </form>
         );

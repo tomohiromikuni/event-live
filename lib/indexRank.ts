@@ -24,7 +24,7 @@ export function indexRank(e: { name: string; start_date: string }, today: string
 
 /** 参拝者がとくに多い・全国で有名な寺社（検索も多い）。全国で知られた所を先に（運営者の依頼 2026-12-25）。年末の申請はこの順に先に出す */
 const TOP_SHRINES = [/明治神宮/, /成田山/, /川崎大師/, /浅草寺/, /伏見稲荷/, /住吉大社/, /鶴岡八幡/, /熱田神宮/, /太宰府/, /出雲大社/, /伊勢神宮/, /厳島神社/, /春日大社/, /八坂神社/, /善光寺/, /氷川神社/, /生田神社/, /西新井大師/, /宮地嶽/, /豊川稲荷/, /金刀比羅宮/, /北海道神宮/, /寒川神社/, /三嶋大社/];
-const RUSH_FIRST = /駅伝|GREEN×EXPO|（国立競技場）/; // 国立の1月の試合も日にちが決まっているので先に（2026-12-26）
+const RUSH_FIRST = /駅伝|GREEN×EXPO|（国立競技場）|ブルーノ・マーズ/; // 国立の1月の試合も日にちが決まっているので先に（2026-12-26）
 const topShrine = (name: string) => { if (RUSH_FIRST.test(name)) return -1; // 正月の駅伝（日にちが決まっていて検索も多い）・国際園芸博は先に
   const i = TOP_SHRINES.findIndex((re) => re.test(name)); return i < 0 || !/初詣|初もうで/.test(name) ? 99 : i; };
 /**

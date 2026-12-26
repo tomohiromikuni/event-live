@@ -2,6 +2,7 @@ import type { Q } from './db';
 import type { Lang } from './i18n';
 import { todayJST } from './dates';
 import { INTEX } from './venueFloorIntex';
+import { SAPPORO } from './venueFloorSapporo';
 
 /**
  * 大きな会場の館内トイレ（運営者の依頼 2026-12-26：会場をタップすると館内図が開く。まず幕張メッセ）。
@@ -15,7 +16,7 @@ export type FloorToilet = {
   name: string; en: string;
   /** 館内図の中に書く短い名前（運営者の依頼 2026-12-26：トイレの名前付きで） */
   short: string; shortEn: string;
-  /** 1〜3＝階 / 0＝屋外（どの階の図にも出す） */
+  /** 1〜＝階 / マイナス＝地下（-2＝地下2階） / 0＝屋外（どの階の図にも出す） */
   floor: number;
   /** 個室の数（公式サイトに書かれている共用部の5か所だけ） */
   f?: number; m?: number;
@@ -29,10 +30,12 @@ export type FloorToilet = {
   approx?: boolean;
   /** オストメイト対応 / おむつ替え台が女子トイレの中だけ */
   os?: boolean; babyW?: boolean;
+  /** 車いす用が男女どちらかのトイレの中だけのとき */
+  wcSide?: 'f' | 'm';
   /** 館内図の中の位置（px）と、名前を書く向き（なし＝下） */
   x: number; y: number; side?: 'up' | 'left' | 'right';
 };
-export type Floor = { key: string; venue: string; en: string; prefecture: string; src: string; guide: string; checked: string; w: number; h: number; levels: number[]; toilets: FloorToilet[] };
+export type Floor = { key: string; /** 会場名にこの言葉が入っているイベントに出す */ venue: string; /** 画面に出す名前（venue とちがうとき） */ title?: string; en: string; prefecture: string; src: string; guide: string; checked: string; w: number; h: number; levels: number[]; toilets: FloorToilet[] };
 
 /**
  * 幕張メッセ：公式の施設ガイド（PDF）で、どの建物のどの辺り・何階にあるかを数えた（2026-12-26・全41か所）。
@@ -89,7 +92,7 @@ export const FLOORS: Floor[] = [{
   key: 'makuhari', venue: '幕張メッセ', en: 'Makuhari Messe', prefecture: '千葉県',
   src: 'https://www.m-messe.co.jp/facility/', guide: 'https://www.m-messe.co.jp/docs/facility/messe_facilityguide.pdf', checked: '2026-12-26',
   w: 1070, h: 880, levels: [1, 2, 3], toilets: makuhari,
-}, INTEX];
+}, INTEX, SAPPORO];
 
 /** 図は会場ごとに1つだけ作って使い回す。公式の案内と見比べるのは年1回（運営者の判断 2026-12-26）＝前の確認から1年たった会場 */
 export const floorsToCheck = (now = Date.now()) => FLOORS.filter((fl) => now - Date.parse(fl.checked) > 365 * 86400e3);
@@ -99,7 +102,10 @@ const TOILETS = new Map(FLOORS.flatMap((fl) => fl.toilets.map((x) => [x.ext, { .
 export const floorInside = (s: { source?: string; ext_id?: string }) => s.source === 'venue' && !!TOILETS.get(s.ext_id ?? '')?.inside;
 export const floorToilet = (ext?: string | null) => (ext ? TOILETS.get(ext) : undefined);
 
-const noteOf = (x: FloorToilet) => [x.floor ? `館内${x.floor}階` : '屋外', x.f ? `女性用 個室${x.f}` : '', x.m ? `男性用 個室${x.m}` : '', x.wc ? '車いす対応' : '', x.os ? 'オストメイト対応' : '', x.baby ? (x.babyW ? '女子トイレ内におむつ替え台' : 'おむつ替え台') : '', x.limited ? '使えない日あり' : '', x.approx ? '位置は目安' : ''].filter(Boolean).join('・');
+/** 階の書き方（B2F＝地下2階） */
+export const floorLabel = (n: number, ja: boolean) => (n < 0 ? `B${-n}F` : ja ? `${n}階` : `${n}F`);
+
+const noteOf = (x: FloorToilet) => [x.floor ? `館内${x.floor < 0 ? `B${-x.floor}` : x.floor}階` : '屋外', x.f ? `女性用 個室${x.f}` : '', x.m ? `男性用 個室${x.m}` : '', x.wc ? '車いす対応' : '', x.wcSide ? `車いす用は${x.wcSide === 'f' ? '女子' : '男子'}トイレ内` : '', x.os ? 'オストメイト対応' : '', x.baby ? (x.babyW ? '女子トイレ内におむつ替え台' : 'おむつ替え台') : '', x.limited ? '使えない日あり' : '', x.approx ? '位置は目安' : ''].filter(Boolean).join('・');
 
 /**
  * 館内図をすぐ消す・もどす（運営者の依頼 2026-12-26：会場から止めてほしいと言われたらスマホから1回で消せるように）。
@@ -169,6 +175,7 @@ export const FT = {
   os: w('オストメイト', 'Ostomate', '造口人士', '造口人士', '장루', 'Hậu môn nhân tạo'),
   baby: w('おむつ替え', 'Baby changing', '换尿布台', '換尿布台', '기저귀 교환', 'Thay tã'),
   babyW: w('女子トイレ内', "in women's", '女厕内', '女廁內', '여자 화장실 안', 'trong WC nữ'),
+  menIn: w('男子トイレ内', "in men's", '男厕内', '男廁內', '남자 화장실 안', 'trong WC nam'),
   rooms: w('個室の数', 'Stalls', '隔间数', '隔間數', '칸 수', 'Số buồng'),
   women: w('女性用', 'Women', '女', '女', '여성', 'Nữ'),
   men: w('男性用', 'Men', '男', '男', '남성', 'Nam'),
@@ -182,6 +189,9 @@ export const FT = {
 };
 const PART: [RegExp, (m: string[]) => W][] = [
   [/^館内(\d)階$/, (m) => w('', `Inside, floor ${m[1]}`, `馆内${m[1]}楼`, `館內${m[1]}樓`, `실내 ${m[1]}층`, `Bên trong, tầng ${m[1]}`)],
+  [/^館内B(\d)階$/, (m) => w('', `Inside, B${m[1]}F`, `馆内地下${m[1]}楼`, `館內地下${m[1]}樓`, `실내 지하 ${m[1]}층`, `Bên trong, tầng hầm ${m[1]}`)],
+  [/^車いす用は女子トイレ内$/, () => w('', "Wheelchair stall in the women's", '轮椅隔间在女厕内', '輪椅隔間在女廁內', '휠체어 칸은 여자 화장실 안', 'Buồng xe lăn trong WC nữ')],
+  [/^車いす用は男子トイレ内$/, () => w('', "Wheelchair stall in the men's", '轮椅隔间在男厕内', '輪椅隔間在男廁內', '휠체어 칸은 남자 화장실 안', 'Buồng xe lăn trong WC nam')],
   [/^屋外$/, () => w('', 'Outdoors', '室外', '室外', '실외', 'Ngoài trời')],
   [/^女性用 個室(\d+)$/, (m) => w('', `Women: ${m[1]} stalls`, `女厕 ${m[1]}间`, `女廁 ${m[1]}間`, `여성용 ${m[1]}칸`, `Nữ: ${m[1]} buồng`)],
   [/^男性用 個室(\d+)$/, (m) => w('', `Men: ${m[1]} stalls`, `男厕隔间 ${m[1]}间`, `男廁隔間 ${m[1]}間`, `남성용 ${m[1]}칸`, `Nam: ${m[1]} buồng`)],

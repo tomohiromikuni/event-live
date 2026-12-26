@@ -1,7 +1,8 @@
 'use client';
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { FT, MK, MK_HALLS, type Floor, type FloorToilet } from '@/lib/venueFloor';
+import { floorLabel, FT, MK, MK_HALLS, type Floor, type FloorToilet } from '@/lib/venueFloor';
 import { IX, IX_62, IX_63, IX_C2 } from '@/lib/venueFloorIntex';
+import { SD } from '@/lib/venueFloorSapporo';
 import type { Lang } from '@/lib/i18n';
 
 /**
@@ -156,7 +157,49 @@ function Intex({ ja, level }: { ja: boolean; level: number }) {
   );
 }
 
-const DRAW: Record<string, (p: { ja: boolean; level: number }) => ReactNode> = { makuhari: Makuhari, intex: Intex };
+/** 札幌ドーム：真上から見た丸と四角だけの図（向きは公式と同じ＝上が東）。階ごとに使う所だけ濃く描く */
+function Sapporo({ ja, level }: { ja: boolean; level: number }) {
+  const cx = SD.x, cy = SD.y, one = level === 1, two = level === 2, three = level === 3, b2 = level < 0;
+  const ln = (on: boolean) => ({ stroke: INK, strokeWidth: 2, strokeOpacity: on ? 1 : 0.35, strokeLinejoin: 'round' as const });
+  const poly = (v: [number, number][], fill: string, on = true) => <polygon points={v.map(([x, y]) => `${cx + x},${cy + y}`).join(' ')} fill={fill} {...ln(on)} />;
+  const box = (x0: number, y0: number, x1: number, y1: number): [number, number][] => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+  const t = (x: number, y: number, a: string, b: string, o: { s?: number; c?: string; w?: number; a?: 'start' | 'middle' | 'end' } = {}) => (
+    <T x={cx + x} y={cy + y} s={o.s ?? 12} c={o.c ?? SOFT} w={o.w} a={o.a}>{ja ? a : b}</T>
+  );
+  const walk = '#fff3c4', pale = '#efeadf', dim = '#8a849b';
+  const gate = (on: boolean) => ({ s: 13, w: 900, c: on ? INK : dim });
+  return (
+    <>
+      {/* 北・南・西の建物（1階） */}
+      {poly([[-250, -270], [-345, -235], [-465, 110], [-465, 240], [-330, 240], [-280, 60]], one ? walk : pale, one)}
+      {one && <>{poly([[-345, -235], [-398, -235], [-470, -20], [-470, 110], [-465, 110]], '#fff')}{poly(box(-465, 180, -375, 240), '#fff')}</>}
+      {poly([[290, -200], [420, -180], [455, 100], [300, 120]], one ? walk : pale, one)}
+      {poly(box(-175, 320, 175, 440), one ? walk : pale, one)}{poly(box(-340, 440, 310, 525), one ? '#fff' : pale, one)}
+      {one && <>{poly(box(-155, 372, -95, 440), '#fff')}{poly(box(95, 372, 155, 440), '#fff')}</>}
+      {t(-15, 489, '西棟（会議室・トレーニングルーム）', 'West building', { c: one ? SOFT : dim })}
+      {one && t(0, 428, '南北連絡通路', 'Corridor', { s: 10.5 })}
+      {/* ドーム（東側は平ら）と客席 */}
+      <path d={`M${cx - 150},${cy - 340} L${cx + 150},${cy - 340} A372,372 0 1 1 ${cx - 150},${cy - 340} Z`} fill={three ? '#f7f2e3' : one || two ? walk : pale} {...ln(true)} />
+      {three && <path d={`M${cx - 150},${cy - 340} L${cx + 150},${cy - 340} L${cx + 190},${cy - 262} Q${cx},${cy - 218} ${cx - 190},${cy - 262} Z`} fill={walk} {...ln(true)} />}
+      {!b2 && <circle cx={cx} cy={cy - 8} r={one ? 246 : 232} fill={one || two ? '#fff' : pale} {...ln(!three)} />}
+      {b2 && poly(box(-85, -340, 85, -150), walk)}
+      <ellipse cx={cx} cy={cy - 20} rx={b2 ? 180 : 158} ry={b2 ? 150 : 122} fill={b2 ? walk : '#e6eddd'} {...ln(b2)} />
+      {t(0, -14, 'アリーナ', 'Arena', { s: 22, w: 900, c: b2 ? INK : SOFT })}{b2 && t(0, 10, '（地下2階）', '(B2F)')}
+      {/* 通路の番号（1・2階の席をさがす目印） */}
+      {(one || two) && ([['100', -96, -186], ['110', 72, -200], ['118・1', 158, -148], ['10', 205, -62], ['20', 206, 24], ['31', 164, 108], ['41', 72, 176], ['51', -72, 176], ['61', -160, 108], ['71', -204, 36], ['80', -207, -40], ['90', -182, -116]] as const).map(([n, x, y]) => <T key={n} x={cx + x} y={cy + y + 4} s={12} c={SOFT}>{n}</T>)}
+      {(one || two) && <>{t(0, 142, '客席（数字は通路の番号）', 'Seats (aisle numbers)', { s: 11 })}</>}
+      {/* 入口 */}
+      {t(-463, -252, '北ゲート', 'North Gate', { ...gate(one), a: 'start' })}{one && <>{t(-336, -196, '3', '3', gate(true))}{t(-374, -78, '2', '2', gate(true))}{t(-430, 90, '1', '1', gate(true))}{t(-463, 262, '← 福住駅', '← Fukuzumi Sta.', { a: 'start' })}</>}
+      {t(470, -198, '南ゲート', 'South Gate', { ...gate(one), a: 'end' })}{one && <>{t(400, -140, '3', '3', gate(true))}{t(418, -40, '2', '2', gate(true))}{t(434, 70, '1', '1', gate(true))}{t(470, 142, 'バス・駐車場 →', 'Bus / parking →', { a: 'end' })}</>}
+      {one && <>{t(0, 392, '西ゲート', 'West Gate', gate(true))}</>}
+      {two && <>{t(0, -352, '東ゲート', 'East Gate', gate(true))}{t(0, 346, '2階テラス側', 'Terrace side', { s: 12 })}</>}
+      {three && <>{t(0, -306, 'ファミリーシート', 'Family seats', { s: 12, w: 900, c: INK })}{t(0, -258, 'キッズパーク', "Kids' park", { s: 11 })}</>}
+      {b2 && <>{t(0, -300, 'インターセクション', 'Intersection', { s: 12 })}</>}
+    </>
+  );
+}
+
+const DRAW: Record<string, (p: { ja: boolean; level: number }) => ReactNode> = { makuhari: Makuhari, intex: Intex, sapporo: Sapporo };
 /** 行きたい所へ寄るボタン（at＝図の上の範囲 x0, y0, x1, y1・level を指定すると階も切り替える） */
 const JUMPS: Record<string, { ja: string; en: string; at: [number, number, number, number]; level?: number }[]> = {
   makuhari: ([
@@ -169,6 +212,10 @@ const JUMPS: Record<string, { ja: string; en: string; at: [number, number, numbe
     { ja: '5号館', en: 'Hall 5', at: [370, 570, 725, 775], level: 1 }, { ja: '6号館A・B', en: 'Hall 6 A/B', at: [940, 540, 1290, 1095], level: 1 },
     { ja: '6号館C・D', en: 'Hall 6 C/D', at: [1015, 540, 1290, 1095], level: 3 }, { ja: '2階 会議場', en: '2F rooms', at: [360, 480, 670, 775], level: 2 },
   ] as { ja: string; en: string; at: [number, number, number, number]; level?: number }[]).map((j) => ({ ...j, at: [IX.x(j.at[0]), IX.y(j.at[1]), IX.x(j.at[2]), IX.y(j.at[3])] })),
+  sapporo: [
+    { ja: '北ゲート側', en: 'North side', at: [5, 120, 330, 660], level: 1 }, { ja: '西ゲート側', en: 'West side', at: [215, 520, 755, 860], level: 1 },
+    { ja: '南ゲート側', en: 'South side', at: [640, 120, 965, 660], level: 1 },
+  ],
 };
 /** これより小さいときは「全体」：名前を出さない */
 const NAME_K = 0.66;
@@ -319,17 +366,17 @@ export function FloorMini({ floor, toilet, lang }: { floor: Floor; toilet: Floor
         <circle cx={toilet.x} cy={toilet.y} r={21} fill="#e0245e" fillOpacity={0.22} />
         <circle cx={toilet.x} cy={toilet.y} r={11} fill="#e0245e" stroke="#fff" strokeWidth={3} />
       </svg>
-      <span>{toilet.floor ? (ja ? `${toilet.floor}階` : `${toilet.floor}F`) : ja ? '屋外' : 'Outdoor'}・{ja ? 'ここ' : 'here'} 🔴</span>
+      <span>{toilet.floor ? floorLabel(toilet.floor, ja) : ja ? '屋外' : 'Outdoor'}・{ja ? 'ここ' : 'here'} 🔴</span>
     </div>
   );
 }
 
 /** 名前から階・「（屋外）」を外す（階の札を別に出すため） */
-export const floorTitle = (name: string) => name.replace(/([ぁ-んァ-ヶ一-龠ー])[1-3]階 ?/, '$1 ').replace(/（屋外）| ?\(outdoor\)/, '').replace(/ [1-3]F\b/, '').replace(/ の/, 'の').trim();
-export const FloorBadge = ({ toilet, lang }: { toilet: FloorToilet; lang: Lang }) => <span className={`fl-badge ${toilet.floor ? '' : 'out'}`}>{toilet.floor ? (lang === 'ja' ? `${toilet.floor}階` : `${toilet.floor}F`) : lang === 'ja' ? '屋外' : 'Outdoor'}</span>;
+export const floorTitle = (name: string) => name.replace(/([ぁ-んァ-ヶ一-龠ー])[1-3]階 ?/, '$1 ').replace(/^(?:地下)?[1-3]階 /, '').replace(/^B?[1-3]F, (.)/, (_, c) => c.toUpperCase()).replace(/（屋外）| ?\(outdoor\)/, '').replace(/ [1-3]F\b/, '').replace(/ の/, 'の').trim();
+export const FloorBadge = ({ toilet, lang }: { toilet: FloorToilet; lang: Lang }) => <span className={`fl-badge ${toilet.floor ? '' : 'out'}`}>{toilet.floor ? floorLabel(toilet.floor, lang === 'ja') : lang === 'ja' ? '屋外' : 'Outdoor'}</span>;
 /** 設備（会場の公式の案内にあるものだけ）。list＝一覧の行では絵だけ */
 export function FloorFacts({ toilet: x, lang, list = false }: { toilet: FloorToilet; lang: Lang; list?: boolean }) {
-  const items = [x.wc && { i: '♿', t: FT.wc[lang] }, x.os && { i: '✚', t: FT.os[lang] }, x.baby && { i: '🍼', t: FT.baby[lang], s: x.babyW ? FT.babyW[lang] : '' }].filter(Boolean) as { i: string; t: string; s?: string }[];
+  const items = [x.wc && { i: '♿', t: FT.wc[lang], s: x.wcSide === 'f' ? FT.babyW[lang] : x.wcSide === 'm' ? FT.menIn[lang] : '' }, x.os && { i: '✚', t: FT.os[lang] }, x.baby && { i: '🍼', t: FT.baby[lang], s: x.babyW ? FT.babyW[lang] : '' }].filter(Boolean) as { i: string; t: string; s?: string }[];
   if (list) return <span className="fl-line"><FloorBadge toilet={x} lang={lang} />{items.filter((it) => it.i !== '✚').map((it) => <span key={it.i} role="img" aria-label={it.t}>{it.i}</span>)}</span>;
   return (
     <>
@@ -347,11 +394,11 @@ export default function VenueFloor({ floor, pins, lang, onPick, onClose, onBig }
   const [level, setLevel] = useState(floor.levels[0]);
   const [all, setAll] = useState(true);
   const pz = usePanZoom(floor.w, floor.h, setAll, onPick);
-  const lv = (n: number) => (ja ? `${n}階` : `${n}F`);
+  const lv = (n: number) => floorLabel(n, ja);
   return (
     <>
       {onClose && <div className="sheet-xbar"><button type="button" className="sheet-x" aria-label={ja ? '閉じる' : 'Close'} onClick={onClose}>✕</button></div>}
-      <h3 className="vf-title">{ja ? floor.venue : floor.en}{FT.title[lang]}</h3>
+      <h3 className="vf-title">{ja ? (floor.title ?? floor.venue) : floor.en}{FT.title[lang]}</h3>
       <div className="vf-lv" role="group" aria-label={ja ? '階' : 'Floor'}>
         {floor.levels.map((n) => (
           <button key={n} type="button" className={level === n ? 'on' : ''} aria-pressed={level === n} onClick={() => setLevel(n)}>

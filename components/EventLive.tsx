@@ -645,7 +645,7 @@ export default function EventLive(p: Props) {
             {floor && tab === 'toilet' && (
               <button type="button" className="floor-bar" onClick={openFloor}>
                 <span className="fb-ic" aria-hidden>🚪</span>
-                <span className="fb-tx">{lang === 'ja' ? `${floor.venue}${FT.inside.ja}` : `${FT.inside[lang]}: ${floor.en}`}<small>{FT.sub[lang].replace('{n}', String(floorPins.length))}</small></span>
+                <span className="fb-tx">{lang === 'ja' ? `${(floor.title ?? floor.venue)}${FT.inside.ja}` : `${FT.inside[lang]}: ${floor.en}`}<small>{FT.sub[lang].replace('{n}', String(floorPins.length))}</small></span>
                 <b aria-hidden>›</b>
               </button>
             )}
@@ -967,7 +967,7 @@ export default function EventLive(p: Props) {
       {floor && floorOpen && (
         <>
           <div className={`sheet-backdrop ${floorMove}`} onClick={closeFloor} />
-          <div className={`sheet floor-sheet ${floorMove}`} role="dialog" aria-label={`${lang === 'ja' ? floor.venue : floor.en}${FT.title[lang]}`} {...swipeFloor}>
+          <div className={`sheet floor-sheet ${floorMove}`} role="dialog" aria-label={`${lang === 'ja' ? (floor.title ?? floor.venue) : floor.en}${FT.title[lang]}`} {...swipeFloor}>
             <VenueFloor floor={floor} pins={floorPins} lang={lang} onPick={setSelected} onClose={closeFloor} />
           </div>
         </>
