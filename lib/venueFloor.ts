@@ -139,6 +139,7 @@ export const FT = {
   title: w('の館内トイレ', ' toilets', ' 馆内厕所', ' 館內廁所', ' 실내 화장실', ' – nhà vệ sinh'),
   num: w('使っていないホール・階のトイレは使えません。当日は会場の案内に従ってください。', 'Toilets in halls or floors not in use are closed. Please follow the signs at the venue.', '未使用的展厅、楼层的厕所无法使用，请以现场指引为准。', '未使用的展廳、樓層的廁所無法使用，請以現場指引為準。', '사용하지 않는 홀·층의 화장실은 이용할 수 없습니다. 현장 안내를 따라 주세요.', 'Nhà vệ sinh ở hội trường/tầng không dùng sẽ đóng. Hãy theo chỉ dẫn tại chỗ.'),
   zoom: w('トイレを押すと投稿・2本指で大きく', 'Tap a toilet to report · pinch to zoom', '点击厕所上报・双指放大', '點擊廁所回報・雙指放大', '화장실을 눌러 제보 · 두 손가락으로 확대', 'Chạm nhà vệ sinh để báo · chụm để phóng to'),
+  big: w('大きく', 'Enlarge', '放大', '放大', '크게', 'Phóng to'),
   whole: w('全体を見る', 'Whole map', '查看全图', '查看全圖', '전체 보기', 'Xem toàn bộ'),
   own: w('イベナウの簡単な図です。', 'Simplified drawing by EVENOW.', 'EVENOW 绘制的简图。', 'EVENOW 繪製的簡圖。', 'EVENOW가 그린 간략도입니다.', 'Sơ đồ đơn giản của EVENOW.'),
   official: w('公式のフロアマップを見る', 'See the official map', '查看官方地图', '查看官方地圖', '공식 안내도 보기', 'Xem bản đồ chính thức'),

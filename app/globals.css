@@ -1983,3 +1983,18 @@ body:has(.map-card.map-top.full) .sheet { z-index: 2701; }
 .vf-mini { position: relative; border: 2.5px solid var(--ink); border-radius: 16px; overflow: hidden; background: #fbf7ec; margin-bottom: 10px; }
 .vf-mini svg { display: block; width: 100%; height: auto; }
 .vf-mini > span { position: absolute; left: 8px; bottom: 7px; background: rgba(27, 21, 48, .85); color: #fff; font-size: 12px; font-weight: 900; border-radius: 999px; padding: 3px 10px; }
+
+/* 館内図のある会場：ページの中に最初から館内図（運営者の判断 2026-12-26） */
+.topic-card.indoor-card { padding: 12px 12px 10px; }
+.indoor-card .vf-title { margin: 0 2px 9px; }
+.indoor-card .vf-box { position: relative; height: 46vh; min-height: 330px; max-height: 440px; border: 2.5px solid var(--ink); border-radius: 16px; background: #fbf7ec; overflow: hidden; }
+.vf-whole.vf-big { right: auto; left: 8px; }
+.topic-card.around-card { padding: 0; }
+.around-card > summary { display: flex; align-items: center; gap: 8px; padding: 14px; font-size: 15.5px; cursor: pointer; list-style: none; }
+.around-card > summary::-webkit-details-marker { display: none; }
+.around-card > summary b { font-weight: 900; }
+.around-card > summary small { margin-left: auto; font-size: 13px; font-weight: 800; color: var(--muted); white-space: nowrap; }
+.around-card > summary::after { content: '▾'; font-weight: 900; }
+.around-card[open] > summary::after { content: '▴'; }
+.around-card > .topic-card { margin: 0 10px 12px; }
+.tc-row.in-row .spot-name { white-space: normal; overflow: visible; text-overflow: clip; -webkit-line-clamp: unset; }

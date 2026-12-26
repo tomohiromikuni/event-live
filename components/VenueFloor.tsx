@@ -251,7 +251,7 @@ export function FloorMini({ floor, toilet, lang }: { floor: Floor; toilet: Floor
   );
 }
 
-export default function VenueFloor({ floor, pins, lang, onPick, onClose }: { floor: Floor; pins: FloorPin[]; lang: Lang; onPick: (id: number) => void; onClose: () => void }) {
+export default function VenueFloor({ floor, pins, lang, onPick, onClose, onBig }: { floor: Floor; pins: FloorPin[]; lang: Lang; onPick: (id: number) => void; /** 下から出る画面のとき */ onClose?: () => void; /** ページの中に出すとき（「大きく」を押した） */ onBig?: () => void }) {
   const Draw = DRAW[floor.key];
   const ja = lang === 'ja';
   const [, mo, d] = floor.checked.split('-').map(Number);
@@ -261,7 +261,7 @@ export default function VenueFloor({ floor, pins, lang, onPick, onClose }: { flo
   const lv = (n: number) => (ja ? `${n}階` : `${n}F`);
   return (
     <>
-      <div className="sheet-xbar"><button type="button" className="sheet-x" aria-label={ja ? '閉じる' : 'Close'} onClick={onClose}>✕</button></div>
+      {onClose && <div className="sheet-xbar"><button type="button" className="sheet-x" aria-label={ja ? '閉じる' : 'Close'} onClick={onClose}>✕</button></div>}
       <h3 className="vf-title">{ja ? floor.venue : floor.en}{FT.title[lang]}</h3>
       <div className="vf-lv" role="group" aria-label={ja ? '階' : 'Floor'}>
         {floor.levels.map((n) => (
@@ -284,7 +284,8 @@ export default function VenueFloor({ floor, pins, lang, onPick, onClose }: { flo
             ))}
           </div>
         </div>
-        {!all && <button type="button" className="vf-whole" onClick={pz.whole}>⤢ {FT.whole[lang]}</button>}
+        {onBig && <button type="button" className="vf-whole vf-big" onClick={onBig}>⤢ {FT.big[lang]}</button>}
+        {!all && <button type="button" className="vf-whole" onClick={pz.whole}>{FT.whole[lang]}</button>}
         <span className="vf-hint">👆 {FT.zoom[lang]}</span>
       </div>
       <p className="vf-note">{FT.num[lang]}</p>
