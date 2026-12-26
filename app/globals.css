@@ -1997,4 +1997,5 @@ body:has(.map-card.map-top.full) .sheet { z-index: 2701; }
 .around-card > summary::after { content: '▾'; font-weight: 900; }
 .around-card[open] > summary::after { content: '▴'; }
 .around-card > .topic-card { margin: 0 10px 12px; }
+.around-card > .around-seg { margin: 0 10px 12px; }
 .tc-row.in-row .spot-name { white-space: normal; overflow: visible; text-overflow: clip; -webkit-line-clamp: unset; }

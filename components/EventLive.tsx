@@ -231,7 +231,7 @@ export default function EventLive(p: Props) {
   const distBase: Geo | null = level === 'none' ? null : venueAt;
   // 現地（開催中・会場から1km以内）にいる人には、最初にトイレのタブを開く（来る前は駐車場、現地ではトイレを探す人が多いため）
   useEffect(() => {
-    if (!me || !venueAt || !p.postable || tabChosen.current || tab !== topics[0]?.id) return;
+    if (indoor || !me || !venueAt || !p.postable || tabChosen.current || tab !== topics[0]?.id) return;
     if (distM(me, venueAt) <= 1000 && !(p.hide ?? []).includes('toilet')) { tabChosen.current = true; setTab('toilet'); }
   }, [me]); // eslint-disable-line react-hooks/exhaustive-deps
   const pinUsable = !geoDenied && !(meRaw && venueAt && distM(meRaw, venueAt) > 1500);
@@ -300,13 +300,13 @@ export default function EventLive(p: Props) {
   // 館内図のある会場（幕張メッセなど）は、最初から会場の中のトイレだけを出す（運営者の判断 2026-12-26）。
   // タブは出さず、駐車場・シャトルバス・まわりの地図は下に折りたたむ（「会場名＋駐車場」で検索して来る人のために残す）
   const indoor = !p.simple && !hiddenSet.has('toilet') && p.spots.some((s) => s.source === 'venue' && !!floorToilet(s.ext_id));
-  const tab = indoor ? 'parking' : tabRaw; // 折りたたみの中の地図は駐車場（＋乗り場）
+  const tab = tabRaw; // 館内図のある会場では、折りたたみ「会場の外を見る」の中の切り替え（駐車場・バス・外のトイレ）
   const [parkOpen, setParkOpen] = useState(false);
   const tabsRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const fromHash = () => {
       const h = decodeURIComponent(location.hash.replace(/^#(topic-)?/, ''));
-      if (tabIds.includes(h)) { tabChosen.current = true; setTab(h); }
+      if (tabIds.includes(h) && !(indoor && h === 'toilet')) { tabChosen.current = true; setTab(h); }
       if (indoor && h !== 'toilet' && tabIds.includes(h)) { setParkOpen(true); setTimeout(() => document.getElementById('around')?.scrollIntoView({ block: 'start' }), 120); }
     };
     fromHash();
@@ -381,7 +381,7 @@ export default function EventLive(p: Props) {
   // 公開マップは簡易表示：施設は決まった種類だけ、エリアは四角に簡略化、線は出さない（lib/shapes.ts）
   // 屋台・飲食のエリアも地図に出さない（屋台は扱わない）
   const mapShapes = useMemo(() => simplifyShapes(p.shapes.filter((sh) => sh.style !== 'food')), [p.shapes]);
-  const tabCats = (indoor ? TOPICS.filter((t) => t.id !== 'toilet').flatMap((t) => [...t.cats]) : tab === 'food' ? ['food'] : TOPICS.find((t) => t.id === tab)?.cats ?? null) as readonly string[] | null;
+  const tabCats = (tab === 'food' ? ['food'] : TOPICS.find((t) => t.id === tab)?.cats ?? null) as readonly string[] | null;
   // トイレの男女の切り替え（案A・2026-12）：デフォルトは女性用。男女が分からないトイレは両方に出す。投稿は分けない（表示だけ切り替える）
   const [toiletSex, setToiletSexState] = useState<'female' | 'male'>('female');
   useEffect(() => { try { const v = localStorage.getItem('evenow_toilet_sex'); if (v === 'male' || v === 'female') setToiletSexState(v); } catch { /* 覚えられなくてもよい */ } }, []);
@@ -407,8 +407,8 @@ export default function EventLive(p: Props) {
   };
   const isStoreToilet = (s: Spot) => !!storeTag(s);
   const tabTemps = visibleSpots.filter((s) => isTemp(s) && (!tabCats || tabCats.includes(catById.get(s.category_id)?.slug ?? '')));
-  const markers: MapMarker[] = useMemo(() => visibleSpots.filter((s) => !s.generic && (!floorInside(s) || (!!latestBySpot.get(s.id) && freshness(latestBySpot.get(s.id)!.created_at, now) !== 'stale')) && (PUBLIC_SPOT_CATS.includes(catById.get(s.category_id)?.slug ?? '') || tab === 'food')
-    && (!tabCats || tabCats.includes(catById.get(s.category_id)?.slug ?? '')) && (tab !== 'toilet' || catById.get(s.category_id)?.slug !== 'toilet' || sexOk(s))).map((s) => {
+  const markers: MapMarker[] = useMemo(() => visibleSpots.filter((s) => !s.generic && !(indoor && s.source === 'venue') && (!floorInside(s) || (!!latestBySpot.get(s.id) && freshness(latestBySpot.get(s.id)!.created_at, now) !== 'stale')) && (PUBLIC_SPOT_CATS.includes(catById.get(s.category_id)?.slug ?? '') || tab === 'food')
+    && (!tabCats || tabCats.includes(catById.get(s.category_id)?.slug ?? '')) && (tab !== 'toilet' || catById.get(s.category_id)?.slug !== 'toilet' || indoor || sexOk(s))).map((s) => {
     const c = catById.get(s.category_id)!;
     const latest = latestBySpot.get(s.id);
     const stale = latest && freshness(latest.created_at, now) === 'stale';
@@ -674,13 +674,13 @@ export default function EventLive(p: Props) {
               {!pinMenu ? (
                 <button type="button" className="pin-cta" onClick={() => setPinMenu(true)}>
                   <span className="pin-cta-plus" aria-hidden>＋</span>
-                  <span className="pin-cta-txt">{t(indoor ? '地図にない駐車場を報告' : '地図にないトイレ・駐車場を報告')}<small>{t('いる場所で押すだけ・位置はこの1回だけ送信')}</small></span>
+                  <span className="pin-cta-txt">{t('地図にないトイレ・駐車場を報告')}<small>{t('いる場所で押すだけ・位置はこの1回だけ送信')}</small></span>
                 </button>
               ) : (
                 <div className="pin-menu">
                   <div className="small">{t('いる場所に何がありますか？（位置はこの1回だけ送ります）')}</div>
                   <div className="pin-btns">
-                    {!indoor && !(p.hide ?? []).includes('toilet') && <button type="button" className="chip-btn" onClick={() => reportPin('toilet')}>{t('🚻 トイレ')}</button>}
+                    {!(p.hide ?? []).includes('toilet') && <button type="button" className="chip-btn" onClick={() => reportPin('toilet')}>{t('🚻 トイレ')}</button>}
                     <button type="button" className="chip-btn" onClick={() => reportPin('parking')}>{t('🅿️ 駐車場')}</button>
                     <button type="button" className="chip-btn ghost" onClick={() => setPinMenu(false)}>{t('やめる')}</button>
                   </div>
@@ -690,10 +690,12 @@ export default function EventLive(p: Props) {
               )}
         </div>
       );
+  // 会場の外（折りたたみの中）：駐車場・バスと、外のトイレがあるときだけトイレ
+  const outTopics = topics.filter((x) => x.id !== 'toilet' || spotsOf(x.cats).some((sp) => sp.source !== 'venue' && !isTemp(sp)));
   /** 種類ごとのカード（駐車場・シャトルバス・トイレ） */
-  const topicCard = (tp: (typeof TOPICS)[number]) => {
-        const inside = indoor && tp.id === 'toilet'; // 会場の中のトイレ（と公式の仮設）だけ
-        const spots = visibleSpots.filter((s) => (inside ? s.source === 'venue' || isTemp(s) : !floorInside(s)) && (tp.cats as readonly string[]).includes(catById.get(s.category_id)?.slug ?? '') && catById.get(s.category_id)!.options.length > 0 && (tp.id !== 'toilet' || inside || sexOk(s)));
+  const topicCard = (tp: (typeof TOPICS)[number], out = false) => {
+        const inside = indoor && tp.id === 'toilet' && !out; // 会場の中のトイレ（と公式の仮設）だけ
+        const spots = visibleSpots.filter((s) => (inside ? s.source === 'venue' || isTemp(s) : out ? s.source !== 'venue' && !(tp.id === 'toilet' && isTemp(s)) : !floorInside(s)) && (tp.cats as readonly string[]).includes(catById.get(s.category_id)?.slug ?? '') && catById.get(s.category_id)!.options.length > 0 && (tp.id !== 'toilet' || indoor || sexOk(s)));
         const official = p.official?.[tp.id]?.trim() ?? '';
         if (hiddenSet.has(tp.id) || (!spots.length && !official && !tp.always)) return null;
         const cat = p.categories.find((c) => (tp.cats as readonly string[]).includes(c.slug));
@@ -731,11 +733,11 @@ export default function EventLive(p: Props) {
         const single = spots.length === 1 ? spots[0] : undefined;
         const singleLatest = single ? latestBySpot.get(single.id) : undefined;
         return (
-          <div key={tp.id} className={`topic-card colored ${indoor || tab === tp.id ? '' : 'tab-off'}`} role={indoor ? undefined : 'tabpanel'} id={`topic-${tp.id}`} style={{ ['--c' as string]: cat?.color ?? '#64748b', scrollMarginTop: 70 }}>
+          <div key={tp.id} className={`topic-card colored ${inside || tab === tp.id ? '' : 'tab-off'}`} role={inside ? undefined : 'tabpanel'} id={`topic-${tp.id}${out && tp.id === 'toilet' ? '-out' : ''}`} style={{ ['--c' as string]: cat?.color ?? '#64748b', scrollMarginTop: 70 }}>
             <div className="tc-head">
               <span className="tc-icon">{cat && <KindIcon kind="category" slug={cat.slug} emoji={cat.icon} size={20} />}</span>
               {/* 「イベント名＋駐車場」「イベント名＋トイレ」で検索に引っかかるよう、見出しにイベント名を小さく入れる（運営者の依頼 2026-12） */}
-              <h2 className="tc-h">{lang === 'ja' && <small className="tc-ev">{p.eventName}の</small>}{t(tp.title)}{lang === 'ja' && tp.id !== 'shuttle' && <small className="tc-ev2">{tp.id === 'parking' ? '・空き情報・混雑状況' : '・混雑状況'}</small>}</h2>
+              <h2 className="tc-h">{lang === 'ja' && <small className="tc-ev">{p.eventName}の</small>}{out && tp.id === 'toilet' ? t('会場の外のトイレ') : t(tp.title)}{lang === 'ja' && tp.id !== 'shuttle' && <small className="tc-ev2">{tp.id === 'parking' ? '・空き情報・混雑状況' : '・混雑状況'}</small>}</h2>
               {single ? (singleLatest ? pill(singleLatest) : null) : spots.length > 1 ? <span className="muted small" style={{ fontWeight: 800 }}>{t('{n}か所', { n: spots.length })}</span> : null}
             </div>
             {single && staff[single.id] && <div style={{ padding: '0 10px' }}>{staffBadge(single.id)}</div>}
@@ -747,7 +749,7 @@ export default function EventLive(p: Props) {
             {tp.id === 'toilet' && (() => {
               // 会場まわりのトイレの「多い・少ない」（地図上の数から。仮設・常設を合わせて、来場者の報告は数えない）
               const n = visibleSpots.filter((s) => catById.get(s.category_id)?.slug === 'toilet' && !s.generic && s.source !== 'user').length;
-              if (!n || p.simple || inside) return null;
+              if (!n || p.simple || indoor) return null;
               const level = n >= 9 ? '多め' : n >= 4 ? 'ふつう' : '少なめ';
               return <div className={`tc-amount ${level === '少なめ' ? 'few' : ''}`}>{t('会場まわりのトイレ：')}<strong>{t(level)}</strong>{t('（地図上で{n}か所）', { n })}</div>;
             })()}
@@ -907,7 +909,7 @@ export default function EventLive(p: Props) {
         )}
       </div>}
 
-      {tab === 'toilet' && (
+      {!indoor && tab === 'toilet' && (
         <div className="sex-seg" role="group" aria-label={t('トイレの種類')}>
           <button type="button" className={toiletSex === 'female' ? 'on' : ''} aria-pressed={toiletSex === 'female'} onClick={() => setToiletSex('female')}>🚺 {t('女性用')}{sexStatus('female')}</button>
           <button type="button" className={toiletSex === 'male' ? 'on' : ''} aria-pressed={toiletSex === 'male'} onClick={() => setToiletSex('male')}>🚹 {t('男性用')}{sexStatus('male')}</button>
@@ -918,15 +920,20 @@ export default function EventLive(p: Props) {
           <div className="topic-card map-card indoor-card" id="inside" style={{ scrollMarginTop: 70 }}>
             <VenueFloor floor={floor} pins={floorPins} lang={lang} onPick={setSelected} onBig={() => { setFloorMove(''); setFloorOpen(true); }} />
           </div>
-          {TOPICS.filter((x) => x.id === 'toilet').map(topicCard)}
+          {TOPICS.filter((x) => x.id === 'toilet').map((x) => topicCard(x))}
           <details className="topic-card around-card" id="around" open={parkOpen} onToggle={(e) => setParkOpen(e.currentTarget.open)} style={{ scrollMarginTop: 70 }}>
-            <summary><span aria-hidden>🅿️</span><b>{t(hiddenSet.has('shuttle') || !topics.some((x) => x.id === 'shuttle') ? '駐車場・会場のまわりの地図' : '駐車場・シャトルバス')}</b>
-              <small>{t('{n}か所', { n: spotsOf(TOPICS.find((x) => x.id === 'parking')!.cats).length })}</small></summary>
+            <summary><span aria-hidden>🗺️</span><b>{t('会場の外を見る')}</b>
+              <small>{outTopics.map((x) => (x.id === 'shuttle' ? t('バス') : t(x.title))).join(lang === 'ja' ? '・' : ' / ')}</small></summary>
+            {outTopics.length > 1 && (
+              <div className="vf-lv around-seg" role="tablist" aria-label={t('表示の切り替え')}>
+                {outTopics.map((x) => <button key={x.id} type="button" role="tab" aria-selected={tab === x.id} className={tab === x.id ? 'on' : ''} onClick={() => { tabChosen.current = true; setTab(x.id); }}>{x.id === 'shuttle' ? t('バス') : t(x.title)}</button>)}
+              </div>
+            )}
             {parkOpen && mapCard}
-            {TOPICS.filter((x) => x.id !== 'toilet').map(topicCard)}
+            {outTopics.map((x) => topicCard(x, true))}
           </details>
         </>
-      ) : <>{mapCard}{TOPICS.map(topicCard)}</>}
+      ) : <>{mapCard}{TOPICS.map((x) => topicCard(x))}</>}
 
       {hasFood && (
         <div className={`topic-card colored ${tab === 'food' ? '' : 'tab-off'}`} role="tabpanel" id="topic-food" style={{ ['--c' as string]: '#ea580c', scrollMarginTop: 70 }}>
