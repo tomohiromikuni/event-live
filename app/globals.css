@@ -2021,3 +2021,11 @@ body:has(.map-card.map-top.full) .sheet { z-index: 2701; }
 .fl-line { display: flex; align-items: center; gap: 8px; margin-top: 5px; font-size: 16px; line-height: 1.2; }
 .fl-line .fl-badge { font-size: 11.5px; }
 .sheet-post .sheet-now { flex-wrap: wrap; gap: 0 8px; line-height: 1.4; }
+
+/* 館内図をすぐ消すボタン（管理ホーム・2026-12-26） */
+.fl-sw { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0 0; }
+.fl-sw b { display: block; font-size: 15px; }
+.fl-sw small { font-size: 12px; color: var(--muted); }
+.fl-sw button { min-height: 42px; padding: 0 16px; border-radius: 12px; font-weight: 700; font-size: 14px; font-family: inherit; white-space: nowrap; background: #fff; cursor: pointer; }
+.fl-sw-off { border: 1.5px solid #dc2626; color: #b91c1c; }
+.fl-sw-on { border: 1.5px solid var(--ink); color: var(--ink); }

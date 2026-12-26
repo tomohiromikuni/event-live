@@ -782,7 +782,9 @@ UPDATE events SET lat = 37.032434, lng = 138.821215, loc_src = 'manual', automap
   // V105：RADIO CRAZY・コミケの X の下書きと、2つのページの手直し（運営者の依頼 2026-12-26）
   async (q) => { const { fixRadioComike } = await import('./fixRadioComike'); await fixRadioComike(q); },
   // V106：幕張メッセの館内トイレ（公式サイトの案内から・運営者の依頼 2026-12-26）。これから増えるイベントは定期実行が入れる
-  async (q) => { const { syncVenueFloors } = await import('./venueFloor'); await syncVenueFloors(q); }];
+  async (q) => { const { syncVenueFloors } = await import('./venueFloor'); await syncVenueFloors(q); },
+  // V107：国立競技場の1月の試合5日分のページ（運営者の依頼 2026-12-26・lib/addKokuritsu2027.ts）
+  async (q) => { const { addKokuritsu2027 } = await import('./addKokuritsu2027'); await addKokuritsu2027(q); }];
 
 export type Param = string | number | null;
 /** SQL を実行して行を返す（プレースホルダは $1, $2 …） */

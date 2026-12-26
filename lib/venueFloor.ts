@@ -101,6 +101,26 @@ export const floorToilet = (ext?: string | null) => (ext ? TOILETS.get(ext) : un
 const noteOf = (x: FloorToilet) => [x.floor ? `館内${x.floor}階` : '屋外', x.f ? `女性用 個室${x.f}` : '', x.m ? `男性用 個室${x.m}` : '', x.wc ? '車いす対応' : '', x.os ? 'オストメイト対応' : '', x.baby ? (x.babyW ? '女子トイレ内におむつ替え台' : 'おむつ替え台') : '', x.limited ? '使えない日あり' : '', x.approx ? '位置は目安' : ''].filter(Boolean).join('・');
 
 /**
+ * 館内図をすぐ消す・もどす（運営者の依頼 2026-12-26：会場から止めてほしいと言われたらスマホから1回で消せるように）。
+ * 消すと、その会場の館内のトイレ全部（屋外の分も）の source を 'venue_off' にする＝どのページにも出ず、投稿も受け付けない。
+ * イベントのページと、これまでの投稿の記録は残る。ページはふつうの地図・まわりのトイレの一覧にもどる
+ */
+const OFF_KEY = 'floor_off';
+export async function floorsOff(q: Q): Promise<Set<string>> {
+  const [r] = await q<{ value: string }>('SELECT value FROM app_settings WHERE key = $1', [OFF_KEY]);
+  return new Set((r?.value ?? '').split(',').filter(Boolean));
+}
+export async function setVenueFloor(q: Q, key: string, show: boolean): Promise<void> {
+  if (!FLOORS.some((fl) => fl.key === key)) return;
+  const off = await floorsOff(q);
+  if (show) off.delete(key); else off.add(key);
+  await q('INSERT INTO app_settings (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = $2', [OFF_KEY, [...off].join(',')]);
+  await q(`UPDATE events SET updated_at = $1 WHERE id IN (SELECT event_id FROM spots WHERE source IN ('venue', 'venue_off') AND ext_id LIKE $2)`, [Date.now(), `floor:${key}:%`]);
+  await q('UPDATE spots SET source = $1 WHERE source = $2 AND ext_id LIKE $3', [show ? 'venue' : 'venue_off', show ? 'venue_off' : 'venue', `floor:${key}:%`]);
+  if (show) await syncVenueFloors(q); // 消していた間に増えたイベントにも入れる
+}
+
+/**
  * その会場で開かれるイベント（これから・開催中・地図あり）に、館内のトイレを施設として入れる（0円・AIなし・何回呼んでも同じ）。
  * 会場がちがうと分かったイベントからは外す（来場者の投稿があるものは残す）
  */
@@ -109,7 +129,9 @@ export async function syncVenueFloors(q: Q): Promise<number> {
   const now = Date.now(), today = todayJST();
   const [cat] = await q<{ id: number }>("SELECT id FROM spot_categories WHERE slug = 'toilet'");
   if (!cat) return 0;
+  const off = await floorsOff(q);
   for (const fl of FLOORS) {
+    if (off.has(fl.key)) continue; // 管理画面で消してある会場
     const evs = await q<{ id: number }>(`SELECT id FROM events WHERE is_sample = 0 AND map_mode = 'geo' AND end_date >= $1 AND prefecture = $2 AND venue_name LIKE $3`, [today, fl.prefecture, `%${fl.venue}%`]);
     const at = Date.parse(`${fl.checked}T12:00:00+09:00`);
     for (const e of evs) {

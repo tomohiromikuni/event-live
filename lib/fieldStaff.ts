@@ -54,7 +54,7 @@ export async function latestStaff(eventId: number): Promise<Record<number, Staff
 /** スタッフの入力を保存する。選択肢にない値・ほかのイベントの地点は受け付けない */
 export async function saveStaffReport(e: StaffEvent, input: { spotId: number; level: string; queue?: string; guide?: string }): Promise<{ ok: true } | { ok: false; error: string }> {
   const spot = await one<{ id: number; slug: string }>(`SELECT s.id, c.slug FROM spots s JOIN spot_categories c ON c.id = s.category_id
-    WHERE s.id = $1 AND s.event_id = $2 AND s.source <> 'user'`, [input.spotId, e.id]);
+    WHERE s.id = $1 AND s.event_id = $2 AND s.source NOT IN ('user', 'venue_off')`, [input.spotId, e.id]);
   if (!spot || !isStaffKind(spot.slug)) return { ok: false, error: 'この場所には入力できません' };
   const kind: StaffKind = spot.slug;
   if (!STAFF_LEVELS[kind].some((l) => l.value === input.level)) return { ok: false, error: '選択肢を選んでください' };

@@ -245,7 +245,7 @@ export async function buildDrafts(opts: { liveMinUsers: number; liveGapMin: numb
       const strong = strongIds.has(e.id);
       if (left <= 0 && !strong) continue;
       const reps = await q<Rep>(`SELECT r.spot_id, s.name AS spot_name, r.value, r.label, r.level, r.created_at, r.client_id FROM reports r JOIN spots s ON s.id = r.spot_id
-        WHERE r.event_id = $1 AND r.hidden = 0 AND r.created_at >= $2 ORDER BY r.created_at DESC`, [e.id, since]);
+        WHERE s.source <> 'venue_off' AND r.event_id = $1 AND r.hidden = 0 AND r.created_at >= $2 ORDER BY r.created_at DESC`, [e.id, since]);
       if (new Set(reps.map((r) => r.client_id)).size < opts.liveMinUsers) continue; // 1人だけの投稿では発信しない
       const last = (await q<{ created_at: number; snapshot: string }>(`SELECT created_at, snapshot FROM sns_posts WHERE event_id = $1 AND kind = 'live'
         AND status IN ('draft', 'posted') ORDER BY created_at DESC LIMIT 1`, [e.id]))[0];
@@ -349,7 +349,7 @@ export async function manualLiveText(eventId: number, hours = 2): Promise<{ text
   const e = (await q<Ev>(`${EV_SELECT} AND e.id = $1`, [eventId]))[0];
   if (!e) return null;
   const reps = await q<Rep>(`SELECT r.spot_id, s.name AS spot_name, r.value, r.label, r.level, r.created_at, r.client_id FROM reports r JOIN spots s ON s.id = r.spot_id
-    WHERE r.event_id = $1 AND r.hidden = 0 AND r.ip_hash <> 'seed' AND r.created_at >= $2 ORDER BY r.created_at DESC`, [eventId, Date.now() - hours * 3600_000]);
+    WHERE s.source <> 'venue_off' AND r.event_id = $1 AND r.hidden = 0 AND r.ip_hash <> 'seed' AND r.created_at >= $2 ORDER BY r.created_at DESC`, [eventId, Date.now() - hours * 3600_000]);
   if (!reps.length) return null;
   const bySpot = new Map<number, Rep[]>();
   for (const r of reps) (bySpot.get(r.spot_id) ?? bySpot.set(r.spot_id, []).get(r.spot_id)!).push(r);

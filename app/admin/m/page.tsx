@@ -5,6 +5,7 @@ import { pendingCounts } from '@/lib/admin-data';
 import { collectProblems, collectSupply } from '@/lib/collectHealth';
 import { getSetting } from '@/lib/collect/run';
 import MHead from './MHead';
+import FloorSwitch from '../FloorSwitch';
 import { sweepProgress, sweepStatus } from '@/lib/collect/sweep';
 import { tickText } from '@/lib/tickText';
 import { revalidatePath } from 'next/cache';
@@ -172,6 +173,8 @@ export default async function AdminMobile() {
         <a href="/admin/m/inbox" className="am-row am-tap"><span className="am-label">✉️ 問い合わせ<small>未対応</small></span><b className={counts.inquiries ? 'am-alert' : ''}>{counts.inquiries}<small>件</small> ›</b></a>
         <a href="/admin/m/inbox?k=removal" className="am-row am-tap"><span className="am-label">🗑 削除依頼<small>未対応</small></span><b className={counts.removals ? 'am-alert' : ''}>{counts.removals}<small>件</small> ›</b></a>
       </section>
+
+      <FloorSwitch mobile />
 
       <div className="am-btns">
         <a href="/" className="am-btn am-btn-pink">イベナウのトップへ</a>

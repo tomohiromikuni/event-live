@@ -1,4 +1,5 @@
 import { floorsToCheck } from '@/lib/venueFloor';
+import FloorSwitch from './FloorSwitch';
 import Link from 'next/link';
 import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
@@ -67,6 +68,7 @@ export default async function AdminHome() {
       <IndexRequests />
       <BigMissing />
       <NewYearMissing />
+      <FloorSwitch />
     </>
   );
 }

@@ -20,7 +20,7 @@ export async function endedSpots(e: Pick<EventCard, 'id' | 'lat' | 'lng' | 'hide
   const rows = await q<Row>(`SELECT s.name, s.note, c.slug, (s.source = 'official_temp' AND s.note NOT LIKE '%常設%') AS temp, COALESCE(s.src_url, '') AS src_url,
       ${has ? `sqrt(power((s.lat - $2) * 111000, 2) + power((s.lng - $3) * 111000 * cos(radians($2)), 2))` : '0'}::int AS d
     FROM spots s JOIN spot_categories c ON c.id = s.category_id
-    WHERE s.event_id = $1 AND c.slug IN ('parking', 'toilet', 'shuttle') AND s.source <> 'user' AND (s.generic = 0 OR s.source = 'official_temp')
+    WHERE s.event_id = $1 AND c.slug IN ('parking', 'toilet', 'shuttle') AND s.source NOT IN ('user', 'venue_off') AND (s.generic = 0 OR s.source = 'official_temp')
     ORDER BY temp DESC, d LIMIT 200`, has ? [e.id, e.lat, e.lng] : [e.id]).catch(() => []);
   return rows.filter((r) => !hide.has(r.slug)).map((r) => ({ ...r, d: r.temp && (r.d > 30000 || !has) ? -1 : r.d }));
 }

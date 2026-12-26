@@ -25,7 +25,7 @@ export default async function StaffPage({ params }: { params: Promise<{ token: s
     );
   }
   const rows = await q<{ id: number; name: string; slug: string; source: string }>(`SELECT s.id, s.name, c.slug, s.source FROM spots s JOIN spot_categories c ON c.id = s.category_id
-    WHERE s.event_id = $1 AND s.source <> 'user' AND c.slug IN ('parking', 'toilet', 'shuttle')
+    WHERE s.event_id = $1 AND s.source NOT IN ('user', 'venue_off') AND c.slug IN ('parking', 'toilet', 'shuttle')
     ORDER BY CASE c.slug WHEN 'parking' THEN 0 WHEN 'shuttle' THEN 1 ELSE 2 END, (s.source = 'official_temp') DESC, s.sort, s.id`, [e.id]);
   const hide = hiddenCats((await one<{ hide_cats: string }>('SELECT hide_cats FROM events WHERE id = $1', [e.id]))?.hide_cats);
   const spots: StaffSpot[] = rows.filter((r) => isStaffKind(r.slug) && !hide.has(r.slug)).map((r) => ({ id: r.id, name: r.name || '（名前なし）', kind: r.slug as StaffSpot['kind'], temp: r.source === 'official_temp' }));

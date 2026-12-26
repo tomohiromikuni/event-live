@@ -92,7 +92,7 @@ export async function cardFacts(eventIds: number[]): Promise<Map<number, CardFac
   const [rows, lasts, reported] = await Promise.all([
     q<Spot & { cat_slug: string }>(
       `SELECT s.*, c.slug AS cat_slug FROM spots s JOIN spot_categories c ON c.id = s.category_id JOIN events e ON e.id = s.event_id
-       WHERE s.event_id IN (${ph}) AND s.source <> 'user' AND (s.generic = 0 OR s.source = 'official_temp') AND c.slug IN ('parking', 'toilet', 'shuttle')
+       WHERE s.event_id IN (${ph}) AND s.source NOT IN ('user', 'venue_off') AND (s.generic = 0 OR s.source = 'official_temp') AND c.slug IN ('parking', 'toilet', 'shuttle')
          AND position(c.slug in COALESCE(e.hide_cats, '')) = 0`, ids),
     q<{ event_id: number; last: string }>(`SELECT event_id, MAX(created_at) AS last FROM reports WHERE hidden = 0 AND event_id IN (${ph}) GROUP BY event_id`, ids),
     q<{ spot_id: number }>(`SELECT DISTINCT spot_id FROM reports WHERE hidden = 0 AND event_id IN (${ph})`, ids),
@@ -142,7 +142,7 @@ export async function latestSpotStatuses(eventIds: number[], perEvent = 3): Prom
   const rows = await q<SpotStatus & { value: string; who: string }>(`SELECT r.event_id, r.spot_id, s.name AS spot_name,
       c.slug AS cat_slug, c.icon AS cat_icon, r.value, r.label, r.level, r.created_at, r.client_id AS who
     FROM reports r JOIN spots s ON s.id = r.spot_id JOIN spot_categories c ON c.id = s.category_id
-    WHERE r.hidden = 0 AND r.created_at >= $1 AND r.event_id IN (${ids.map((_, i) => `$${i + 2}`).join(', ')})`, [now - FRESH_MIN * 60_000, ...ids]);
+    WHERE s.source <> 'venue_off' AND r.hidden = 0 AND r.created_at >= $1 AND r.event_id IN (${ids.map((_, i) => `$${i + 2}`).join(', ')})`, [now - FRESH_MIN * 60_000, ...ids]);
   // 地点ごとに多数決（1人1票）
   const bySpot = new Map<number, typeof rows>();
   for (const r of rows) (bySpot.get(r.spot_id) ?? bySpot.set(r.spot_id, []).get(r.spot_id)!).push(r);
@@ -202,8 +202,9 @@ export async function eventCategories(eventId: number, genreId: number): Promise
   return rows.map(toCategory);
 }
 
+/** 'venue_off'＝管理画面で消した館内図のトイレ（lib/venueFloor.ts の setVenueFloor）。どのページにも出さない */
 export function eventSpots(eventId: number): Promise<Spot[]> {
-  return q<Spot>('SELECT * FROM spots WHERE event_id = $1 ORDER BY sort, id', [eventId]);
+  return q<Spot>(`SELECT * FROM spots WHERE event_id = $1 AND source <> 'venue_off' ORDER BY sort, id`, [eventId]);
 }
 
 /** リアルタイム表示用の投稿（非表示を除く直近 FEED_HOURS 時間） */
@@ -234,7 +235,7 @@ export async function prevEditionNow(eventId: number, startDate: string, now = D
   const nowMin = Math.floor(((now - Date.parse(`${todayJST(now)}T00:00:00+09:00`)) / 60000));
   const rows = await q<{ spot_id: number; name: string; label: string; level: number; n: number }>(
     `SELECT r.spot_id, s.name, r.label, r.level, COUNT(*)::int AS n FROM reports r JOIN spots s ON s.id = r.spot_id
-     WHERE r.event_id = $1 AND r.hidden = 0 AND r.created_at BETWEEN $2 AND $3 GROUP BY r.spot_id, s.name, r.label, r.level`,
+     WHERE s.source <> 'venue_off' AND r.event_id = $1 AND r.hidden = 0 AND r.created_at BETWEEN $2 AND $3 GROUP BY r.spot_id, s.name, r.label, r.level`,
     [eventId, dayStart + (nowMin - 60) * 60000, dayStart + (nowMin + 60) * 60000]);
   if (!rows.length) return null;
   // 地点ごとに、いちばん多かった状況（同じ数なら混んでいるほう）

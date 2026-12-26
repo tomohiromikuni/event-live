@@ -54,7 +54,7 @@ export async function createReport(spotId: number, value: string): Promise<PostR
   if (!Number.isInteger(spotId)) return { ok: false, error: '地点が見つかりません' };
   const spot = await one<{ id: number; event_id: number; start_date: string; end_date: string; status: string; options: string | null }>(`SELECT s.id, s.event_id, e.start_date, e.end_date, e.status, rt.options
     FROM spots s JOIN events e ON e.id = s.event_id JOIN spot_categories c ON c.id = s.category_id
-    LEFT JOIN report_types rt ON rt.id = c.report_type_id WHERE s.id = $1 AND e.published = 1`, [spotId]);
+    LEFT JOIN report_types rt ON rt.id = c.report_type_id WHERE s.id = $1 AND s.source <> 'venue_off' AND e.published = 1`, [spotId]);
   if (!spot) return { ok: false, error: '地点が見つかりません' };
   if (!spot.options) return { ok: false, error: 'この地点は投稿の対象外です' };
   if (spot.status === 'canceled') return { ok: false, error: 'このイベントは中止のため投稿できません' };

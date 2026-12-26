@@ -127,7 +127,7 @@ export const FINAL_MIN_SPOTS = 5;
 export async function hasUsefulInfo(eventId: number): Promise<boolean> {
   // 会場の位置が本当に分からないもの（loc_src = 'none'）は出さない（運営者の判断・2026-12：公式の臨時の案内が一覧にあっても）
   const r = await one<{ spots: number }>(`SELECT COUNT(*)::int AS spots FROM spots s JOIN spot_categories c ON c.id = s.category_id
-      WHERE s.event_id = $1 AND NOT EXISTS (SELECT 1 FROM events e WHERE e.id = s.event_id AND e.loc_src = 'none') AND (s.generic = 0 OR s.source = 'official_temp') AND s.source <> 'user' AND c.slug IN ('toilet', 'parking')`, [eventId]);
+      WHERE s.event_id = $1 AND NOT EXISTS (SELECT 1 FROM events e WHERE e.id = s.event_id AND e.loc_src = 'none') AND (s.generic = 0 OR s.source = 'official_temp') AND s.source NOT IN ('user', 'venue_off') AND c.slug IN ('toilet', 'parking')`, [eventId]);
   if (!r || r.spots <= 0) return false;
   // 直前の最終確認を済ませても、駐車場とトイレが合わせて5か所以下のものは出さない（運営者の判断・2026-12：当日に役に立たないため。公認・かんたん表示は除く）
   if (r.spots <= FINAL_MIN_SPOTS) {
