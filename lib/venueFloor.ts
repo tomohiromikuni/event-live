@@ -90,6 +90,9 @@ export const FLOORS: Floor[] = [{
   w: 1070, h: 880, levels: [1, 2, 3], toilets: makuhari,
 }];
 
+/** 図は会場ごとに1つだけ作って使い回す。公式の案内と見比べるのは年1回（運営者の判断 2026-12-26）＝前の確認から1年たった会場 */
+export const floorsToCheck = (now = Date.now()) => FLOORS.filter((fl) => now - Date.parse(fl.checked) > 365 * 86400e3);
+
 const TOILETS = new Map(FLOORS.flatMap((fl) => fl.toilets.map((x) => [x.ext, { ...x, fl }] as const)));
 /** 館内図だけに出すトイレか（まわりの地図・一覧・件数には入れない） */
 export const floorInside = (s: { source?: string; ext_id?: string }) => s.source === 'venue' && !!TOILETS.get(s.ext_id ?? '')?.inside;
@@ -139,6 +142,15 @@ export const FT = {
   title: w('の館内トイレ', ' toilets', ' 馆内厕所', ' 館內廁所', ' 실내 화장실', ' – nhà vệ sinh'),
   num: w('使っていないホール・階のトイレは使えません。当日は会場の案内に従ってください。', 'Toilets in halls or floors not in use are closed. Please follow the signs at the venue.', '未使用的展厅、楼层的厕所无法使用，请以现场指引为准。', '未使用的展廳、樓層的廁所無法使用，請以現場指引為準。', '사용하지 않는 홀·층의 화장실은 이용할 수 없습니다. 현장 안내를 따라 주세요.', 'Nhà vệ sinh ở hội trường/tầng không dùng sẽ đóng. Hãy theo chỉ dẫn tại chỗ.'),
   zoom: w('トイレを押すと投稿・2本指で大きく', 'Tap a toilet to report · pinch to zoom', '点击厕所上报・双指放大', '點擊廁所回報・雙指放大', '화장실을 눌러 제보 · 두 손가락으로 확대', 'Chạm nhà vệ sinh để báo · chụm để phóng to'),
+  wc: w('車いす', 'Wheelchair', '轮椅', '輪椅', '휠체어', 'Xe lăn'),
+  os: w('オストメイト', 'Ostomate', '造口人士', '造口人士', '장루', 'Hậu môn nhân tạo'),
+  baby: w('おむつ替え', 'Baby changing', '换尿布台', '換尿布台', '기저귀 교환', 'Thay tã'),
+  babyW: w('女子トイレ内', "in women's", '女厕内', '女廁內', '여자 화장실 안', 'trong WC nữ'),
+  rooms: w('個室の数', 'Stalls', '隔间数', '隔間數', '칸 수', 'Số buồng'),
+  women: w('女性用', 'Women', '女', '女', '여성', 'Nữ'),
+  men: w('男性用', 'Men', '男', '男', '남성', 'Nam'),
+  limited: w('使えない日があります', 'Closed on some days', '部分日期无法使用', '部分日期無法使用', '이용할 수 없는 날이 있습니다', 'Có ngày không dùng được'),
+  approx: w('位置は目安', 'approx. location', '位置为大致', '位置為大致', '위치는 대략적', 'vị trí gần đúng'),
   big: w('大きく', 'Enlarge', '放大', '放大', '크게', 'Phóng to'),
   whole: w('全体を見る', 'Whole map', '查看全图', '查看全圖', '전체 보기', 'Xem toàn bộ'),
   own: w('イベナウの簡単な図です。', 'Simplified drawing by EVENOW.', 'EVENOW 绘制的简图。', 'EVENOW 繪製的簡圖。', 'EVENOW가 그린 간략도입니다.', 'Sơ đồ đơn giản của EVENOW.'),

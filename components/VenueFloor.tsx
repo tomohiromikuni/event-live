@@ -251,6 +251,22 @@ export function FloorMini({ floor, toilet, lang }: { floor: Floor; toilet: Floor
   );
 }
 
+/** 名前から階・「（屋外）」を外す（階の札を別に出すため） */
+export const floorTitle = (name: string) => name.replace(/([ぁ-んァ-ヶ一-龠ー])[1-3]階 ?/, '$1 ').replace(/（屋外）| ?\(outdoor\)/, '').replace(/ [1-3]F\b/, '').replace(/ の/, 'の').trim();
+export const FloorBadge = ({ toilet, lang }: { toilet: FloorToilet; lang: Lang }) => <span className={`fl-badge ${toilet.floor ? '' : 'out'}`}>{toilet.floor ? (lang === 'ja' ? `${toilet.floor}階` : `${toilet.floor}F`) : lang === 'ja' ? '屋外' : 'Outdoor'}</span>;
+/** 設備（会場の公式の案内にあるものだけ）。list＝一覧の行では絵だけ */
+export function FloorFacts({ toilet: x, lang, list = false }: { toilet: FloorToilet; lang: Lang; list?: boolean }) {
+  const items = [x.wc && { i: '♿', t: FT.wc[lang] }, x.os && { i: '✚', t: FT.os[lang] }, x.baby && { i: '🍼', t: FT.baby[lang], s: x.babyW ? FT.babyW[lang] : '' }].filter(Boolean) as { i: string; t: string; s?: string }[];
+  if (list) return <span className="fl-line"><FloorBadge toilet={x} lang={lang} />{items.filter((it) => it.i !== '✚').map((it) => <span key={it.i} role="img" aria-label={it.t}>{it.i}</span>)}</span>;
+  return (
+    <>
+      {items.length > 0 && <ul className="fl-facts">{items.map((it) => <li key={it.i}><span aria-hidden>{it.i}</span><b>{it.t}</b>{it.s && <small>{it.s}</small>}</li>)}</ul>}
+      {!!(x.f || x.m) && <p className="fl-rooms">{FT.rooms[lang]}<b>{FT.women[lang]} {x.f}</b><b>{FT.men[lang]} {x.m}</b></p>}
+      {x.limited && <p className="fl-rooms">⚠️ {FT.limited[lang]}</p>}
+    </>
+  );
+}
+
 export default function VenueFloor({ floor, pins, lang, onPick, onClose, onBig }: { floor: Floor; pins: FloorPin[]; lang: Lang; onPick: (id: number) => void; /** 下から出る画面のとき */ onClose?: () => void; /** ページの中に出すとき（「大きく」を押した） */ onBig?: () => void }) {
   const Draw = DRAW[floor.key];
   const ja = lang === 'ja';

@@ -1,3 +1,4 @@
+import { floorsToCheck } from '@/lib/venueFloor';
 import Link from 'next/link';
 import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
@@ -59,6 +60,7 @@ export default async function AdminHome() {
         {todo.length === 0 ? <p className="muted small" style={{ margin: 0 }}>未対応・下書きはありません。</p> : (
           <ul className="home-todo">{todo.map((t) => <li key={t.href}><Link href={t.href}><b>{t.n}件</b>　{t.label} →</Link></li>)}</ul>
         )}
+        {floorsToCheck().map((fl) => <p key={fl.key} style={{ margin: '8px 0 0' }}>🗺️ {fl.venue}の館内図：前の確認（{fl.checked}）から1年たちました。<a href={fl.guide} target="_blank" rel="noopener noreferrer">公式の案内 ↗</a> と変わっていないか確認してください。</p>)}
         <p className="muted small" style={{ marginBottom: 0 }}>見られているのに情報が薄いイベント・急に見られ始めたイベントは <Link href="/admin/analytics">アナリティクスの「今日やること」</Link> にあります。</p>
       </section>
 

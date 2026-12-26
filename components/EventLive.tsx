@@ -15,7 +15,7 @@ import { composePost, shareUrl } from '@/lib/share';
 import { distM, fromMeText, nameFromMe, type Geo } from '@/lib/fromMe';
 import { PUBLIC_SPOT_CATS, simplifyShapes, type MapShape } from '@/lib/shapes';
 import { venueDive } from '@/lib/venueDive';
-import VenueFloor, { FloorMini, type FloorPin } from './VenueFloor';
+import VenueFloor, { FloorMini, FloorBadge, FloorFacts, floorTitle, type FloorPin } from './VenueFloor';
 import { floorInside, floorName, floorPart, floorToilet, FT } from '@/lib/venueFloor';
 import { STAFF_SHOW_MS, STAFF_STALE_MS, staffLevel, staffQueueText, type StaffNow } from '@/lib/staffOptions';
 
@@ -581,6 +581,7 @@ export default function EventLive(p: Props) {
 
   const sel = selected != null ? spotById.get(selected) : undefined;
   const selCat = sel ? catById.get(sel.category_id) : undefined;
+  const selFloor = sel?.source === 'venue' ? floorToilet(sel.ext_id) : undefined; // 館内図のトイレ
   const selLatest = sel ? latestBySpot.get(sel.id) : undefined;
   const selPosts = sel ? reports.filter((r) => r.spot_id === sel.id).slice(0, 5) : [];
   const fresh = reports.filter((r) => spotById.has(r.spot_id) && freshness(r.created_at, now) === 'fresh');
@@ -722,8 +723,8 @@ export default function EventLive(p: Props) {
           const latest = latestBySpot.get(s.id);
           return (
             <button key={s.id} id={`spot-${s.id}`} className={`tc-row spot-item ${inside ? 'in-row' : ''} ${temp ? 'temp-row' : ''} ${highlight === s.id ? 'highlight' : ''}`} onClick={() => setSelected(s.id)}>
-              <span className="tc-name"><span className="spot-name">{!temp && !inside && (() => { const tg = originTag(s, catById.get(s.category_id)?.slug, pins[s.id], t); return tg ? <span className={`origin-tag ${tg.cls}`}>{tg.text}</span> : null; })()}{nearestId === s.id && <span className="origin-tag nearest">{t('いちばん近い')}</span>}{nameParts(s).title}</span>
-                <Chips s={s} />{/* 「投稿なし」は出さない（運営者の依頼 2026-12：くり返しで読みにくい） */}{staffBadge(s.id)}
+              <span className="tc-name"><span className="spot-name">{!temp && !inside && (() => { const tg = originTag(s, catById.get(s.category_id)?.slug, pins[s.id], t); return tg ? <span className={`origin-tag ${tg.cls}`}>{tg.text}</span> : null; })()}{nearestId === s.id && <span className="origin-tag nearest">{t('いちばん近い')}</span>}{inside ? floorTitle(nameParts(s).title) : nameParts(s).title}</span>
+                {inside && floorToilet(s.ext_id) ? <FloorFacts toilet={floorToilet(s.ext_id)!} lang={lang} list /> : <Chips s={s} />}{/* 「投稿なし」は出さない（運営者の依頼 2026-12：くり返しで読みにくい） */}{staffBadge(s.id)}
                 {temp && (() => { const src = srcOf(s, p.officialUrl); return src ? <span className="src-line">{lang === 'ja' ? `出典：${src.host}${src.date ? `・${src.date} 確認` : ''}` : `Source: ${src.host}${src.date ? ` (${src.date})` : ''}`}</span> : null; })()}</span>
               {/* 投稿があっても行の高さを変えない（運営者の依頼 2026-12）：状況の札の下に小さく「何分前」だけ。「1人の投稿」「あなたの投稿」はシートで */}
               {latest && <span className="tc-st">{pill(latest)}<small className={`tc-ago ${statusBySpot.get(s.id)?.stale ? 'old' : ''}`}>{statusBySpot.get(s.id)?.stale ? '⚠️ ' : ''}{rel(latest.created_at, now)}</small></span>}<span className="tc-arrow" aria-hidden>›</span>
@@ -991,16 +992,17 @@ export default function EventLive(p: Props) {
             <div className="sheet-top">
               <div className="sheet-info">
                 {/* 種類（駐車場など）。名前が種類と同じ「駐車場」なら重ねて出さず、名前にアイコンを付ける */}
-                {nameParts(sel).title !== t(selCat.name) && <div className="muted small sheet-kind"><KindIcon kind="category" slug={selCat.slug} emoji={selCat.icon} size={15} strokeWidth={2.4} />{t(selCat.name)}</div>}
-                <h3>{nameParts(sel).title === t(selCat.name) && <KindIcon kind="category" slug={selCat.slug} emoji={selCat.icon} size={20} strokeWidth={2.4} />}{nameParts(sel).title}</h3>
-                <Chips s={sel} className="in-sheet" />
+                {selFloor && <div className="fl-kind"><FloorBadge toilet={selFloor} lang={lang} /><span className="muted small sheet-kind"><KindIcon kind="category" slug={selCat.slug} emoji={selCat.icon} size={15} strokeWidth={2.4} />{t(selCat.name)}</span></div>}
+                {!selFloor && nameParts(sel).title !== t(selCat.name) && <div className="muted small sheet-kind"><KindIcon kind="category" slug={selCat.slug} emoji={selCat.icon} size={15} strokeWidth={2.4} />{t(selCat.name)}</div>}
+                <h3>{nameParts(sel).title === t(selCat.name) && <KindIcon kind="category" slug={selCat.slug} emoji={selCat.icon} size={20} strokeWidth={2.4} />}{selFloor ? floorTitle(nameParts(sel).title) : nameParts(sel).title}</h3>
+                {selFloor ? <FloorFacts toilet={selFloor} lang={lang} /> : <Chips s={sel} className="in-sheet" />}
                 {(() => {
                   const src = srcOf(sel, p.officialUrl);
                   if (!src) return null;
                   // 出典は「出典：公式サイト🔗」のように文字そのものをリンクに（運営者の依頼 2026-12）
                   const word = src.guide ? t('ガイドマップ') : src.url ? (src.name && /[^\x00-\x7f]/.test(src.name) ? (sel.source === 'venue' ? FT.site[lang] : t(src.name)) : src.name || src.host) : src.host;
                   return <div className="src-line in-sheet">{lang === 'ja' ? '出典：' : 'Source: '}{src.url ? <a href={src.url} target="_blank" rel="noopener noreferrer">{word}🔗</a> : word}{src.date ? (lang === 'ja' ? `・${src.date} 確認` : ` (${src.date})`) : ''}
-                    {lang === 'ja' && <span className="src-hint">当日の変更は公式の案内でご確認ください</span>}</div>;
+                    {lang === 'ja' && <span className="src-hint">{selFloor?.approx ? '位置は目安です。' : ''}当日の変更は公式の案内でご確認ください</span>}</div>;
                 })()}
               </div>
               {sel.source === 'venue' && !!floorToilet(sel.ext_id)?.floor ? null /* 館内のトイレは館内図で足りる（運営者の依頼 2026-12-26） */ : p.geo && !sel.generic && (sel.lat || sel.lng) ? (
