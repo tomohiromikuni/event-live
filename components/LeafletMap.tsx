@@ -37,6 +37,8 @@ type Props = {
   still?: boolean;
   /** 会場の印：sure＝旗のピン／vague＝ぼかした円「会場のあたり」／none＝出さない */
   venueLevel?: 'sure' | 'vague' | 'none';
+  /** 会場の旗・範囲を押したとき（館内図のある会場だけ渡す） */
+  onVenueClick?: () => void;
   /** ページの途中に置く地図：マウスのホイールは、地図を押す・動かすまで効かせない（指では最初から動かせる） */
   wheelAfterTouch?: boolean;
 };
@@ -347,12 +349,13 @@ export default function LeafletMap(props: Props) {
     for (const s of cbRef.current.shapes ?? []) {
       if (s.coords.length < 2) continue;
       const st = shapeStyle(s.style);
-      const common = { color: st.color, weight: s.kind === 'line' ? 5 : 2, dashArray: st.dashed ? '8 6' : undefined, interactive: false };
+      const common = { color: st.color, weight: s.kind === 'line' ? 5 : 2, dashArray: st.dashed ? '8 6' : undefined, interactive: s.style === 'venue' && !!cbRef.current.onVenueClick };
       const layerShape = s.kind === 'area'
         ? lib.polygon(s.coords, s.style === 'venue' ? { ...common, weight: small(s.coords) ? 3 : 4, opacity: 0.95, dashArray: small(s.coords) ? undefined : '10 6', fillColor: st.color, fillOpacity: 0.16 } : { ...common, fillColor: st.color, fillOpacity: 0.18 })
         : lib.polyline(s.coords, { ...common, opacity: 0.85, lineCap: 'round' });
       // 会場の範囲には札を重ねない（範囲が隠れないように）。代わりに範囲の上の端に旗のピンを立てる（案V2）
       if (s.label && s.style !== 'venue') layerShape.bindTooltip(s.label, { permanent: true, direction: 'center', className: `shape-label ${s.kind}`, opacity: 1 });
+      if (s.style === 'venue' && cbRef.current.onVenueClick) layerShape.on('click', () => cbRef.current.onVenueClick?.());
       layerShape.addTo(layer);
     }
     // 会場の旗のピン（案V2・運営者の判断 2026-12）：しずく形のピンク。範囲があれば、その上の端の真ん中に先を合わせて範囲を隠さない。
@@ -375,9 +378,10 @@ export default function LeafletMap(props: Props) {
       if (at) {
         const label = cbRef.current.lang && cbRef.current.lang !== 'ja' ? 'Venue' : '会場';
         const marker = lib.marker(at, {
-          interactive: false, keyboard: false, zIndexOffset: -500,
+          interactive: !!cbRef.current.onVenueClick, keyboard: false, zIndexOffset: -500,
           icon: flagIcon(label, false),
         }).addTo(layer);
+        if (cbRef.current.onVenueClick) marker.on('click', () => cbRef.current.onVenueClick?.());
         flagRef.current = { marker, ring: venue ? venue.coords : null, base: at, label };
         placeFlag();
       } else flagRef.current = null;
@@ -385,7 +389,7 @@ export default function LeafletMap(props: Props) {
   }
 
   function flagIcon(label: string, left: boolean) {
-    return libRef.current!.divIcon({ className: 'venue-pin-wrap', html: `<div class="venue-pin${left ? ' left' : ''}"><span class="vp-head"><span class="vp-flag">🚩</span></span><span class="vp-label">${label}</span></div>`, iconSize: [0, 0], iconAnchor: [0, 0] });
+    return libRef.current!.divIcon({ className: 'venue-pin-wrap', html: `<div class="venue-pin${left ? ' left' : ''}${cbRef.current.onVenueClick ? ' tap' : ''}"><span class="vp-head"><span class="vp-flag">🚩</span></span><span class="vp-label">${label}</span></div>`, iconSize: [0, 0], iconAnchor: [0, 0] });
   }
 
   /**

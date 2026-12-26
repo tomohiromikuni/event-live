@@ -54,7 +54,7 @@ export async function translateEvent(eventId: number, lang: (typeof AI_LANGS)[nu
   if (!extractorReady()) return false;
   const ev = await one<Record<Field, string> & { id: number }>(`SELECT id, ${TR_FIELDS.join(', ')} FROM events WHERE id = $1`, [eventId]);
   if (!ev) return false;
-  const names = (await q<{ name: string }>(`SELECT DISTINCT name FROM spots WHERE event_id = $1 AND source <> 'user' ORDER BY name LIMIT 80`, [eventId]))
+  const names = (await q<{ name: string }>(`SELECT DISTINCT name FROM spots WHERE event_id = $1 AND source NOT IN ('user', 'venue') ORDER BY name LIMIT 80`, [eventId]))
     .map((r) => r.name).filter((n) => trAuto(n, 'en') === n && /[ぁ-んァ-ヶ一-龠]/.test(n)); // 決まった言い方で訳せないものだけ
   const src: Record<string, string> = {};
   for (const f of TR_FIELDS) if (ev[f]?.trim()) src[f] = ev[f].trim();

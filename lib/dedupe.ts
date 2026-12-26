@@ -10,7 +10,7 @@ import type { Spot } from './types';
  * かっこの外が種類の言葉だけのもの、「○○公園（北）」「（南）」のように書き分けているものはまとめない。残すのは 位置が分かるもの＞名前の長い（詳しい）もの＞新しいもの。
  */
 const NEAR_M = 40;
-const rank = (s: Spot) => (s.source === 'official_temp' ? 0 : s.source === 'guide' ? 1 : s.source === 'osm' ? 2 : 3);
+const rank = (s: Spot) => (s.source === 'official_temp' ? 0 : s.source === 'guide' || s.source === 'venue' ? 1 : s.source === 'osm' ? 2 : 3);
 
 const baseName = (n: string) => n.normalize('NFKC').replace(/\s*\([^()]*\)\s*$/, '').replace(/[\s・]/g, '');
 const GENERIC = /第?\d+|臨時|仮設|特設|駐車場|パーキング|トイレ|シャトルバス|バス|乗り場|のりば|会場|イベント/g;
