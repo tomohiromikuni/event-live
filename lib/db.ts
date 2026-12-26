@@ -770,7 +770,9 @@ const MIGRATIONS: (string | ((q: Q) => Promise<void>))[] = [SCHEMA, V2, V3, V4, 
   `UPDATE events SET lat = 35.692655, lng = 140.426753, loc_src = 'manual', automap_at = 0 WHERE slug = 'shibayama-countdown-hanabi' AND lat = 0;
 UPDATE events SET lat = 37.032434, lng = 138.821215, loc_src = 'manual', automap_at = 0 WHERE slug = 'ev-mxlk9hq744s' AND city = '南魚沼市' AND lat = 0;`,
   // V102：上越国際のトイレ・駐車場を次の定期実行ですぐ入れ直す（0円）
-  `UPDATE events SET osm_built = '', automap_at = 0 WHERE slug = 'ev-mxlk9hq744s'`];
+  `UPDATE events SET osm_built = '', automap_at = 0 WHERE slug = 'ev-mxlk9hq744s'`,
+  // V103：場所の分からない名前を直す（運営者の了承 2026-12-26）
+  `UPDATE events SET name = '上越国際スキー場 大晦日カウントダウン2026', updated_at = (extract(epoch from now()) * 1000)::bigint WHERE slug = 'ev-mxlk9hq744s'`];
 
 export type Param = string | number | null;
 /** SQL を実行して行を返す（プレースホルダは $1, $2 …） */
