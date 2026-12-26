@@ -10,21 +10,23 @@ import type { Floor, FloorToilet } from './venueFloor';
 type Side = FloorToilet['side'];
 type Opt = Partial<Pick<FloorToilet, 'wc' | 'os' | 'baby' | 'babyW'>> & { only?: 'f' | 'm'; /** 多目的トイレだけの所 */ multi?: true; side?: Side; short?: string; shortEn?: string };
 /** 階ごとの合わせ方：公式の図の (ox, oy) を、館内図の真ん中 (cx, cy) に置いて k 倍 */
-export type Fit = { ox: number; oy: number; k: number };
+export type Fit = { ox: number; oy: number; k: number; /** この階だけ、館内図の1が何mかがちがうとき */ m?: number };
 type Venue = { key: string; cx: number; cy: number; lat: number; lng: number; /** 館内図の1が何mか */ m: number; /** 図の上の方角（北＝0・東＝90） */ up: number; fit: Record<number, Fit> };
 
-export const ARENA: Record<'vantelin' | 'yokoari' | 'karena' | 'osakajo' | 'escon' | 'ajinomoto', Venue> = {
+export const ARENA: Record<'vantelin' | 'yokoari' | 'karena' | 'osakajo' | 'escon' | 'ajinomoto' | 'bigsight', Venue> = {
   vantelin: { key: 'vantelin', cx: 465, cy: 420, lat: 35.185955, lng: 136.947395, m: 0.377, up: 105, fit: { 2: { ox: 683, oy: 718, k: 300 / 593 }, 3: { ox: 661, oy: 695, k: 300 / 553 }, 4: { ox: 535, oy: 537, k: 300 / 477 }, 5: { ox: 709, oy: 673, k: 300 / 597 } } },
   yokoari: { key: 'yokoari', cx: 465, cy: 410, lat: 35.51227, lng: 139.62019, m: 0.194, up: 45, fit: { 1: { ox: 354, oy: 215, k: 0.95 }, 2: { ox: 1070, oy: 411, k: 0.95 }, 3: { ox: 353, oy: 1141, k: 0.95 } } },
   karena: { key: 'karena', cx: 465, cy: 330, lat: 35.46444, lng: 139.63056, m: 0.165, up: 60, fit: { 1: { ox: 345, oy: 285, k: 1.35 }, 3: { ox: 1045, oy: 285, k: 1.35 }, 4: { ox: 345, oy: 855, k: 1.35 }, 5: { ox: 1045, oy: 855, k: 1.35 }, 7: { ox: 345, oy: 1435, k: 1.35 } } },
   osakajo: { key: 'osakajo', cx: 465, cy: 345, lat: 34.68944, lng: 135.52972, m: 0.25, up: -50, fit: { 1: { ox: 952, oy: 750, k: 0.47 }, 2: { ox: 1025, oy: 712, k: 0.47 } } },
   escon: { key: 'escon', cx: 465, cy: 530, lat: 42.990155, lng: 141.54955, m: 0.356, up: 135, fit: { 1: { ox: 1497, oy: 870, k: 0.8 }, 2: { ox: 453, oy: 697, k: 0.755 }, 3: { ox: 1477, oy: 742, k: 0.755 } } },
   ajinomoto: { key: 'ajinomoto', cx: 465, cy: 400, lat: 35.664185, lng: 139.52708, m: 0.41, up: 64, fit: { 99: { ox: 427, oy: 402, k: 1.12 } } },
+  // 1〜4階は全部の棟（右が会議棟・西・南）、6〜8階は会議棟だけを大きく
+  bigsight: { key: 'bigsight', cx: 480, cy: 375, lat: 35.6309, lng: 139.79765, m: 0.98, up: 160, fit: { ...Object.fromEntries([1, 2, 3, 4].map((n) => [n, { ox: 1520, oy: 330, k: 0.7 }])), ...Object.fromEntries([6, 7, 8].map((n) => [n, { ox: 1960, oy: 540, k: 2.5, m: 0.275 }])) } },
 };
 
 const maker = (v: Venue) => (id: string, floor: number, px: number, py: number, place: string, placeEn: string, short: string, shortEn: string, o: Opt = {}): FloorToilet => {
   const { only, multi, side, ...rest } = o, f = v.fit[floor], dx = (px - f.ox) * f.k, dy = (py - f.oy) * f.k, a = (v.up * Math.PI) / 180;
-  const e = (dx * Math.cos(a) - dy * Math.sin(a)) * v.m, n = (-dx * Math.sin(a) - dy * Math.cos(a)) * v.m;
+  const m = f.m ?? v.m, e = (dx * Math.cos(a) - dy * Math.sin(a)) * m, n = (-dx * Math.sin(a) - dy * Math.cos(a)) * m;
   const kind = multi ? '多目的' : only === 'f' ? '女子' : only === 'm' ? '男子' : '', kindEn = multi ? ' (accessible)' : only === 'f' ? " (women's)" : only === 'm' ? " (men's)" : '';
   return { ext: `floor:${v.key}:${floor}-${id}`, floor, name: `${floor === 99 ? '' : `${floor}階 `}${place}の${kind}トイレ`, en: floor === 99 ? `${placeEn[0].toUpperCase()}${placeEn.slice(1)}${kindEn}` : `${floor}F, ${placeEn}${kindEn}`,
     short: only ? `${short}（${kind}）` : short, shortEn: only ? `${shortEn} (${only === 'f' ? 'W' : 'M'})` : shortEn,
@@ -115,6 +117,34 @@ const ajinomoto: FloorToilet[] = [
   ab('N52', 148, 541, L), ab('N50', 109, 457, L), ab('N45', 100, 350, { ...W, ...L }), ab('N42', 147, 258, U),
 ];
 
+/* ───── 東京ビッグサイト（公式の図は斜めから見た絵なので、真上から見た図に直す） ───── */
+/** 階ごとに、斜めの絵の中で1階の真上に重ねるためのずれ（絵の点） */
+const SHIFT: Record<string, [number, number]> = { 1: [0, 0], e2: [-115, 307], c2: [0, 340], s2: [0, 325], s3: [0, 495], 4: [0, 588], 6: [0, 610], 7: [0, 865], 8: [0, 1060] };
+/** 斜めの絵の点 → 真上から見た点 */
+export const flat = (x: number, y: number, sh = '1'): [number, number] => { const X = (x + SHIFT[sh][0]) / 0.866, Y = (y + SHIFT[sh][1]) / 0.5; return [(X + Y) / 2, (Y - X) / 2]; };
+const bm = maker(ARENA.bigsight);
+const bg = (id: string, floor: number, sh: string, x: number, y: number, place: string, placeEn: string, short: string, shortEn: string, o: Opt = {}) => bm(id, floor, ...flat(x, y, sh), place, placeEn, short, shortEn, o);
+const ALL = { wc: true, os: true, baby: true } as const;
+const bigsight: FloorToilet[] = [
+  bg('e7', 1, '1', 370, 760, '東7・8ホールの間（東7側）', 'between East 7 and 8 (East 7 side)', '東7', 'East 7', { ...ALL, only: 'f', ...U }), bg('e8', 1, '1', 428, 797, '東7・8ホールの間（東8側）', 'between East 7 and 8 (East 8 side)', '東8', 'East 8', { ...ALL, only: 'm' }),
+  bg('e6', 1, '1', 432, 854, '東6ホールの奥の角', 'far corner of East 6', '東6 奥', 'East 6 far', ALL), bg('e56', 1, '1', 519, 915, '東5・6ホールの間', 'between East 5 and 6', '東5・6', 'East 5/6', ALL), bg('e3', 1, '1', 614, 900, '東2・3ホールの間', 'between East 2 and 3', '東2・3', 'East 2/3', { ...ALL, ...U }),
+  bg('e12', 1, '1', 738, 960, '東1・2ホールの間', 'between East 1 and 2', '東1・2', 'East 1/2', { ...ALL, ...U }), bg('e45', 1, '1', 621, 991, '東4・5ホールの間', 'between East 4 and 5', '東4・5', 'East 4/5'), bg('e4', 1, '1', 788, 1072, '東4ホールの入口側の角', 'entrance-side corner of East 4', '東4 入口側', 'East 4 entrance', ALL),
+  bg('rest', 1, '1', 1014, 1138, '会議棟・レストランの並び', 'Conference Tower, by the restaurants', 'レストラン横', 'Restaurants', { ...ALL, ...L }),
+  bg('c101', 1, '1', 1083, 1167, '会議棟・101会議室の横', 'Conference Tower, by room 101', '101の横', 'By 101', { ...ALL, ...U }), bg('c104', 1, '1', 1182, 1228, '会議棟・104会議室の横', 'Conference Tower, by room 104', '104の横', 'By 104', { ...ALL, ...R }),
+  bg('ce', 1, '1', 1011, 1300, '会議棟の端（バス・タクシー乗り場の奥）', 'far end of the Conference Tower, past the bus and taxi stops', '会議棟の端', 'Tower far end', ALL), bg('cb', 1, '1', 1174, 1336, '会議棟・バス・タクシー乗り場の近く', 'Conference Tower, near the bus and taxi stops', 'バス・タクシー近く', 'Bus/taxi', { os: true, baby: true }),
+  bg('w1', 1, '1', 1410, 1045, '西1ホールの中央', 'middle of West 1', '西1', 'West 1', { ...ALL, ...U }), bg('we', 1, '1', 1326, 1132, '西1ホールの入口側', 'entrance side of West 1', '西1 入口側', 'West 1 entrance', { os: true, baby: true }), bg('w2', 1, '1', 1540, 1115, '西2ホールの中央', 'middle of West 2', '西2', 'West 2', { os: true, baby: true }),
+  bg('s1', 1, '1', 1672, 1083, '南1ホールのとなり', 'next to South 1', '南1', 'South 1', { ...ALL, ...L }), bg('p3a', 1, '1', 1855, 972, '南の立体駐車場（P3）', 'South parking (P3)', 'P3', 'P3', { ...B, ...L }), bg('p3b', 1, '1', 1938, 967, '南の立体駐車場（P3）の角', 'corner of South parking (P3)', 'P3の角', 'P3 corner', { wc: true, os: true, ...U }),
+  bg('ee', 2, 'e2', 556, 534, '東の通路・いちばん奥', 'East passage, far end', '東の奥', 'East far end', { ...ALL, ...L }), bg('e2a', 2, 'e2', 716, 566, '東の通路・奥（東1〜3側）', 'East passage, far part (East 1–3 side)', '奥・東3側', 'Far, 1–3 side', { ...B, ...U }), bg('e2b', 2, 'e2', 668, 617, '東の通路・奥（東4〜6側）', 'East passage, far part (East 4–6 side)', '奥・東6側', 'Far, 4–6 side', B),
+  bg('e2c', 2, 'e2', 820, 632, '東の通路・手前（東1〜3側）', 'East passage, near part (East 1–3 side)', '手前・東1側', 'Near, 1–3 side', { ...B, ...U }), bg('e2d', 2, 'e2', 770, 682, '東の通路・手前（東4〜6側）', 'East passage, near part (East 4–6 side)', '手前・東4側', 'Near, 4–6 side', B), bg('e2e', 2, 'e2', 957, 702, '東の通路の入口', 'entrance of the East passage', '東の入口', 'East entrance', { ...ALL, ...U }),
+  bg('cn', 2, 'c2', 1119, 786, '会議棟・東へ向かう側', 'Conference Tower, toward the East Halls', '会議棟・東側', 'Tower, east', { ...ALL, ...U }), bg('cw', 2, 'c2', 1318, 969, '会議棟・西へ向かう側', 'Conference Tower, toward the West Halls', '会議棟・西側', 'Tower, west', { ...ALL, ...L }),
+  bg('sa', 2, 's2', 1662, 720, '南の入口', 'South Halls entrance', '南の入口', 'South entrance', { ...ALL, ...L }), bg('sb', 2, 's2', 1821, 714, '南の通路の中ほど', 'middle of the South passage', '南の通路', 'South passage', { ...ALL, ...L }), bg('p3', 2, 's2', 1938, 643, '南の立体駐車場（P3）の角', 'corner of South parking (P3)', 'P3の角', 'P3 corner', { wc: true, os: true, ...U }),
+  bg('s', 3, 's3', 1716, 575, '南展示棟', 'South Halls', '南', 'South', ALL),
+  bg('w', 4, '4', 1521, 589, '西4ホールの外（屋上展示場の側）', 'outside West 4 (rooftop side)', '西4の外', 'Outside West 4', B), bg('s3', 4, '4', 1688, 477, '南3ホールの入口側', 'entrance side of South 3', '南3', 'South 3', { wc: true, baby: true, ...L }), bg('s34', 4, '4', 1814, 463, '南3・4ホールの間', 'between South 3 and 4', '南3・4', 'South 3/4', { ...ALL, ...R }), bg('s4', 4, '4', 1890, 411, '南4ホールの奥', 'far side of South 4', '南4', 'South 4', { ...ALL, ...R }),
+  bg('n', 6, '6', 1271, 580, '会議棟・609の近く', 'Conference Tower, near 609', '609の近く', 'Near 609', { os: true, ...U }), bg('f', 6, '6', 1332, 613, '会議棟・610の側', 'Conference Tower, 610 side', '610の側', '610 side', { ...ALL, only: 'f' }), bg('m', 6, '6', 1238, 690, '会議棟・604の側', 'Conference Tower, 604 side', '604の側', '604 side', { ...ALL, only: 'm' }), bg('w', 6, '6', 1151, 651, '会議棟・601の近く', 'Conference Tower, near 601', '601の近く', 'Near 601', { os: true }),
+  bg('a', 7, '7', 1195, 321, '会議棟・703の手前', 'Conference Tower, before 703', '703の手前', 'Before 703', { os: true, ...L }), bg('b', 7, '7', 1270, 313, '会議棟・703の横', 'Conference Tower, by 703', '703の横', 'By 703', { ...ALL, ...U }), bg('c', 7, '7', 1158, 412, '会議棟・702の近く', 'Conference Tower, near 702', '702の近く', 'Near 702', ALL),
+  bg('a', 8, '8', 1263, 143, '会議棟・801の近く', 'Conference Tower, near 801', '801の近く', 'Near 801', { os: true, baby: true, ...U }), bg('b', 8, '8', 1194, 180, '会議棟・レストランの近く', 'Conference Tower, near the restaurant', 'レストランの近く', 'Near restaurant', ALL),
+];
+
 const day = '2026-12-26';
 export const ARENAS: Floor[] = [
   { key: 'vantelin', venue: 'バンテリンドーム', title: 'バンテリンドーム ナゴヤ', en: 'Vantelin Dome Nagoya', prefecture: '愛知県', src: 'https://www.nagoya-dome.co.jp/guidemap.php', guide: 'https://www.nagoya-dome.co.jp/guidemap.php', checked: day, w: 930, h: 800, levels: [2, 3, 4, 5], toilets: vantelin },
@@ -123,4 +153,5 @@ export const ARENAS: Floor[] = [
   { key: 'osakajo', venue: '大阪城ホール', en: 'Osaka-jo Hall', prefecture: '大阪府', src: 'https://www.osaka-johall.com/floorguide/', guide: 'https://www.osaka-johall.com/floorguide/', checked: day, w: 930, h: 690, levels: [1, 2], toilets: osakajo },
   { key: 'escon', venue: 'エスコンフィールド', title: 'エスコンフィールド HOKKAIDO', en: 'ES CON FIELD HOKKAIDO', prefecture: '北海道', src: 'https://www.hkdballpark.com/pdf/floormap.pdf', guide: 'https://www.hkdballpark.com/pdf/floormap.pdf', checked: day, w: 930, h: 890, levels: [1, 2, 3], toilets: escon },
   { key: 'ajinomoto', venue: '味の素スタジアム', en: 'Ajinomoto Stadium', prefecture: '東京都', src: 'https://www.ajinomotostadium.com/seat/', guide: 'https://www.ajinomotostadium.com/seat/', checked: day, w: 930, h: 780, levels: [99], toilets: ajinomoto },
+  { key: 'bigsight', venue: 'ビッグサイト', title: '東京ビッグサイト', en: 'Tokyo Big Sight', prefecture: '東京都', src: 'https://www.bigsight.jp/visitor/floormap/', guide: 'https://www.bigsight.jp/visitor/floormap/', checked: day, w: 960, h: 760, levels: [1, 2, 3, 4, 6, 7, 8], toilets: bigsight },
 ];

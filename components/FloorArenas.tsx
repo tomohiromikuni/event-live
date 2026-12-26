@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ARENA } from '@/lib/venueFloorArenas';
+import { ARENA, flat } from '@/lib/venueFloorArenas';
 
 /**
  * 有名な会場の館内図（運営者の依頼 2026-12-26）。公式の図の色・アイコン・細かい線は使わず、位置だけを合わせた簡単な線で描く。
@@ -178,6 +178,61 @@ export function Ajinomoto({ ja }: P) {
   );
 }
 
+/** 東京ビッグサイト：公式の斜めの絵を、真上から見た簡単な図に直したもの。1〜4階は全部の棟、6〜8階は会議棟だけ */
+export function BigSight({ ja, level }: P) {
+  const { t, poly } = kit('bigsight', level, ja);
+  type S = [number, number, number, number]; // 左・上・右・下（真上から見た点）
+  const b = ([x0, y0, x1, y1]: S, fill: string) => poly([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], fill);
+  const hall = (r: S, a: string, e: string, on = true) => <g key={a} opacity={on ? 1 : 0.45}>{b(r, on ? HALL : '#fff')}{t((r[0] + r[2]) / 2, on ? (r[1] + r[3]) / 2 : r[1] < 500 ? r[1] + 28 : r[3] - 28, a, e, { s: on ? 20 : 15, w: 900, c: INK })}</g>;
+  const p = (list: [number, number][], sh: string, fill: string) => poly(list.map(([x, y]) => flat(x, y, sh)), fill);
+  if (level >= 6) {
+    const at = (x: number, y: number) => flat(x, y, String(level));
+    const lab = (x: number, y: number, a: string) => { const [u, v] = at(x, y); return t(u, v, a, a, { s: 15 }); };
+    // 角が4つの向きに出た形（辺の真ん中が少しへこむ）。8階はへこみなし
+    const [cx, cy, h, n] = level === 8 ? [...at(1236, 188), 89, 0] : level === 7 ? [...at(1233, 383), 78, 14] : [...at(1231, 634), 66, 14];
+    const g = 16, sq = (w: number): [number, number][] => [[cx - w, cy - w], [cx + w, cy - w], [cx + w, cy + w], [cx - w, cy + w]];
+    const cross: [number, number][] = n ? [[-h, -h], [-g, -h], [-g, n - h], [g, n - h], [g, -h], [h, -h], [h, -g], [h - n, -g], [h - n, g], [h, g], [h, h], [g, h], [g, h - n], [-g, h - n], [-g, h], [-h, h], [-h, g], [n - h, g], [n - h, -g], [-h, -g]].map(([u, v]) => [cx + u, cy + v]) : sq(h);
+    return <>
+      {poly(cross, HALL)}
+      {level === 8 && poly(sq(58), '#fff')}
+      {level === 8 && <>{lab(1306, 161, '801〜803')}{lab(1290, 208, '804・805')}</>}
+      {level === 7 && <>{poly(sq(26), SEAT)}{(() => { const [u, v] = at(1232, 383); return t(u, v, '国際会議場', 'Int’l Conf. Room', { s: 16, w: 900, c: INK }); })()}{lab(1130, 390, '701・702')}{lab(1238, 318, '703')}</>}
+      {level === 6 && <>{poly(sq(26), SEAT)}{lab(1231, 634, '605〜608')}{lab(1190, 657, '601〜604')}{lab(1268, 613, '609・610')}</>}
+      <text x={480} y={42} fontSize={18} fontWeight={900} fill={INK} textAnchor="middle">{ja ? `会議棟 ${level}階` : `Conference Tower ${level}F`}</text>
+    </>;
+  }
+  const one = level === 1, four = level === 4;
+  return <>
+    {/* 東展示棟 */}
+    <g opacity={level <= 2 ? 1 : 0.45}>
+      {b([1093, 407, 1552, 762], one ? '#fffdf5' : '#fff')}
+      {hall([1158, 407, 1290, 530], '東3', 'E3', one)}{hall([1290, 407, 1421, 530], '東2', 'E2', one)}{hall([1421, 407, 1552, 530], '東1', 'E1', one)}
+      {hall([1093, 612, 1225, 762], '東6', 'E6', one)}{hall([1225, 612, 1356, 762], '東5', 'E5', one)}{hall([1356, 612, 1492, 762], '東4', 'E4', one)}
+      {p([[111, 823], [145, 803], [340, 775], [415, 815], [253, 908]], '1', one ? HALL : '#fff')}{p([[375, 772], [495, 755], [533, 782], [440, 822]], '1', one ? HALL : '#fff')}{t(960, 710, '東7', 'E7', { s: one ? 20 : 15, w: 900, c: INK })}{t(1066, 500, '東8', 'E8', { s: one ? 17 : 13, w: 900, c: INK })}
+      {level === 2 && b([1080, 530, 1590, 612], HALL)}{t(one ? 1200 : 1290, 571, '東の通路', 'East gallery', { s: 13 })}
+    </g>
+    {/* 会議棟 */}
+    <g opacity={level <= 2 ? 1 : 0.45}>
+      {level === 2 && poly([[1590, 560], [1810, 560], [1810, 602], [1590, 602]], HALL)}
+      {b([1805, 443, 2112, 776], level <= 2 ? HALL : '#fff')}{t(2020, 475, '会議棟', 'Conf. Tower', { s: 20, w: 900, c: INK })}
+      {one && <>{b([1690, 560, 1790, 640], HALL)}{t(1740, 625, 'レストラン', 'Restaurants', { s: 11 })}</>}
+      {level === 2 && t(1960, 690, '（エントランスプラザ）', '(Entrance Plaza)', { s: 13 })}
+    </g>
+    {/* 西展示棟 */}
+    <g opacity={one || four ? 1 : 0.45}>
+      {b([1802, 177, 2089, 363], one || four ? '#fffdf5' : '#fff')}
+      {one || four ? <>{poly(four ? [[1802, 251], [1879, 251], [1879, 363], [1802, 363]] : [[1802, 177], [1944, 177], [1944, 250], [1879, 250], [1879, 363], [1802, 363]], HALL)}{poly(four ? [[1802, 177], [2010, 177], [2010, 251], [1802, 251]] : [[1944, 177], [2089, 177], [2089, 363], [2009, 363], [2009, 250], [1944, 250]], HALL)}
+        {four ? t(1840, 310, '西3', 'W3', { s: 20, w: 900, c: INK }) : t(1840, 320, '西1', 'W1', { s: 20, w: 900, c: INK })}{four ? t(1906, 214, '西4', 'W4', { s: 20, w: 900, c: INK }) : t(2050, 325, '西2', 'W2', { s: 20, w: 900, c: INK })}</> : t(1945, 270, '西', 'West', { s: 15, w: 900, c: INK })}
+    </g>
+    {/* 南展示棟 */}
+    {level === 2 && poly([[2089, 105], [2130, 105], [2130, 470], [2089, 470]], HALL)}
+    {b([2000, -84, 2110, 8], one || four ? HALL : '#fff')}{b([2000, 8, 2110, 105], one || four ? HALL : '#fff')}{t(2030, -40, four ? '南4' : '南2', four ? 'S4' : 'S2', { s: one || four ? 18 : 14, w: 900, c: INK })}{t(2030, 60, four ? '南3' : '南1', four ? 'S3' : 'S1', { s: one || four ? 18 : 14, w: 900, c: INK })}
+    {level === 3 ? b([2020, 60, 2140, 150], HALL) : <>{b([1984, 105, 2140, 150], HALL)}{!one && b([2110, -150, 2140, 150], HALL)}</>}{b([2000, -170, 2110, -92], '#fff')}{t(2020, -152, 'P3', 'P3', { s: 13, w: 900, c: INK })}
+    {t(1430, 40, '4つの建物は2階の通路でつながっています', 'All halls are connected on 2F', { s: 16 })}
+    {level === 3 && t(1430, 90, '3階は南展示棟だけ', '3F: South Halls only', { s: 16 })}
+  </>;
+}
+
 type Jump = { ja: string; en: string; at: [number, number, number, number]; level?: number };
 /** 行きたい所へ寄るボタン（場所は館内図の点） */
 export const ARENA_JUMPS: Record<string, Jump[]> = {
@@ -186,5 +241,6 @@ export const ARENA_JUMPS: Record<string, Jump[]> = {
   karena: [{ ja: '左側', en: 'Left', at: [70, 130, 480, 620] }, { ja: '右側', en: 'Right', at: [450, 130, 860, 620] }],
   osakajo: [{ ja: '入口4・5', en: 'Ent. 4–5', at: [130, 60, 560, 400], level: 1 }, { ja: '入口2・3', en: 'Ent. 2–3', at: [540, 190, 880, 560], level: 1 }, { ja: '入口1', en: 'Ent. 1', at: [330, 420, 760, 660], level: 1 }, { ja: '入口5・6', en: 'Ent. 5–6', at: [60, 170, 400, 520], level: 1 }],
   escon: [{ ja: '3塁側', en: '3B side', at: [110, 200, 440, 850] }, { ja: '1塁側', en: '1B side', at: [500, 200, 830, 850] }, { ja: '外野', en: 'Outfield', at: [150, 30, 800, 300] }, { ja: 'ネット裏', en: 'Home side', at: [190, 560, 760, 860] }],
+  bigsight: [{ ja: '東', en: 'East', at: [10, 380, 520, 660], level: 1 }, { ja: '会議棟', en: 'Tower', at: [590, 430, 950, 720], level: 1 }, { ja: '西', en: 'West', at: [650, 240, 910, 430], level: 1 }, { ja: '南', en: 'South', at: [760, 5, 960, 250], level: 1 }],
   ajinomoto: [{ ja: 'バック', en: 'Back', at: [230, 60, 720, 330] }, { ja: 'メイン', en: 'Main', at: [200, 520, 740, 770] }, { ja: '北', en: 'North', at: [40, 170, 340, 640] }, { ja: '南', en: 'South', at: [590, 170, 890, 640] }],
 };

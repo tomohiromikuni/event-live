@@ -1935,6 +1935,9 @@ html:has(.admin-m), html:has(.admin-m) body, html:has(.event-page), html:has(.ev
 .vf-lv button:first-child { border-left: 0; }
 .vf-lv button.on { background: #0891b2; color: #fff; }
 .vf-lv small { margin-left: 5px; font-size: 11.5px; font-weight: 700; }
+/* 階が多い会場（東京ビッグサイトなど）は、数を下に小さく置いて全部の階を見せる */
+.vf-lv.many button { min-width: 0; font-size: 14px; padding: 6px 0; line-height: 1.25; }
+.vf-lv.many small { display: block; margin: 0; }
 .vf-jump { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 8px 0; }
 .vf-jump button { min-width: 0; border: 2px solid var(--ink); border-radius: 11px; background: #fff3c4; color: var(--ink); font-family: inherit; font-size: clamp(11px, 3.2vw, 13px); font-weight: 900; line-height: 1.2; min-height: 36px; padding: 4px 2px; cursor: pointer; }
 .floor-sheet > .vf-box { position: relative; flex: 1 1 0; min-height: 220px; border: 2.5px solid var(--ink); border-radius: 16px; background: #fbf7ec; overflow: hidden; }

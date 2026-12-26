@@ -22,6 +22,9 @@ const VENUES = {
   ajinomoto: { venue: '味の素スタジアム', pref: '東京都', city: '調布市', address: '東京都調布市西町376-3', lat: 35.664185, lng: 139.52708, src: 'https://www.ajinomotostadium.com/schedule/',
     parking: '大型コンサートなどの日は、会場の駐車場は使えません（公式）。', notice: '会場の駐車場は使えません',
     toilet: '館内のトイレは、コンコースのまわりにあります。' },
+  bigsight: { venue: '東京ビッグサイト', pref: '東京都', city: '江東区', address: '東京都江東区有明3-11-1', lat: 35.629763, lng: 139.793982, src: 'https://www.bigsight.jp/visitor/',
+    parking: '会場には駐車場（P1〜P3）がありますが、催しの日に使えるかは未確認です。会場の公式サイトでご確認ください。', notice: '',
+    toilet: '館内のトイレは、東・西・南の各展示棟と会議棟にあります。催しで使っていないホールのトイレは使えないことがあります。' },
 } satisfies Record<string, V>;
 type E = { v: keyof typeof VENUES; slug: string; /** 同じ催しがもうあるかを見る言葉 */ like: string; name: string; what: string; from: string; to: string; time: string; genre?: 'sports' | 'music'; url?: string; parking?: string; notice?: string };
 const EVENTS: E[] = [
@@ -58,14 +61,16 @@ const EVENTS: E[] = [
   { v: 'osakajo', slug: 'misia-osakajo-hall', like: 'MISIA', name: 'MISIA 大阪城ホール公演', what: 'MISIA の大阪公演', from: '2027-03-13', to: '2027-03-14', time: '' },
   { v: 'osakajo', slug: 'sakurazaka46-osakajo-hall', like: '櫻坂', name: '櫻坂46 大阪城ホール公演', what: '櫻坂46 の大阪公演', from: '2027-03-20', to: '2027-03-21', time: '' },
   { v: 'ajinomoto', slug: 'ketsumeishi-ajinomoto-stadium', like: 'ケツメイシ', name: 'ケツメイシ 味の素スタジアム公演', what: 'ケツメイシの味の素スタジアム公演', from: '2027-04-17', to: '2027-04-18', time: '' },
+  { v: 'bigsight', slug: 'haru-comic-city', like: 'HARU COMIC|COMIC CITY', name: 'HARU COMIC CITY 東京（東京ビッグサイト）', what: '同人誌即売会 HARU COMIC CITY', from: '2027-03-21', to: '2027-03-21', time: '' },
 ];
 
-export async function addArenas2027(q: Q) {
+export async function addArenas2027(q: Q, only?: keyof typeof VENUES) {
   const now = Date.now();
   const genres = new Map((await q<{ id: number; slug: string }>("SELECT id, slug FROM genres WHERE slug IN ('music', 'sports')")).map((g) => [g.slug, g.id]));
   if (genres.size < 2) return; // まだ何も入っていない新しいデータベース
   const { enableSimpleMode } = await import('./simple');
   for (const e of EVENTS) {
+    if (only && e.v !== only) continue;
     const v: V = VENUES[e.v];
     // 自動収集ですでに公開していれば作らない（同じ催しのページを2つにしない）
     const [same] = await q('SELECT id FROM events WHERE prefecture = $4 AND name ~* $1 AND start_date <= $3 AND end_date >= $2 AND is_sample = 0 AND published = 1', [e.like, e.from, e.to, v.pref]);

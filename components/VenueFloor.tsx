@@ -1,5 +1,5 @@
 'use client';
-import { Ajinomoto, ARENA_JUMPS, Escon, KArena, OsakaJo, Vantelin, Yokoari } from './FloorArenas';
+import { Ajinomoto, ARENA_JUMPS, BigSight, Escon, KArena, OsakaJo, Vantelin, Yokoari } from './FloorArenas';
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { floorLabel, FT, MK, MK_HALLS, type Floor, type FloorToilet } from '@/lib/venueFloor';
 import { IX, IX_62, IX_63, IX_C2 } from '@/lib/venueFloorIntex';
@@ -267,7 +267,7 @@ function Kokuritsu({ ja, level }: { ja: boolean; level: number }) {
   );
 }
 
-const DRAW: Record<string, (p: { ja: boolean; level: number }) => ReactNode> = { makuhari: Makuhari, intex: Intex, sapporo: Sapporo, nissan: Nissan, kokuritsu: Kokuritsu, vantelin: Vantelin, yokoari: Yokoari, karena: KArena, osakajo: OsakaJo, escon: Escon, ajinomoto: Ajinomoto };
+const DRAW: Record<string, (p: { ja: boolean; level: number }) => ReactNode> = { makuhari: Makuhari, intex: Intex, sapporo: Sapporo, nissan: Nissan, kokuritsu: Kokuritsu, vantelin: Vantelin, yokoari: Yokoari, karena: KArena, osakajo: OsakaJo, escon: Escon, ajinomoto: Ajinomoto, bigsight: BigSight };
 /** 行きたい所へ寄るボタン（at＝図の上の範囲 x0, y0, x1, y1・level を指定すると階も切り替える） */
 const JUMPS: Record<string, { ja: string; en: string; at: [number, number, number, number]; level?: number }[]> = {
   ...ARENA_JUMPS,
@@ -476,10 +476,10 @@ export default function VenueFloor({ floor, pins, lang, onPick, onClose, onBig }
     <>
       {onClose && <div className="sheet-xbar"><button type="button" className="sheet-x" aria-label={ja ? '閉じる' : 'Close'} onClick={onClose}>✕</button></div>}
       <h3 className="vf-title">{ja ? (floor.title ?? floor.venue) : floor.en}{FT.title[lang]}</h3>
-      <div className="vf-lv" role="group" aria-label={ja ? '階' : 'Floor'}>
+      <div className={`vf-lv${floor.levels.length > 5 ? " many" : ""}`} role="group" aria-label={ja ? '階' : 'Floor'}>
         {floor.levels.map((n) => (
           <button key={n} type="button" className={level === n ? 'on' : ''} aria-pressed={level === n} onClick={() => setLevel(n)}>
-            {lv(n)}<small>{ja ? `${pins.filter((p) => p.level === n).length}か所` : pins.filter((p) => p.level === n).length}</small>
+            {lv(n)}<small>{ja && floor.levels.length <= 5 ? `${pins.filter((p) => p.level === n).length}か所` : pins.filter((p) => p.level === n).length}</small>
           </button>
         ))}
       </div>

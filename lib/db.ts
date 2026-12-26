@@ -794,7 +794,9 @@ UPDATE events SET lat = 37.032434, lng = 138.821215, loc_src = 'manual', automap
   // V111：国立競技場の館内図（運営者の依頼 2026-12-26・lib/venueFloorKokuritsu.ts）。1月の5日分に館内のトイレを入れ、高校サッカーの開幕戦と BTS のページを足す
   async (q) => { const { addKokuritsuMore } = await import('./addKokuritsu2027'); await addKokuritsuMore(q); const { syncVenueFloors } = await import('./venueFloor'); await syncVenueFloors(q); },
   // V112：有名な会場の館内図6つ（lib/venueFloorArenas.ts）と、そこで開かれる近い大型の催しのページ（運営者の依頼 2026-12-26・lib/addArenas2027.ts）
-  async (q) => { const { addArenas2027 } = await import('./addArenas2027'); await addArenas2027(q); }];
+  async (q) => { const { addArenas2027 } = await import('./addArenas2027'); await addArenas2027(q); },
+  // V113：東京ビッグサイトの館内図（lib/venueFloorArenas.ts）と HARU COMIC CITY のページ
+  async (q) => { const { addArenas2027 } = await import('./addArenas2027'); await addArenas2027(q, 'bigsight'); }];
 
 export type Param = string | number | null;
 /** SQL を実行して行を返す（プレースホルダは $1, $2 …） */
