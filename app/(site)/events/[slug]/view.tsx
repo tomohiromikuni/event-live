@@ -444,7 +444,7 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
           <p className="pe-head">📅 前回（{Number(prev.day.slice(5, 7))}月{Number(prev.day.slice(8, 10))}日）の{prev.hour}時ごろの投稿</p>
           <ul>
             {prev.items.map((it) => (
-              <li key={it.spotId}><span className="pe-name">{it.name}</span><span className="pe-pill" style={{ background: levelColor(it.level) }}>{it.label}</span><span className="pe-n">{it.n}件</span></li>
+              <li key={it.name + it.spotId}><span className="pe-name">{it.name}</span><span className="pe-pill" style={{ background: levelColor(it.level) }}>{it.label}</span><span className="pe-n">{it.n}件</span></li>
             ))}
           </ul>
           <p className="pe-note">前回の開催のときの投稿です。いまの状況ではありません。</p>

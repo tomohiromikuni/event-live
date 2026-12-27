@@ -1,4 +1,5 @@
 import 'server-only';
+import { withSex } from './toiletSex';
 import { isStaffOrBot } from './staff';
 import { cookies, headers } from 'next/headers';
 import { q } from './db';
@@ -37,9 +38,9 @@ export async function recordViewsFor(eventId: number, { viewer, cid }: { viewer:
   // 同じ人は1回だけ（slot = 0 で固定。以前の30分ごとの記録は数えるときに人数へまとめる）
   await q(`INSERT INTO report_views (report_id, viewer, slot)
     SELECT id, $2, 0 FROM (
-      SELECT DISTINCT ON (spot_id) id, client_id FROM reports
+      SELECT DISTINCT ON (spot_id, sex) id, client_id FROM reports
       WHERE event_id = $1 AND hidden = 0 AND created_at >= $3
-      ORDER BY spot_id, created_at DESC
+      ORDER BY spot_id, sex, created_at DESC
     ) latest
     WHERE client_id <> $4
     ON CONFLICT DO NOTHING`, [eventId, viewer, now - EXPIRE_MIN * 60_000, cid ?? '']);
@@ -79,10 +80,10 @@ export async function contributionOf(cid: string): Promise<Contribution> {
       FROM valid`, [cid]),
     q<{ views: number }>(`SELECT COUNT(DISTINCT v.report_id::text || ':' || v.viewer)::int AS views FROM report_views v JOIN reports r ON r.id = v.report_id
       WHERE r.client_id = $1 AND r.hidden = 0`, [cid]),
-    q<{ id: number; event_name: string; event_slug: string; spot: string; label: string; level: number; created_at: number; hidden: number; people: number; replaced: boolean }>(`
-      SELECT r.id, e.name AS event_name, e.slug AS event_slug, s.name AS spot, r.label, r.level, r.created_at, r.hidden,
+    q<{ id: number; event_name: string; event_slug: string; spot: string; sex: string; label: string; level: number; created_at: number; hidden: number; people: number; replaced: boolean }>(`
+      SELECT r.id, e.name AS event_name, e.slug AS event_slug, s.name AS spot, r.sex, r.label, r.level, r.created_at, r.hidden,
         (SELECT COUNT(DISTINCT v.viewer)::int FROM report_views v WHERE v.report_id = r.id) AS people,
-        EXISTS (SELECT 1 FROM reports r2 WHERE r2.spot_id = r.spot_id AND r2.created_at > r.created_at AND r2.hidden = 0) AS replaced
+        EXISTS (SELECT 1 FROM reports r2 WHERE r2.spot_id = r.spot_id AND r2.sex = r.sex AND r2.created_at > r.created_at AND r2.hidden = 0) AS replaced
       FROM reports r JOIN spots s ON s.id = r.spot_id JOIN events e ON e.id = r.event_id
       WHERE r.client_id = $1 ORDER BY r.created_at DESC LIMIT 50`, [cid]),
   ]);
@@ -95,7 +96,7 @@ export async function contributionOf(cid: string): Promise<Contribution> {
     history: history.map((h) => {
       const age = (now - h.created_at) / 60_000;
       const status = h.hidden ? '非表示（通報などにより）' : h.replaced && age < EXPIRE_MIN ? '次の投稿に入れ替わりました' : age < FRESH_MIN ? '現在の状況として表示中' : age < EXPIRE_MIN ? '少し前の情報として表示中' : '過去の情報';
-      return { ...h, status };
+      return { ...h, spot: withSex(h.spot, h.sex), status };
     }),
   };
 }

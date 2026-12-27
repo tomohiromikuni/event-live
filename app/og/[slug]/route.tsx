@@ -45,7 +45,9 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
   if (!e || !e.published) return Response.redirect(fallback, 302);
 
   const name = e.name;
-  const date = `${fmtRange(e.start_date, e.end_date)}${e.time_text ? `　${e.time_text}` : ''}`;
+  // 時間が長い（日ごとにちがうなど）ときは日付だけ。1行に入らないとイベント名の場所が無くなる（2026-12-27 修正）
+  const day = fmtRange(e.start_date, e.end_date);
+  const date = e.time_text && day.length + e.time_text.length <= 34 ? `${day}　${e.time_text}` : day;
   const place = `${e.prefecture}${e.city}${e.venue_name ? `・${e.venue_name}` : ''}`;
   const status = e.status === 'canceled' ? '中止' : e.status === 'postponed' ? '延期' : '';
   const cta = '会場の混雑・待ち時間を、来場者がリアルタイムで共有';
@@ -55,7 +57,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
   const now = Date.now();
   const live = e.status === 'canceled' ? [] : ((await latestSpotStatuses([e.id], 2).catch(() => ({} as Awaited<ReturnType<typeof latestSpotStatuses>>)))[e.id] ?? []).map((s) => ({
     icon: s.cat_slug === 'parking' ? '駐車場' : s.cat_slug === 'toilet' ? 'トイレ' : s.cat_slug === 'shuttle' ? 'バス' : '',
-    spot: s.spot_name.replace(/（会場から[^）]*）$/, '').slice(0, 16), label: s.label, color: levelColor(s.level), ago: relTime(Number(s.created_at), now),
+    spot: s.spot_name.replace(/（会場から[^）]*）/, '').replace(/(.)の?トイレ(（[女男]性用）)$/, '$1$2').replace(/^(.{13}).+(（[女男]性用）)$/, '$1$2').slice(0, 18), label: s.label, color: levelColor(s.level), ago: relTime(Number(s.created_at), now),
   }));
   const liveHead = '現地の投稿・いまの状況';
 
@@ -66,7 +68,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
   if (!bold || !regular) return Response.redirect(fallback, 302);
 
   // 1行あたり約 990px。名前の長さで文字サイズを決め、最大2行に収める
-  const nameSize = (name.length <= 14 ? 70 : name.length <= 17 ? 58 : name.length <= 34 ? 50 : 42) - (live.length ? 8 : 0);
+  const nameSize = live.length ? (name.length <= 14 ? 62 : name.length <= 18 ? 52 : name.length <= 50 ? 37 : 32) : name.length <= 14 ? 70 : name.length <= 17 ? 58 : name.length <= 34 ? 50 : 42;
   const genreIcon = iconSvg('genre', e.genre_slug, 30, 2.4)?.replace('currentColor', '#ffffff');
   const mark = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 110 104"><path d="${BUBBLE}" fill="${INK}" transform="translate(5 5)"/><path d="${BUBBLE}" fill="${YELLOW}" stroke="${INK}" stroke-width="6" stroke-linejoin="round"/><circle cx="40" cy="43" r="11" fill="${PINK}" stroke="${INK}" stroke-width="5"/><path d="M62 30a18 18 0 0 1 0 26M76 22a30 30 0 0 1 0 42" fill="none" stroke="${INK}" stroke-width="6" stroke-linecap="round"/></svg>`;
   const pin = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="${MUTED}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/></svg>`;
@@ -91,7 +93,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
         </div>
 
         {/* イベント */}
-        <div style={{ display: 'flex', flexDirection: 'column', marginTop: 34, background: '#fff', border: `5px solid ${INK}`, borderRadius: 36, boxShadow: `10px 10px 0 ${INK}`, padding: '34px 44px', width: 1080, height: 380 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', marginTop: 34, background: '#fff', border: `5px solid ${INK}`, borderRadius: 36, boxShadow: `10px 10px 0 ${INK}`, padding: live.length ? '20px 44px' : '34px 44px', width: 1080, height: 380 }}>
           <div style={{ display: 'flex', gap: 12 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 26, fontWeight: 900, color: '#fff', background: e.genre_color, padding: '6px 18px', borderRadius: 14, border: `4px solid ${INK}` }}>
               {genreIcon ? <img src={svgData(genreIcon)} width={30} height={30} alt="" /> : null}
@@ -99,12 +101,14 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
             </div>
             {e.is_sample ? badge('サンプル', YELLOW, INK) : null}
             {status ? badge(status, INK) : null}
+            {/* 現地の投稿を出すときは、日付を種類の横に置いてイベント名の場所を空ける */}
+            {live.length ? <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 26, fontWeight: 700, color: MUTED }}><img src={svgData(cal)} width={28} height={28} alt="" />{day}</div> : null}
           </div>
           <div style={{ display: 'flex', flexGrow: 1, alignItems: 'center', fontSize: nameSize, fontWeight: 900, lineHeight: 1.25, margin: '10px 0', overflow: 'hidden' }}>{name}</div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 28, fontWeight: 700, color: MUTED }}>
+          {live.length ? null : <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 28, fontWeight: 700, color: MUTED }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}><img src={svgData(cal)} width={30} height={30} alt="" />{date}</div>
-            {live.length ? null : <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}><img src={svgData(pin)} width={30} height={30} alt="" />{place}</div>}
-          </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}><img src={svgData(pin)} width={30} height={30} alt="" />{place}</div>
+          </div>}
           {live.length ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 10, paddingTop: 10, borderTop: `3px dashed ${INK}` }}>
               <div style={{ display: 'flex', fontSize: 22, fontWeight: 700, color: PINK }}>{liveHead}</div>

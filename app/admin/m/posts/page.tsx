@@ -2,6 +2,7 @@ import { q } from '@/lib/db';
 import { todayJST } from '@/lib/dates';
 import MHead from '../MHead';
 import { manualLiveText } from '@/lib/sns/compose';
+import { withSex } from '@/lib/toiletSex';
 import { xIntent } from '@/lib/share';
 
 export const dynamic = 'force-dynamic';
@@ -19,7 +20,7 @@ export default async function MobilePosts() {
     GROUP BY e.id ORDER BY last DESC LIMIT 30`, [todayMs]);
   const list = await Promise.all(evs.map(async (e) => ({
     ...e,
-    reps: await q<{ spot: string; label: string; created_at: number }>(`SELECT s.name AS spot, r.label, r.created_at FROM reports r JOIN spots s ON s.id = r.spot_id
+    reps: await q<{ spot: string; sex: string; label: string; created_at: number }>(`SELECT s.name AS spot, r.sex, r.label, r.created_at FROM reports r JOIN spots s ON s.id = r.spot_id
       WHERE r.event_id = $1 AND r.hidden = 0 AND r.ip_hash <> 'seed' AND r.created_at >= $2 ORDER BY r.created_at DESC LIMIT 8`, [e.id, todayMs]),
     x: await manualLiveText(e.id).catch(() => null),
   })));
@@ -33,7 +34,7 @@ export default async function MobilePosts() {
         <section key={e.id} className="am-card">
           <p className="am-iname">{e.name}</p>
           <p className="am-sub">{e.n}件・最後 {hm(e.last)}</p>
-          <ul className="am-reps">{e.reps.map((r, i) => <li key={i}><span>{r.spot}</span><b>{r.label}</b><small>{hm(r.created_at)}</small></li>)}</ul>
+          <ul className="am-reps">{e.reps.map((r, i) => <li key={i}><span>{withSex(r.spot, r.sex)}</span><b>{r.label}</b><small>{hm(r.created_at)}</small></li>)}</ul>
           {e.x ? (<>
             <details className="am-xprev"><summary>X に出す文面を見る ▼</summary><p className="am-live-text">{e.x.text}</p></details>
             <a href={xIntent(e.x.text)} target="_blank" rel="noopener" className="am-btn am-btn-x">X で投稿する</a>

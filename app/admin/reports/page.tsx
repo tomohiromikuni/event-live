@@ -1,9 +1,10 @@
+import { withSex } from '@/lib/toiletSex';
 import Link from 'next/link';
 import Pager, { PER_PAGE, pageOf } from '../Pager';
 import { q, type Param } from '@/lib/db';
 import { moderateReport } from '../actions';
 
-type Row = { id: number; label: string; level: number; created_at: number; hidden: number; flag_count: number; client_id: string;
+type Row = { sex: string; id: number; label: string; level: number; created_at: number; hidden: number; flag_count: number; client_id: string;
   spot: string; event: string; event_id: number; open_flags: number; reasons: string | null };
 
 export default async function AdminReports({ searchParams }: { searchParams: Promise<{ event?: string; flagged?: string; pg?: string }> }) {
@@ -13,7 +14,7 @@ export default async function AdminReports({ searchParams }: { searchParams: Pro
   const args: Param[] = [];
   if (sp.event && /^\d+$/.test(sp.event)) { args.push(Number(sp.event)); where.push(`r.event_id = $${args.length}`); }
   if (sp.flagged) where.push('EXISTS (SELECT 1 FROM report_flags f WHERE f.report_id = r.id AND f.resolved = 0)');
-  const rows = await q<Row>(`SELECT r.id, r.label, r.level, r.created_at, r.hidden, r.flag_count, r.client_id, s.name AS spot, e.name AS event, e.id AS event_id,
+  const rows = await q<Row>(`SELECT r.id, r.label, r.level, r.created_at, r.hidden, r.flag_count, r.client_id, r.sex, s.name AS spot, e.name AS event, e.id AS event_id,
       (SELECT COUNT(*)::int FROM report_flags f WHERE f.report_id = r.id AND f.resolved = 0) AS open_flags,
       (SELECT string_agg(NULLIF(f.reason, ''), ' / ') FROM report_flags f WHERE f.report_id = r.id) AS reasons
     FROM reports r JOIN spots s ON s.id = r.spot_id JOIN events e ON e.id = r.event_id
@@ -37,7 +38,7 @@ export default async function AdminReports({ searchParams }: { searchParams: Pro
             {rows.map((r) => (
               <tr key={r.id} style={{ opacity: r.hidden ? 0.5 : 1 }}>
                 <td style={{ whiteSpace: 'nowrap' }}>{new Date(r.created_at).toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo' })}</td>
-                <td><Link href={`/admin/reports?event=${r.event_id}`}>{r.event}</Link><br /><span className="muted">{r.spot}</span></td>
+                <td><Link href={`/admin/reports?event=${r.event_id}`}>{r.event}</Link><br /><span className="muted">{withSex(r.spot, r.sex)}</span></td>
                 <td><strong>{r.label}</strong>{r.hidden ? <span className="badge" style={{ background: '#e2e8f0', marginLeft: 4 }}>非表示</span> : null}</td>
                 <td><Link href={`/admin/reports?event=${r.event_id}`} className="muted" title={r.client_id}>{r.client_id.slice(0, 8)}</Link></td>
                 <td style={{ color: r.open_flags ? 'var(--danger)' : undefined }}>{r.flag_count}{r.open_flags ? `（未対応${r.open_flags}）` : ''}{r.reasons && <><br /><span className="small">{r.reasons}</span></>}</td>

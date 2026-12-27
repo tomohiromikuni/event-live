@@ -8,6 +8,7 @@ import { FEED_HOURS, FRESH_MIN } from './freshness';
 import type { MapShape } from './shapes';
 import { dedupeSpots } from './dedupe';
 import { floorInside } from './venueFloor';
+import { withSex } from './toiletSex';
 import type { Category, EventCard, EventRow, Genre, Report, ReportOption, Spot, SpotStatus } from './types';
 
 const CARD_SELECT = `SELECT e.*, g.name AS genre_name, g.icon AS genre_icon, g.slug AS genre_slug, g.color AS genre_color
@@ -139,19 +140,19 @@ export async function latestSpotStatuses(eventIds: number[], perEvent = 3): Prom
   const ids = eventIds.filter(Number.isInteger);
   if (ids.length === 0) return {};
   const now = Date.now();
-  const rows = await q<SpotStatus & { value: string; who: string }>(`SELECT r.event_id, r.spot_id, s.name AS spot_name,
-      c.slug AS cat_slug, c.icon AS cat_icon, r.value, r.label, r.level, r.created_at, r.client_id AS who
+  const rows = await q<SpotStatus & { value: string; who: string; sex: string }>(`SELECT r.event_id, r.spot_id, s.name AS spot_name,
+      c.slug AS cat_slug, c.icon AS cat_icon, r.value, r.label, r.level, r.created_at, r.client_id AS who, r.sex
     FROM reports r JOIN spots s ON s.id = r.spot_id JOIN spot_categories c ON c.id = s.category_id
     WHERE s.source <> 'venue_off' AND r.hidden = 0 AND r.created_at >= $1 AND r.event_id IN (${ids.map((_, i) => `$${i + 2}`).join(', ')})`, [now - FRESH_MIN * 60_000, ...ids]);
-  // 地点ごとに多数決（1人1票）
-  const bySpot = new Map<number, typeof rows>();
-  for (const r of rows) (bySpot.get(r.spot_id) ?? bySpot.set(r.spot_id, []).get(r.spot_id)!).push(r);
+  // 地点ごとに多数決（1人1票・トイレは女性用と男性用を分ける）
+  const bySpot = new Map<string, typeof rows>();
+  for (const r of rows) { const k = `${r.spot_id}${r.sex}`; (bySpot.get(k) ?? bySpot.set(k, []).get(k)!).push(r); }
   const picked: SpotStatus[] = [];
   for (const list of bySpot.values()) {
     const c = consensus(list.map((r) => ({ ...r, created_at: Number(r.created_at) })), now);
     if (c && !c.stale) {
-      const { value: _v, who: _w, ...rest } = c.report; // eslint-disable-line @typescript-eslint/no-unused-vars
-      picked.push(rest);
+      const { value: _v, who: _w, sex, ...rest } = c.report; // eslint-disable-line @typescript-eslint/no-unused-vars
+      picked.push({ ...rest, spot_name: withSex(rest.spot_name, sex) });
     }
   }
   const out: Record<number, SpotStatus[]> = {};
@@ -214,7 +215,7 @@ const WHO_SALT = process.env.IP_HASH_SALT || process.env.ADMIN_SECRET || 'evenow
 export function recentReports(eventId: number, cid?: string | null): Promise<Report[]> {
   if (!Number.isInteger(eventId)) return Promise.resolve([]);
   // mine: 閲覧しているブラウザ自身の投稿か（匿名IDは返さず、真偽だけを返す）
-  return q<Report>(`SELECT id, event_id, spot_id, value, label, level, created_at, flag_count, (client_id = $3) AS mine,
+  return q<Report>(`SELECT id, event_id, spot_id, value, label, level, created_at, flag_count, sex, (client_id = $3) AS mine,
       substr(md5(client_id || $4), 1, 10) AS who FROM reports
     WHERE event_id = $1 AND hidden = 0 AND created_at >= $2 ORDER BY created_at DESC LIMIT 300`,
     [eventId, Date.now() - FEED_HOURS * 3600_000, cid ?? '', WHO_SALT]);
@@ -233,20 +234,21 @@ export async function prevEditionNow(eventId: number, startDate: string, now = D
   const day = todayJST(Number(last.m));
   const dayStart = Date.parse(`${day}T00:00:00+09:00`);
   const nowMin = Math.floor(((now - Date.parse(`${todayJST(now)}T00:00:00+09:00`)) / 60000));
-  const rows = await q<{ spot_id: number; name: string; label: string; level: number; n: number }>(
-    `SELECT r.spot_id, s.name, r.label, r.level, COUNT(*)::int AS n FROM reports r JOIN spots s ON s.id = r.spot_id
-     WHERE s.source <> 'venue_off' AND r.event_id = $1 AND r.hidden = 0 AND r.created_at BETWEEN $2 AND $3 GROUP BY r.spot_id, s.name, r.label, r.level`,
+  const rows = await q<{ spot_id: number; name: string; sex: string; label: string; level: number; n: number }>(
+    `SELECT r.spot_id, s.name, r.sex, r.label, r.level, COUNT(*)::int AS n FROM reports r JOIN spots s ON s.id = r.spot_id
+     WHERE s.source <> 'venue_off' AND r.event_id = $1 AND r.hidden = 0 AND r.created_at BETWEEN $2 AND $3 GROUP BY r.spot_id, s.name, r.sex, r.label, r.level`,
     [eventId, dayStart + (nowMin - 60) * 60000, dayStart + (nowMin + 60) * 60000]);
   if (!rows.length) return null;
   // 地点ごとに、いちばん多かった状況（同じ数なら混んでいるほう）
-  const by = new Map<number, PrevItem>();
-  const total = new Map<number, number>();
+  const by = new Map<string, PrevItem>();
+  const total = new Map<string, number>();
   for (const r of rows) {
-    total.set(r.spot_id, (total.get(r.spot_id) ?? 0) + r.n);
-    const cur = by.get(r.spot_id);
-    if (!cur || r.n > cur.n || (r.n === cur.n && r.level > cur.level)) by.set(r.spot_id, { spotId: r.spot_id, name: r.name.replace(/（会場から[^）]*）$/, '').trim(), label: r.label, level: r.level, n: r.n });
+    const k = `${r.spot_id}${r.sex}`; // トイレは女性用と男性用を分ける
+    total.set(k, (total.get(k) ?? 0) + r.n);
+    const cur = by.get(k);
+    if (!cur || r.n > cur.n || (r.n === cur.n && r.level > cur.level)) by.set(k, { spotId: r.spot_id, name: withSex(r.name.replace(/（会場から[^）]*）$/, '').trim(), r.sex), label: r.label, level: r.level, n: r.n });
   }
-  const items = [...by.values()].map((x) => ({ ...x, n: total.get(x.spotId) ?? x.n })).sort((a, b) => b.n - a.n).slice(0, 4);
+  const items = [...by].map(([k, x]) => ({ ...x, n: total.get(k) ?? x.n })).sort((a, b) => b.n - a.n).slice(0, 4);
   return { day, hour: Math.floor(nowMin / 60), items };
 }
 

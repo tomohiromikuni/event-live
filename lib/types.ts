@@ -56,6 +56,8 @@ export type Report = {
   mine?: boolean;
   /** 同じ人の投稿を見分けるための記号（匿名IDから作った短いハッシュ。IDそのものは返さない） */
   who: string;
+  /** トイレの投稿がどちらの状況か（'f' 女性用・'m' 男性用・'' 分けない）。lib/toiletSex.ts */
+  sex?: string;
 };
 
 /** トップのカードに出す「いまの状況」（地点ごとの最新の投稿） */

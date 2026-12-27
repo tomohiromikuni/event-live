@@ -1,3 +1,4 @@
+import { withSex } from '../toiletSex';
 import { isDayOff } from '../holidays';
 import { spanDays, yearEndWindow } from '../priority';
 import 'server-only';
@@ -140,13 +141,18 @@ function statusText(e: Ev) {
   ], link(e, 'x_auto'), tags(e, 'default'));
 }
 
-type Rep = { spot_id: number; spot_name: string; value: string; label: string; level: number; created_at: number; client_id: string };
+type Rep = { spot_id: number; spot_name: string; value: string; label: string; level: number; created_at: number; client_id: string; sex: string };
+/** 地点ごとにまとめる（トイレは女性用と男性用を分ける＝lib/toiletSex.ts） */
+function groupReps(reps: Rep[]) {
+  const m = new Map<string, Rep[]>();
+  for (const r of reps) { const k = `${r.spot_id}${r.sex}`; (m.get(k) ?? m.set(k, []).get(k)!).push({ ...r, spot_name: withSex(r.spot_name, r.sex) }); }
+  return m;
+}
 
 /** 現地の投稿：直近（FRESH_MIN 分）の投稿を地点ごとに最新1件ずつ。時刻・件数を必ず書く */
 function liveText(e: Ev, reps: Rep[]) {
   // 地点ごとに多数決（同じ人は1票）。意見が割れている地点は X には出さない（誤った情報を広めないため）
-  const bySpot = new Map<number, Rep[]>();
-  for (const r of reps) (bySpot.get(r.spot_id) ?? bySpot.set(r.spot_id, []).get(r.spot_id)!).push(r);
+  const bySpot = groupReps(reps);
   const items: Rep[] = [];
   for (const list of bySpot.values()) {
     const c = consensus(list.map((r) => ({ ...r, created_at: Number(r.created_at), who: r.client_id })), Date.now());
@@ -162,7 +168,7 @@ function liveText(e: Ev, reps: Rep[]) {
   ];
   // 長すぎるときは composePost が後ろ（古い投稿）の行から削る
   const text = post(lines, link(e, 'x_auto_live'), tags(e, 'live'));
-  const content = items.map((r) => `${r.spot_id}:${r.label}`).join('|');
+  const content = items.map((r) => `${r.spot_id}${r.sex}:${r.label}`).join('|');
   return { text, content, newest, count: reps.length };
 }
 
@@ -244,7 +250,7 @@ export async function buildDrafts(opts: { liveMinUsers: number; liveGapMin: numb
     for (const e of ongoing) {
       const strong = strongIds.has(e.id);
       if (left <= 0 && !strong) continue;
-      const reps = await q<Rep>(`SELECT r.spot_id, s.name AS spot_name, r.value, r.label, r.level, r.created_at, r.client_id FROM reports r JOIN spots s ON s.id = r.spot_id
+      const reps = await q<Rep>(`SELECT r.spot_id, s.name AS spot_name, r.value, r.label, r.level, r.created_at, r.client_id, r.sex FROM reports r JOIN spots s ON s.id = r.spot_id
         WHERE s.source <> 'venue_off' AND r.event_id = $1 AND r.hidden = 0 AND r.created_at >= $2 ORDER BY r.created_at DESC`, [e.id, since]);
       if (new Set(reps.map((r) => r.client_id)).size < opts.liveMinUsers) continue; // 1人だけの投稿では発信しない
       const last = (await q<{ created_at: number; snapshot: string }>(`SELECT created_at, snapshot FROM sns_posts WHERE event_id = $1 AND kind = 'live'
@@ -348,11 +354,10 @@ export async function saveDrafts(drafts: Draft[]) {
 export async function manualLiveText(eventId: number, hours = 2): Promise<{ text: string; count: number } | null> {
   const e = (await q<Ev>(`${EV_SELECT} AND e.id = $1`, [eventId]))[0];
   if (!e) return null;
-  const reps = await q<Rep>(`SELECT r.spot_id, s.name AS spot_name, r.value, r.label, r.level, r.created_at, r.client_id FROM reports r JOIN spots s ON s.id = r.spot_id
+  const reps = await q<Rep>(`SELECT r.spot_id, s.name AS spot_name, r.value, r.label, r.level, r.created_at, r.client_id, r.sex FROM reports r JOIN spots s ON s.id = r.spot_id
     WHERE s.source <> 'venue_off' AND r.event_id = $1 AND r.hidden = 0 AND r.ip_hash <> 'seed' AND r.created_at >= $2 ORDER BY r.created_at DESC`, [eventId, Date.now() - hours * 3600_000]);
   if (!reps.length) return null;
-  const bySpot = new Map<number, Rep[]>();
-  for (const r of reps) (bySpot.get(r.spot_id) ?? bySpot.set(r.spot_id, []).get(r.spot_id)!).push(r);
+  const bySpot = groupReps(reps);
   const items: Rep[] = [];
   for (const list of bySpot.values()) {
     const latest = list[0];

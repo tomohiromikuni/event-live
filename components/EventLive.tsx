@@ -6,6 +6,7 @@ import { createPortal } from 'react-dom';
 import KindIcon from '@/components/Icon';
 import { iconHtml } from '@/lib/icons';
 import { ageMinutes, clockTime, FRESH_MIN, freshness, levelColor, relTime } from '@/lib/freshness';
+import { fixedSex, sexSees, withSex, type VoteSex } from '@/lib/toiletSex';
 import { consensus, consensusNote, type Consensus } from '@/lib/consensus';
 import { makeT, makeTx, relTimeL, trAuto, trLabel, type Lang, type T } from '@/lib/i18n';
 import type { Category, Report, Spot } from '@/lib/types';
@@ -79,7 +80,9 @@ const POLL_MS = 20_000;
 /** 電波が弱くて送れなかった投稿を端末に置いておく（電波が戻ったら送る）。10分を過ぎたものは「いまの状況」ではないので送らない */
 const OUTBOX = 'evenow_outbox';
 const OUTBOX_MAX_MS = 10 * 60_000;
-type OutItem = { eventId: number; spotId: number; value: string; at: number };
+/** 名前で男女が決まっているトイレ（投稿はどちらのタブでも同じもの） */
+const hasFixedSex = (s: Spot | undefined) => !!s && fixedSex(s) !== null;
+type OutItem = { eventId: number; spotId: number; value: string; at: number; sex?: VoteSex };
 const readOutbox = (): OutItem[] => { try { const v = JSON.parse(localStorage.getItem(OUTBOX) || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } };
 const writeOutbox = (v: OutItem[]) => { try { if (v.length) localStorage.setItem(OUTBOX, JSON.stringify(v)); else localStorage.removeItem(OUTBOX); } catch { /* 保存できない端末では再送しない */ } };
 /** サーバーの時刻と端末の時刻がこれ以上ずれていたら、端末に控えたページ（public/sw.js）を見ていると判断する */
@@ -169,7 +172,7 @@ export default function EventLive(p: Props) {
   const [toast, setToast] = useState<{ msg: string; error?: boolean } | null>(null);
   const [posting, setPosting] = useState(false);
   // 投稿完了パネル（お礼・投稿内容・共有）
-  const [thanks, setThanks] = useState<{ id: number; spotId: number; spot: string; label: string; level: number; at: number } | null>(null);
+  const [thanks, setThanks] = useState<{ id: number; spotId: number; spot: string; label: string; level: number; at: number; sex?: string } | null>(null);
   const [highlight, setHighlight] = useState<number | null>(null);
 
   const catById = useMemo(() => new Map(p.categories.map((c) => [c.id, c])), [p.categories]);
@@ -368,29 +371,34 @@ export default function EventLive(p: Props) {
     return () => clearTimeout(t);
   }, [toast]);
 
-  /** 地点ごとの「現在の状況」：1人の投稿で決めず、直近の投稿の多数決（同じ人は1票）。lib/consensus.ts */
-  const statusBySpot = useMemo(() => {
+  /**
+   * 地点ごとの「現在の状況」：1人の投稿で決めず、直近の投稿の多数決（同じ人は1票）。lib/consensus.ts
+   * トイレは女性用と男性用を別々に数える（運営者の判断 2026-12-27）。分けていない投稿（多目的・分ける前のもの）は両方に数える
+   */
+  const statusOf = useCallback((sex: 'f' | 'm') => {
     const groups = new Map<number, Report[]>();
-    for (const r of reports) (groups.get(r.spot_id) ?? groups.set(r.spot_id, []).get(r.spot_id)!).push({ ...r, who: r.who ?? (r.mine ? 'me' : `r${r.id}`) });
+    for (const r of reports) if (sexSees(r.sex, sex) || hasFixedSex(spotById.get(r.spot_id))) (groups.get(r.spot_id) ?? groups.set(r.spot_id, []).get(r.spot_id)!).push({ ...r, who: r.who ?? (r.mine ? 'me' : `r${r.id}`) });
     const m = new Map<number, Consensus<Report>>();
     for (const [id, list] of groups) { const c = consensus(list, now); if (c) m.set(id, c); }
     return m;
-  }, [reports, now]);
+  }, [reports, now, spotById]);
+  const statusF = useMemo(() => statusOf('f'), [statusOf]), statusM = useMemo(() => statusOf('m'), [statusOf]);
+  // トイレの男女の切り替え（案A・2026-12）：デフォルトは女性用。男女が分からないトイレは両方に出す。投稿も女性用と男性用で分ける（2026-12-27・lib/toiletSex.ts）
+  const [toiletSex, setToiletSexState] = useState<'female' | 'male'>('female');
+  useEffect(() => { try { const v = localStorage.getItem('evenow_toilet_sex'); if (v === 'male' || v === 'female') setToiletSexState(v); } catch { /* 覚えられなくてもよい */ } }, []);
+  const setToiletSex = (v: 'female' | 'male') => { setToiletSexState(v); try { localStorage.setItem('evenow_toilet_sex', v); } catch { /* 覚えられなくてもよい */ } };
+  const statusBySpot = toiletSex === 'male' ? statusM : statusF;
   const latestBySpot = useMemo(() => new Map([...statusBySpot].map(([id, c]) => [id, c.report])), [statusBySpot]);
 
   // 公開マップは簡易表示：施設は決まった種類だけ、エリアは四角に簡略化、線は出さない（lib/shapes.ts）
   // 屋台・飲食のエリアも地図に出さない（屋台は扱わない）
   const mapShapes = useMemo(() => simplifyShapes(p.shapes.filter((sh) => sh.style !== 'food')), [p.shapes]);
   const tabCats = (tab === 'food' ? ['food'] : TOPICS.find((t) => t.id === tab)?.cats ?? null) as readonly string[] | null;
-  // トイレの男女の切り替え（案A・2026-12）：デフォルトは女性用。男女が分からないトイレは両方に出す。投稿は分けない（表示だけ切り替える）
-  const [toiletSex, setToiletSexState] = useState<'female' | 'male'>('female');
-  useEffect(() => { try { const v = localStorage.getItem('evenow_toilet_sex'); if (v === 'male' || v === 'female') setToiletSexState(v); } catch { /* 覚えられなくてもよい */ } }, []);
-  const setToiletSex = (v: 'female' | 'male') => { setToiletSexState(v); try { localStorage.setItem('evenow_toilet_sex', v); } catch { /* 覚えられなくてもよい */ } };
   const sexOk = (s: Spot) => (toiletSex === 'female' ? !/男性用のみ/.test(s.note) : !/女性用のみ/.test(s.note));
   // 男女それぞれの「いまの混雑」（切り替えのボタンに小さく出す）。そのトイレだけで計算する。古い投稿・投稿なしは「投稿なし」
   const sexStatus = (sex: 'female' | 'male') => {
-    const list = spotsOf(['toilet']).filter((s) => (sex === 'female' ? !/男性用のみ/.test(s.note) : !/女性用のみ/.test(s.note)));
-    const best = list.map((s) => latestBySpot.get(s.id)).filter((r): r is Report => !!r && freshness(r.created_at, now) !== 'stale').sort((a, b) => b.created_at - a.created_at)[0];
+    const list = spotsOf(['toilet']).filter((s) => !(indoor && s.source === 'venue') /* 「会場の外を見る」では館内の投稿を数えない */ && (sex === 'female' ? !/男性用のみ/.test(s.note) : !/女性用のみ/.test(s.note)));
+    const best = list.map((s) => (sex === 'female' ? statusF : statusM).get(s.id)?.report).filter((r): r is Report => !!r && freshness(r.created_at, now) !== 'stale').sort((a, b) => b.created_at - a.created_at)[0];
     return best
       ? <small className="sx-st"><i style={{ background: levelColor(best.level) }} />{lab(best.label).split(/[・（(]/)[0]} <b>{rel(best.created_at, now)}</b></small>
       : null; // 「投稿なし」は出さない（くり返しで読みにくい）
@@ -452,9 +460,11 @@ export default function EventLive(p: Props) {
 
   async function post(spotId: number, value: string) {
     if (posting) return;
+    const target = spotById.get(spotId);
+    const sex: VoteSex = target && catById.get(target.category_id)?.slug === 'toilet' ? fixedSex(target) ?? (toiletSex === 'male' ? 'm' : 'f') : '';
     setPosting(true);
     try {
-      const res = await fetch('/api/reports', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ spotId, value }) });
+      const res = await fetch('/api/reports', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ spotId, value, sex }) });
       const data = await res.json();
       if (data.ok) {
         setReports((rs) => [{ ...data.report, event_id: p.eventId, mine: true, who: rs.find((x) => x.mine)?.who ?? 'me' }, ...rs]);
@@ -462,7 +472,7 @@ export default function EventLive(p: Props) {
         setSelected(null);
         const sp = spotById.get(spotId);
         setThanksHold(false);
-        setThanks({ id: data.report.id, spotId, spot: sp?.name ?? '', label: data.report.label, level: data.report.level, at: data.report.created_at });
+        setThanks({ id: data.report.id, spotId, spot: sp?.name ?? '', label: data.report.label, level: data.report.level, at: data.report.created_at, sex: data.report.sex });
       } else {
         // 制限のときは2行（1行目＝理由、2行目＝あと何秒・何分）。改行は文の切れ目で入れる
         const w = typeof data.wait === 'number' ? data.wait : 0;
@@ -474,7 +484,7 @@ export default function EventLive(p: Props) {
     } catch {
       // 電波が弱くて届かなかった：端末に置いておき、電波が戻ったら送る（同じ場所は新しいほうだけ）
       const at = Date.now();
-      writeOutbox([...readOutbox().filter((o) => at - o.at < OUTBOX_MAX_MS && !(o.eventId === p.eventId && o.spotId === spotId)), { eventId: p.eventId, spotId, value, at }].slice(-5));
+      writeOutbox([...readOutbox().filter((o) => at - o.at < OUTBOX_MAX_MS && !(o.eventId === p.eventId && o.spotId === spotId && (o.sex ?? '') === sex)), { eventId: p.eventId, spotId, value, at, sex }].slice(-5));
       setSelected(null);
       setToast({ msg: t('電波が弱く、まだ送れていません。\n電波が戻ったら自動で送ります'), error: true });
     } finally {
@@ -496,7 +506,7 @@ export default function EventLive(p: Props) {
     try {
       for (const o of mine) {
         try {
-          const res = await fetch('/api/reports', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ spotId: o.spotId, value: o.value }) });
+          const res = await fetch('/api/reports', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ spotId: o.spotId, value: o.value, sex: o.sex ?? '' }) });
           const data = await res.json().catch(() => ({}));
           if (data.ok) {
             sent++;
@@ -588,8 +598,9 @@ export default function EventLive(p: Props) {
   const sel = selected != null ? spotById.get(selected) : undefined;
   const selCat = sel ? catById.get(sel.category_id) : undefined;
   const selFloor = sel?.source === 'venue' ? floorToilet(sel.ext_id) : undefined; // 館内図のトイレ
+  const selSplit = !!sel && selCat?.slug === 'toilet' && fixedSex(sel) === null; // 女性用と男性用の両方があるトイレ
   const selLatest = sel ? latestBySpot.get(sel.id) : undefined;
-  const selPosts = sel ? reports.filter((r) => r.spot_id === sel.id).slice(0, 5) : [];
+  const selPosts = sel ? reports.filter((r) => r.spot_id === sel.id && (sexSees(r.sex, toiletSex === 'male' ? 'm' : 'f') || hasFixedSex(sel))).slice(0, 5) : [];
   const fresh = reports.filter((r) => spotById.has(r.spot_id) && freshness(r.created_at, now) === 'fresh');
   const newest = reports.find((r) => spotById.has(r.spot_id));
 
@@ -1075,6 +1086,8 @@ export default function EventLive(p: Props) {
                   <>
                     {/* 投稿のボタンは、開いた瞬間に必ず見えるように画面の下に貼りつける（運営者の依頼 2026-12-26） */}
                     <div className="sheet-post">
+                    {/* トイレは女性用・男性用のどちらの状況かを選んで投稿（男女が決まっているトイレ・多目的は出さない） */}
+                    {selSplit && <div className="vf-kinds sp-sex" role="group">{(['f', 'm'] as const).map((k) => { const v = k === 'f' ? 'female' : 'male'; return <button key={k} type="button" className={`k-${k}${toiletSex === v ? ' on' : ''}`} aria-pressed={toiletSex === v} onClick={() => setFloorKind(k)}><SexMark sex={k} lang={lang} /></button>; })}</div>}
                     <div className="sheet-now"><span>{t('いま見た状況をタップ')}</span>
                       {selLatest && <span className="sheet-now-val">{freshness(selLatest.created_at, now) === 'stale' ? '⚠️ ' : <i style={{ background: levelColor(selLatest.level) }} />}{lab(selLatest.label).split(/[・（(]/)[0]} {rel(selLatest.created_at, now)}</span>}</div>
                     {/* 信号機の帯：色だけで分かるように横一列（緑→オレンジ→赤） */}
@@ -1114,7 +1127,7 @@ export default function EventLive(p: Props) {
       {toast && <div className={`toast ${toast.error ? 'error' : ''}`} role="status">{toast.msg}</div>}
       {thanks && (() => {
         const s = p.share;
-        const lines = [`${p.eventName}の${thanks.spot}、いま「${thanks.label}」です！（${clockTime(thanks.at)}時点）`, 'トイレ・駐車場など現地の最新状況はこちら'];
+        const lines = [`${p.eventName}の${withSex(thanks.spot, thanks.sex)}、いま「${thanks.label}」です！（${clockTime(thanks.at)}時点）`, 'トイレ・駐車場など現地の最新状況はこちら'];
         const live = (ref: string) => (s ? shareUrl(s.base, s.path, ref) + '#live' : '');
         const d = new Date(thanks.at);
         const whenText = `${d.toLocaleDateString('ja-JP', { timeZone: 'Asia/Tokyo', month: 'numeric', day: 'numeric', weekday: 'short' })} ${clockTime(thanks.at)}`;
@@ -1131,7 +1144,7 @@ export default function EventLive(p: Props) {
               <p className="thanks-lead">{t('あなたの情報がイベント参加者に共有されました。')}</p>
               <dl className="thanks-detail">
                 <div><dt>{t('イベント')}</dt><dd>{p.eventName}</dd></div>
-                <div><dt>{t('投稿内容')}</dt><dd>{nm(thanks.spot)}：<strong style={{ color: levelColor(thanks.level) }}>{lab(thanks.label)}</strong></dd></div>
+                <div><dt>{t('投稿内容')}</dt><dd>{nm(thanks.spot)}{withSex(thanks.spot, thanks.sex) !== thanks.spot && `（${FT[thanks.sex === 'f' ? 'women' : 'men'][lang]}）`}：<strong style={{ color: levelColor(thanks.level) }}>{lab(thanks.label)}</strong></dd></div>
                 <div><dt>{t('投稿日時')}</dt><dd>{whenText}</dd></div>
               </dl>
               <div className="thanks-actions">

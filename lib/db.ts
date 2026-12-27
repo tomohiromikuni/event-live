@@ -811,7 +811,9 @@ UPDATE events SET lat = 33.88961, lng = 130.88548, loc_src = 'manual', city = '�
   // V117：THE RAMPAGE の年越しライブの駐車場の注意を X の下書きに（運営者の了承 2026-12-27・押すまで投稿されない・2日で取り消し）
   async (q) => { const { draftRampage } = await import('./sns/draftRampage'); await draftRampage(q); },
   // V118：甲子園・横浜スタジアム・GMOアリーナさいたまの館内図と、近い大型の催し（運営者の依頼 2026-12-27「残りの会場を進める」）
-  async (q) => { const { addArenas2027 } = await import('./addArenas2027'); await addArenas2027(q, ['koshien', 'hamasta', 'ssa']); }];
+  async (q) => { const { addArenas2027 } = await import('./addArenas2027'); await addArenas2027(q, ['koshien', 'hamasta', 'ssa']); },
+  // V119：トイレの投稿を女性用・男性用で分ける（運営者の判断 2026-12-27・lib/toiletSex.ts）。'' ＝分けない・分ける前の投稿（両方に出す）
+  `ALTER TABLE reports ADD COLUMN IF NOT EXISTS sex TEXT NOT NULL DEFAULT ''`];
 
 export type Param = string | number | null;
 /** SQL を実行して行を返す（プレースホルダは $1, $2 …） */

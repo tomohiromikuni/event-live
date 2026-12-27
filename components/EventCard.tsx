@@ -40,7 +40,7 @@ function LiveStatusList({ items, now }: { items: SpotStatus[]; now: number }) {
       {items.map((st) => {
         const min = Math.max(0, Math.floor((now - Number(st.created_at)) / 60000));
         return (
-          <li key={st.spot_id}>
+          <li key={st.spot_name + st.spot_id}>
             <KindIcon kind="category" slug={st.cat_slug} emoji={st.cat_icon} size={16} strokeWidth={2.4} />
             <span className="ls-name">{st.spot_name}</span>
             <span className="ls-pill" style={{ background: levelColor(st.level) }}>{st.label}</span>
