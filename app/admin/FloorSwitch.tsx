@@ -17,6 +17,7 @@ export default async function FloorSwitch({ mobile }: { mobile?: boolean }) {
     <section className={mobile ? 'am-card' : 'panel'}>
       {mobile ? <p className="am-label" style={{ margin: 0 }}>🗺️ 会場の館内図</p> : <h2>🗺️ 会場の館内図</h2>}
       <p className={mobile ? 'am-sub' : 'muted small'} style={mobile ? undefined : { marginTop: 0 }}>会場から止めてほしいと言われたら「すぐ消す」。イベントのページと投稿の記録は残ります。</p>
+      <a href="/admin/m/floors" className={mobile ? 'am-btn am-btn-pink fc-open' : 'btn'}>🔍 元の図と見くらべる</a>
       {FLOORS.map((fl) => {
         const hidden = off.has(fl.key);
         return (

@@ -2035,3 +2035,31 @@ body:has(.map-card.map-top.full) .sheet { z-index: 2701; }
 /* 館内図のボタンが4つのときは1行に（日産スタジアム・2026-12-26） */
 .vf-jump.four { display: grid; grid-template-columns: repeat(4, 1fr); }
 .vf-jump.four button { min-width: 0; padding-left: 4px; padding-right: 4px; }
+
+/* 管理：館内図の見くらべ（スマホは上下・横長の画面は左右） */
+.fc .vf-canvas { overflow: hidden; }
+.fc .fc-side:first-child .vf-canvas { overflow: visible; }
+.fc .vf-hint { display: none; }
+.vf-canvas > img { display: block; width: 100%; height: auto; max-width: none; user-select: none; -webkit-user-drag: none; }
+.fc { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.fc-side { min-width: 0; }
+.fc-cap { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin: 0 2px 6px; font-size: 16px; }
+.fc-cap a { font-size: 13px; font-weight: 900; color: #4338ca; text-decoration: underline; }
+.fc .vf-box { position: relative; height: 40vh; min-height: 270px; border: 2.5px solid var(--ink); border-radius: 16px; background: #fbf7ec; overflow: hidden; }
+.fc .vf-jump button.on { background: #0891b2; color: #fff; }
+.fc-msg { display: grid; place-items: center; text-align: center; padding: 16px; font-size: 14px; font-weight: 700; line-height: 1.7; }
+.fc-pick { margin: 8px 2px 0; font-size: 14.5px; min-height: 30px; }
+.fc-pick p { margin: 0 0 6px; }
+.fc-tip { color: #4b4560; font-size: 13px; font-weight: 700; }
+.fc-n { white-space: nowrap; margin-left: 8px; font-size: 13px; color: #4b4560; }
+.fc-nav { display: flex; justify-content: space-between; gap: 12px; margin: 18px 0 4px; font-size: 14px; font-weight: 900; }
+.fc-nav a { color: #4338ca; padding: 8px 0; }
+.fc-list .am-label { display: block; font-size: 16px; line-height: 1.35; }
+.fc-list .am-label small { display: block; font-size: 12.5px; }
+.admin-m .fc-list .am-row b { font-size: 24px; white-space: nowrap; }
+.fc-open { display: block; text-align: center; margin: 4px 0 12px; }
+@media (min-width: 700px) {
+  .admin:has(.fc-page) .admin-main { max-width: 1240px; }
+  .fc { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fc .vf-box { height: 62vh; }
+}

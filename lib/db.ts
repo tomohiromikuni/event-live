@@ -807,7 +807,9 @@ DELETE FROM map_shapes m USING events e WHERE m.event_id = e.id AND e.slug = 'ev
 UPDATE events SET lat = 33.88961, lng = 130.88548, loc_src = 'manual', city = '北九州市小倉北区', special = 1, map_mode = 'simple', automap_at = 0,
   parking_info = '会場の駐車場は2つ（公式）。西日本総合展示場駐車場＝24時間・30分150円（平日の最大600円・土日祝の最大800円）。AIM地下駐車場＝7:30〜24:00・30分150円・当日最大800円（24:00〜7:30は車の出し入れができません）。年末年始の営業は公式の案内でご確認ください。',
   notice = 'AIM地下駐車場は24時〜朝7:30は車を出せません（公式）', notice_src = 'https://hello-kitakyushu.or.jp/access/', notice_at = 1798329600000, updated_at = 1798329600000
-  WHERE slug = 'ev-mx6h7uhcg67';`];
+  WHERE slug = 'ev-mx6h7uhcg67';`,
+  // V117：THE RAMPAGE の年越しライブの駐車場の注意を X の下書きに（運営者の了承 2026-12-27・押すまで投稿されない・2日で取り消し）
+  async (q) => { const { draftRampage } = await import('./sns/draftRampage'); await draftRampage(q); }];
 
 export type Param = string | number | null;
 /** SQL を実行して行を返す（プレースホルダは $1, $2 …） */

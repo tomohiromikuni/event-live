@@ -1,6 +1,6 @@
 'use client';
 import { Ajinomoto, ARENA_JUMPS, Ariake, BigSight, Escon, KArena, KitaMesse, MarineMesse, OsakaJo, PortMesse, Vantelin, Yokoari } from './FloorArenas';
-import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { floorLabel, FT, MK, MK_HALLS, type Floor, type FloorToilet } from '@/lib/venueFloor';
 import { IX, IX_62, IX_63, IX_C2 } from '@/lib/venueFloorIntex';
 import { SD } from '@/lib/venueFloorSapporo';
@@ -302,7 +302,7 @@ const MAX_K = 2.4;
  * 図を指で動かす（1本指で移動・2本指で拡大縮小・2回続けて押すと拡大。パソコンはドラッグとホイール）。
  * 枠の中のスクロールは使わない：うしろの画面のスクロールとぶつかって、とても動かしにくかったため（運営者の指摘 2026-12-26）
  */
-function usePanZoom(w: number, h: number, onWhole: (v: boolean) => void, onPick: (id: number) => void) {
+export function usePanZoom(w: number, h: number, onWhole: (v: boolean) => void, onPick: (id: number) => void) {
   const box = useRef<HTMLDivElement>(null), canvas = useRef<HTMLDivElement>(null);
   const v = useRef({ k: 0.3, x: 0, y: 0 }), raf = useRef(0), moved = useRef(false), fitted = useRef(true);
   const cb = useRef(onWhole); cb.current = onWhole;
@@ -464,7 +464,7 @@ export function FloorFacts({ toilet: x, lang, list = false }: { toilet: FloorToi
   );
 }
 
-export default function VenueFloor({ floor, pins, lang, onPick, onClose, onBig }: { floor: Floor; pins: FloorPin[]; lang: Lang; onPick: (id: number) => void; /** 下から出る画面のとき */ onClose?: () => void; /** ページの中に出すとき（「大きく」を押した） */ onBig?: () => void }) {
+export default function VenueFloor({ floor, pins, lang, onPick, onClose, onBig, onLevel }: { floor: Floor; pins: FloorPin[]; lang: Lang; onPick: (id: number) => void; /** 下から出る画面のとき */ onClose?: () => void; /** ページの中に出すとき（「大きく」を押した） */ onBig?: () => void; /** 管理画面の見くらべ：階が変わったら知らせる（題・注意書きは出さない） */ onLevel?: (n: number) => void }) {
   const Draw = DRAW[floor.key];
   const ja = lang === 'ja';
   const [, mo, d] = floor.checked.split('-').map(Number);
@@ -472,10 +472,11 @@ export default function VenueFloor({ floor, pins, lang, onPick, onClose, onBig }
   const [all, setAll] = useState(true);
   const pz = usePanZoom(floor.w, floor.h, setAll, onPick);
   const lv = (n: number) => floorLabel(n, ja);
+  useEffect(() => { onLevel?.(level); }, [level, onLevel]);
   return (
     <>
       {onClose && <div className="sheet-xbar"><button type="button" className="sheet-x" aria-label={ja ? '閉じる' : 'Close'} onClick={onClose}>✕</button></div>}
-      <h3 className="vf-title">{ja ? (floor.title ?? floor.venue) : floor.en}{FT.title[lang]}</h3>
+      {!onLevel && <h3 className="vf-title">{ja ? (floor.title ?? floor.venue) : floor.en}{FT.title[lang]}</h3>}
       <div className={`vf-lv${floor.levels.length > 5 ? " many" : ""}`} role="group" aria-label={ja ? '階' : 'Floor'}>
         {floor.levels.map((n) => (
           <button key={n} type="button" className={level === n ? 'on' : ''} aria-pressed={level === n} onClick={() => setLevel(n)}>
@@ -501,8 +502,10 @@ export default function VenueFloor({ floor, pins, lang, onPick, onClose, onBig }
         {!all && <button type="button" className="vf-whole" onClick={pz.whole}>{FT.whole[lang]}</button>}
         <span className="vf-hint">👆 {FT.zoom[lang]}</span>
       </div>
-      <p className="vf-note">{FT.num[lang]}</p>
-      <p className="vf-note small">{FT.own[lang]} <a href={floor.guide} target="_blank" rel="noopener noreferrer">{FT.official[lang]} ↗</a>{ja ? `（${mo}/${d} 確認）` : ` (${mo}/${d})`}</p>
+      {!onLevel && <>
+        <p className="vf-note">{FT.num[lang]}</p>
+        <p className="vf-note small">{FT.own[lang]} <a href={floor.guide} target="_blank" rel="noopener noreferrer">{FT.official[lang]} ↗</a>{ja ? `（${mo}/${d} 確認）` : ` (${mo}/${d})`}</p>
+      </>}
     </>
   );
 }

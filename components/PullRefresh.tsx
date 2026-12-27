@@ -6,7 +6,7 @@ const GO = 70; // これ以上引いて離すと更新
 
 // 画面のいちばん上で下に引っぱって離すと更新（ボタンの代わり）。スマホの管理ページとイベントのページ（reload：ページごと読み直す・運営者の依頼 2026-12）で共用
 // 地図・下から出る画面・入力欄の上で始めた指の動きは使わない（地図を動かしたときに更新しないため）
-const SKIP = '.leaflet-container, .sheet, .sheet-backdrop, input, textarea, select, .map-full';
+const SKIP = '.leaflet-container, .vf-box, .sheet, .sheet-backdrop, input, textarea, select, .map-full';
 export default function PullRefresh({ reload = false }: { reload?: boolean }) {
   const router = useRouter();
   const [pull, setPull] = useState(0);
