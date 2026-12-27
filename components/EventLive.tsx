@@ -1086,9 +1086,8 @@ export default function EventLive(p: Props) {
                   <>
                     {/* 投稿のボタンは、開いた瞬間に必ず見えるように画面の下に貼りつける（運営者の依頼 2026-12-26） */}
                     <div className="sheet-post">
-                    {/* トイレは女性用・男性用のどちらの状況かを選んで投稿（男女が決まっているトイレ・多目的は出さない） */}
-                    {selSplit && <div className="vf-kinds sp-sex" role="group">{(['f', 'm'] as const).map((k) => { const v = k === 'f' ? 'female' : 'male'; return <button key={k} type="button" className={`k-${k}${toiletSex === v ? ' on' : ''}`} aria-pressed={toiletSex === v} onClick={() => setFloorKind(k)}><SexMark sex={k} lang={lang} /></button>; })}</div>}
-                    <div className="sheet-now"><span>{t('いま見た状況をタップ')}</span>
+                    {/* 開いたタブ（女性用／男性用）のほうに投稿する。切り替えは置かず、どちらかの印だけ（運営者の判断 2026-12-27） */}
+                    <div className="sheet-now"><span className="sn-l">{selSplit && <SexMark sex={toiletSex === 'male' ? 'm' : 'f'} lang={lang} />}{t('いま見た状況をタップ')}</span>
                       {selLatest && <span className="sheet-now-val">{freshness(selLatest.created_at, now) === 'stale' ? '⚠️ ' : <i style={{ background: levelColor(selLatest.level) }} />}{lab(selLatest.label).split(/[・（(]/)[0]} {rel(selLatest.created_at, now)}</span>}</div>
                     {/* 信号機の帯：色だけで分かるように横一列（緑→オレンジ→赤） */}
                     <div className="option-band" role="group" aria-label={t('あなたが見た、いまの状況は？')}>
