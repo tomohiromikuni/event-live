@@ -13,7 +13,7 @@ type Opt = Partial<Pick<FloorToilet, 'wc' | 'os' | 'baby' | 'babyW'>> & { only?:
 export type Fit = { ox: number; oy: number; k: number; /** この階だけ、館内図の1が何mかがちがうとき */ m?: number };
 type Venue = { key: string; cx: number; cy: number; lat: number; lng: number; /** 館内図の1が何mか */ m: number; /** 図の上の方角（北＝0・東＝90） */ up: number; fit: Record<number, Fit> };
 
-export const ARENA: Record<'vantelin' | 'yokoari' | 'karena' | 'osakajo' | 'escon' | 'ajinomoto' | 'bigsight' | 'ariake' | 'portmesse' | 'marinemesse' | 'kitamesse' | 'koshien' | 'hamasta' | 'ssa', Venue> = {
+export const ARENA: Record<'vantelin' | 'yokoari' | 'karena' | 'osakajo' | 'escon' | 'ajinomoto' | 'bigsight' | 'ariake' | 'portmesse' | 'marinemesse' | 'kitamesse' | 'koshien' | 'hamasta' | 'ssa' | 'budokan', Venue> = {
   vantelin: { key: 'vantelin', cx: 465, cy: 420, lat: 35.185955, lng: 136.947395, m: 0.377, up: 105, fit: { 2: { ox: 683, oy: 718, k: 300 / 593 }, 3: { ox: 661, oy: 695, k: 300 / 553 }, 4: { ox: 535, oy: 537, k: 300 / 477 }, 5: { ox: 709, oy: 673, k: 300 / 597 } } },
   yokoari: { key: 'yokoari', cx: 465, cy: 410, lat: 35.51227, lng: 139.62019, m: 0.194, up: 45, fit: { 1: { ox: 354, oy: 215, k: 0.95 }, 2: { ox: 1070, oy: 411, k: 0.95 }, 3: { ox: 353, oy: 1141, k: 0.95 } } },
   karena: { key: 'karena', cx: 465, cy: 330, lat: 35.46444, lng: 139.63056, m: 0.165, up: 60, fit: { 1: { ox: 345, oy: 285, k: 1.35 }, 3: { ox: 1045, oy: 285, k: 1.35 }, 4: { ox: 345, oy: 855, k: 1.35 }, 5: { ox: 1045, oy: 855, k: 1.35 }, 7: { ox: 345, oy: 1435, k: 1.35 } } },
@@ -30,6 +30,8 @@ export const ARENA: Record<'vantelin' | 'yokoari' | 'karena' | 'osakajo' | 'esco
   koshien: { key: 'koshien', cx: 465, cy: 415, lat: 34.72125, lng: 135.36158, m: 0.28, up: 180, fit: { 1: { ox: 585, oy: 105, k: 1 }, 2: { ox: 585, oy: 105, k: 1 }, 3: { ox: 585, oy: 105, k: 1 } } },
   hamasta: { key: 'hamasta', cx: 460, cy: 400, lat: 35.44339, lng: 139.64006, m: 0.36, up: 325, fit: Object.fromEntries([1, 2, 3, 4].map((n) => [n, { ox: 750, oy: n < 3 ? 830 : 750, k: n < 3 ? 0.71 : 0.86 }])) },
   ssa: { key: 'ssa', cx: 465, cy: 370, lat: 35.895, lng: 139.6308, m: 0.3, up: 20, fit: { 1: { ox: 310, oy: 235, k: 1.4 }, 2: { ox: 310, oy: 249, k: 1.4 }, 3: { ox: 322, oy: 226, k: 1.4 }, 4: { ox: 324, oy: 215, k: 1.4 }, 5: { ox: 300, oy: 204, k: 1.4 } } },
+  // 1階は客席の外の壁まで、2階は外の通路まで。建物は北から東へ約13度まわっている（地図データの外形）
+  budokan: { key: 'budokan', cx: 465, cy: 365, lat: 35.693358, lng: 139.749872, m: 0.146, up: 13, fit: { 1: { ox: 556, oy: 1352, k: 0.528 }, 2: { ox: 553, oy: 1289, k: 0.652 } } },
   marinemesse: { key: 'marinemesse', cx: 465, cy: 450, lat: 33.607263, lng: 130.402104, m: 0.186, up: 310, fit: { 1: { ox: 570, oy: 500, k: 0.85 }, 2: { ox: 575, oy: 527, k: 0.85 } } },
 };
 
@@ -262,6 +264,15 @@ const ssa: FloorToilet[] = [
   sa('nw', 5, 107, 128, '西側・北寄り', 'west side, north', '西側 北', 'West N', R), sa('e', 5, 521, 168, '東側', 'east side', '東側', 'East', L), sa('sw', 5, 135, 311, '西側・南寄り', 'west side, south', '西側 南', 'West S', R),
 ];
 
+/* ───── 日本武道館（公式サイトに図は無い。館内に掲示されている1階・2階の案内図の写真から・運営者が送ってくれた 2026-12-27）。地下・3階席のトイレは確かめられないので入れない ───── */
+const bd = maker(ARENA.budokan);
+const budokan: FloorToilet[] = [
+  bd('ne', 1, 915, 985, '北東の階段の横', 'north-east, by the stairs', '北東', 'North-east', { ...WO, ...R }), bd('se', 1, 922, 1712, '南東の階段の横', 'south-east, by the stairs', '南東', 'South-east', R), bd('sw', 1, 190, 1712, '南西の階段の横', 'south-west, by the stairs', '南西', 'South-west', L),
+  bd('wf', 2, 111, 1195, '西ロビーの北側', 'West Lobby, north side', '西の北側', 'West N', { only: 'f', os: true, ...R }), bd('wm', 2, 111, 1383, '西ロビーの南側', 'West Lobby, south side', '西の南側', 'West S', { only: 'm', os: true, ...R }),
+  bd('ef', 2, 995, 1195, '東ロビーの北側', 'East Lobby, north side', '東の北側', 'East N', { only: 'f', ...L }), bd('em', 2, 995, 1383, '東ロビーの南側', 'East Lobby, south side', '東の南側', 'East S', { only: 'm', ...L }),
+  bd('sm', 2, 457, 1732, '南ロビーの西側', 'South Lobby, west side', '南の西側', 'South W', { only: 'm', ...U }), bd('sf', 2, 649, 1732, '南ロビーの東側', 'South Lobby, east side', '南の東側', 'South E', { only: 'f', ...U }),
+];
+
 const day = '2026-12-26';
 export const ARENAS: Floor[] = [
   { key: 'vantelin', venue: 'バンテリンドーム', title: 'バンテリンドーム ナゴヤ', en: 'Vantelin Dome Nagoya', prefecture: '愛知県', src: 'https://www.nagoya-dome.co.jp/guidemap.php', guide: 'https://www.nagoya-dome.co.jp/guidemap.php', checked: day, w: 930, h: 800, levels: [2, 3, 4, 5], toilets: vantelin },
@@ -279,4 +290,5 @@ export const ARENAS: Floor[] = [
   { key: 'koshien', venue: '甲子園球場', title: '阪神甲子園球場', en: 'Hanshin Koshien Stadium', prefecture: '兵庫県', src: 'https://koshien.hanshin.co.jp/stadium_guide/map.html', guide: 'https://koshien.hanshin.co.jp/stadium_guide/map.html', checked: '2026-12-27', w: 930, h: 830, levels: [1, 2, 3], toilets: koshien },
   { key: 'hamasta', venue: '横浜スタジアム', en: 'Yokohama Stadium', prefecture: '神奈川県', src: 'https://www.yokohama-stadium.co.jp/sta-map/', guide: 'https://www.yokohama-stadium.co.jp/sta-map/', checked: '2026-12-27', w: 960, h: 820, levels: [1, 2, 3, 4], toilets: hamasta },
   { key: 'ssa', venue: 'GMOアリーナさいたま', en: 'GMO Arena Saitama', prefecture: '埼玉県', src: 'https://arena.gmo/floor_map/stadium.html', guide: 'https://arena.gmo/floor_map/stadium.html', checked: '2026-12-27', w: 930, h: 760, levels: [1, 2, 3, 4, 5], toilets: ssa },
+  { key: 'budokan', venue: '日本武道館', en: 'Nippon Budokan', prefecture: '東京都', src: 'https://www.nipponbudokan.or.jp/', guide: 'https://www.nipponbudokan.or.jp/', posted: 'https://trend-dogman.com/nipponbudokan/', checked: '2026-12-27', w: 930, h: 730, levels: [1, 2], toilets: budokan },
 ];

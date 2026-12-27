@@ -386,6 +386,37 @@ export function SaitamaArena({ ja, level }: P) {
   );
 }
 
+/** 日本武道館：八角形。1階は客席の外のロビー、2階は東・西・南のロビーにトイレ */
+export function Budokan({ ja, level }: P) {
+  const { t, X, Y, poly, cx, cy } = kit('budokan', level, ja);
+  const one = level === 1, T = Math.tan(Math.PI / 8);
+  // 図の点ではなく、館内図の大きさ（真ん中から辺まで）で描く八角形
+  const oct = (r: number, fill: string, o = 1) => <path key={r} d={`M${[[-T, -1], [T, -1], [1, -T], [1, T], [T, 1], [-T, 1], [-1, T], [-1, -T]].map(([x, y]) => `${cx + x * r},${cy + y * r}`).join(' L')} Z`} fill={fill} stroke={INK} strokeWidth={2} strokeOpacity={o} strokeLinejoin="round" />;
+  const at = (dx: number, dy: number, a: string, b: string, o: Txt = {}) => <text key={a + dx} x={cx + dx} y={cy + dy + 5} fontSize={o.s ?? 13} fontWeight={o.w ?? 700} fill={o.c ?? SOFT} textAnchor={o.a ?? 'middle'}>{ja ? a : b}</text>;
+  const seats: [number, number, string, string][] = [[0, -1, '北', 'N'], [0.707, -0.707, '北東', 'NE'], [1, 0, '東', 'E'], [0.707, 0.707, '南東', 'SE'], [0, 1, '南', 'S'], [-0.707, 0.707, '南西', 'SW'], [-1, 0, '西', 'W'], [-0.707, -0.707, '北西', 'NW']];
+  const big = { s: 15, w: 900, c: INK };
+  return (
+    <>
+      {!one && ([[-1, -1, '北西', 'NW'], [1, 1, '南東', 'SE'], [-1, 1, '南西', 'SW']] as [number, number, string, string][]).map(([x, y, a, b]) => (
+        <g key={a}><rect x={cx + x * 262 - 42} y={cy + y * 262 - 48} width={84} height={96} fill="#fffdf5" stroke={INK} strokeWidth={2} transform={`rotate(${x * y > 0 ? -45 : 45} ${cx + x * 262} ${cy + y * 262})`} />{at(x * 278, y * 276 - 7, a, b, { s: 12 })}{at(x * 278, y * 276 + 8, '大階段', 'stairs', { s: 12 })}</g>))}
+      {!one && oct(330, '#fffdf5')}{oct(301, HALL)}{oct(one ? 254 : 258, SEAT)}{oct(one ? 177 : 185, FIELD, 0.5)}
+      {seats.map(([x, y, a, b]) => at(x * (one ? 215 : 221), y * (one ? 215 : 221), a, b, { s: 16, w: 900, c: SOFT }))}
+      {at(0, -8, 'アリーナ', 'Arena', { s: 26, w: 900, c: INK })}{at(0, 18, '（地下2階・大道場）', '(B2F)', { s: 13, c: PALE })}
+      {one ? <>
+        {/* トイレの部屋（ななめの3つの角。北西には無い） */}
+        {poly([[846, 953], [886, 915], [987, 1016], [947, 1056]], '#fff')}{poly([[975, 1657], [1002, 1684], [876, 1810], [849, 1783]], '#fff')}{poly([[137, 1657], [110, 1684], [236, 1810], [263, 1783]], '#fff')}
+        {at(0, -320, '北口玄関', 'North entrance', big)}{at(0, 322, '南口玄関', 'South entrance', big)}{at(312, 0, '東口玄関', 'East ent.', { ...big, a: 'start' })}{at(-312, 0, '西口玄関', 'West ent.', { ...big, a: 'end' })}
+        {at(0, -278, '北ロビー', 'North Lobby')}{at(0, 278, '南ロビー', 'South Lobby')}
+        {at(-198, -198, '売店', 'Shops', { s: 12 })}
+      </> : <>
+        {[-1, 1].map((x) => [-1, 1].map((y) => <path key={`${x}${y}`} d={`M${cx + x * 301},${cy + y * 24} L${cx + x * 273},${cy + y * 36} L${cx + x * 273},${cy + y * 108} L${cx + x * 301},${cy + y * 120} Z`} fill="#fff" stroke={INK} strokeWidth={2} strokeLinejoin="round" />))}
+        {[-1, 1].map((x) => <path key={x} d={`M${cx + x * 14},${cy + 301} L${cx + x * 26},${cy + 273} L${cx + x * 100},${cy + 273} L${cx + x * 112},${cy + 301} Z`} fill="#fff" stroke={INK} strokeWidth={2} strokeLinejoin="round" />)}
+        {at(0, -278, '北ロビー', 'North Lobby')}{at(0, 318, '南ロビーの外の通路', 'Outer walkway', { s: 12 })}{at(338, 0, '東ロビー', 'East Lobby', { ...big, a: 'start' })}{at(-338, 0, '西ロビー', 'West Lobby', { ...big, a: 'end' })}
+      </>}
+    </>
+  );
+}
+
 type Jump = { ja: string; en: string; at: [number, number, number, number]; level?: number };
 /** 行きたい所へ寄るボタン（場所は館内図の点） */
 export const ARENA_JUMPS: Record<string, Jump[]> = {
@@ -402,5 +433,6 @@ export const ARENA_JUMPS: Record<string, Jump[]> = {
   ajinomoto: [{ ja: 'バック', en: 'Back', at: [230, 60, 720, 330] }, { ja: 'メイン', en: 'Main', at: [200, 520, 740, 770] }, { ja: '北', en: 'North', at: [40, 170, 340, 640] }, { ja: '南', en: 'South', at: [590, 170, 890, 640] }],
   koshien: [{ ja: 'レフト側', en: 'Left field', at: [40, 20, 470, 330], level: 3 }, { ja: 'ライト側', en: 'Right field', at: [460, 20, 890, 330], level: 3 }, { ja: '3塁側', en: '3B side', at: [40, 310, 470, 780], level: 3 }, { ja: '1塁側', en: '1B side', at: [460, 310, 890, 780], level: 3 }],
   hamasta: [{ ja: '3塁側', en: '3B side', at: [140, 300, 470, 700], level: 2 }, { ja: '1塁側', en: '1B side', at: [430, 300, 760, 700], level: 2 }, { ja: 'ウィング席', en: 'Wing seats', at: [10, 60, 920, 520], level: 3 }, { ja: '外野', en: 'Outfield', at: [130, 60, 770, 330], level: 1 }],
+  budokan: [{ ja: '1階 北東', en: '1F NE', at: [500, 60, 900, 370], level: 1 }, { ja: '1階 南側', en: '1F south', at: [130, 360, 800, 720], level: 1 }, { ja: '2階 西・南', en: '2F W / S', at: [60, 220, 520, 720], level: 2 }, { ja: '2階 東・南', en: '2F E / S', at: [410, 220, 880, 720], level: 2 }],
   ssa: [{ ja: 'A・B側', en: 'Gates A/B', at: [350, 10, 890, 740], level: 2 }, { ja: '西側', en: 'West', at: [10, 100, 350, 640], level: 2 }, { ja: 'S1・S2側', en: 'Gates S1/S2', at: [520, 100, 910, 700], level: 1 }, { ja: 'Nゲート', en: 'Gate N', at: [30, 200, 360, 620], level: 4 }],
 };

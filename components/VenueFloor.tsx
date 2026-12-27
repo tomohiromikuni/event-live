@@ -1,5 +1,5 @@
 'use client';
-import { Ajinomoto, ARENA_JUMPS, Ariake, BigSight, Escon, Hamasta, KArena, KitaMesse, Koshien, MarineMesse, OsakaJo, PortMesse, SaitamaArena, Vantelin, Yokoari } from './FloorArenas';
+import { Ajinomoto, ARENA_JUMPS, Ariake, BigSight, Budokan, Escon, Hamasta, KArena, KitaMesse, Koshien, MarineMesse, OsakaJo, PortMesse, SaitamaArena, Vantelin, Yokoari } from './FloorArenas';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { floorFit, floorIcon, floorLabel, floorSex, FT, MK, MK_HALLS, type Floor, type FloorSex, type FloorToilet } from '@/lib/venueFloor';
 import { IX, IX_62, IX_63, IX_C2 } from '@/lib/venueFloorIntex';
@@ -267,7 +267,7 @@ function Kokuritsu({ ja, level }: { ja: boolean; level: number }) {
   );
 }
 
-const DRAW: Record<string, (p: { ja: boolean; level: number }) => ReactNode> = { makuhari: Makuhari, intex: Intex, sapporo: Sapporo, nissan: Nissan, kokuritsu: Kokuritsu, vantelin: Vantelin, yokoari: Yokoari, karena: KArena, osakajo: OsakaJo, escon: Escon, ajinomoto: Ajinomoto, bigsight: BigSight, ariake: Ariake, portmesse: PortMesse, marinemesse: MarineMesse, kitamesse: KitaMesse, koshien: Koshien, hamasta: Hamasta, ssa: SaitamaArena };
+const DRAW: Record<string, (p: { ja: boolean; level: number }) => ReactNode> = { makuhari: Makuhari, intex: Intex, sapporo: Sapporo, nissan: Nissan, kokuritsu: Kokuritsu, vantelin: Vantelin, yokoari: Yokoari, karena: KArena, osakajo: OsakaJo, escon: Escon, ajinomoto: Ajinomoto, bigsight: BigSight, ariake: Ariake, portmesse: PortMesse, marinemesse: MarineMesse, kitamesse: KitaMesse, koshien: Koshien, hamasta: Hamasta, ssa: SaitamaArena, budokan: Budokan };
 /** 行きたい所へ寄るボタン（at＝図の上の範囲 x0, y0, x1, y1・level を指定すると階も切り替える） */
 const JUMPS: Record<string, { ja: string; en: string; at: [number, number, number, number]; level?: number }[]> = {
   ...ARENA_JUMPS,
@@ -528,7 +528,7 @@ export default function VenueFloor({ floor, pins: every, lang, kind: given, onKi
       </div>
       {!onLevel && <>
         <p className="vf-note">{FT.num[lang]}</p>
-        <p className="vf-note small">{FT.own[lang]} <a href={floor.guide} target="_blank" rel="noopener noreferrer">{FT.official[lang]} ↗</a>{ja ? `（${mo}/${d} 確認）` : ` (${mo}/${d})`}</p>
+        <p className="vf-note small">{FT.own[lang]} {floor.posted && <>{ja ? 'もとにしたもの：' : 'Based on: '}{FT.posted[lang]} ／ </>}<a href={floor.guide} target="_blank" rel="noopener noreferrer">{floor.posted ? FT.site[lang] : FT.official[lang]} ↗</a>{ja ? `（${mo}/${d} 確認）` : ` (${mo}/${d})`}</p>
       </>}
     </>
   );

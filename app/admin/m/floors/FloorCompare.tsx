@@ -86,10 +86,10 @@ export default function FloorCompare({ floor, originals }: { floor: Floor; origi
         <div className="fc-pick">{t ? <><p><FloorBadge toilet={t} lang="ja" /> <b>{floorTitle(t.name)}</b></p><FloorFacts toilet={t} lang="ja" /></> : <p className="fc-tip">トイレの印を押すと、名前と設備が出ます。</p>}</div>
       </section>
       <section className="fc-side">
-        <p className="fc-cap"><b>元の図</b><a href={floor.guide} target="_blank" rel="noopener noreferrer">公式サイトで見る ↗</a></p>
+        <p className="fc-cap"><b>元の図</b><a href={floor.posted ?? floor.guide} target="_blank" rel="noopener noreferrer">{floor.posted ? '案内図の写真が載っているページ' : '公式サイトで見る'} ↗</a></p>
         {list.length > 1 && <div className="vf-jump four">{list.map((x, i) => <button key={x.i} type="button" className={now === x ? 'on' : ''} onClick={() => setNth(i)}>{x.o.label}</button>)}</div>}
         {now ? <Original key={now.i} o={now.o} src={now.o.via ? `/admin/m/floors/src?k=${floor.key}&i=${now.i}` : now.o.url} />
-          : <div className="vf-box fc-msg"><p>この会場は、公式サイトが外からの読み取りを断っているため、ここには出せません。<br />上の「公式サイトで見る」から開いてください。</p></div>}
+          : <div className="vf-box fc-msg">{floor.posted ? <p>この会場は公式サイトに図がありません。館内に掲示されている案内図をもとにしました。<br />上のページ（個人のブログ）の写真と見くらべてください。</p> : <p>この会場は、公式サイトが外からの読み取りを断っているため、ここには出せません。<br />上の「公式サイトで見る」から開いてください。</p>}</div>}
       </section>
     </div>
   );

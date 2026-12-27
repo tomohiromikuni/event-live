@@ -20,6 +20,8 @@ export const FLOOR_ORIGINALS: Record<string, FloorOriginal[]> = {
   makuhari: [{ url: 'https://www.m-messe.co.jp/docs/facility/messe_facilityguide.pdf', pdf: 1, via: true }],
   // インテックス大阪は自動の読み取りを断っているので、図は出さず公式のページへのリンクだけ
   intex: [],
+  // 日本武道館は公式サイトに図が無い（館内に掲示の案内図をもとにした）
+  budokan: [],
   sapporo: [{ url: `${SP}map-soccer-1f.jpg`, levels: [1] }, { url: `${SP}map-soccer-2f.jpg`, levels: [2] }, { url: `${SP}map-3f4f.jpg`, levels: [3] }, { url: `${SP}map-b2f.jpg`, levels: [-2] }],
   nissan: [4, 5, 6].map((n) => ({ url: `https://www.nissan-stadium.jp/floor/img/${n}f.png`, levels: [n] })),
   kokuritsu: [1, 2, 4].map((n) => ({ url: `${JN}${n}-01.webp`, levels: [n] })),

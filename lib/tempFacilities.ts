@@ -83,6 +83,8 @@ export async function unplaceFarTemps(eventId: number): Promise<number> {
 export async function locateByName(name: string, ev: { prefecture: string; city: string }, center: [number, number] | null, maxM = 3000): Promise<[number, number] | null> {
   const lim = Math.max(3000, maxM);
   if (!center || !(center[0] || center[1])) return null;
+  // 日本武道館の「中道場棟」は本館の南東の別の建物（地図データに名前が無く、本館の真ん中に置かれていた・2026-12-27）
+  if (/中道場/.test(name) && Math.abs(center[0] - 35.69336) < 0.004 && Math.abs(center[1] - 139.74987) < 0.004) return [35.692817, 139.75032];
   // 「第1駐車場」のような名前だけでは場所が分からないので、施設らしい名前のときだけ探す
   // 「開成小学校(P13)」「P1」などの番号・かっこ書きは外して探す
   const place = name.replace(/[（(][^）)]*[）)]/g, '').replace(/\bP\d+\b/gi, '')

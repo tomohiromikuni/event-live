@@ -118,7 +118,7 @@ function originTag(s: Spot, catSlug: string | undefined, pin?: { yes: number }, 
 
 /** 公式の臨時・仮設の出典（読んだページ・PDF）と確認した日（2026-12：名前だけでは不安なので出す） */
 function srcOf(s: Spot, officialUrl = ''): { host: string; url: string; date: string; guide?: boolean; name?: string } | null {
-  if (s.source === 'venue') { const d = new Date((Number(s.src_at) || 0) + 9 * 3600_000); return { host: '会場の公式サイト', url: s.src_url ?? '', date: `${d.getUTCMonth() + 1}/${d.getUTCDate()}`, name: '会場の公式サイト' }; }
+  if (s.source === 'venue') { const d = new Date((Number(s.src_at) || 0) + 9 * 3600_000); return { host: s.src_url ? '会場の公式サイト' : '館内に掲示の案内図', url: s.src_url ?? '', date: `${d.getUTCMonth() + 1}/${d.getUTCDate()}`, name: '会場の公式サイト' }; }
   if (s.source !== 'official_temp') return null;
   const hostOf = (u: string) => { try { return u ? new URL(u).hostname.replace(/^www\./, '') : ''; } catch { return ''; } };
   // 出典のページが記録されていないもの（古いデータ）は、イベントの公式サイトを出典にする。それも無ければ取り込んだときの書き方（「公式・自治体・主催者のページ」）
@@ -1029,7 +1029,7 @@ export default function EventLive(p: Props) {
                   const src = srcOf(sel, p.officialUrl);
                   if (!src) return null;
                   // 出典は「出典：公式サイト🔗」のように文字そのものをリンクに（運営者の依頼 2026-12）
-                  const word = src.guide ? t('ガイドマップ') : src.url ? (src.name && /[^\x00-\x7f]/.test(src.name) ? (sel.source === 'venue' ? FT.site[lang] : t(src.name)) : src.name || src.host) : src.host;
+                  const word = src.guide ? t('ガイドマップ') : src.url ? (src.name && /[^\x00-\x7f]/.test(src.name) ? (sel.source === 'venue' ? FT.site[lang] : t(src.name)) : src.name || src.host) : sel.source === 'venue' ? FT.posted[lang] : src.host;
                   return <div className="src-line in-sheet">{lang === 'ja' ? '出典：' : 'Source: '}{src.url ? <a href={src.url} target="_blank" rel="noopener noreferrer">{word}🔗</a> : word}{src.date ? (lang === 'ja' ? `・${src.date} 確認` : ` (${src.date})`) : ''}
                     {lang === 'ja' && <span className="src-hint">{selFloor?.approx ? '位置は目安です。' : ''}当日の変更は公式の案内でご確認ください</span>}</div>;
                 })()}

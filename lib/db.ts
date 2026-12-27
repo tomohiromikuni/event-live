@@ -813,7 +813,12 @@ UPDATE events SET lat = 33.88961, lng = 130.88548, loc_src = 'manual', city = '�
   // V118：甲子園・横浜スタジアム・GMOアリーナさいたまの館内図と、近い大型の催し（運営者の依頼 2026-12-27「残りの会場を進める」）
   async (q) => { const { addArenas2027 } = await import('./addArenas2027'); await addArenas2027(q, ['koshien', 'hamasta', 'ssa']); },
   // V119：トイレの投稿を女性用・男性用で分ける（運営者の判断 2026-12-27・lib/toiletSex.ts）。'' ＝分けない・分ける前の投稿（両方に出す）
-  `ALTER TABLE reports ADD COLUMN IF NOT EXISTS sex TEXT NOT NULL DEFAULT ''`];
+  `ALTER TABLE reports ADD COLUMN IF NOT EXISTS sex TEXT NOT NULL DEFAULT ''`,
+  // V120：日本武道館の入場前のトイレ「中道場棟」が本館の真ん中に置かれていたので、本館の南東の建物へ直す。催しの案内文にも館内のトイレの場所を足す（館内図は定期実行が入れる）
+  `UPDATE spots s SET lat = 35.692817, lng = 139.75032, generic = 0, note = replace(s.note, '地図の位置は未確認', '位置は名前からの目安') FROM events e
+     WHERE e.id = s.event_id AND e.venue_name LIKE '%日本武道館%' AND s.source = 'official_temp' AND s.name LIKE '%中道場%';
+   UPDATE events SET toilet_info = '館内のトイレは、1階の北東・南東・南西と、2階の西・東・南のロビー。車いす対応は1階の北東です（館内に掲示の案内図）。' || toilet_info, updated_at = 1798329600000
+     WHERE venue_name LIKE '%日本武道館%' AND toilet_info LIKE '入場前のトイレは、中道場棟%'`];
 
 export type Param = string | number | null;
 /** SQL を実行して行を返す（プレースホルダは $1, $2 …） */

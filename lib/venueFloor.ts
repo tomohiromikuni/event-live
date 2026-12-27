@@ -39,7 +39,7 @@ export type FloorToilet = {
   /** 館内図の中の位置（px）と、名前を書く向き（なし＝下） */
   x: number; y: number; side?: 'up' | 'left' | 'right';
 };
-export type Floor = { key: string; /** 会場名にこの言葉が入っているイベントに出す */ venue: string; /** 画面に出す名前（venue とちがうとき） */ title?: string; en: string; prefecture: string; src: string; guide: string; checked: string; w: number; h: number; levels: number[]; toilets: FloorToilet[] };
+export type Floor = { key: string; /** 会場名にこの言葉が入っているイベントに出す */ venue: string; /** 画面に出す名前（venue とちがうとき） */ title?: string; en: string; prefecture: string; src: string; guide: string; /** 公式サイトに図が無く、館内に掲示の案内図から数えた会場。その写真が載っているページ（管理画面の見くらべだけで使う） */ posted?: string; checked: string; w: number; h: number; levels: number[]; toilets: FloorToilet[] };
 
 /**
  * 幕張メッセ：公式の施設ガイド（PDF）で、どの建物のどの辺り・何階にあるかを数えた（2026-12-26・全41か所）。
@@ -161,9 +161,9 @@ export async function syncVenueFloors(q: Q): Promise<number> {
       for (const [i, x] of fl.toilets.entries()) {
         const h = have.get(x.ext), note = noteOf(x);
         if (h && h.name === x.name && h.note === note && h.lat === x.lat && h.lng === x.lng) continue;
-        if (h) await q("UPDATE spots SET name = $1, note = $2, lat = $3, lng = $4, src_url = $5, src_at = $6 WHERE event_id = $7 AND source = 'venue' AND ext_id = $8", [x.name, note, x.lat, x.lng, x.f ? fl.src : fl.guide, at, e.id, x.ext]);
+        if (h) await q("UPDATE spots SET name = $1, note = $2, lat = $3, lng = $4, src_url = $5, src_at = $6 WHERE event_id = $7 AND source = 'venue' AND ext_id = $8", [x.name, note, x.lat, x.lng, fl.posted ? '' : x.f ? fl.src : fl.guide, at, e.id, x.ext]);
         else await q(`INSERT INTO spots (event_id, category_id, name, note, lat, lng, sort, generic, source, ext_id, src_url, src_at)
-          VALUES ($1, $2, $3, $4, $5, $6, $7, 0, 'venue', $8, $9, $10)`, [e.id, cat.id, x.name, note, x.lat, x.lng, 50 + i, x.ext, x.f ? fl.src : fl.guide, at]);
+          VALUES ($1, $2, $3, $4, $5, $6, $7, 0, 'venue', $8, $9, $10)`, [e.id, cat.id, x.name, note, x.lat, x.lng, 50 + i, x.ext, fl.posted ? '' : x.f ? fl.src : fl.guide, at]);
         changed++;
       }
       if (changed) { await q('UPDATE events SET updated_at = $1 WHERE id = $2', [now, e.id]); n += changed; }
@@ -211,6 +211,7 @@ export const FT = {
   whole: w('全体を見る', 'Whole map', '查看全图', '查看全圖', '전체 보기', 'Xem toàn bộ'),
   own: w('イベナウの簡単な図です。', 'Simplified drawing by EVENOW.', 'EVENOW 绘制的简图。', 'EVENOW 繪製的簡圖。', 'EVENOW가 그린 간략도입니다.', 'Sơ đồ đơn giản của EVENOW.'),
   official: w('公式のフロアマップを見る', 'See the official map', '查看官方地图', '查看官方地圖', '공식 안내도 보기', 'Xem bản đồ chính thức'),
+  posted: w('館内に掲示の案内図', 'Map posted inside the venue', '馆内张贴的示意图', '館內張貼的示意圖', '실내에 게시된 안내도', 'Sơ đồ dán trong địa điểm'),
   site: w('会場の公式サイト', 'Venue official site', '会场官网', '會場官網', '행사장 공식 사이트', 'Trang chính thức của địa điểm'),
 };
 const PART: [RegExp, (m: string[]) => W][] = [
