@@ -451,7 +451,7 @@ export function FloorMini({ floor, toilet, lang }: { floor: Floor; toilet: Floor
 /** 名前から階・「（屋外）」を外す（階の札を別に出すため） */
 export const floorTitle = (name: string) => name.replace(/([ぁ-んァ-ヶ一-龠ー])[1-7]階 ?/, '$1 ').replace(/^(?:地下)?[1-7]階 /, '').replace(/^B?[1-7]F, (.)/, (_, c) => c.toUpperCase()).replace(/（屋外）| ?\(outdoor\)/, '').replace(/ [1-3]F\b/, '').replace(/ の/, 'の').trim();
 /** 女性用・男性用・多目的の印と文字（一覧・施設の画面・図の下の見方） */
-const SexMark = ({ sex, lang, plain }: { sex: FloorSex; lang: Lang; /** 男女の別が公式に書かれていない会場 */ plain?: boolean }) => <span className={`fl-sex s-${sex}`}><i aria-hidden dangerouslySetInnerHTML={{ __html: floorIcon(sex, 13) }} />{FT[sex === 'f' ? 'women' : sex === 'm' ? 'men' : sex === 'u' ? 'multi' : plain ? 'wcName' : 'both'][lang]}</span>;
+export const SexMark = ({ sex, lang }: { sex: FloorSex; lang: Lang }) => <span className={`fl-sex s-${sex}`}><i aria-hidden dangerouslySetInnerHTML={{ __html: floorIcon(sex, 13) }} />{FT[sex === 'f' ? 'women' : sex === 'm' ? 'men' : 'multi'][lang]}</span>;
 export const FloorBadge = ({ toilet, lang }: { toilet: FloorToilet; lang: Lang }) => <><span className={`fl-badge ${toilet.floor ? '' : 'out'}`}>{toilet.floor ? floorLabel(toilet.floor, lang === 'ja') : lang === 'ja' ? '屋外' : 'Outdoor'}</span>{floorSex(toilet) && <SexMark sex={floorSex(toilet)} lang={lang} />}</>;
 /** 設備（会場の公式の案内にあるものだけ）。list＝一覧の行では絵だけ */
 export function FloorFacts({ toilet: x, lang, list = false }: { toilet: FloorToilet; lang: Lang; list?: boolean }) {
@@ -466,9 +466,9 @@ export function FloorFacts({ toilet: x, lang, list = false }: { toilet: FloorToi
   );
 }
 
-/** 「女性が使える ○か所だけを表示中」と「すべて表示」（図の上と、下の一覧の両方に出す） */
-export const FloorOnly = ({ kind, n, lang, free, onClear }: { kind: FloorSex; n: number; lang: Lang; /** 空いている順に並べたとき（下の一覧） */ free?: boolean; onClear: () => void }) => (
-  <p className="vf-only on"><span>{FT[kind === 'f' ? 'onlyF' : kind === 'm' ? 'onlyM' : 'onlyU'][lang].replace('{n}', String(n))}{free && <small>{FT.free[lang]}</small>}</span><button type="button" onClick={onClear}>{FT.clear[lang]}</button></p>
+/** 「女性用のトイレ ○か所」（下の一覧の先頭。♿ のときは図の上にも） */
+export const FloorOnly = ({ kind, n, lang, free, onClear }: { kind: FloorSex; n: number; lang: Lang; /** 空いている順に並べたとき */ free?: boolean; /** 管理画面の見くらべだけ */ onClear?: () => void }) => (
+  <p className="vf-only on"><span>{FT[kind === 'f' ? 'onlyF' : kind === 'm' ? 'onlyM' : 'onlyU'][lang].replace('{n}', String(n))}</span>{free && <small>{FT.free[lang]}</small>}{onClear && <button type="button" onClick={onClear}>{FT.clear[lang]}</button>}</p>
 );
 
 export default function VenueFloor({ floor, pins: every, lang, kind: given, onKind, onPick, onClose, onBig, onLevel }: { /** 絞り込み（ページの一覧とそろえるとき） */ kind?: FloorSex; onKind?: (k: FloorSex) => void; floor: Floor; pins: FloorPin[]; lang: Lang; onPick: (id: number) => void; /** 下から出る画面のとき */ onClose?: () => void; /** ページの中に出すとき（「大きく」を押した） */ onBig?: () => void; /** 管理画面の見くらべ：階が変わったら知らせる（題・注意書きは出さない） */ onLevel?: (n: number) => void }) {
@@ -476,7 +476,7 @@ export default function VenueFloor({ floor, pins: every, lang, kind: given, onKi
   const ja = lang === 'ja';
   const [, mo, d] = floor.checked.split('-').map(Number);
   const [level, setLevel] = useState(() => floor.levels.find((n) => !given || every.some((p) => p.level === n && floorFit(p.sex ?? '', given))) ?? floor.levels[0]);
-  const [own, setOwn] = useState<FloorSex>('');
+  const [own, setOwn] = useState<FloorSex>(onLevel ? '' : 'f');
   const kind = given ?? own;
   const pins = every.filter((p) => floorFit(p.sex ?? '', kind));
   const [all, setAll] = useState(true);
@@ -488,7 +488,9 @@ export default function VenueFloor({ floor, pins: every, lang, kind: given, onKi
     if (left.length && !left.some((p) => p.level === level || p.level === 0)) setLevel(floor.levels.find((n) => left.some((p) => p.level === n)) ?? level);
   };
   const lv = (n: number) => floorLabel(n, ja);
-  const kinds = (['f', 'm', 'u', ''] as FloorSex[]).filter((k) => floor.toilets.some((x) => floorSex(x) === k)); // 男女の分かれたトイレがある会場だけ、印の見方を出す
+  // 女性用・男性用のタブはどの会場にも出す（公式の図で分かれていなくても・運営者の判断 2026-12-27）。♿ は多目的・共用だけの所がある会場だけ。見くらべの画面は、分かれている種類だけ・もう一度押すと全部
+  const has = (k: FloorSex) => floor.toilets.some((x) => floorSex(x) === k), split = has('f') || has('m');
+  const kinds = (['f', 'm', 'u'] as FloorSex[]).filter((k) => (k !== 'u' && !onLevel) || has(k));
   useEffect(() => { onLevel?.(level); }, [level, onLevel]);
   return (
     <>
@@ -504,10 +506,10 @@ export default function VenueFloor({ floor, pins: every, lang, kind: given, onKi
       <div className={`vf-jump${(JUMPS[floor.key] ?? []).length === 4 ? " four" : ""}`}>
         {(JUMPS[floor.key] ?? []).map((j) => <button key={j.ja} type="button" onClick={() => { if (j.level) setLevel(j.level); pz.region(j.at); }}>{ja ? j.ja : j.en}</button>)}
       </div>
-      {kinds.length > 1 && <>
-        <div className="vf-kinds" role="group">{kinds.map((k) => (k ? <button key={k} type="button" className={`k-${k}${kind === k ? ' on' : ''}`} aria-pressed={kind === k} aria-label={k === 'u' ? FT.multi[lang] : undefined} onClick={() => pickKind(kind === k ? '' : k)}>{k === 'u' ? <span className="fl-sex s-u"><i aria-hidden dangerouslySetInnerHTML={{ __html: floorIcon('u', 19) }} /></span> : <SexMark sex={k} lang={lang} />}</button>
-          : null))}</div>
-        {kind ? <FloorOnly kind={kind} n={pins.length} lang={lang} onClear={() => pickKind('')} /> : <p className="vf-only"><span>{FT.tapKind[lang]}</span>{kinds.includes('') && <SexMark sex="" lang={lang} plain={!kinds.includes('f') && !kinds.includes('m')} />}</p>}
+      {kinds.length > 0 && <>
+        <div className="vf-kinds" role="group">{kinds.map((k) => <button key={k} type="button" className={`k-${k}${kind === k ? ' on' : ''}`} aria-pressed={kind === k} aria-label={k === 'u' ? FT.multi[lang] : undefined} onClick={() => pickKind(onLevel && kind === k ? '' : k)}>{k === 'u' ? <span className="fl-sex s-u"><i aria-hidden dangerouslySetInnerHTML={{ __html: floorIcon('u', 19) }} /></span> : <SexMark sex={k} lang={lang} />}</button>)}</div>
+        {onLevel ? kind && <FloorOnly kind={kind} n={pins.length} lang={lang} onClear={() => pickKind('')} />
+          : kind === 'u' ? <FloorOnly kind={kind} n={pins.length} lang={lang} /> : !split && <p className="vf-unsplit">{FT.unsplit[lang]}</p>}
       </>}
       <div className="vf-box">
         <div className="vf-scroll" ref={pz.box} role="group" aria-label={ja ? '館内図' : 'Floor map'}>
