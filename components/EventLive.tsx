@@ -15,8 +15,8 @@ import { composePost, shareUrl } from '@/lib/share';
 import { distM, fromMeText, nameFromMe, type Geo } from '@/lib/fromMe';
 import { PUBLIC_SPOT_CATS, simplifyShapes, type MapShape } from '@/lib/shapes';
 import { venueDive } from '@/lib/venueDive';
-import VenueFloor, { FloorMini, FloorBadge, FloorFacts, floorTitle, type FloorPin } from './VenueFloor';
-import { floorIcon, floorInside, floorName, floorSex, floorPart, floorToilet, FT } from '@/lib/venueFloor';
+import VenueFloor, { FloorMini, FloorBadge, FloorFacts, FloorOnly, floorTitle, type FloorPin } from './VenueFloor';
+import { floorFit, floorIcon, floorInside, floorName, floorSex, floorPart, floorToilet, FT, type FloorSex } from '@/lib/venueFloor';
 import { STAFF_SHOW_MS, STAFF_STALE_MS, staffLevel, staffQueueText, type StaffNow } from '@/lib/staffOptions';
 
 const LeafletMap = dynamic(() => import('./LeafletMap'), {
@@ -423,6 +423,8 @@ export default function EventLive(p: Props) {
 
   // 館内図（会場をタップすると開く・運営者の依頼 2026-12-26。まず幕張メッセ＝lib/venueFloor.ts）
   const [floorOpen, setFloorOpen] = useState(false);
+  /** 女性用・男性用・多目的の絞り込み（館内図と、下の一覧の両方・運営者の依頼 2026-12-27） */
+  const [floorKind, setFloorKind] = useState<FloorSex>('');
   /** 館内図の出方：dive＝吸い込まれて開いた / leave＝外へ戻る途中 */
   const [floorMove, setFloorMove] = useState<'' | 'dive' | 'leave'>('');
   const closeFloor = () => {
@@ -437,7 +439,7 @@ export default function EventLive(p: Props) {
     const old = r && freshness(r.created_at, now) === 'stale';
     const badge = !r || (old && ageMinutes(r.created_at, now) >= 60) ? '' : old ? `<span class="mk-badge old">⚠️ ${escapeHtml(rel(r.created_at, now))}</span>`
       : `<span class="mk-badge" style="background:${levelColor(r.level)}">${escapeHtml(lab(r.label))}<em class="mk-time">${escapeHtml(rel(r.created_at, now))}</em></span>`;
-    return { id: s.id, x: x.x, y: x.y, side: x.side, level: x.floor, title: nm(s.name), label: lang === 'ja' ? x.short : x.shortEn,
+    return { id: s.id, x: x.x, y: x.y, side: x.side, level: x.floor, sex: floorSex(x), title: nm(s.name), label: lang === 'ja' ? x.short : x.shortEn,
       html: `<span class="mk${old ? ' stale' : ''} s-${floorSex(x)}" style="border-color:${levelColor(r?.level)}">${floorIcon(floorSex(x))}${badge}</span>` };
   });
   const openFloor = () => {
@@ -696,7 +698,7 @@ export default function EventLive(p: Props) {
   /** 種類ごとのカード（駐車場・シャトルバス・トイレ） */
   const topicCard = (tp: (typeof TOPICS)[number], out = false) => {
         const inside = indoor && tp.id === 'toilet' && !out; // 会場の中のトイレ（と公式の仮設）だけ
-        const spots = visibleSpots.filter((s) => (inside ? s.source === 'venue' || isTemp(s) : out ? s.source !== 'venue' && !(tp.id === 'toilet' && isTemp(s)) : !floorInside(s)) && (tp.cats as readonly string[]).includes(catById.get(s.category_id)?.slug ?? '') && catById.get(s.category_id)!.options.length > 0 && (tp.id !== 'toilet' || indoor || sexOk(s)));
+        const spots = visibleSpots.filter((s) => (inside ? (s.source === 'venue' && !!floorToilet(s.ext_id)) || isTemp(s) : out ? s.source !== 'venue' && !(tp.id === 'toilet' && isTemp(s)) : !floorInside(s)) && (tp.cats as readonly string[]).includes(catById.get(s.category_id)?.slug ?? '') && catById.get(s.category_id)!.options.length > 0 && (tp.id !== 'toilet' || indoor || sexOk(s)));
         const official = p.official?.[tp.id]?.trim() ?? '';
         if (hiddenSet.has(tp.id) || (!spots.length && !official && !tp.always)) return null;
         const cat = p.categories.find((c) => (tp.cats as readonly string[]).includes(c.slug));
@@ -706,7 +708,7 @@ export default function EventLive(p: Props) {
           : [...spots].sort((a, b) => (latestBySpot.get(b.id)?.created_at ?? 0) - (latestBySpot.get(a.id)?.created_at ?? 0) || a.sort - b.sort);
         // 案T3（運営者の判断・2026-11）：公式の臨時・仮設を一番上にまとめて全部出し、その下に「ふだんの〜」（近い順・多ければ畳む）
         const temps = all.filter(isTemp);
-        const sorted = all.filter((s) => !isTemp(s));
+        const sorted = all.filter((s) => !isTemp(s) && (!inside || !floorKind || floorFit(floorSex(floorToilet(s.ext_id) ?? { name: '' }), floorKind)));
         const nearestId = me && sorted[0] && placed(sorted[0]) ? sorted[0].id : null;
         const open = expanded.has(tp.id) || sorted.length <= 4;
         const shown = open ? sorted : sorted.slice(0, 3);
@@ -769,6 +771,7 @@ export default function EventLive(p: Props) {
                     {sorted.length > 0 && <div className="tc-sec">{usualLabel} {t('{n}か所', { n: sorted.length })}{!inside && (me || distBase) && <small>{t('（近い順）')}</small>}</div>}
                   </>
                 )}
+                {inside && floorKind && <FloorOnly kind={floorKind} n={sorted.length} lang={lang} onClear={() => setFloorKind('')} />}
                 {shown.map((s) => row(s))}
                 {!open && <button className="tc-more" onClick={() => setExpanded((x) => new Set(x).add(tp.id))}>{t('ほかの{n}か所を表示', { n: sorted.length - 3 })} ▾</button>}
                 {/* 開いたあとも閉じられるように（閉じたらカードの先頭へ戻す） */}
@@ -919,7 +922,7 @@ export default function EventLive(p: Props) {
       {indoor && floor ? (
         <>
           <div className="topic-card map-card indoor-card" id="inside" style={{ scrollMarginTop: 70 }}>
-            <VenueFloor floor={floor} pins={floorPins} lang={lang} onPick={setSelected} onBig={() => { setFloorMove(''); setFloorOpen(true); }} />
+            <VenueFloor floor={floor} pins={floorPins} lang={lang} kind={floorKind} onKind={setFloorKind} onPick={setSelected} onBig={() => { setFloorMove(''); setFloorOpen(true); }} />
           </div>
           {TOPICS.filter((x) => x.id === 'toilet').map((x) => topicCard(x))}
           <details className="topic-card around-card" id="around" open={parkOpen} onToggle={(e) => setParkOpen(e.currentTarget.open)} style={{ scrollMarginTop: 70 }}>
@@ -968,7 +971,7 @@ export default function EventLive(p: Props) {
         <>
           <div className={`sheet-backdrop ${floorMove}`} onClick={closeFloor} />
           <div className={`sheet floor-sheet ${floorMove}`} role="dialog" aria-label={`${lang === 'ja' ? (floor.title ?? floor.venue) : floor.en}${FT.title[lang]}`} {...swipeFloor}>
-            <VenueFloor floor={floor} pins={floorPins} lang={lang} onPick={setSelected} onClose={closeFloor} />
+            <VenueFloor floor={floor} pins={floorPins} lang={lang} kind={floorKind} onKind={setFloorKind} onPick={setSelected} onClose={closeFloor} />
           </div>
         </>
       )}

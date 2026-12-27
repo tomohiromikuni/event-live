@@ -107,6 +107,8 @@ export const floorInside = (s: { source?: string; ext_id?: string }) => s.source
 /** 女性用だけ f・男性用だけ m・多目的／男女共用だけ u。どれでもなければ男女とも（会場の公式の案内から付けた名前で決まる・運営者の依頼 2026-12-27：印を分ける） */
 export type FloorSex = 'f' | 'm' | 'u' | '';
 export const floorSex = (x: { name: string }): FloorSex => (/女(?:子|性用?)トイレ/.test(x.name) ? 'f' : /男(?:子|性用?)トイレ/.test(x.name) ? 'm' : /多目的トイレ|男女共用|男女兼用|バリアフリートイレ/.test(x.name) ? 'u' : '');
+/** 館内図の絞り込み：女性用＝女性用だけの所と男女ともある所（使える所を全部）。男性用も同じ。多目的はそれだけ */
+export const floorFit = (sex: FloorSex, pick: FloorSex) => !pick || sex === pick || (pick !== 'u' && sex === '');
 /** 印の丸の中の絵 */
 export const floorIcon = (sex: FloorSex, size = 15) => iconHtml('category', sex ? `toilet_${sex}` : 'toilet', '', size);
 export const floorToilet = (ext?: string | null) => (ext ? TOILETS.get(ext) : undefined);
@@ -166,6 +168,9 @@ export async function syncVenueFloors(q: Q): Promise<number> {
       }
       if (changed) { await q('UPDATE events SET updated_at = $1 WHERE id = $2', [now, e.id]); n += changed; }
     }
+    // 図から外したトイレ（数え直したとき）も消す（来場者の投稿があるものは残す）
+    n += (await q(`DELETE FROM spots s USING events e WHERE e.id = s.event_id AND s.source = 'venue' AND s.ext_id LIKE $1 AND e.end_date >= $2
+      AND NOT (s.ext_id = ANY(string_to_array($3, chr(10)))) AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.spot_id = s.id) RETURNING s.id`, [`floor:${fl.key}:%`, today, fl.toilets.map((x) => x.ext).join("\n")])).length;
     await q(`DELETE FROM spots s USING events e WHERE e.id = s.event_id AND s.source = 'venue' AND s.ext_id LIKE $1 AND e.end_date >= $2
       AND NOT (e.prefecture = $3 AND e.venue_name LIKE $4 AND e.venue_name !~ 'けやきひろば|TOIRO') AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.spot_id = s.id)`, [`floor:${fl.key}:%`, today, fl.prefecture, `%${fl.venue}%`]);
   }
@@ -192,6 +197,11 @@ export const FT = {
   women: w('女性用', 'Women', '女', '女', '여성', 'Nữ'),
   men: w('男性用', 'Men', '男', '男', '남성', 'Nam'),
   multi: w('多目的・共用', 'Accessible / all-gender', '无障碍・男女共用', '無障礙・男女共用', '다목적・공용', 'Đa năng / dùng chung'),
+  tapKind: w('👆 押すとしぼれます', '👆 Tap one to filter', '👆 点击可筛选', '👆 點擊可篩選', '👆 누르면 그 종류만 표시', '👆 Chạm để lọc theo loại'),
+  onlyF: w('女性が使える {n}か所だけを表示中', 'Showing {n} toilets for women', '仅显示女性可用的{n}处', '僅顯示女性可用的{n}處', '여성이 쓸 수 있는 {n}곳만 표시 중', 'Đang hiện {n} nơi cho nữ'),
+  onlyM: w('男性が使える {n}か所だけを表示中', 'Showing {n} toilets for men', '仅显示男性可用的{n}处', '僅顯示男性可用的{n}處', '남성이 쓸 수 있는 {n}곳만 표시 중', 'Đang hiện {n} nơi cho nam'),
+  onlyU: w('多目的・共用の {n}か所だけを表示中', 'Showing {n} accessible / all-gender', '仅显示无障碍・共用的{n}处', '僅顯示無障礙・共用的{n}處', '다목적・공용 {n}곳만 표시 중', 'Đang hiện {n} nơi đa năng / dùng chung'),
+  clear: w('すべて表示', 'Show all', '显示全部', '顯示全部', '모두 보기', 'Hiện tất cả'),
   wcName: w('トイレ', 'Toilets', '厕所', '廁所', '화장실', 'Nhà vệ sinh'),
   both: w('男女とも', 'Women & men', '男女均有', '男女皆有', '남녀 모두', 'Cả nam và nữ'),
   limited: w('使えない日があります', 'Closed on some days', '部分日期无法使用', '部分日期無法使用', '이용할 수 없는 날이 있습니다', 'Có ngày không dùng được'),

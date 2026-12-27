@@ -1,7 +1,7 @@
 'use client';
 import { Ajinomoto, ARENA_JUMPS, Ariake, BigSight, Escon, Hamasta, KArena, KitaMesse, Koshien, MarineMesse, OsakaJo, PortMesse, SaitamaArena, Vantelin, Yokoari } from './FloorArenas';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { floorIcon, floorLabel, floorSex, FT, MK, MK_HALLS, type Floor, type FloorSex, type FloorToilet } from '@/lib/venueFloor';
+import { floorFit, floorIcon, floorLabel, floorSex, FT, MK, MK_HALLS, type Floor, type FloorSex, type FloorToilet } from '@/lib/venueFloor';
 import { IX, IX_62, IX_63, IX_C2 } from '@/lib/venueFloorIntex';
 import { SD } from '@/lib/venueFloorSapporo';
 import { NS } from '@/lib/venueFloorNissan';
@@ -13,7 +13,7 @@ import type { Lang } from '@/lib/i18n';
  * 建物の並び・向き・大きさの比は会場のフロアマップと同じ（公式と見比べて迷わないように・運営者の指摘 2026-12-26）。
  * 最初は全体を見せ、押した所・ボタンの所へ寄る。トイレを押すと、いつもの施設のシートが開く
  */
-export type FloorPin = { id: number; x: number; y: number; level: number; title: string; html: string; label: string; side?: 'up' | 'left' | 'right' };
+export type FloorPin = { id: number; x: number; y: number; level: number; title: string; html: string; label: string; side?: 'up' | 'left' | 'right'; sex?: FloorSex };
 const INK = '#1b1530', SOFT = '#4b4560';
 
 function T({ x, y, s = 11, c = INK, w = 700, a = 'middle', children }: { x: number; y: number; s?: number; c?: string; w?: number; a?: 'start' | 'middle' | 'end'; children: ReactNode }) {
@@ -466,13 +466,27 @@ export function FloorFacts({ toilet: x, lang, list = false }: { toilet: FloorToi
   );
 }
 
-export default function VenueFloor({ floor, pins, lang, onPick, onClose, onBig, onLevel }: { floor: Floor; pins: FloorPin[]; lang: Lang; onPick: (id: number) => void; /** 下から出る画面のとき */ onClose?: () => void; /** ページの中に出すとき（「大きく」を押した） */ onBig?: () => void; /** 管理画面の見くらべ：階が変わったら知らせる（題・注意書きは出さない） */ onLevel?: (n: number) => void }) {
+/** 「女性が使える ○か所だけを表示中」と「すべて表示」（図の上と、下の一覧の両方に出す） */
+export const FloorOnly = ({ kind, n, lang, onClear }: { kind: FloorSex; n: number; lang: Lang; onClear: () => void }) => (
+  <p className="vf-only on"><span>{FT[kind === 'f' ? 'onlyF' : kind === 'm' ? 'onlyM' : 'onlyU'][lang].replace('{n}', String(n))}</span><button type="button" onClick={onClear}>{FT.clear[lang]}</button></p>
+);
+
+export default function VenueFloor({ floor, pins: every, lang, kind: given, onKind, onPick, onClose, onBig, onLevel }: { /** 絞り込み（ページの一覧とそろえるとき） */ kind?: FloorSex; onKind?: (k: FloorSex) => void; floor: Floor; pins: FloorPin[]; lang: Lang; onPick: (id: number) => void; /** 下から出る画面のとき */ onClose?: () => void; /** ページの中に出すとき（「大きく」を押した） */ onBig?: () => void; /** 管理画面の見くらべ：階が変わったら知らせる（題・注意書きは出さない） */ onLevel?: (n: number) => void }) {
   const Draw = DRAW[floor.key];
   const ja = lang === 'ja';
   const [, mo, d] = floor.checked.split('-').map(Number);
-  const [level, setLevel] = useState(floor.levels[0]);
+  const [level, setLevel] = useState(() => floor.levels.find((n) => !given || every.some((p) => p.level === n && floorFit(p.sex ?? '', given))) ?? floor.levels[0]);
+  const [own, setOwn] = useState<FloorSex>('');
+  const kind = given ?? own;
+  const pins = every.filter((p) => floorFit(p.sex ?? '', kind));
   const [all, setAll] = useState(true);
   const pz = usePanZoom(floor.w, floor.h, setAll, onPick);
+  const pickKind = (k: FloorSex) => {
+    (onKind ?? setOwn)(k);
+    // いまの階に1つも無い種類なら、ある階へ移る
+    const left = every.filter((p) => floorFit(p.sex ?? '', k));
+    if (left.length && !left.some((p) => p.level === level || p.level === 0)) setLevel(floor.levels.find((n) => left.some((p) => p.level === n)) ?? level);
+  };
   const lv = (n: number) => floorLabel(n, ja);
   const kinds = (['f', 'm', 'u', ''] as FloorSex[]).filter((k) => floor.toilets.some((x) => floorSex(x) === k)); // 男女の分かれたトイレがある会場だけ、印の見方を出す
   useEffect(() => { onLevel?.(level); }, [level, onLevel]);
@@ -490,7 +504,11 @@ export default function VenueFloor({ floor, pins, lang, onPick, onClose, onBig, 
       <div className={`vf-jump${(JUMPS[floor.key] ?? []).length === 4 ? " four" : ""}`}>
         {(JUMPS[floor.key] ?? []).map((j) => <button key={j.ja} type="button" onClick={() => { if (j.level) setLevel(j.level); pz.region(j.at); }}>{ja ? j.ja : j.en}</button>)}
       </div>
-      {kinds.length > 1 && <p className="vf-kinds">{kinds.map((k) => <SexMark key={k} sex={k} lang={lang} plain={!kinds.includes('f') && !kinds.includes('m')} />)}</p>}
+      {kinds.length > 1 && <>
+        <div className="vf-kinds" role="group">{kinds.map((k) => (k ? <button key={k} type="button" className={kind === k ? `on s-${k}` : ''} aria-pressed={kind === k} onClick={() => pickKind(kind === k ? '' : k)}><SexMark sex={k} lang={lang} /></button>
+          : null))}</div>
+        {kind ? <FloorOnly kind={kind} n={pins.length} lang={lang} onClear={() => pickKind('')} /> : <p className="vf-only"><span>{FT.tapKind[lang]}</span>{kinds.includes('') && <SexMark sex="" lang={lang} plain={!kinds.includes('f') && !kinds.includes('m')} />}</p>}
+      </>}
       <div className="vf-box">
         <div className="vf-scroll" ref={pz.box} role="group" aria-label={ja ? '館内図' : 'Floor map'}>
           <div className="vf-canvas whole" ref={pz.canvas} style={{ '--w': `${floor.w}px`, '--h': `${floor.h}px` } as CSSProperties}>

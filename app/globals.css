@@ -2068,7 +2068,14 @@ body:has(.map-card.map-top.full) .sheet { z-index: 2701; }
 .vf-pin .mk.s-f { background: #db2777; color: #fff; }
 .vf-pin .mk.s-m { background: #2563eb; color: #fff; }
 .vf-pin .mk.s-f::before, .vf-pin .mk.s-m::before { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 1.5px solid #fff; }
-.vf-kinds { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0 2px 8px; }
+.vf-kinds { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 7px; margin: 0; }
+.vf-kinds .fl-sex { font-size: clamp(11px, 3.1vw, 12.5px); gap: 3px; }
+.vf-kinds button { min-height: 38px; border: 2px solid var(--ink); border-radius: 999px; background: #fff; padding: 0 9px 0 5px; font-family: inherit; display: inline-flex; align-items: center; cursor: pointer; }
+.vf-kinds button.on { background: #fde68a; box-shadow: inset 0 0 0 1.5px var(--ink); }
+.vf-only { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 32px; margin: 4px 2px 5px; font-size: 12px; font-weight: 700; color: #4b4560; line-height: 1.35; }
+.vf-only.on { color: var(--ink); font-weight: 900; font-size: 13px; }
+.vf-only button { flex: none; border: 0; background: none; color: #4338ca; font-family: inherit; font-size: 13px; font-weight: 900; text-decoration: underline; min-height: 32px; padding: 0 4px; cursor: pointer; }
+.tc-rows > .vf-only { padding: 4px 12px; margin: 0; background: #fef9e7; }
 .fl-sex { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 900; line-height: 1.3; color: var(--ink); white-space: nowrap; }
 .fl-sex i { flex: none; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--ink); background: #fff; }
 .fl-sex.s-f i { background: #db2777; color: #fff; }
