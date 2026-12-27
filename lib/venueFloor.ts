@@ -200,6 +200,8 @@ export const FT = {
   onlyF: w('女性用 {n}か所', 'Women: {n} places', '女 {n}处', '女 {n}處', '여성 {n}곳', 'Nữ: {n} nơi'),
   onlyM: w('男性用 {n}か所', 'Men: {n} places', '男 {n}处', '男 {n}處', '남성 {n}곳', 'Nam: {n} nơi'),
   onlyU: w('多目的・共用だけの所 {n}か所', 'Accessible / all-gender only: {n}', '仅无障碍・男女共用 {n}处', '僅無障礙・男女共用 {n}處', '다목적・공용 전용 {n}곳', 'Chỉ đa năng / dùng chung: {n}'),
+  askSex: { ja: 'どちらのトイレを見ますか？', en: 'Which toilets do you want to see?', zh: '您想查看哪种厕所？', 'zh-tw': '您想查看哪種廁所？', ko: '어느 화장실을 볼까요?', vi: 'Bạn muốn xem nhà vệ sinh nào?' },
+  askSexNote: { ja: '次からは聞きません（あとで変えられます）', en: 'We won’t ask again. You can switch anytime with the tabs.', zh: '以后不再询问。可随时通过标签切换。', 'zh-tw': '之後不再詢問。可隨時透過分頁切換。', ko: '다음부터는 묻지 않습니다. 탭에서 언제든 바꿀 수 있습니다.', vi: 'Lần sau sẽ không hỏi lại. Bạn có thể đổi bất cứ lúc nào ở các thẻ.' },
   unsplit: w('※男女の別の案内が無いトイレは、両方に出しています', 'Toilets with no women/men info appear under both', '※未标明男女的厕所在两边都显示', '※未標明男女的廁所在兩邊都顯示', '※남녀 구분 안내가 없는 화장실은 양쪽에 표시합니다', 'Nơi không ghi rõ nam/nữ được hiện ở cả hai mục'),
   free: w('🟢 空いている順', '🟢 Least busy first', '🟢 空闲优先', '🟢 空閒優先', '🟢 한산한 순', '🟢 Vắng trước'),
   clear: w('すべて表示', 'Show all', '显示全部', '顯示全部', '모두 보기', 'Hiện tất cả'),

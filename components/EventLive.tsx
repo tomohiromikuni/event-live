@@ -385,8 +385,10 @@ export default function EventLive(p: Props) {
   const statusF = useMemo(() => statusOf('f'), [statusOf]), statusM = useMemo(() => statusOf('m'), [statusOf]);
   // トイレの男女の切り替え（案A・2026-12）：デフォルトは女性用。男女が分からないトイレは両方に出す。投稿も女性用と男性用で分ける（2026-12-27・lib/toiletSex.ts）
   const [toiletSex, setToiletSexState] = useState<'female' | 'male'>('female');
-  useEffect(() => { try { const v = localStorage.getItem('evenow_toilet_sex'); if (v === 'male' || v === 'female') setToiletSexState(v); } catch { /* 覚えられなくてもよい */ } }, []);
-  const setToiletSex = (v: 'female' | 'male') => { setToiletSexState(v); try { localStorage.setItem('evenow_toilet_sex', v); } catch { /* 覚えられなくてもよい */ } };
+  // まだ選んでいない端末には、トイレを見るときに1回だけ「女性用・男性用のどちらを見ますか？」と聞く（運営者の依頼 2026-12-27）。端末に覚えられないときは毎回聞くことになるので聞かない
+  const [sexAsk, setSexAsk] = useState(false);
+  useEffect(() => { try { const v = localStorage.getItem('evenow_toilet_sex'); if (v === 'male' || v === 'female') setToiletSexState(v); else setSexAsk(true); } catch { /* 覚えられなくてもよい */ } }, []);
+  const setToiletSex = (v: 'female' | 'male') => { setToiletSexState(v); setSexAsk(false); try { localStorage.setItem('evenow_toilet_sex', v); } catch { /* 覚えられなくてもよい */ } };
   const statusBySpot = toiletSex === 'male' ? statusM : statusF;
   const latestBySpot = useMemo(() => new Map([...statusBySpot].map(([id, c]) => [id, c.report])), [statusBySpot]);
 
@@ -708,6 +710,8 @@ export default function EventLive(p: Props) {
               )}
         </div>
       );
+  // 館内図のある会場は開いたとき、ふつうのイベントはトイレのタブを開いたときに聞く
+  const askSex = sexAsk && (indoor || tab === 'toilet') && spotsOf(['toilet']).length > 0;
   /** 外の地図のトイレの「女性用／男性用」（館内図のタブと同じ見た目） */
   const sexTabs = (
     <div className="sex-tabs" role="group" aria-label={t('トイレの種類')}>
@@ -1120,6 +1124,17 @@ export default function EventLive(p: Props) {
               </>
             ) : <p className="muted small">{t(selCat.slug === 'food' ? '屋台・飲食エリアは場所の案内のみです（混雑の投稿は受け付けていません）。' : 'この地点は施設の位置情報のみ掲載しています。')}</p>}
             <button className="btn ghost" style={{ width: '100%', marginTop: 12 }} onClick={() => setSelected(null)}>{t('閉じる')}</button>
+          </div>
+        </>
+      )}
+      {askSex && (
+        <>
+          <div className="sheet-backdrop" onClick={() => setSexAsk(false)} />
+          <div className="ask-sex" role="dialog" aria-modal="true" aria-labelledby="ask-sex-h">
+            <button type="button" className="sheet-x" aria-label={t('閉じる')} onClick={() => setSexAsk(false)}>✕</button>
+            <p id="ask-sex-h">{FT.askSex[lang]}</p>
+            <div className="vf-kinds">{(['f', 'm'] as const).map((k) => <button key={k} type="button" className={`k-${k}`} onClick={() => setToiletSex(k === 'm' ? 'male' : 'female')}><SexMark sex={k} lang={lang} /></button>)}</div>
+            <small>{FT.askSexNote[lang]}</small>
           </div>
         </>
       )}

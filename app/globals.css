@@ -2095,3 +2095,13 @@ body:has(.map-card.map-top.full) .sheet { z-index: 2701; }
 /* 外国語・小さい画面では帯の字がはみ出るので小さく（2行まで） */
 html:not([lang="ja"]) .fb-tx { font-size: 13px; line-height: 1.2; }
 html:not([lang="ja"]) .fb-tx small { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 女性用・男性用のどちらを見るか、最初に1回だけ聞くポップアップ */
+.ask-sex { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 2001; width: min(340px, calc(100vw - 40px)); background: #fff; border: 3px solid var(--ink); border-radius: 22px; box-shadow: 0 5px 0 var(--ink); padding: 22px 16px 16px; text-align: center; animation: fade .15s; }
+.ask-sex .sheet-x { right: -10px; top: -14px; }
+.ask-sex p, .ask-sex small { text-wrap: balance; }
+.ask-sex p { margin: 0 0 14px; font-size: 18px; font-weight: 900; line-height: 1.4; }
+.ask-sex .vf-kinds button { flex-direction: column; gap: 6px; min-height: 96px; padding: 10px 4px; }
+.ask-sex .vf-kinds .fl-sex { flex-direction: column; font-size: 17px; }
+.ask-sex .vf-kinds .fl-sex i { width: 42px; height: 42px; }
+.ask-sex .vf-kinds .fl-sex i svg { width: 27px; height: 27px; }
+.ask-sex small { display: block; margin-top: 12px; font-size: 12px; font-weight: 700; color: var(--muted); line-height: 1.5; }
