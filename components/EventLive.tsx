@@ -709,6 +709,10 @@ export default function EventLive(p: Props) {
         // 案T3（運営者の判断・2026-11）：公式の臨時・仮設を一番上にまとめて全部出し、その下に「ふだんの〜」（近い順・多ければ畳む）
         const temps = all.filter(isTemp);
         const sorted = all.filter((s) => !isTemp(s) && (!inside || !floorKind || floorFit(floorSex(floorToilet(s.ext_id) ?? { name: '' }), floorKind)));
+        // 館内図を女性用などでしぼったときは、空いている所から（30分以内の投稿：空いている → 少し並ぶ → 長い列。そのあとに古い投稿・投稿なし・運営者の依頼 2026-12-27）
+        const freeRank = (s: Spot) => { const r = latestBySpot.get(s.id); return r && freshness(r.created_at, now) === 'fresh' ? r.level ?? 5 : 9; };
+        const byFree = inside && !!floorKind && sorted.some((s) => freeRank(s) < 9);
+        if (byFree) sorted.sort((a, b) => freeRank(a) - freeRank(b)); // 同じ状況のなかは投稿の新しい順のまま
         const nearestId = me && sorted[0] && placed(sorted[0]) ? sorted[0].id : null;
         const open = expanded.has(tp.id) || sorted.length <= 4;
         const shown = open ? sorted : sorted.slice(0, 3);
@@ -771,7 +775,7 @@ export default function EventLive(p: Props) {
                     {sorted.length > 0 && <div className="tc-sec">{usualLabel} {t('{n}か所', { n: sorted.length })}{!inside && (me || distBase) && <small>{t('（近い順）')}</small>}</div>}
                   </>
                 )}
-                {inside && floorKind && <FloorOnly kind={floorKind} n={sorted.length} lang={lang} onClear={() => setFloorKind('')} />}
+                {inside && floorKind && <FloorOnly kind={floorKind} n={sorted.length} lang={lang} free={byFree} onClear={() => setFloorKind('')} />}
                 {shown.map((s) => row(s))}
                 {!open && <button className="tc-more" onClick={() => setExpanded((x) => new Set(x).add(tp.id))}>{t('ほかの{n}か所を表示', { n: sorted.length - 3 })} ▾</button>}
                 {/* 開いたあとも閉じられるように（閉じたらカードの先頭へ戻す） */}

@@ -467,8 +467,8 @@ export function FloorFacts({ toilet: x, lang, list = false }: { toilet: FloorToi
 }
 
 /** 「女性が使える ○か所だけを表示中」と「すべて表示」（図の上と、下の一覧の両方に出す） */
-export const FloorOnly = ({ kind, n, lang, onClear }: { kind: FloorSex; n: number; lang: Lang; onClear: () => void }) => (
-  <p className="vf-only on"><span>{FT[kind === 'f' ? 'onlyF' : kind === 'm' ? 'onlyM' : 'onlyU'][lang].replace('{n}', String(n))}</span><button type="button" onClick={onClear}>{FT.clear[lang]}</button></p>
+export const FloorOnly = ({ kind, n, lang, free, onClear }: { kind: FloorSex; n: number; lang: Lang; /** 空いている順に並べたとき（下の一覧） */ free?: boolean; onClear: () => void }) => (
+  <p className="vf-only on"><span>{FT[kind === 'f' ? 'onlyF' : kind === 'm' ? 'onlyM' : 'onlyU'][lang].replace('{n}', String(n))}{free && <small>{FT.free[lang]}</small>}</span><button type="button" onClick={onClear}>{FT.clear[lang]}</button></p>
 );
 
 export default function VenueFloor({ floor, pins: every, lang, kind: given, onKind, onPick, onClose, onBig, onLevel }: { /** 絞り込み（ページの一覧とそろえるとき） */ kind?: FloorSex; onKind?: (k: FloorSex) => void; floor: Floor; pins: FloorPin[]; lang: Lang; onPick: (id: number) => void; /** 下から出る画面のとき */ onClose?: () => void; /** ページの中に出すとき（「大きく」を押した） */ onBig?: () => void; /** 管理画面の見くらべ：階が変わったら知らせる（題・注意書きは出さない） */ onLevel?: (n: number) => void }) {
@@ -505,7 +505,7 @@ export default function VenueFloor({ floor, pins: every, lang, kind: given, onKi
         {(JUMPS[floor.key] ?? []).map((j) => <button key={j.ja} type="button" onClick={() => { if (j.level) setLevel(j.level); pz.region(j.at); }}>{ja ? j.ja : j.en}</button>)}
       </div>
       {kinds.length > 1 && <>
-        <div className="vf-kinds" role="group">{kinds.map((k) => (k ? <button key={k} type="button" className={kind === k ? `on s-${k}` : ''} aria-pressed={kind === k} onClick={() => pickKind(kind === k ? '' : k)}><SexMark sex={k} lang={lang} /></button>
+        <div className="vf-kinds" role="group">{kinds.map((k) => (k ? <button key={k} type="button" className={`k-${k}${kind === k ? ' on' : ''}`} aria-pressed={kind === k} aria-label={k === 'u' ? FT.multi[lang] : undefined} onClick={() => pickKind(kind === k ? '' : k)}>{k === 'u' ? <span className="fl-sex s-u"><i aria-hidden dangerouslySetInnerHTML={{ __html: floorIcon('u', 19) }} /></span> : <SexMark sex={k} lang={lang} />}</button>
           : null))}</div>
         {kind ? <FloorOnly kind={kind} n={pins.length} lang={lang} onClear={() => pickKind('')} /> : <p className="vf-only"><span>{FT.tapKind[lang]}</span>{kinds.includes('') && <SexMark sex="" lang={lang} plain={!kinds.includes('f') && !kinds.includes('m')} />}</p>}
       </>}

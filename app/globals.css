@@ -2068,9 +2068,18 @@ body:has(.map-card.map-top.full) .sheet { z-index: 2701; }
 .vf-pin .mk.s-f { background: #db2777; color: #fff; }
 .vf-pin .mk.s-m { background: #2563eb; color: #fff; }
 .vf-pin .mk.s-f::before, .vf-pin .mk.s-m::before { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 1.5px solid #fff; }
-.vf-kinds { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 7px; margin: 0; }
-.vf-kinds .fl-sex { font-size: clamp(11px, 3.1vw, 12.5px); gap: 3px; }
-.vf-kinds button { min-height: 38px; border: 2px solid var(--ink); border-radius: 999px; background: #fff; padding: 0 9px 0 5px; font-family: inherit; display: inline-flex; align-items: center; cursor: pointer; }
+.vf-kinds { display: flex; align-items: stretch; gap: 7px; margin: 0; }
+.vf-kinds button { min-height: 46px; border: 2px solid var(--ink); border-radius: 13px; background: #fff; padding: 0 6px; font-family: inherit; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+/* 女性用・男性用を大きく、多目的は絵だけの小さなボタン（運営者の依頼 2026-12-27） */
+.vf-kinds .k-f, .vf-kinds .k-m { flex: 1 1 0; min-width: 0; }
+.vf-kinds .k-f { background: #fdf2f8; }
+.vf-kinds .k-m { background: #eff6ff; }
+.vf-kinds .k-u { flex: none; width: 50px; padding: 0; }
+.vf-kinds .fl-sex { font-size: clamp(14px, 4.1vw, 16px); gap: 6px; }
+.vf-kinds .fl-sex i { width: 26px; height: 26px; }
+.vf-kinds .fl-sex i svg { width: 17px; height: 17px; }
+.vf-kinds .k-u .fl-sex i { width: 28px; height: 28px; border: 0; background: none; }
+.vf-kinds .k-u .fl-sex i svg { width: 24px; height: 24px; }
 .vf-kinds button.on { background: #fde68a; box-shadow: inset 0 0 0 1.5px var(--ink); }
 .vf-only { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 32px; margin: 4px 2px 5px; font-size: 12px; font-weight: 700; color: #4b4560; line-height: 1.35; }
 .vf-only.on { color: var(--ink); font-weight: 900; font-size: 13px; }
@@ -2082,3 +2091,4 @@ body:has(.map-card.map-top.full) .sheet { z-index: 2701; }
 .fl-sex.s-m i { background: #2563eb; color: #fff; }
 .fl-badge + .fl-sex { margin-left: 6px; }
 .fl-line .fl-badge + .fl-sex, .fl-kind .fl-badge + .fl-sex { margin-left: 0; }
+.vf-only small { display: block; font-size: 11.5px; font-weight: 700; color: #15803d; }

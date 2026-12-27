@@ -201,6 +201,7 @@ export const FT = {
   onlyF: w('女性が使える {n}か所だけを表示中', 'Showing {n} toilets for women', '仅显示女性可用的{n}处', '僅顯示女性可用的{n}處', '여성이 쓸 수 있는 {n}곳만 표시 중', 'Đang hiện {n} nơi cho nữ'),
   onlyM: w('男性が使える {n}か所だけを表示中', 'Showing {n} toilets for men', '仅显示男性可用的{n}处', '僅顯示男性可用的{n}處', '남성이 쓸 수 있는 {n}곳만 표시 중', 'Đang hiện {n} nơi cho nam'),
   onlyU: w('多目的・共用の {n}か所だけを表示中', 'Showing {n} accessible / all-gender', '仅显示无障碍・共用的{n}处', '僅顯示無障礙・共用的{n}處', '다목적・공용 {n}곳만 표시 중', 'Đang hiện {n} nơi đa năng / dùng chung'),
+  free: w('🟢 空いている順', '🟢 Least busy first', '🟢 空闲优先', '🟢 空閒優先', '🟢 한산한 순', '🟢 Vắng trước'),
   clear: w('すべて表示', 'Show all', '显示全部', '顯示全部', '모두 보기', 'Hiện tất cả'),
   wcName: w('トイレ', 'Toilets', '厕所', '廁所', '화장실', 'Nhà vệ sinh'),
   both: w('男女とも', 'Women & men', '男女均有', '男女皆有', '남녀 모두', 'Cả nam và nữ'),
