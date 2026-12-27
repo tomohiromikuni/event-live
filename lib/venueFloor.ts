@@ -145,7 +145,7 @@ export async function syncVenueFloors(q: Q): Promise<number> {
   const off = await floorsOff(q);
   for (const fl of FLOORS) {
     if (off.has(fl.key)) continue; // 管理画面で消してある会場
-    const evs = await q<{ id: number }>(`SELECT id FROM events WHERE is_sample = 0 AND map_mode = 'geo' AND end_date >= $1 AND prefecture = $2 AND venue_name LIKE $3`, [today, fl.prefecture, `%${fl.venue}%`]);
+    const evs = await q<{ id: number }>(`SELECT id FROM events WHERE is_sample = 0 AND map_mode = 'geo' AND end_date >= $1 AND prefecture = $2 AND venue_name LIKE $3 AND venue_name !~ 'けやきひろば|TOIRO'`, [today, fl.prefecture, `%${fl.venue}%`]);
     const at = Date.parse(`${fl.checked}T12:00:00+09:00`);
     for (const e of evs) {
       const have = new Map((await q<{ ext_id: string; name: string; note: string; lat: number; lng: number }>("SELECT ext_id, name, note, lat, lng FROM spots WHERE event_id = $1 AND source = 'venue'", [e.id])).map((s) => [s.ext_id, s]));
@@ -161,7 +161,7 @@ export async function syncVenueFloors(q: Q): Promise<number> {
       if (changed) { await q('UPDATE events SET updated_at = $1 WHERE id = $2', [now, e.id]); n += changed; }
     }
     await q(`DELETE FROM spots s USING events e WHERE e.id = s.event_id AND s.source = 'venue' AND s.ext_id LIKE $1 AND e.end_date >= $2
-      AND NOT (e.prefecture = $3 AND e.venue_name LIKE $4) AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.spot_id = s.id)`, [`floor:${fl.key}:%`, today, fl.prefecture, `%${fl.venue}%`]);
+      AND NOT (e.prefecture = $3 AND e.venue_name LIKE $4 AND e.venue_name !~ 'けやきひろば|TOIRO') AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.spot_id = s.id)`, [`floor:${fl.key}:%`, today, fl.prefecture, `%${fl.venue}%`]);
   }
   return n;
 }

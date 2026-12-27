@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ARENA, flat, pmAt } from '@/lib/venueFloorArenas';
+import { ARENA, flat, koAt, pmAt } from '@/lib/venueFloorArenas';
 
 /**
  * 有名な会場の館内図（運営者の依頼 2026-12-26）。公式の図の色・アイコン・細かい線は使わず、位置だけを合わせた簡単な線で描く。
@@ -300,6 +300,92 @@ export function KitaMesse({ ja, level }: P) {
   </>;
 }
 
+/** 阪神甲子園球場：上が外野（スコアボード）、下がネット裏。内野・アルプスと外野は、球場の中ではつながっていない */
+export function Koshien({ ja, level }: P) {
+  const { t, X, Y, poly } = kit('koshien', level, ja);
+  const at = (part: 'in' | 'out', pts: number[][]) => pts.map(([x, y]) => koAt(part, level, x, y));
+  const mir = (pts: number[][], c: number) => pts.map(([x, y]) => [2 * c - x, y]).reverse();
+  // 外野：左半分の外側 → 右 → 内側（右から左へ）
+  const oOut = level === 3 ? [[165, 240], [195, 180], [240, 122], [330, 62], [430, 32], [528, 20]] : level === 2 ? [[165, 478], [230, 372], [310, 298], [430, 252], [522, 240]] : [[165, 712], [215, 612], [280, 545], [350, 505], [440, 480], [528, 472]];
+  const oIn = level === 3 ? [[258, 246], [300, 196], [380, 136], [450, 110], [528, 100]] : level === 2 ? [[253, 480], [300, 420], [390, 360], [470, 332], [522, 322]] : [[255, 702], [300, 645], [360, 600], [440, 566], [528, 552]];
+  // 内野・アルプス：外側 → 右 → 内側
+  const iOut = level === 3 ? [[187, 28], [240, 235], [262, 290], [300, 350], [350, 400], [410, 432], [487, 440], [487, 460]] : [[190, 425], [234, 640], [285, 745], [345, 800], [410, 830], [485, 832], [485, 845]];
+  const iIn = level === 3 ? [[240, 15], [328, 185], [360, 270], [410, 325], [480, 357]] : [[245, 412], [330, 590], [370, 670], [420, 720], [490, 750]];
+  const C = 586, D = 592, g = { s: 14, w: 900, c: INK };
+  const o1 = [[185, 430], [240, 582], [312, 568], [258, 412]].map(([x, y]) => [x, y - 395]); // 1階のアルプス（2階の真下の位置）
+  const fix = (o: number[][], i: number[][], c: number) => [...o, ...mir(o, c), ...mir(i, c).reverse(), ...[...i].reverse()]; // 外側をひと回り → 内側を戻る
+  return (
+    <>
+      <path d={`M${X(262)},${Y(20)} Q${X(585)},${Y(-240)} ${X(908)},${Y(20)} L${X(835)},${Y(190)} L${X(760)},${Y(300)} L${X(680)},${Y(345)} L${X(490)},${Y(345)} L${X(410)},${Y(300)} L${X(335)},${Y(190)} Z`} fill={FIELD} stroke={INK} strokeOpacity={0.3} strokeWidth={2} />
+      <path d={`M${X(585)},${Y(300)} L${X(665)},${Y(220)} L${X(585)},${Y(140)} L${X(505)},${Y(220)} Z`} fill="#fff" stroke={INK} strokeOpacity={0.35} strokeWidth={2} />
+      {poly(at('out', fix(oOut, oIn, D)), HALL)}
+      {level === 1 ? <>{poly(o1, HALL)}{poly(mir(o1, C), HALL)}</> : poly(at('in', fix(iOut, iIn, C)), HALL)}
+      {t(585, 30, 'グラウンド', 'Field', { s: 22, w: 900, c: INK })}{t(585, -145, '外野席', 'Outfield seats', g)}
+      {t(400, 130, '3塁側', '3B side')}{t(770, 130, '1塁側', '1B side')}
+      {t(level === 1 ? 247 : 238, 98, 'アルプス', 'Alps', { s: 12 })}{t(level === 1 ? 925 : 934, 98, 'アルプス', 'Alps', { s: 12 })}
+      {level === 1 ? <>{t(585, 400, '1階のトイレは、外野と', '1F toilets: outfield and', { s: 15 })}{t(585, 424, 'アルプス（1・2・13・14号門）だけ', 'Alps seats (Gates 1, 2, 13, 14) only', { s: 15 })}</> : t(585, level === 3 ? 410 : 398, 'ネット裏', 'Behind home plate', g)}
+      {t(640, -280, '外野と、内野・アルプスは、球場の中ではつながっていません', 'Outfield and infield/Alps areas are not connected inside', { s: 13, c: PALE })}
+    </>
+  );
+}
+
+/** 横浜スタジアム：上が外野（関内駅・日本大通り駅の側）、下がネット裏。左右の外にウィング席 */
+export function Hamasta({ ja, level }: P) {
+  const { t, X, Y, k, poly } = kit('hamasta', level, ja);
+  const ring = (y: number, r: number, fill: string, o = 1) => <circle cx={X(750)} cy={Y(y)} r={r * k} fill={fill} stroke={INK} strokeWidth={2} strokeOpacity={o} />;
+  const g = { s: 14, w: 900, c: INK }, no = { s: 11, c: PALE, w: 500 };
+  const gates: [string, number, number][] = level === 1 ? [['7', 492, 440], ['8', 1021, 440]] : level === 2 ? [['1', 1146, 893], ['2', 1036, 1057], ['3', 931, 1131], ['4', 568, 1131], ['5', 463, 1057], ['6', 396, 978], ['9', 1215, 640], ['10', 1150, 519], ['11', 299, 693], ['12', 323, 578]] : [];
+  const aisle: [string, number, number][] = level === 1 ? [['26', 474, 548], ['27', 573, 443], ['28', 661, 410], ['29', 838, 410], ['30', 925, 443], ['31', 1025, 548]] : level === 2 ? [['25', 512, 660], ['23', 505, 737], ['1', 988, 660], ['3', 995, 737], ['13', 750, 990]]
+    : level === 3 ? [['24', 431, 668], ['22', 446, 752], ['2', 1068, 668], ['4', 1053, 752]] : [['14', 670, 1040], ['12', 828, 1040], ['61', 330, 760], ['64', 340, 540], ['51', 1167, 760], ['56', 1119, 472]];
+  const wing = (s: 1 | -1) => (s < 0 ? [[303, 502], [404, 545], [366, 630], [352, 720], [356, 790], [268, 810], [261, 700], [275, 590]] : [[1123, 427], [1045, 478], [1105, 580], [1140, 690], [1141, 786], [1217, 803], [1238, 700], [1228, 575], [1180, 490]]);
+  return (
+    <>
+      {level === 1 && poly([[218, 583], [292, 583], [272, 670], [218, 670]], '#fffdf5')}{level === 1 && poly([[325, 540], [410, 560], [1060, 510], [1155, 424], [1445, 706], [1338, 812], [775, 1373], [723, 1373], [135, 784], [186, 740], [270, 810], [290, 650]], '#fffdf5')}
+      {level === 2 && poly([[215, 668], [285, 555], [330, 470], [410, 385], [500, 337], [555, 362], [760, 324], [1030, 370], [1065, 364], [1140, 432], [1155, 424], [1445, 706], [1338, 812], [750, 1398], [135, 784], [186, 740], [320, 870]], '#fffdf5')}
+      {level < 3 ? ring(757, 380, HALL) : <>{ring(722, 340, HALL)}{poly(wing(-1), HALL)}{poly(wing(1), HALL)}{poly([[597, 1026], [903, 1026], [917, 1062], [857, 1117], [642, 1117], [580, 1062]], '#fffdf5')}</>}
+      {ring(700, 272, SEAT)}
+      <path d={`M${X(486)},${Y(650)} A${272 * k},${272 * k} 0 0 1 ${X(1014)},${Y(650)} L${X(905)},${Y(765)} L${X(830)},${Y(955)} L${X(670)},${Y(955)} L${X(595)},${Y(765)} Z`} fill={FIELD} stroke={INK} strokeOpacity={0.35} strokeWidth={2} />
+      <path d={`M${X(750)},${Y(908)} L${X(836)},${Y(820)} L${X(750)},${Y(735)} L${X(664)},${Y(820)} Z`} fill="#fff" stroke={INK} strokeOpacity={0.35} strokeWidth={2} />
+      {t(750, 600, 'グラウンド', 'Field', { s: 22, w: 900, c: INK })}{t(640, 700, '3塁側', '3B side')}{t(860, 700, '1塁側', '1B side')}
+      {gates.map(([n, x, y]) => <g key={n}><circle cx={X(x)} cy={Y(y)} r={14} fill={INK} /><text x={X(x)} y={Y(y) + 5} fontSize={14} fontWeight={900} fill="#fff" textAnchor="middle">{n}</text></g>)}
+      {aisle.map(([n, x, y]) => t(x, y, n, n, no))}
+      {level === 1 && <>{t(750, 395, 'DREAM GATE', 'DREAM GATE', g)}{t(750, 1270, '個室観覧席の入口', 'Suite entrance', { s: 12 })}{poly([[237, 680], [287, 680], [279, 800], [232, 770]], HALL)}</>}
+      {level === 2 && <>{t(750, 405, 'DREAM GATE STAND', 'DREAM GATE STAND', { s: 12, w: 900, c: INK })}{t(215, 1000, 'STAR SIDE（3塁側）', 'Star Side (3B)', { s: 12, w: 900, c: INK })}{t(750, 1250, 'BAYSTORE HOME', 'BAYSTORE HOME', { s: 12 })}</>}
+      {level > 2 && <>{t(300, 465, 'レフトウィング席', 'Wing Star Side', g)}{t(1185, 395, 'ライトウィング席', 'Wing Bay Side', g)}{t(750, 1085, '個室観覧席', 'Suites', { s: 12 })}</>}
+      {level === 4 && t(750, 1165, 'ウィング席の4階にはトイレがありません（おむつ替え・授乳だけ）', 'No toilets on 4F of the Wing seats (baby care only)', { s: 13 })}
+      <text x={level < 3 ? 175 : 460} y={level < 3 ? 770 : 808} fontSize={12} fontWeight={500} fill={PALE} textAnchor="middle">{ja ? (level < 3 ? '（黒丸＝ゲート・小さい数字＝通路）' : '（小さい数字＝通路）') : level < 3 ? '(black circles = gates, small numbers = aisles)' : '(small numbers = aisles)'}</text>
+    </>
+  );
+}
+
+/** GMOアリーナさいたま：建物と、公式の「スタジアムモード」の客席。メインアリーナのときは右側の客席が左へ動く */
+export function SaitamaArena({ ja, level }: P) {
+  const { t, X, Y, k, poly } = kit('ssa', level, ja);
+  const out: Record<number, number[][]> = {
+    1: [[26, 150], [205, 67], [500, 9], [544, 9], [544, 455], [525, 456], [30, 372]],
+    2: [[11, 150], [129, 92], [423, 14], [556, 0], [556, 202], [596, 202], [596, 275], [556, 275], [556, 372], [578, 372], [578, 419], [556, 419], [556, 488], [511, 497], [35, 396], [9, 376]],
+    3: [[53, 126], [123, 108], [535, 2], [559, 26], [596, 24], [592, 175], [562, 179], [570, 230], [555, 285], [512, 332], [470, 379], [468, 438], [453, 450], [123, 384], [47, 361]],
+    4: [[55, 106], [217, 47], [447, 41], [470, 12], [594, 2], [596, 153], [558, 155], [562, 208], [517, 314], [500, 355], [482, 423], [217, 364], [50, 338]],
+    5: [[24, 200], [50, 130], [100, 85], [160, 58], [284, 27], [417, 30], [434, 2], [478, 3], [530, 32], [562, 77], [573, 133], [568, 190], [542, 246], [478, 319], [440, 396], [377, 404], [260, 390], [164, 347], [90, 295], [40, 245]],
+  };
+  const seat: Record<number, [number, number, number, number]> = { 1: [283, 237, 320, 225], 2: [283, 240, 395, 285], 3: [318, 230, 390, 275], 4: [318, 213, 400, 255], 5: [312, 208, 412, 258] };
+  const [sx, sy, sw, sh] = seat[level] ?? seat[1], g = { s: 14, w: 900, c: INK };
+  const gate = (x: number, y: number, n: string) => t(x, y, n, n.replace('ゲート', ' Gate'), g);
+  return (
+    <>
+      {poly(out[level] ?? out[1], HALL)}
+      <g transform={`rotate(-7 ${X(sx)} ${Y(sy)})`}><rect x={X(sx - sw / 2)} y={Y(sy - sh / 2)} width={sw * k} height={sh * k} rx={90 * k} fill={SEAT} stroke={INK} strokeWidth={2} />
+        <rect x={X(sx - sw / 2 + 70)} y={Y(sy - sh / 2 + 60)} width={(sw - 140) * k} height={(sh - 120) * k} rx={14} fill={FIELD} stroke={INK} strokeOpacity={0.35} strokeWidth={2} /></g>
+      {t(sx, sy, 'アリーナ', 'Arena', { s: 22, w: 900, c: INK })}
+      {level === 1 && <>{gate(585, 114, 'S1ゲート')}{gate(585, 270, 'S2ゲート')}{gate(215, 440, 'Wゲート')}{t(585, 190, 'けやきひろば', 'Keyaki Hiroba', { s: 12 })}{t(505, 340, '展示ホール', 'Exhibition', { s: 12 })}</>}
+      {level === 2 && <>{gate(500, 62, 'Bゲート')}{gate(576, 240, 'Cゲート')}{gate(500, 452, 'Aゲート')}{t(330, 432, 'キッズルーム', 'Kids room', { s: 11 })}</>}
+      {level === 4 && <>{gate(20, 228, 'Nゲート')}{t(545, 75, 'TOIRO', 'TOIRO', { s: 12 })}</>}
+      <text x={465} y={722} fontSize={13} fontWeight={700} fill={SOFT} textAnchor="middle">{ja ? '客席の形は催しで変わります。図はスタジアムの形のときで、' : 'Seating changes by event. This shows the stadium layout;'}</text>
+      <text x={465} y={742} fontSize={13} fontWeight={700} fill={SOFT} textAnchor="middle">{ja ? 'メインアリーナの形のときは、東側のトイレが左へ寄ります' : 'in the main-arena layout, the east-side toilets move left'}</text>
+    </>
+  );
+}
+
 type Jump = { ja: string; en: string; at: [number, number, number, number]; level?: number };
 /** 行きたい所へ寄るボタン（場所は館内図の点） */
 export const ARENA_JUMPS: Record<string, Jump[]> = {
@@ -314,4 +400,7 @@ export const ARENA_JUMPS: Record<string, Jump[]> = {
   kitamesse: [{ ja: '入口', en: 'Entrance', at: [130, 50, 640, 290], level: 1 }, { ja: 'A展示場', en: 'Hall A', at: [90, 130, 830, 370], level: 1 }, { ja: 'B展示場', en: 'Hall B', at: [90, 350, 830, 590], level: 1 }, { ja: 'C展示場', en: 'Hall C', at: [90, 570, 830, 860], level: 1 }],
   marinemesse: [{ ja: '1階 左', en: '1F left', at: [110, 360, 420, 680], level: 1 }, { ja: '1階 右', en: '1F right', at: [560, 360, 880, 860], level: 1 }, { ja: '海のモール', en: 'Oceans Mall', at: [110, 160, 440, 730], level: 2 }, { ja: '山のモール', en: 'Mountain Mall', at: [520, 40, 840, 730], level: 2 }],
   ajinomoto: [{ ja: 'バック', en: 'Back', at: [230, 60, 720, 330] }, { ja: 'メイン', en: 'Main', at: [200, 520, 740, 770] }, { ja: '北', en: 'North', at: [40, 170, 340, 640] }, { ja: '南', en: 'South', at: [590, 170, 890, 640] }],
+  koshien: [{ ja: 'レフト側', en: 'Left field', at: [40, 20, 470, 330], level: 3 }, { ja: 'ライト側', en: 'Right field', at: [460, 20, 890, 330], level: 3 }, { ja: '3塁側', en: '3B side', at: [40, 310, 470, 780], level: 3 }, { ja: '1塁側', en: '1B side', at: [460, 310, 890, 780], level: 3 }],
+  hamasta: [{ ja: '3塁側', en: '3B side', at: [140, 300, 470, 700], level: 2 }, { ja: '1塁側', en: '1B side', at: [430, 300, 760, 700], level: 2 }, { ja: 'ウィング席', en: 'Wing seats', at: [10, 60, 920, 520], level: 3 }, { ja: '外野', en: 'Outfield', at: [130, 60, 770, 330], level: 1 }],
+  ssa: [{ ja: 'A・B側', en: 'Gates A/B', at: [350, 10, 890, 740], level: 2 }, { ja: '西側', en: 'West', at: [10, 100, 350, 640], level: 2 }, { ja: 'S1・S2側', en: 'Gates S1/S2', at: [520, 100, 910, 700], level: 1 }, { ja: 'Nゲート', en: 'Gate N', at: [30, 200, 360, 620], level: 4 }],
 };

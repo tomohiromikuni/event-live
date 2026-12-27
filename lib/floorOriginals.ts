@@ -35,5 +35,8 @@ export const FLOOR_ORIGINALS: Record<string, FloorOriginal[]> = {
     { url: `${AR}uploads/2022/08/floor_img_new03.png`, levels: [3] }, { url: `${AR}uploads/2022/08/floor_img_new04.png`, levels: [4] }],
   portmesse: [{ url: `${PM}no1_haichizu-1-1.png`, label: '第1展示館' }, { url: `${PM}no2_haichizu.png`, label: '第2展示館' }, { url: `${PM}no3_haichizu.png`, label: '第3展示館' }, { url: `${PM}zentaihaichizu.png`, label: '全体' }],
   kitamesse: [{ url: 'https://hello-kitakyushu.or.jp/wp2023/wp-content/uploads/2023/03/shinkan_floormap_01_L.gif', via: true, turn: true }],
+  koshien: [{ url: 'https://koshien.hanshin.co.jp/img/stadium_guide/season/stadiuminfo_infield.jpg', label: '内野・アルプス' }, { url: 'https://koshien.hanshin.co.jp/img/stadium_guide/season/stadiuminfo_outfield.jpg', label: '外野' }],
+  hamasta: [1, 2, 3, 4].map((n) => ({ url: `https://www.yokohama-stadium.co.jp/assets/images/sta-map/maps/map-${n}.webp`, levels: [n] })),
+  ssa: [1, 2, 3, 4, 5].flatMap((n) => (['stadium', 'arena'] as const).map((m) => ({ url: `https://arena.gmo/wp-content/themes/saitamaarena/floor_map/img/${m}/img-floor_map_${n}f.jpg`, label: m === 'stadium' ? 'スタジアム' : 'メインアリーナ', levels: [n] }))),
   marinemesse: [{ url: `${MM}1376_da2984fc-e9b9-4ffd-bd09-2ac22a90eaec.svg`, levels: [1] }, { url: `${MM}1320_b8eda26b-1ed4-4464-8df2-11eec1348470.svg`, levels: [2] }],
 };

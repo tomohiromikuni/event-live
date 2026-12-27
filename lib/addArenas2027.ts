@@ -46,8 +46,17 @@ const VENUES = {
     toilet: '入場前のトイレは、中道場棟の中・北の丸公園第三駐車場の中・北の丸公園の中（レストハウスの裏）を使うよう案内されています（公式）。' },
   toyota: { venue: 'TOYOTA ARENA TOKYO', pref: '東京都', city: '江東区', address: '東京都江東区青海1-3-1', lat: 35.626398, lng: 139.780572, src: 'https://www.toyota-arena-tokyo.jp/events/',
     parking: '会場に一般の来場者用の駐車場はありません。公式が案内している近くの駐車場：青海東臨時駐車場（徒歩4分・普通車975台・1日1回2,000円・7:00〜22:00）、青海北臨時駐車場（徒歩7分・366台・24時間）、ダイバーシティ東京 プラザ（徒歩12分・約1,400台）。', notice: '会場に来場者用の駐車場はありません（近くの青海東臨時駐車場などへ）', toilet: '' },
+  koshien: { venue: '阪神甲子園球場', pref: '兵庫県', city: '西宮市', address: '兵庫県西宮市甲子園町1-82', lat: 34.72125, lng: 135.36158, src: 'https://koshien.hanshin.co.jp/access/',
+    parking: '球場に駐車場はありません。球場のまわりは全面駐車禁止です。電車・バスをご利用ください（公式）。', notice: '球場に駐車場はありません（まわりは全面駐車禁止）',
+    toilet: '球場の中のトイレは1〜3階にあります。多目的トイレ（オストメイト対応）は、内野の2階に3か所・3階に2か所、外野に3か所。男女とも、全部のトイレにベビーベッドがあります（公式）。外野と内野・アルプスは、球場の中ではつながっていません。' },
+  hamasta: { venue: '横浜スタジアム', pref: '神奈川県', city: '横浜市中区', address: '神奈川県横浜市中区横浜公園', lat: 35.44339, lng: 139.64006, src: 'https://www.yokohama-stadium.co.jp/access/',
+    parking: '会場に駐車場はありません。周辺の駐車場をご利用ください。催しの日は周辺の道路が混み合います（公式）。', notice: '会場に駐車場はありません',
+    toilet: '館内のトイレは1〜4階にあります（いちばん多いのは2階）。催しで使っていない階・席のトイレは使えないことがあります。' },
+  ssa: { venue: 'GMOアリーナさいたま', pref: '埼玉県', city: 'さいたま市中央区', address: '埼玉県さいたま市中央区新都心8', lat: 35.895, lng: 139.6308, src: 'https://arena.gmo/access/',
+    parking: '会場の駐車場は、改修工事のため使えません（2026年1月13日から最大18か月間）。となりの「けやきひろば駐車場」は24時間・最初の1時間400円、その後30分ごとに200円・当日最大2,200円（0〜7時は別）。機械式なので、大きい車（高さ2.0m・幅1.8m・長さ5.0mを超える車）の場所は限られます（公式）。', notice: '会場の駐車場は工事のため使えません（となりの けやきひろば駐車場は使えます）',
+    toilet: '館内のトイレは1〜5階にあります。いちばん多いのは2階（A・B・Cゲートの階）。オストメイト対応は1〜4階にあります。' },
 } satisfies Record<string, V>;
-type E = { v: keyof typeof VENUES; slug: string; /** 同じ催しがもうあるかを見る言葉 */ like: string; name: string; what: string; from: string; to: string; time: string; genre?: 'sports' | 'music'; url?: string; parking?: string; notice?: string };
+type E = { v: keyof typeof VENUES; slug: string; /** 同じ催しがもうあるかを見る言葉 */ like: string; name: string; what: string; from: string; to: string; time: string; genre?: 'sports' | 'music' | 'marche'; url?: string; parking?: string; notice?: string };
 const EVENTS: E[] = [
   { v: 'vantelin', slug: 'rizin-vantelin-dome', like: 'RIZIN', name: '超RIZIN.6 大晦日（バンテリンドーム ナゴヤ）', what: '超RIZIN.6', genre: 'sports', from: '2026-12-31', to: '2026-12-31', time: '11:00開場・13:00開始', url: 'https://www.nagoya-dome.co.jp/newstopics/event/2026/12/26-2176.php',
     parking: '会場の駐車場は8:00から入れます。入れるのは20:00まで。公式は電車・バスをすすめています。最寄りの駅はナゴヤドーム前矢田駅。', notice: '駐車場に入れるのは 8:00〜20:00（公式は電車・バスをすすめています）' },
@@ -128,12 +137,21 @@ const EVENTS: E[] = [
   { v: 'toyota', slug: 'roselia-toyota-arena', like: 'Roselia', name: 'Roselia TOYOTA ARENA TOKYO公演', what: 'Roselia の10周年ライブツアーの東京公演', from: '2027-01-30', to: '2027-01-30', time: '16:30開場・18:00開演（予定）', url: 'https://www.toyota-arena-tokyo.jp/events/?year=2027&month=01' },
   { v: 'toyota', slug: 'hakuho-cup-toyota-arena', like: '白鵬杯', name: '第17回 世界相撲大会 白鵬杯（TOYOTA ARENA TOKYO）', what: '第17回 世界相撲大会 白鵬杯', from: '2027-02-13', to: '2027-02-14', time: '', genre: 'sports', url: 'https://www.toyota-arena-tokyo.jp/events/?year=2027&month=02' },
   { v: 'toyota', slug: 'lisani-toyota-arena', like: 'LISANI|リスアニ', name: 'LISANI！ TOKYO 2027（TOYOTA ARENA TOKYO）', what: 'アニソンのライブ LISANI！TOKYO 2027', from: '2027-02-20', to: '2027-02-21', time: '両日とも 15:00開場・16:00開演', url: 'https://www.toyota-arena-tokyo.jp/events/?year=2027&month=02' },
+  // 2026-12-27 に確認（会場と主催者の公式サイト）
+  { v: 'koshien', slug: 'senbatsu-koshien-2027', like: '選抜高(校|等学校)野球|センバツ', name: '第99回選抜高校野球大会（春の甲子園）', what: '春の選抜高校野球', from: '2027-03-19', to: '2027-03-31', time: '日程は雨で延びることがあります。準々決勝・準決勝の次の日は休養日', genre: 'sports', url: 'https://www.jhbf.or.jp/senbatsu/2027/' },
+  { v: 'hamasta', slug: 'hamasta-dog-park', like: 'ハマスタドッグパーク', name: 'ハマスタドッグパーク', what: 'グラウンドを愛犬と楽しめる催し', from: '2027-01-23', to: '2027-01-24', time: '10:00〜16:00（荒天中止）', genre: 'marche', url: 'https://www.yokohama-stadium.co.jp/news/853/', notice: '駐車場・駐輪場はありません（近くのコインパーキングへ・公式）' },
+  { v: 'ssa', slug: 'gmo-sonic-2027', like: 'GMO SONIC', name: 'GMO SONIC 2027', what: '音楽フェス GMO SONIC', from: '2027-04-03', to: '2027-04-04', time: '', url: 'https://sonic.gmo/' },
+  { v: 'ssa', slug: 'charlie-puth-saitama', like: 'Charlie Puth|チャーリー・プース', name: 'チャーリー・プース GMOアリーナさいたま公演', what: 'チャーリー・プースの来日公演', from: '2027-04-17', to: '2027-04-17', time: '', url: 'https://arena.gmo/schedule/2027/04/' },
+  { v: 'ssa', slug: 'sakurazaka46-saitama', like: '櫻坂46', name: '櫻坂46 GMOアリーナさいたま公演', what: '櫻坂46のアリーナツアー', from: '2027-04-21', to: '2027-04-22', time: '', url: 'https://arena.gmo/schedule/2027/04/' },
+  { v: 'ssa', slug: 'babymonster-saitama', like: 'BABYMONSTER', name: 'BABYMONSTER GMOアリーナさいたま公演', what: 'BABYMONSTER の日本公演', from: '2027-04-24', to: '2027-04-25', time: '両日とも 16:00開場・18:00開演', url: 'https://yg-babymonster-official.jp/live/2027_worldtour_in_japan/' },
+  { v: 'ssa', slug: 'viva-la-rock-2027', like: 'VIVA LA ROCK|ビバラ', name: 'VIVA LA ROCK 2027', what: '音楽フェス VIVA LA ROCK', from: '2027-05-02', to: '2027-05-05', time: '', url: 'https://vivalarock.jp/2027/' },
+  { v: 'ssa', slug: 'creepy-nuts-saitama', like: 'Creepy Nuts', name: 'Creepy Nuts GMOアリーナさいたま公演', what: 'Creepy Nuts の埼玉公演', from: '2027-05-29', to: '2027-05-30', time: '', url: 'https://creepynuts.com/onemantour2027/' },
 ];
 
 export async function addArenas2027(q: Q, only?: (keyof typeof VENUES)[]) {
   const now = Date.now();
-  const genres = new Map((await q<{ id: number; slug: string }>("SELECT id, slug FROM genres WHERE slug IN ('music', 'sports')")).map((g) => [g.slug, g.id]));
-  if (genres.size < 2) return; // まだ何も入っていない新しいデータベース
+  const genres = new Map((await q<{ id: number; slug: string }>("SELECT id, slug FROM genres WHERE slug IN ('music', 'sports', 'marche')")).map((g) => [g.slug, g.id]));
+  if (genres.size < 3) return; // まだ何も入っていない新しいデータベース
   const { enableSimpleMode } = await import('./simple');
   for (const e of EVENTS) {
     if (only && !only.includes(e.v)) continue;
@@ -144,9 +162,9 @@ export async function addArenas2027(q: Q, only?: (keyof typeof VENUES)[]) {
     const summary = `${e.what}（${v.venue}）の、館内のトイレと、まわりの駐車場の状況のページです。`, notice = e.notice ?? v.notice;
     const [row] = await q<{ id: number }>(`INSERT INTO events (slug, name, genre_id, prefecture, city, venue_name, address, start_date, end_date, time_text, summary, organizer, official_url, source_url, source_checked_at,
         parking_info, shuttle_info, traffic_info, toilet_info, crowd_info, ticket_info, notice, notice_src, notice_at, lat, lng, loc_src, loc_at, recurring, special, published, is_sample, created_at, updated_at)
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'',$12,$13,'2026-12-26',$14,'','',$15,'','',$16,$17,$18,$19,$20,'manual',$21,0,1,1,0,$21,$21)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'',$12,$13,'2026-12-27',$14,'','',$15,'','',$16,$17,$18,$19,$20,'manual',$21,0,1,1,0,$21,$21)
       ON CONFLICT (slug) DO NOTHING RETURNING id`, [e.slug, e.name, genres.get(e.genre ?? 'music')!, v.pref, v.city, v.venue, v.address, e.from, e.to, e.time, summary, e.url ?? v.src, e.url ?? v.src, e.parking ?? v.parking, v.toilet,
-      notice, notice ? e.url ?? v.src : '', now, v.lat, v.lng, now]);
+      notice, notice ? (e.notice ? e.url ?? v.src : v.src) : '', now, v.lat, v.lng, now]);
     if (row) await enableSimpleMode(q, row.id); // 地図・まわりの駐車場・館内のトイレは定期実行が入れる（0円）
   }
 }

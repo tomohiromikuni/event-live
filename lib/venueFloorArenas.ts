@@ -13,7 +13,7 @@ type Opt = Partial<Pick<FloorToilet, 'wc' | 'os' | 'baby' | 'babyW'>> & { only?:
 export type Fit = { ox: number; oy: number; k: number; /** この階だけ、館内図の1が何mかがちがうとき */ m?: number };
 type Venue = { key: string; cx: number; cy: number; lat: number; lng: number; /** 館内図の1が何mか */ m: number; /** 図の上の方角（北＝0・東＝90） */ up: number; fit: Record<number, Fit> };
 
-export const ARENA: Record<'vantelin' | 'yokoari' | 'karena' | 'osakajo' | 'escon' | 'ajinomoto' | 'bigsight' | 'ariake' | 'portmesse' | 'marinemesse' | 'kitamesse', Venue> = {
+export const ARENA: Record<'vantelin' | 'yokoari' | 'karena' | 'osakajo' | 'escon' | 'ajinomoto' | 'bigsight' | 'ariake' | 'portmesse' | 'marinemesse' | 'kitamesse' | 'koshien' | 'hamasta' | 'ssa', Venue> = {
   vantelin: { key: 'vantelin', cx: 465, cy: 420, lat: 35.185955, lng: 136.947395, m: 0.377, up: 105, fit: { 2: { ox: 683, oy: 718, k: 300 / 593 }, 3: { ox: 661, oy: 695, k: 300 / 553 }, 4: { ox: 535, oy: 537, k: 300 / 477 }, 5: { ox: 709, oy: 673, k: 300 / 597 } } },
   yokoari: { key: 'yokoari', cx: 465, cy: 410, lat: 35.51227, lng: 139.62019, m: 0.194, up: 45, fit: { 1: { ox: 354, oy: 215, k: 0.95 }, 2: { ox: 1070, oy: 411, k: 0.95 }, 3: { ox: 353, oy: 1141, k: 0.95 } } },
   karena: { key: 'karena', cx: 465, cy: 330, lat: 35.46444, lng: 139.63056, m: 0.165, up: 60, fit: { 1: { ox: 345, oy: 285, k: 1.35 }, 3: { ox: 1045, oy: 285, k: 1.35 }, 4: { ox: 345, oy: 855, k: 1.35 }, 5: { ox: 1045, oy: 855, k: 1.35 }, 7: { ox: 345, oy: 1435, k: 1.35 } } },
@@ -26,6 +26,10 @@ export const ARENA: Record<'vantelin' | 'yokoari' | 'karena' | 'osakajo' | 'esco
   // 点は公式の図から直した「第3展示館の真ん中からの距離（m）」（右が北・下が東）。第1展示館だけは向きと位置を見やすく変えてある＝pmAt
   portmesse: { key: 'portmesse', cx: 465, cy: 500, lat: 35.048133, lng: 136.845806, m: 1 / 2.2, up: 270, fit: { 1: { ox: 120, oy: 133, k: 2.2 }, 2: { ox: 120, oy: 133, k: 2.2 } } },
   kitamesse: { key: 'kitamesse', cx: 465, cy: 450, lat: 33.889648, lng: 130.885406, m: 0.163, up: 15, fit: { 1: { ox: 640, oy: 737, k: 0.72 } } },
+  // 点は koAt で1つの図にそろえてある（公式は内野・アルプスと外野が別の図）
+  koshien: { key: 'koshien', cx: 465, cy: 415, lat: 34.72125, lng: 135.36158, m: 0.28, up: 180, fit: { 1: { ox: 585, oy: 105, k: 1 }, 2: { ox: 585, oy: 105, k: 1 }, 3: { ox: 585, oy: 105, k: 1 } } },
+  hamasta: { key: 'hamasta', cx: 460, cy: 400, lat: 35.44339, lng: 139.64006, m: 0.36, up: 325, fit: Object.fromEntries([1, 2, 3, 4].map((n) => [n, { ox: 750, oy: n < 3 ? 830 : 750, k: n < 3 ? 0.71 : 0.86 }])) },
+  ssa: { key: 'ssa', cx: 465, cy: 370, lat: 35.895, lng: 139.6308, m: 0.3, up: 20, fit: { 1: { ox: 310, oy: 235, k: 1.4 }, 2: { ox: 310, oy: 249, k: 1.4 }, 3: { ox: 322, oy: 226, k: 1.4 }, 4: { ox: 324, oy: 215, k: 1.4 }, 5: { ox: 300, oy: 204, k: 1.4 } } },
   marinemesse: { key: 'marinemesse', cx: 465, cy: 450, lat: 33.607263, lng: 130.402104, m: 0.186, up: 310, fit: { 1: { ox: 570, oy: 500, k: 0.85 }, 2: { ox: 575, oy: 527, k: 0.85 } } },
 };
 
@@ -202,6 +206,62 @@ const kitamesse: FloorToilet[] = [
   km('u', 1, 492, 1264, 'C展示場の奥（ユーティリティースペースの横）', 'far end of Hall C, by the utility space', 'C 奥', 'C far', L),
 ];
 
+/* ───── 阪神甲子園球場（公式の「球場内マップ」は、内野・アルプスの図と外野の図。1つの球場の形にそろえて置く） ───── */
+/** 公式の図の点 → 1つの図の点。part：in＝内野・アルプス、out＝外野。1階のアルプス（1・2・13・14号門）は2階の真下へ寄せる */
+export const koAt = (part: 'in' | 'out', floor: number, x: number, y: number): [number, number] =>
+  part === 'out' ? [x - 7, y - (floor === 3 ? 270 : floor === 2 ? 495 : 725)] : [floor === 1 ? x + (x < 585 ? 88 : -88) : x, floor === 3 ? y : y - 395];
+const kz = maker(ARENA.koshien);
+const ko = (part: 'in' | 'out') => (id: string, floor: number, x: number, y: number, n: string, o: Opt = {}) => {
+  const gateNo = /^\d+$/.test(n), en = gateNo ? `Gate ${n}` : `aisle ${n}`; // 公式：男女とも全トイレにベビーベッドあり
+  return kz(id, floor, ...koAt(part, floor, x, y), gateNo ? `${n}号門の近く` : `${n}通路の近く`, `near ${en}`, gateNo ? `${n}号門` : n, en, { baby: true, ...o });
+};
+const ki = ko('in'), kx = ko('out');
+const koshien: FloorToilet[] = [
+  ki('g14', 1, 150, 440, '14', { only: 'f', ...R }), ki('g13', 1, 191, 550, '13', { only: 'm', ...R }), ki('g1', 1, 1017, 440, '1', { only: 'f', ...L }), ki('g2', 1, 976, 550, '2', { only: 'm', ...L }),
+  kx('g15', 1, 232, 657, '15'), kx('g16', 1, 383, 540, '16'), kx('g22', 1, 804, 528, '22'), kx('g24', 1, 951, 658, '24'),
+  ki('2l', 2, 212, 442, '2-L', { only: 'm', ...R }), ki('2k', 2, 249, 546, '2-K', { only: 'f', ...R }), ki('2a', 2, 956, 442, '2-A', { only: 'm', ...L }), ki('2b', 2, 918, 546, '2-B', { only: 'f', ...L }),
+  ki('2jw', 2, 248, 642, '2-J', { multi: true, os: true, ...R }), ki('2cw', 2, 918, 643, '2-C', { multi: true, os: true, ...L }),
+  ki('2i', 2, 366, 691, '2-I', R), ki('2d', 2, 803, 695, '2-D', L), ki('g10', 2, 388, 785, '10', { ...WO }), ki('g5', 2, 775, 791, '5'),
+  kx('2c1', 2, 484, 277, '19', { only: 'f', ...U }), kx('2c2', 2, 457, 312, '19', { only: 'm', ...L }), kx('2c3', 2, 698, 277, '20', { only: 'f', ...U }), kx('2r', 2, 815, 335, '22', WO), kx('2le', 2, 215, 436, '15'), kx('2re', 2, 969, 435, '24'),
+  ki('3mw', 3, 249, 254, '3-M', { multi: true, os: true, ...L }), ki('3l', 3, 321, 221, '3-L', { only: 'm', ...R }), ki('3k', 3, 343, 257, '3-K', { only: 'f', ...R }), ki('3j', 3, 400, 403, '3-J', { only: 'f', ...L }), ki('3i', 3, 443, 419, '3-I', { only: 'm' }),
+  ki('3dw', 3, 918, 252, '3-D', { multi: true, os: true, ...R }), ki('3e', 3, 846, 221, '3-E', { only: 'm', ...L }), ki('3f', 3, 830, 257, '3-F', { only: 'f', ...L }), ki('3g', 3, 768, 403, '3-G', { only: 'f', ...R }), ki('3h', 3, 725, 419, '3-H', { only: 'm' }),
+  kx('l45', 3, 287, 155, 'L-4・L-5', WO), kx('l67', 3, 408, 91, 'L-6・L-7'), kx('r45', 3, 776, 91, 'R-4・R-5'), kx('r67', 3, 893, 155, 'R-6・R-7', WO),
+];
+
+/* ───── 横浜スタジアム（公式の図を半分の大きさにした点。R階にはトイレの印が無い） ───── */
+const hs = maker(ARENA.hamasta);
+const hi = (id: string, f: number, x: number, y: number, n: string, o: Opt = {}) => hs(id, f, x, y, `${n}通路の近く`, `near aisle ${n}`, `${n}通路`, `Aisle ${n}`, o);
+const hamasta: FloorToilet[] = [
+  hs('g7', 1, 533, 515, '7ゲートの近く', 'near Gate 7', '7ゲート', 'Gate 7', { ...B, ...L }), hs('g8', 1, 966, 515, '8ゲートの近く', 'near Gate 8', '8ゲート', 'Gate 8', { ...B, ...R }),
+  hs('ev', 1, 278, 592, 'レフトウィング席のエレベーターの近く', 'by the Wing Star Side elevator', 'レフト側', 'Left', { only: 'f', ...W, ...B, ...U }), hs('evm', 1, 266, 660, 'チケット売場の近く', 'near the ticket office', 'チケット売場', 'Tickets', { only: 'm' }),
+  hi('21', 2, 444, 800, '21', R), hi('19', 2, 464, 857, '19', { only: 'f', ...L }), hi('17', 2, 522, 926, '17', { only: 'f', ...B, ...L }), hi('15', 2, 572, 972, '15', { only: 'f', ...L }),
+  hi('5', 2, 1055, 800, '5', R), hi('7', 2, 1035, 857, '7', { only: 'f', ...R }), hi('9', 2, 977, 926, '9', { only: 'f', ...B, ...R }), hi('11', 2, 927, 972, '11', { only: 'f', ...R }),
+  hs('nm', 2, 672, 1015, 'ネット裏・15通路の側', 'behind home plate, aisle 15 side', '15通路側', 'Aisle 15 side', { only: 'm' }), hs('nw', 2, 835, 1015, 'ネット裏・11通路の側', 'behind home plate, aisle 11 side', '11通路側', 'Aisle 11 side', { only: 'm', ...W }),
+  hs('g4', 2, 716, 1120, '3ゲートと4ゲートの間', 'between Gates 3 and 4', '3・4ゲート間', 'Gate 3-4', { only: 'f', ...B, ...U }), hs('g3', 2, 783, 1120, '3ゲートと4ゲートの間', 'between Gates 3 and 4', '3・4ゲート間', 'Gate 3-4', { only: 'm', ...B }),
+  hs('g11', 2, 312, 752, '11ゲートの近く', 'near Gate 11', '11ゲート', 'Gate 11', B), hs('bay', 2, 1235, 752, 'BAY SIDE ENTRANCE（1塁側）の近く', 'near the Bay Side Entrance (1st-base side)', 'BAY SIDE', 'Bay Side', { ...W, ...B }),
+  hs('wl', 3, 357, 565, 'レフトウィング席の外野側', 'Wing Star Side, outfield end', 'レフトウィング', 'Wing Star', { only: 'f', ...W, ...B, ...U }), hs('wlm', 3, 335, 763, 'レフトウィング席の内野側', 'Wing Star Side, infield end', 'レフトウィング', 'Wing Star', { only: 'm', ...B }),
+  hs('wrm', 3, 1163, 568, 'ライトウィング席', 'Wing Bay Side', 'ライトウィング', 'Wing Bay', { only: 'm', ...B, ...U }), hs('wr', 3, 1175, 630, 'ライトウィング席', 'Wing Bay Side', 'ライトウィング', 'Wing Bay', { only: 'f', ...W, ...B }), hi('13', 3, 705, 995, '13'),
+  hi('20', 4, 446, 772, '20', { only: 'f', ...B, ...R }), hi('18', 4, 528, 915, '18', { only: 'm', ...B, ...U }), hi('16', 4, 633, 982, '16', { only: 'f', ...B, ...U }),
+  hi('10', 4, 867, 982, '10', { only: 'f', ...B, ...U }), hi('8', 4, 971, 915, '8', { only: 'm', ...U }), hi('6', 4, 1054, 772, '6', { only: 'f', ...B, ...L }),
+];
+
+/* ───── GMOアリーナさいたま（旧・さいたまスーパーアリーナ）。
+   点は公式の「スタジアムモード」の図。公式の印は3つ＝トイレ／バリアフリートイレ・トイレ／オストメイト対応バリアフリートイレ・トイレ。地下1階（駐車場）の1か所は、駐車場が工事で閉まっているので入れない ───── */
+const sa = maker(ARENA.ssa);
+const ssa: FloorToilet[] = [
+  sa('s1', 1, 478, 114, 'S1ゲートの近く', 'near Gate S1', 'S1ゲート', 'Gate S1', { ...WO, ...U }), sa('e1', 1, 445, 197, '東側・S1ゲート寄り', 'east side, toward Gate S1', '東側 1', 'East 1', R), sa('e2', 1, 447, 244, '東側・S2ゲート寄り', 'east side, toward Gate S2', '東側 2', 'East 2', R),
+  sa('se', 1, 396, 356, '授乳室の近く（南側）', 'near the nursing room (south side)', '授乳室の近く', 'Nursing room', L), sa('ex', 1, 468, 396, '展示ホールの近く', 'near the exhibition hall', '展示ホール', 'Exhibition', { ...WO, ...R }),
+  sa('nw', 1, 104, 177, '西側・北寄り', 'west side, north', '西側 北', 'West N', W), sa('sw', 1, 133, 347, '西側・南寄り', 'west side, south', '西側 南', 'West S', W),
+  sa('b', 2, 252, 92, '北側（Bゲートの側）', 'north side (Gate B side)', '北側', 'North', { ...WO, ...U }), sa('n', 2, 153, 128, '北側・西寄り', 'north side, west', '北側 西寄り', 'North-west'), sa('nw', 2, 76, 128, '北西のかど', 'north-west corner', '北西', 'NW corner', { ...W, ...U }),
+  sa('c1', 2, 469, 182, '東側（Cゲートの側）・北寄り', 'east side (Gate C side), north', 'Cゲート側 北', 'Gate C side N', R), sa('c2', 2, 476, 266, '東側（Cゲートの側）・南寄り', 'east side (Gate C side), south', 'Cゲート側 南', 'Gate C side S', R),
+  sa('w', 2, 12, 268, '西のはし', 'far west end', '西のはし', 'Far west'), sa('w1', 2, 85, 224, '西側・北寄り', 'west side, north', '西側 北', 'West N', { ...W, ...R }), sa('w2', 2, 98, 308, '西側・南寄り', 'west side, south', '西側 南', 'West S', { ...W, ...R }),
+  sa('sw', 2, 85, 387, '南西のかど', 'south-west corner', '南西', 'SW corner', { ...W }), sa('s', 2, 174, 381, '南側・西寄り', 'south side, west', '南側 西寄り', 'South-west'), sa('a', 2, 286, 388, '南側（Aゲートの側）', 'south side (Gate A side)', '南側', 'South', WO),
+  sa('e', 3, 498, 144, '東側・北寄り', 'east side, north', '東側 北', 'East N', L), sa('ew', 3, 512, 268, '東側・南寄り', 'east side, south', '東側 南', 'East S', { ...WO, ...L }),
+  sa('e1', 4, 512, 141, '東側・北寄り', 'east side, north', '東側 北', 'East N', L), sa('e2', 4, 522, 243, '東側・南寄り', 'east side, south', '東側 南', 'East S', L),
+  sa('n1', 4, 75, 193, 'Nゲートの近く・北側', 'near Gate N, north side', 'Nゲート 北', 'Gate N (north)', { ...WO, ...U }), sa('n2', 4, 84, 264, 'Nゲートの近く・南側', 'near Gate N, south side', 'Nゲート 南', 'Gate N (south)'),
+  sa('nw', 5, 107, 128, '西側・北寄り', 'west side, north', '西側 北', 'West N', R), sa('e', 5, 521, 168, '東側', 'east side', '東側', 'East', L), sa('sw', 5, 135, 311, '西側・南寄り', 'west side, south', '西側 南', 'West S', R),
+];
+
 const day = '2026-12-26';
 export const ARENAS: Floor[] = [
   { key: 'vantelin', venue: 'バンテリンドーム', title: 'バンテリンドーム ナゴヤ', en: 'Vantelin Dome Nagoya', prefecture: '愛知県', src: 'https://www.nagoya-dome.co.jp/guidemap.php', guide: 'https://www.nagoya-dome.co.jp/guidemap.php', checked: day, w: 930, h: 800, levels: [2, 3, 4, 5], toilets: vantelin },
@@ -216,4 +276,7 @@ export const ARENAS: Floor[] = [
   { key: 'portmesse', venue: 'ポートメッセ', title: 'ポートメッセなごや', en: 'Port Messe Nagoya', prefecture: '愛知県', src: 'https://portmesse.com/', guide: 'https://portmesse.com/', checked: day, w: 930, h: 1010, levels: [1, 2], toilets: portmesse },
   { key: 'kitamesse', venue: '北九州メッセ', en: 'Kitakyushu Messe', prefecture: '福岡県', src: 'https://hello-kitakyushu.or.jp/messe/detail/', guide: 'https://hello-kitakyushu.or.jp/messe/detail/', checked: '2026-12-27', w: 930, h: 900, levels: [1], toilets: kitamesse },
   { key: 'marinemesse', venue: 'マリンメッセ福岡A館', en: 'Marine Messe Fukuoka Hall A', prefecture: '福岡県', src: 'https://www.marinemesse.or.jp/messe/facilities', guide: 'https://www.marinemesse.or.jp/messe/facilities', checked: day, w: 930, h: 940, levels: [1, 2], toilets: marinemesse },
+  { key: 'koshien', venue: '甲子園球場', title: '阪神甲子園球場', en: 'Hanshin Koshien Stadium', prefecture: '兵庫県', src: 'https://koshien.hanshin.co.jp/stadium_guide/map.html', guide: 'https://koshien.hanshin.co.jp/stadium_guide/map.html', checked: '2026-12-27', w: 930, h: 830, levels: [1, 2, 3], toilets: koshien },
+  { key: 'hamasta', venue: '横浜スタジアム', en: 'Yokohama Stadium', prefecture: '神奈川県', src: 'https://www.yokohama-stadium.co.jp/sta-map/', guide: 'https://www.yokohama-stadium.co.jp/sta-map/', checked: '2026-12-27', w: 960, h: 820, levels: [1, 2, 3, 4], toilets: hamasta },
+  { key: 'ssa', venue: 'GMOアリーナさいたま', en: 'GMO Arena Saitama', prefecture: '埼玉県', src: 'https://arena.gmo/floor_map/stadium.html', guide: 'https://arena.gmo/floor_map/stadium.html', checked: '2026-12-27', w: 930, h: 760, levels: [1, 2, 3, 4, 5], toilets: ssa },
 ];

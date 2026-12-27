@@ -809,7 +809,9 @@ UPDATE events SET lat = 33.88961, lng = 130.88548, loc_src = 'manual', city = '�
   notice = 'AIM地下駐車場は24時〜朝7:30は車を出せません（公式）', notice_src = 'https://hello-kitakyushu.or.jp/access/', notice_at = 1798329600000, updated_at = 1798329600000
   WHERE slug = 'ev-mx6h7uhcg67';`,
   // V117：THE RAMPAGE の年越しライブの駐車場の注意を X の下書きに（運営者の了承 2026-12-27・押すまで投稿されない・2日で取り消し）
-  async (q) => { const { draftRampage } = await import('./sns/draftRampage'); await draftRampage(q); }];
+  async (q) => { const { draftRampage } = await import('./sns/draftRampage'); await draftRampage(q); },
+  // V118：甲子園・横浜スタジアム・GMOアリーナさいたまの館内図と、近い大型の催し（運営者の依頼 2026-12-27「残りの会場を進める」）
+  async (q) => { const { addArenas2027 } = await import('./addArenas2027'); await addArenas2027(q, ['koshien', 'hamasta', 'ssa']); }];
 
 export type Param = string | number | null;
 /** SQL を実行して行を返す（プレースホルダは $1, $2 …） */
