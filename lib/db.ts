@@ -800,7 +800,14 @@ UPDATE events SET lat = 37.032434, lng = 138.821215, loc_src = 'manual', automap
   // V114：みずほPayPayドーム福岡の近い催し9件（館内図は作らない）
   async (q) => { const { addArenas2027 } = await import('./addArenas2027'); await addArenas2027(q, ['paypay']); },
   // V115：有明アリーナ・ポートメッセなごや・マリンメッセ福岡A館の館内図と、日本武道館・TOYOTA ARENA TOKYO も合わせた近い催し36件（運営者の依頼 2026-12-26）
-  async (q) => { const { addArenas2027 } = await import('./addArenas2027'); await addArenas2027(q, ['ariake', 'port1', 'port23', 'marinemesse', 'budokan', 'toyota']); }];
+  async (q) => { const { addArenas2027 } = await import('./addArenas2027'); await addArenas2027(q, ['ariake', 'port1', 'port23', 'marinemesse', 'budokan', 'toyota']); },
+  // V116：THE RAMPAGE の年越しライブ（北九州メッセ）の会場が北九州市役所に置かれていたのを直す（2026-12-27・位置は地図データの建物）。まわりの駐車場・トイレと館内のトイレは定期実行が入れ直す
+  `DELETE FROM spots s USING events e WHERE s.event_id = e.id AND e.slug = 'ev-mx6h7uhcg67' AND s.source = 'osm' AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.spot_id = s.id);
+DELETE FROM map_shapes m USING events e WHERE m.event_id = e.id AND e.slug = 'ev-mx6h7uhcg67' AND m.style = 'venue';
+UPDATE events SET lat = 33.88961, lng = 130.88548, loc_src = 'manual', city = '北九州市小倉北区', special = 1, map_mode = 'simple', automap_at = 0,
+  parking_info = '会場の駐車場は2つ（公式）。西日本総合展示場駐車場＝24時間・30分150円（平日の最大600円・土日祝の最大800円）。AIM地下駐車場＝7:30〜24:00・30分150円・当日最大800円（24:00〜7:30は車の出し入れができません）。年末年始の営業は公式の案内でご確認ください。',
+  notice = 'AIM地下駐車場は24時〜朝7:30は車を出せません（公式）', notice_src = 'https://hello-kitakyushu.or.jp/access/', notice_at = 1798329600000, updated_at = 1798329600000
+  WHERE slug = 'ev-mx6h7uhcg67';`];
 
 export type Param = string | number | null;
 /** SQL を実行して行を返す（プレースホルダは $1, $2 …） */

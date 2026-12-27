@@ -289,6 +289,17 @@ export function MarineMesse({ ja, level }: P) {
   </>;
 }
 
+/** 北九州メッセ：1階のA〜C展示場（上が入口＝北） */
+export function KitaMesse({ ja, level }: P) {
+  const { t, box } = kit('kitamesse', level, ja);
+  const g = { s: 22, w: 900, c: INK };
+  return <>
+    {box(255, 236, 1157, 1307, '#fffdf5')}{([['A', 325, 628], ['B', 628, 936], ['C', 936, 1238]] as const).map(([n, a, b]) => <g key={n}>{box(311, a, 943, b, HALL)}{t(627, (a + b) / 2, `${n}展示場`, `Hall ${n}`, g)}</g>)}
+    {t(680, 288, 'エントランスホール', 'Entrance hall', { s: 16, w: 900, c: INK })}{t(590, 205, '▼ 入口', '▼ Entrance', { s: 15, w: 900 })}{t(1050, 380, 'レストスペースA', 'Rest space A', { s: 11 })}{t(700, 1280, 'ユーティリティースペース', 'Utility space', { s: 12 })}
+    {t(1065, 1345, 'AIM の側 →', 'AIM side →', { s: 13, c: PALE })}
+  </>;
+}
+
 type Jump = { ja: string; en: string; at: [number, number, number, number]; level?: number };
 /** 行きたい所へ寄るボタン（場所は館内図の点） */
 export const ARENA_JUMPS: Record<string, Jump[]> = {
@@ -300,6 +311,7 @@ export const ARENA_JUMPS: Record<string, Jump[]> = {
   bigsight: [{ ja: '東', en: 'East', at: [10, 380, 520, 660], level: 1 }, { ja: '会議棟', en: 'Tower', at: [590, 430, 950, 720], level: 1 }, { ja: '西', en: 'West', at: [650, 240, 910, 430], level: 1 }, { ja: '南', en: 'South', at: [760, 5, 960, 250], level: 1 }],
   ariake: [{ ja: '入口・10番', en: 'Entrance', at: [60, 130, 420, 710], level: 2 }, { ja: '4・7番', en: 'Gates 4/7', at: [520, 130, 880, 710], level: 2 }, { ja: '3階 13〜16番', en: '3F G13–16', at: [560, 170, 900, 680], level: 3 }, { ja: '3階 21〜25番', en: '3F G21–25', at: [60, 170, 400, 680], level: 3 }],
   portmesse: [{ ja: '第1展示館', en: 'Hall 1', at: [90, 520, 840, 990], level: 1 }, { ja: '第2展示館', en: 'Hall 2', at: [540, 310, 850, 520], level: 1 }, { ja: '第3展示館', en: 'Hall 3', at: [90, 0, 330, 440], level: 1 }, { ja: '第1 2階', en: 'Hall 1 2F', at: [90, 520, 840, 990], level: 2 }],
+  kitamesse: [{ ja: '入口', en: 'Entrance', at: [130, 50, 640, 290], level: 1 }, { ja: 'A展示場', en: 'Hall A', at: [90, 130, 830, 370], level: 1 }, { ja: 'B展示場', en: 'Hall B', at: [90, 350, 830, 590], level: 1 }, { ja: 'C展示場', en: 'Hall C', at: [90, 570, 830, 860], level: 1 }],
   marinemesse: [{ ja: '1階 左', en: '1F left', at: [110, 360, 420, 680], level: 1 }, { ja: '1階 右', en: '1F right', at: [560, 360, 880, 860], level: 1 }, { ja: '海のモール', en: 'Oceans Mall', at: [110, 160, 440, 730], level: 2 }, { ja: '山のモール', en: 'Mountain Mall', at: [520, 40, 840, 730], level: 2 }],
   ajinomoto: [{ ja: 'バック', en: 'Back', at: [230, 60, 720, 330] }, { ja: 'メイン', en: 'Main', at: [200, 520, 740, 770] }, { ja: '北', en: 'North', at: [40, 170, 340, 640] }, { ja: '南', en: 'South', at: [590, 170, 890, 640] }],
 };

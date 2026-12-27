@@ -13,7 +13,7 @@ type Opt = Partial<Pick<FloorToilet, 'wc' | 'os' | 'baby' | 'babyW'>> & { only?:
 export type Fit = { ox: number; oy: number; k: number; /** この階だけ、館内図の1が何mかがちがうとき */ m?: number };
 type Venue = { key: string; cx: number; cy: number; lat: number; lng: number; /** 館内図の1が何mか */ m: number; /** 図の上の方角（北＝0・東＝90） */ up: number; fit: Record<number, Fit> };
 
-export const ARENA: Record<'vantelin' | 'yokoari' | 'karena' | 'osakajo' | 'escon' | 'ajinomoto' | 'bigsight' | 'ariake' | 'portmesse' | 'marinemesse', Venue> = {
+export const ARENA: Record<'vantelin' | 'yokoari' | 'karena' | 'osakajo' | 'escon' | 'ajinomoto' | 'bigsight' | 'ariake' | 'portmesse' | 'marinemesse' | 'kitamesse', Venue> = {
   vantelin: { key: 'vantelin', cx: 465, cy: 420, lat: 35.185955, lng: 136.947395, m: 0.377, up: 105, fit: { 2: { ox: 683, oy: 718, k: 300 / 593 }, 3: { ox: 661, oy: 695, k: 300 / 553 }, 4: { ox: 535, oy: 537, k: 300 / 477 }, 5: { ox: 709, oy: 673, k: 300 / 597 } } },
   yokoari: { key: 'yokoari', cx: 465, cy: 410, lat: 35.51227, lng: 139.62019, m: 0.194, up: 45, fit: { 1: { ox: 354, oy: 215, k: 0.95 }, 2: { ox: 1070, oy: 411, k: 0.95 }, 3: { ox: 353, oy: 1141, k: 0.95 } } },
   karena: { key: 'karena', cx: 465, cy: 330, lat: 35.46444, lng: 139.63056, m: 0.165, up: 60, fit: { 1: { ox: 345, oy: 285, k: 1.35 }, 3: { ox: 1045, oy: 285, k: 1.35 }, 4: { ox: 345, oy: 855, k: 1.35 }, 5: { ox: 1045, oy: 855, k: 1.35 }, 7: { ox: 345, oy: 1435, k: 1.35 } } },
@@ -25,6 +25,7 @@ export const ARENA: Record<'vantelin' | 'yokoari' | 'karena' | 'osakajo' | 'esco
   ariake: { key: 'ariake', cx: 465, cy: 420, lat: 35.64327, lng: 139.79453, m: 0.158, up: 237, fit: { 1: { ox: 403, oy: 453, k: 1.25 }, 2: { ox: 434, oy: 393, k: 1.5 }, 3: { ox: 425, oy: 390, k: 1.333 }, 4: { ox: 481, oy: 397, k: 1.646 } } },
   // 点は公式の図から直した「第3展示館の真ん中からの距離（m）」（右が北・下が東）。第1展示館だけは向きと位置を見やすく変えてある＝pmAt
   portmesse: { key: 'portmesse', cx: 465, cy: 500, lat: 35.048133, lng: 136.845806, m: 1 / 2.2, up: 270, fit: { 1: { ox: 120, oy: 133, k: 2.2 }, 2: { ox: 120, oy: 133, k: 2.2 } } },
+  kitamesse: { key: 'kitamesse', cx: 465, cy: 450, lat: 33.889648, lng: 130.885406, m: 0.163, up: 15, fit: { 1: { ox: 640, oy: 737, k: 0.72 } } },
   marinemesse: { key: 'marinemesse', cx: 465, cy: 450, lat: 33.607263, lng: 130.402104, m: 0.186, up: 310, fit: { 1: { ox: 570, oy: 500, k: 0.85 }, 2: { ox: 575, oy: 527, k: 0.85 } } },
 };
 
@@ -192,6 +193,15 @@ const marinemesse: FloorToilet[] = [
   mm('mt2', 2, 896, 325, '山のモールの奥', 'Mountain Mall, far part', '山のモール 奥', 'Mountain Mall far', R), mm('mt1', 2, 895, 735, '山のモールの手前（入口側）', 'Mountain Mall, entrance side', '山のモール 手前', 'Mountain Mall near', { ...W, ...R }),
 ];
 
+/* ───── 北九州メッセ（公式の1階の図面。男女の別は書かれていない。業務員室の通路の1か所と3階の会議室は入れない） ───── */
+const km = maker(ARENA.kitamesse);
+const kitamesse: FloorToilet[] = [
+  km('ent', 1, 366, 258, 'エントランスホール（コインロッカーの奥）', 'Entrance hall, behind the coin lockers', '入口ホール', 'Entrance hall', R),
+  km('a1', 1, 1010, 512, 'A展示場の東側（AIMの側）', 'Hall A, east side (AIM side)', 'A 東側', 'A east', { ...W, ...R }), km('b1', 1, 1010, 820, 'B展示場の東側（AIMの側）', 'Hall B, east side (AIM side)', 'B 東側', 'B east', { ...W, ...R }), km('c1', 1, 1010, 1052, 'C展示場の東側（AIMの側）', 'Hall C, east side (AIM side)', 'C 東側', 'C east', { ...W, ...R }),
+  km('a2', 1, 283, 375, 'A展示場の西側', 'Hall A, west side', 'A 西側', 'A west', L), km('b2', 1, 283, 683, 'B展示場の西側', 'Hall B, west side', 'B 西側', 'B west', L), km('c2', 1, 283, 990, 'C展示場の西側', 'Hall C, west side', 'C 西側', 'C west', L),
+  km('u', 1, 492, 1264, 'C展示場の奥（ユーティリティースペースの横）', 'far end of Hall C, by the utility space', 'C 奥', 'C far', L),
+];
+
 const day = '2026-12-26';
 export const ARENAS: Floor[] = [
   { key: 'vantelin', venue: 'バンテリンドーム', title: 'バンテリンドーム ナゴヤ', en: 'Vantelin Dome Nagoya', prefecture: '愛知県', src: 'https://www.nagoya-dome.co.jp/guidemap.php', guide: 'https://www.nagoya-dome.co.jp/guidemap.php', checked: day, w: 930, h: 800, levels: [2, 3, 4, 5], toilets: vantelin },
@@ -204,5 +214,6 @@ export const ARENAS: Floor[] = [
   { key: 'ariake', venue: '有明アリーナ', en: 'Ariake Arena', prefecture: '東京都', src: 'https://ariake-arena.tokyo/floor/', guide: 'https://ariake-arena.tokyo/floor/', checked: day, w: 930, h: 840, levels: [1, 2, 3, 4], toilets: ariake },
   // リンクはトップページへ・「名古屋市国際展示場」と書く、が会場の決まり
   { key: 'portmesse', venue: 'ポートメッセ', title: 'ポートメッセなごや', en: 'Port Messe Nagoya', prefecture: '愛知県', src: 'https://portmesse.com/', guide: 'https://portmesse.com/', checked: day, w: 930, h: 1010, levels: [1, 2], toilets: portmesse },
+  { key: 'kitamesse', venue: '北九州メッセ', en: 'Kitakyushu Messe', prefecture: '福岡県', src: 'https://hello-kitakyushu.or.jp/messe/detail/', guide: 'https://hello-kitakyushu.or.jp/messe/detail/', checked: '2026-12-27', w: 930, h: 900, levels: [1], toilets: kitamesse },
   { key: 'marinemesse', venue: 'マリンメッセ福岡A館', en: 'Marine Messe Fukuoka Hall A', prefecture: '福岡県', src: 'https://www.marinemesse.or.jp/messe/facilities', guide: 'https://www.marinemesse.or.jp/messe/facilities', checked: day, w: 930, h: 940, levels: [1, 2], toilets: marinemesse },
 ];
