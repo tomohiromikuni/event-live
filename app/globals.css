@@ -2063,3 +2063,15 @@ body:has(.map-card.map-top.full) .sheet { z-index: 2701; }
   .fc { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .fc .vf-box { height: 62vh; }
 }
+
+/* 館内図：女性用・男性用・多目的の印（運営者の依頼 2026-12-27）。混み具合はふちの色のまま */
+.vf-pin .mk.s-f { background: #db2777; color: #fff; }
+.vf-pin .mk.s-m { background: #2563eb; color: #fff; }
+.vf-pin .mk.s-f::before, .vf-pin .mk.s-m::before { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 1.5px solid #fff; }
+.vf-kinds { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0 2px 8px; }
+.fl-sex { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 900; line-height: 1.3; color: var(--ink); white-space: nowrap; }
+.fl-sex i { flex: none; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--ink); background: #fff; }
+.fl-sex.s-f i { background: #db2777; color: #fff; }
+.fl-sex.s-m i { background: #2563eb; color: #fff; }
+.fl-badge + .fl-sex { margin-left: 6px; }
+.fl-line .fl-badge + .fl-sex, .fl-kind .fl-badge + .fl-sex { margin-left: 0; }

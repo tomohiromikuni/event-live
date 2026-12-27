@@ -19,6 +19,9 @@ const GENRE: Record<string, string> = {
 const CATEGORY: Record<string, string> = {
   gate: '<path d="M5.5 21V4.5a1.5 1.5 0 0 1 1.5-1.5h10a1.5 1.5 0 0 1 1.5 1.5V21M3 21h18"/><circle cx="15" cy="12.5" r="1"/>',
   toilet: '<circle cx="6.5" cy="4.5" r="1.8"/><circle cx="17.5" cy="4.5" r="1.8"/><path d="M4.5 9h4v6.5M4.5 9v6.5M5.5 15.5V21M7.5 15.5V21M17.5 8.5l-3.2 8h6.4zM16.3 16.5V21M18.7 16.5V21M12 3v18"/>',
+  toilet_f: '<g fill="currentColor" stroke-width="1.4"><circle cx="12" cy="4.4" r="2.7"/><path d="M12 8.6c-1.6 0-2.5.7-3 2.1L6.2 17h3.1v5h5.4v-5h3.1L15 10.7c-.5-1.4-1.4-2.1-3-2.1z"/></g>',
+  toilet_m: '<g fill="currentColor" stroke-width="1.4"><circle cx="12" cy="4.4" r="2.7"/><path d="M8.4 8.8h7.2a1.6 1.6 0 0 1 1.6 1.6v5.2h-2.1V22H8.9v-6.4H6.8v-5.2a1.6 1.6 0 0 1 1.6-1.6z"/></g>',
+  toilet_u: '<circle cx="10" cy="3.6" r="1.9" fill="currentColor"/><path d="M10 7.5v7h6l2.5 5.5M10 10.5h5M7.3 11.5a5.4 5.4 0 1 0 7.4 7"/>',
   food: '<path d="M3.5 11.5h17a8.5 8.5 0 0 1-17 0zM9 21h6M13.5 3L10 9.5M18.5 4l-5 5.5"/>',
   parking: '<rect x="3" y="3" width="18" height="18" rx="4.5"/><path d="M9.5 17V7h3.5a3 3 0 0 1 0 6H9.5"/>',
   traffic: '<path d="M3.5 16.5v-4.5L6 6.5h12l2.5 5.5v4.5zM3.5 12h17"/><circle cx="7.5" cy="16.5" r="2"/><circle cx="16.5" cy="16.5" r="2"/>',

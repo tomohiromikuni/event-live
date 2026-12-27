@@ -1,7 +1,7 @@
 'use client';
 import { Ajinomoto, ARENA_JUMPS, Ariake, BigSight, Escon, Hamasta, KArena, KitaMesse, Koshien, MarineMesse, OsakaJo, PortMesse, SaitamaArena, Vantelin, Yokoari } from './FloorArenas';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { floorLabel, FT, MK, MK_HALLS, type Floor, type FloorToilet } from '@/lib/venueFloor';
+import { floorIcon, floorLabel, floorSex, FT, MK, MK_HALLS, type Floor, type FloorSex, type FloorToilet } from '@/lib/venueFloor';
 import { IX, IX_62, IX_63, IX_C2 } from '@/lib/venueFloorIntex';
 import { SD } from '@/lib/venueFloorSapporo';
 import { NS } from '@/lib/venueFloorNissan';
@@ -450,7 +450,9 @@ export function FloorMini({ floor, toilet, lang }: { floor: Floor; toilet: Floor
 
 /** 名前から階・「（屋外）」を外す（階の札を別に出すため） */
 export const floorTitle = (name: string) => name.replace(/([ぁ-んァ-ヶ一-龠ー])[1-7]階 ?/, '$1 ').replace(/^(?:地下)?[1-7]階 /, '').replace(/^B?[1-7]F, (.)/, (_, c) => c.toUpperCase()).replace(/（屋外）| ?\(outdoor\)/, '').replace(/ [1-3]F\b/, '').replace(/ の/, 'の').trim();
-export const FloorBadge = ({ toilet, lang }: { toilet: FloorToilet; lang: Lang }) => <span className={`fl-badge ${toilet.floor ? '' : 'out'}`}>{toilet.floor ? floorLabel(toilet.floor, lang === 'ja') : lang === 'ja' ? '屋外' : 'Outdoor'}</span>;
+/** 女性用・男性用・多目的の印と文字（一覧・施設の画面・図の下の見方） */
+const SexMark = ({ sex, lang, plain }: { sex: FloorSex; lang: Lang; /** 男女の別が公式に書かれていない会場 */ plain?: boolean }) => <span className={`fl-sex s-${sex}`}><i aria-hidden dangerouslySetInnerHTML={{ __html: floorIcon(sex, 13) }} />{FT[sex === 'f' ? 'women' : sex === 'm' ? 'men' : sex === 'u' ? 'multi' : plain ? 'wcName' : 'both'][lang]}</span>;
+export const FloorBadge = ({ toilet, lang }: { toilet: FloorToilet; lang: Lang }) => <><span className={`fl-badge ${toilet.floor ? '' : 'out'}`}>{toilet.floor ? floorLabel(toilet.floor, lang === 'ja') : lang === 'ja' ? '屋外' : 'Outdoor'}</span>{floorSex(toilet) && <SexMark sex={floorSex(toilet)} lang={lang} />}</>;
 /** 設備（会場の公式の案内にあるものだけ）。list＝一覧の行では絵だけ */
 export function FloorFacts({ toilet: x, lang, list = false }: { toilet: FloorToilet; lang: Lang; list?: boolean }) {
   const items = [x.wc && { i: '♿', t: FT.wc[lang], s: x.wcSide === 'f' ? FT.babyW[lang] : x.wcSide === 'm' ? FT.menIn[lang] : '' }, x.os && { i: '✚', t: FT.os[lang] }, x.baby && { i: '🍼', t: FT.baby[lang], s: x.babyW ? FT.babyW[lang] : '' }].filter(Boolean) as { i: string; t: string; s?: string }[];
@@ -472,6 +474,7 @@ export default function VenueFloor({ floor, pins, lang, onPick, onClose, onBig, 
   const [all, setAll] = useState(true);
   const pz = usePanZoom(floor.w, floor.h, setAll, onPick);
   const lv = (n: number) => floorLabel(n, ja);
+  const kinds = (['f', 'm', 'u', ''] as FloorSex[]).filter((k) => floor.toilets.some((x) => floorSex(x) === k)); // 男女の分かれたトイレがある会場だけ、印の見方を出す
   useEffect(() => { onLevel?.(level); }, [level, onLevel]);
   return (
     <>
@@ -487,6 +490,7 @@ export default function VenueFloor({ floor, pins, lang, onPick, onClose, onBig, 
       <div className={`vf-jump${(JUMPS[floor.key] ?? []).length === 4 ? " four" : ""}`}>
         {(JUMPS[floor.key] ?? []).map((j) => <button key={j.ja} type="button" onClick={() => { if (j.level) setLevel(j.level); pz.region(j.at); }}>{ja ? j.ja : j.en}</button>)}
       </div>
+      {kinds.length > 1 && <p className="vf-kinds">{kinds.map((k) => <SexMark key={k} sex={k} lang={lang} plain={!kinds.includes('f') && !kinds.includes('m')} />)}</p>}
       <div className="vf-box">
         <div className="vf-scroll" ref={pz.box} role="group" aria-label={ja ? '館内図' : 'Floor map'}>
           <div className="vf-canvas whole" ref={pz.canvas} style={{ '--w': `${floor.w}px`, '--h': `${floor.h}px` } as CSSProperties}>

@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useState, type CSSProperties } from 'react';
 import VenueFloor, { FloorBadge, FloorFacts, floorTitle, usePanZoom, type FloorPin } from '@/components/VenueFloor';
-import { iconHtml } from '@/lib/icons';
+import { floorIcon, floorSex } from '@/lib/venueFloor';
 import type { Floor } from '@/lib/venueFloor';
 import type { FloorOriginal } from '@/lib/floorOriginals';
 
@@ -74,7 +74,7 @@ export default function FloorCompare({ floor, originals }: { floor: Floor; origi
   const change = useCallback((n: number) => { setLevel(n); setSel(null); setNth(0); }, []);
   const pins: FloorPin[] = floor.toilets.map((t, i) => ({
     id: i + 1, x: t.x, y: t.y, side: t.side, level: t.floor, title: t.name, label: t.short,
-    html: `<span class="mk" style="border-color:${sel === i + 1 ? '#e0245e' : '#0891b2'}">${iconHtml('category', 'toilet', '', 15)}</span>`,
+    html: `<span class="mk s-${floorSex(t)}" style="border-color:${sel === i + 1 ? '#f59e0b' : '#94a3b8'}">${floorIcon(floorSex(t))}</span>`,
   }));
   const list = originals.map((o, i) => ({ o, i })).filter(({ o }) => !o.levels || o.levels.includes(level));
   const now = list[Math.min(nth, list.length - 1)], t = sel ? floor.toilets[sel - 1] : null;

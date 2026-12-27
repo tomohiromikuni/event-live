@@ -16,7 +16,7 @@ import { distM, fromMeText, nameFromMe, type Geo } from '@/lib/fromMe';
 import { PUBLIC_SPOT_CATS, simplifyShapes, type MapShape } from '@/lib/shapes';
 import { venueDive } from '@/lib/venueDive';
 import VenueFloor, { FloorMini, FloorBadge, FloorFacts, floorTitle, type FloorPin } from './VenueFloor';
-import { floorInside, floorName, floorPart, floorToilet, FT } from '@/lib/venueFloor';
+import { floorIcon, floorInside, floorName, floorSex, floorPart, floorToilet, FT } from '@/lib/venueFloor';
 import { STAFF_SHOW_MS, STAFF_STALE_MS, staffLevel, staffQueueText, type StaffNow } from '@/lib/staffOptions';
 
 const LeafletMap = dynamic(() => import('./LeafletMap'), {
@@ -433,12 +433,12 @@ export default function EventLive(p: Props) {
   const floorSpots = (p.hide ?? []).includes('toilet') || p.simple ? [] : visibleSpots.filter((s) => s.source === 'venue' && floorToilet(s.ext_id));
   const floor = floorToilet(floorSpots[0]?.ext_id)?.fl;
   const floorPins: FloorPin[] = floorSpots.map((s) => {
-    const x = floorToilet(s.ext_id)!, c = catById.get(s.category_id)!, r = latestBySpot.get(s.id);
+    const x = floorToilet(s.ext_id)!, r = latestBySpot.get(s.id);
     const old = r && freshness(r.created_at, now) === 'stale';
     const badge = !r || (old && ageMinutes(r.created_at, now) >= 60) ? '' : old ? `<span class="mk-badge old">⚠️ ${escapeHtml(rel(r.created_at, now))}</span>`
       : `<span class="mk-badge" style="background:${levelColor(r.level)}">${escapeHtml(lab(r.label))}<em class="mk-time">${escapeHtml(rel(r.created_at, now))}</em></span>`;
     return { id: s.id, x: x.x, y: x.y, side: x.side, level: x.floor, title: nm(s.name), label: lang === 'ja' ? x.short : x.shortEn,
-      html: `<span class="mk${old ? ' stale' : ''}" style="border-color:${levelColor(r?.level)}">${iconHtml('category', c.slug, c.icon, 15)}${badge}</span>` };
+      html: `<span class="mk${old ? ' stale' : ''} s-${floorSex(x)}" style="border-color:${levelColor(r?.level)}">${floorIcon(floorSex(x))}${badge}</span>` };
   });
   const openFloor = () => {
     if (!venueDive(document.getElementById('map'), 'in', () => { setFloorMove('dive'); setFloorOpen(true); })) { setFloorMove(''); setFloorOpen(true); }
@@ -992,7 +992,7 @@ export default function EventLive(p: Props) {
             <div className="sheet-top">
               <div className="sheet-info">
                 {/* 種類（駐車場など）。名前が種類と同じ「駐車場」なら重ねて出さず、名前にアイコンを付ける */}
-                {selFloor && <div className="fl-kind"><FloorBadge toilet={selFloor} lang={lang} /><span className="muted small sheet-kind"><KindIcon kind="category" slug={selCat.slug} emoji={selCat.icon} size={15} strokeWidth={2.4} />{t(selCat.name)}</span></div>}
+                {selFloor && <div className="fl-kind"><FloorBadge toilet={selFloor} lang={lang} />{!floorSex(selFloor) && <span className="muted small sheet-kind"><KindIcon kind="category" slug={selCat.slug} emoji={selCat.icon} size={15} strokeWidth={2.4} />{t(selCat.name)}</span>}</div>}
                 {!selFloor && nameParts(sel).title !== t(selCat.name) && <div className="muted small sheet-kind"><KindIcon kind="category" slug={selCat.slug} emoji={selCat.icon} size={15} strokeWidth={2.4} />{t(selCat.name)}</div>}
                 <h3>{nameParts(sel).title === t(selCat.name) && <KindIcon kind="category" slug={selCat.slug} emoji={selCat.icon} size={20} strokeWidth={2.4} />}{selFloor ? floorTitle(nameParts(sel).title) : nameParts(sel).title}</h3>
                 {selFloor ? <FloorFacts toilet={selFloor} lang={lang} /> : <Chips s={sel} className="in-sheet" />}

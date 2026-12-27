@@ -1,3 +1,4 @@
+import { iconHtml } from './icons';
 import type { Q } from './db';
 import type { Lang } from './i18n';
 import { todayJST } from './dates';
@@ -103,6 +104,11 @@ export const floorsToCheck = (now = Date.now()) => FLOORS.filter((fl) => now - D
 const TOILETS = new Map(FLOORS.flatMap((fl) => fl.toilets.map((x) => [x.ext, { ...x, fl }] as const)));
 /** 館内図だけに出すトイレか（まわりの地図・一覧・件数には入れない） */
 export const floorInside = (s: { source?: string; ext_id?: string }) => s.source === 'venue' && !!TOILETS.get(s.ext_id ?? '')?.inside;
+/** 女性用だけ f・男性用だけ m・多目的／男女共用だけ u。どれでもなければ男女とも（会場の公式の案内から付けた名前で決まる・運営者の依頼 2026-12-27：印を分ける） */
+export type FloorSex = 'f' | 'm' | 'u' | '';
+export const floorSex = (x: { name: string }): FloorSex => (/女(?:子|性用?)トイレ/.test(x.name) ? 'f' : /男(?:子|性用?)トイレ/.test(x.name) ? 'm' : /多目的トイレ|男女共用|男女兼用|バリアフリートイレ/.test(x.name) ? 'u' : '');
+/** 印の丸の中の絵 */
+export const floorIcon = (sex: FloorSex, size = 15) => iconHtml('category', sex ? `toilet_${sex}` : 'toilet', '', size);
 export const floorToilet = (ext?: string | null) => (ext ? TOILETS.get(ext) : undefined);
 
 /** スタジアム・ドーム・展示場など、形の決まった大きな会場か（「公式のガイドマップを教えてください」の枠を出さない・運営者の依頼 2026-12-26） */
@@ -185,6 +191,9 @@ export const FT = {
   rooms: w('個室の数', 'Stalls', '隔间数', '隔間數', '칸 수', 'Số buồng'),
   women: w('女性用', 'Women', '女', '女', '여성', 'Nữ'),
   men: w('男性用', 'Men', '男', '男', '남성', 'Nam'),
+  multi: w('多目的・共用', 'Accessible / all-gender', '无障碍・男女共用', '無障礙・男女共用', '다목적・공용', 'Đa năng / dùng chung'),
+  wcName: w('トイレ', 'Toilets', '厕所', '廁所', '화장실', 'Nhà vệ sinh'),
+  both: w('男女とも', 'Women & men', '男女均有', '男女皆有', '남녀 모두', 'Cả nam và nữ'),
   limited: w('使えない日があります', 'Closed on some days', '部分日期无法使用', '部分日期無法使用', '이용할 수 없는 날이 있습니다', 'Có ngày không dùng được'),
   approx: w('位置は目安', 'approx. location', '位置为大致', '位置為大致', '위치는 대략적', 'vị trí gần đúng'),
   big: w('大きく', 'Enlarge', '放大', '放大', '크게', 'Phóng to'),
