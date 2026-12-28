@@ -441,6 +441,21 @@ export function ToyotaArena({ ja, level }: P) {
   </>;
 }
 
+/** みずほPayPayドーム福岡：丸いドーム。右がホームベース側（3ゲート）・左が外野側（7ゲート） */
+export function PayPayDome({ ja, level }: P) {
+  const { t, X, Y, cx, cy } = kit('paypay', level, ja);
+  const ring = (r: number, fill: string, o = 1) => <circle key={r} cx={cx} cy={cy} r={r} fill={fill} stroke={INK} strokeWidth={2} strokeOpacity={o} />;
+  const gates: [string, number, number][] = [['1', 382, 75], ['2', 580, 150], ['3', 657, 350], ['4', 580, 548], ['5', 382, 625], ['6', 185, 548], ['7', 84, 350], ['8', 185, 150]];
+  const aisles: [string, number, number][] = [['3', 358, 135], ['4', 398, 135], ['8', 534, 200], ['12', 600, 335], ['13', 600, 371], ['17', 528, 508], ['21', 400, 566], ['22', 360, 566], ['28', 166, 391], ['29', 166, 319], ['31', 213, 214]];
+  return <>
+    {ring(306, HALL)}{ring(236, SEAT, 0.4)}{ring(204, '#fff', 0.4)}{ring(150, FIELD, 0.35)}
+    {t(382, 345, 'グラウンド', 'Field', { s: 22, w: 900, c: INK })}{t(455, 372, 'ホームベース側 →', 'Home side →', { s: 12 })}{t(309, 372, '← 外野側', '← Outfield', { s: 12 })}
+    {aisles.map(([n, x, y]) => t(x, y, n, n, { s: 13 }))}
+    {gates.map(([n, x, y]) => <g key={n}><circle cx={X(x)} cy={Y(y)} r={14} fill={INK} /><text x={X(x)} y={Y(y) + 6} fontSize={16} fontWeight={900} fill="#fff" textAnchor="middle">{n}</text></g>)}
+    <text x={cx} y={738} fontSize={13} fontWeight={700} fill={SOFT} textAnchor="middle">{ja ? '黒い丸＝ゲートの番号・小さい数字＝通路の番号' : 'Black circles = gates, small numbers = aisles'}</text>
+  </>;
+}
+
 type Jump = { ja: string; en: string; at: [number, number, number, number]; level?: number };
 /** 行きたい所へ寄るボタン（場所は館内図の点） */
 export const ARENA_JUMPS: Record<string, Jump[]> = {
@@ -457,6 +472,7 @@ export const ARENA_JUMPS: Record<string, Jump[]> = {
   ajinomoto: [{ ja: 'バック', en: 'Back', at: [230, 60, 720, 330] }, { ja: 'メイン', en: 'Main', at: [200, 520, 740, 770] }, { ja: '北', en: 'North', at: [40, 170, 340, 640] }, { ja: '南', en: 'South', at: [590, 170, 890, 640] }],
   koshien: [{ ja: 'レフト側', en: 'Left field', at: [40, 20, 470, 330], level: 3 }, { ja: 'ライト側', en: 'Right field', at: [460, 20, 890, 330], level: 3 }, { ja: '3塁側', en: '3B side', at: [40, 310, 470, 780], level: 3 }, { ja: '1塁側', en: '1B side', at: [460, 310, 890, 780], level: 3 }],
   hamasta: [{ ja: '3塁側', en: '3B side', at: [140, 300, 470, 700], level: 2 }, { ja: '1塁側', en: '1B side', at: [430, 300, 760, 700], level: 2 }, { ja: 'ウィング席', en: 'Wing seats', at: [10, 60, 920, 520], level: 3 }, { ja: '外野', en: 'Outfield', at: [130, 60, 770, 330], level: 1 }],
+  paypay: [{ ja: '1〜7通路', en: 'Aisles 1–7', at: [250, 60, 720, 330] }, { ja: '9〜16通路', en: 'Aisles 9–16', at: [560, 190, 860, 560] }, { ja: '18〜25通路', en: 'Aisles 18–25', at: [250, 450, 720, 720] }, { ja: '26〜32通路', en: 'Aisles 26–32', at: [90, 150, 410, 560] }],
   toyota: [{ ja: '3階 左側', en: '3F left', at: [90, 220, 470, 640], level: 3 }, { ja: '3階 右側', en: '3F right', at: [460, 220, 840, 640], level: 3 }, { ja: '4階 上側', en: '4F top', at: [90, 40, 840, 380], level: 4 }, { ja: '4階 下側', en: '4F bottom', at: [90, 460, 840, 700], level: 4 }],
   budokan: [{ ja: '1階 北東', en: '1F NE', at: [500, 60, 900, 370], level: 1 }, { ja: '1階 南側', en: '1F south', at: [130, 360, 800, 720], level: 1 }, { ja: '2階 西・南', en: '2F W / S', at: [60, 220, 520, 720], level: 2 }, { ja: '2階 東・南', en: '2F E / S', at: [410, 220, 880, 720], level: 2 }],
   ssa: [{ ja: 'A・B側', en: 'Gates A/B', at: [350, 10, 890, 740], level: 2 }, { ja: '西側', en: 'West', at: [10, 100, 350, 640], level: 2 }, { ja: 'S1・S2側', en: 'Gates S1/S2', at: [520, 100, 910, 700], level: 1 }, { ja: 'Nゲート', en: 'Gate N', at: [30, 200, 360, 620], level: 4 }],

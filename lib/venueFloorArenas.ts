@@ -13,7 +13,7 @@ type Opt = Partial<Pick<FloorToilet, 'wc' | 'os' | 'baby' | 'babyW'>> & { only?:
 export type Fit = { ox: number; oy: number; k: number; /** この階だけ、館内図の1が何mかがちがうとき */ m?: number };
 type Venue = { key: string; cx: number; cy: number; lat: number; lng: number; /** 館内図の1が何mか */ m: number; /** 図の上の方角（北＝0・東＝90） */ up: number; fit: Record<number, Fit> };
 
-export const ARENA: Record<'vantelin' | 'yokoari' | 'karena' | 'osakajo' | 'escon' | 'ajinomoto' | 'bigsight' | 'ariake' | 'portmesse' | 'marinemesse' | 'kitamesse' | 'koshien' | 'hamasta' | 'ssa' | 'budokan' | 'toyota', Venue> = {
+export const ARENA: Record<'vantelin' | 'yokoari' | 'karena' | 'osakajo' | 'escon' | 'ajinomoto' | 'bigsight' | 'ariake' | 'portmesse' | 'marinemesse' | 'kitamesse' | 'koshien' | 'hamasta' | 'ssa' | 'budokan' | 'toyota' | 'paypay', Venue> = {
   vantelin: { key: 'vantelin', cx: 465, cy: 420, lat: 35.185955, lng: 136.947395, m: 0.377, up: 105, fit: { 2: { ox: 683, oy: 718, k: 300 / 593 }, 3: { ox: 661, oy: 695, k: 300 / 553 }, 4: { ox: 535, oy: 537, k: 300 / 477 }, 5: { ox: 709, oy: 673, k: 300 / 597 } } },
   yokoari: { key: 'yokoari', cx: 465, cy: 410, lat: 35.51227, lng: 139.62019, m: 0.194, up: 45, fit: { 1: { ox: 354, oy: 215, k: 0.95 }, 2: { ox: 1070, oy: 411, k: 0.95 }, 3: { ox: 353, oy: 1141, k: 0.95 } } },
   karena: { key: 'karena', cx: 465, cy: 330, lat: 35.46444, lng: 139.63056, m: 0.165, up: 60, fit: { 1: { ox: 345, oy: 285, k: 1.35 }, 3: { ox: 1045, oy: 285, k: 1.35 }, 4: { ox: 345, oy: 855, k: 1.35 }, 5: { ox: 1045, oy: 855, k: 1.35 }, 7: { ox: 345, oy: 1435, k: 1.35 } } },
@@ -32,6 +32,8 @@ export const ARENA: Record<'vantelin' | 'yokoari' | 'karena' | 'osakajo' | 'esco
   ssa: { key: 'ssa', cx: 465, cy: 370, lat: 35.895, lng: 139.6308, m: 0.3, up: 20, fit: { 1: { ox: 310, oy: 235, k: 1.4 }, 2: { ox: 310, oy: 249, k: 1.4 }, 3: { ox: 322, oy: 226, k: 1.4 }, 4: { ox: 324, oy: 215, k: 1.4 }, 5: { ox: 300, oy: 204, k: 1.4 } } },
   // 1階は客席の外の壁まで、2階は外の通路まで。建物は北から東へ約13度まわっている（地図データの外形）
   budokan: { key: 'budokan', cx: 465, cy: 365, lat: 35.693358, lng: 139.749872, m: 0.146, up: 13, fit: { 1: { ox: 556, oy: 1352, k: 0.528 }, 2: { ox: 553, oy: 1289, k: 0.652 } } },
+  // 図の右がホームベース側（3ゲート）。図の向き（方角）は確かめられないので、緯度経度は会場の真ん中へ寄せる（m を小さく）＝外の地図でちがう方角に出さない
+  paypay: { key: 'paypay', cx: 465, cy: 385, lat: 33.59528, lng: 130.36222, m: 0.06, up: 0, fit: { 99: { ox: 382, oy: 350, k: 1.1 } } },
   // 図の下がメインゲート。向きは、まわりの街区の向き（地図データ）に合わせた目安
   toyota: { key: 'toyota', cx: 465, cy: 365, lat: 35.626398, lng: 139.780572, m: 0.17, up: 326, fit: { 3: { ox: 900, oy: 604, k: 0.6 }, 4: { ox: 900, oy: 631, k: 0.6 }, 5: { ox: 900, oy: 645, k: 0.56 } } },
   marinemesse: { key: 'marinemesse', cx: 465, cy: 450, lat: 33.607263, lng: 130.402104, m: 0.186, up: 310, fit: { 1: { ox: 570, oy: 500, k: 0.85 }, 2: { ox: 575, oy: 527, k: 0.85 } } },
@@ -292,6 +294,18 @@ const toyota: FloorToilet[] = [
   ty('w', 5, 412, 1032, 'スカイラウンジの左の奥', 'left end of the Sky Lounge', 'ラウンジの奥', 'Lounge end', { multi: true, ...L }), ty('f', 5, 461, 1076, 'スカイラウンジの左', 'left of the Sky Lounge', 'ラウンジの左', 'Lounge left', { only: 'f', ...L }), ty('m', 5, 520, 1112, 'スカイラウンジの左・エレベーター寄り', 'left of the Sky Lounge, by the elevator', 'エレベーター寄り', 'By elevator', { only: 'm' }),
 ];
 
+/* ───── みずほPayPayドーム福岡（公式サイト「ショップ・施設」の図・2026-12-28 に確認。図のファイルの日付は2022年）。何階か・車いす対応の印は図に無いので書かない ───── */
+const pp = maker(ARENA.paypay);
+const pa = (id: string, x: number, y: number, n: string, o: Opt = {}) => pp(id, 99, x, y, `${n}通路の近く`, `near aisles ${n.replace('・', '/')}`, `${n}通路`, `Aisles ${n.replace('・', '/')}`, o);
+const F = { only: 'f' } as const, M = { only: 'm' } as const;
+const paypay: FloorToilet[] = [
+  pa('1', 309, 157, '1・2', U), pa('5', 454, 155, '5・6', { ...F, ...U }), pa('6', 487, 172, '6・7', R), pa('9', 564, 248, '9・10', { ...F, ...L }), pa('10', 576, 283, '10・11', L),
+  pa('14', 572, 426, '14・15', L), pa('15', 557, 456, '15・16', { ...F, ...L }), pa('18', 482, 530, '18・19', R), pa('19', 452, 535, '19・20', F), pa('23', 314, 544, '23・24'), pa('24', 281, 528, '24・25', { ...F, ...L }),
+  pa('26', 211, 460, '26・27', { ...M, ...R }), pa('27', 189, 412, '27・28', { ...F, ...R }), pa('29', 183, 295, '29・30', { ...F, ...R }), pa('30', 207, 242, '30・31', { ...M, ...R }), pa('32', 279, 171, '32・1', { ...F, ...L }),
+  pp('g2', 99, 605, 219, '2ゲートの近く', 'near Gate 2', '2ゲート', 'Gate 2', { ...F, ...L }), pp('g4', 99, 534, 557, '4ゲートの近く', 'near Gate 4', '4ゲート', 'Gate 4', F), pp('g7', 99, 125, 354, '7ゲートの近く', 'near Gate 7', '7ゲート', 'Gate 7', { ...F, ...R }),
+  pp('o8', 99, 267, 90, 'ゲートの外・1ゲートと8ゲートの間', 'outside, between Gates 1 and 8', '1・8ゲートの間（外）', 'Gates 1/8 (outside)', L), pp('o2', 99, 652, 259, 'ゲートの外・2ゲートと3ゲートの間', 'outside, between Gates 2 and 3', '2・3ゲートの間（外）', 'Gates 2/3 (outside)'), pp('o7', 99, 106, 420, 'ゲートの外・6ゲートと7ゲートの間', 'outside, between Gates 6 and 7', '6・7ゲートの間（外）', 'Gates 6/7 (outside)'),
+];
+
 const day = '2026-12-26';
 export const ARENAS: Floor[] = [
   { key: 'vantelin', venue: 'バンテリンドーム', title: 'バンテリンドーム ナゴヤ', en: 'Vantelin Dome Nagoya', prefecture: '愛知県', src: 'https://www.nagoya-dome.co.jp/guidemap.php', guide: 'https://www.nagoya-dome.co.jp/guidemap.php', checked: day, w: 930, h: 800, levels: [2, 3, 4, 5], toilets: vantelin },
@@ -311,4 +325,5 @@ export const ARENAS: Floor[] = [
   { key: 'ssa', venue: 'GMOアリーナさいたま', en: 'GMO Arena Saitama', prefecture: '埼玉県', src: 'https://arena.gmo/floor_map/stadium.html', guide: 'https://arena.gmo/floor_map/stadium.html', checked: '2026-12-27', w: 930, h: 760, levels: [1, 2, 3, 4, 5], toilets: ssa },
   { key: 'budokan', venue: '日本武道館', en: 'Nippon Budokan', prefecture: '東京都', src: 'https://www.nipponbudokan.or.jp/', guide: 'https://www.nipponbudokan.or.jp/', posted: 'https://trend-dogman.com/nipponbudokan/', checked: '2026-12-27', w: 930, h: 730, levels: [1, 2], toilets: budokan },
   { key: 'toyota', venue: 'TOYOTA ARENA TOKYO', en: 'TOYOTA ARENA TOKYO', prefecture: '東京都', src: 'https://www.toyota-arena-tokyo.jp/about-the-arena/main-arena/floor-map/', guide: 'https://www.toyota-arena-tokyo.jp/about-the-arena/main-arena/floor-map/', checked: '2026-12-28', w: 930, h: 760, levels: [3, 4, 5], toilets: toyota },
+  { key: 'paypay', venue: 'PayPayドーム', title: 'みずほPayPayドーム福岡', en: 'Mizuho PayPay Dome Fukuoka', prefecture: '福岡県', src: 'https://www.softbankhawks.co.jp/stadium/shop.html', guide: 'https://www.softbankhawks.co.jp/stadium/shop.html', checked: '2026-12-28', w: 930, h: 770, levels: [99], toilets: paypay },
 ];
