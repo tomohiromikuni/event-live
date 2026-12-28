@@ -15,6 +15,9 @@ export const GOODS_OPTIONS = [
 export const GOODS_SOLD = { value: 'soldout', label: '売り切れあり', level: 4 } as const;
 /** 「長い列」を押した人にだけ聞く、だいたいの人数（任意） */
 export const GOODS_PEOPLE = [{ value: 50, ask: '50人くらい', show: '約50人' }, { value: 100, ask: '100人くらい', show: '約100人' }, { value: 200, ask: '200人以上', show: '200人以上' }] as const;
+/** 参拝の列は桁がちがうので別の目安（運営者の依頼 2026-12-28） */
+export const PRAY_PEOPLE = [{ value: 100, ask: '100人くらい', show: '約100人' }, { value: 500, ask: '500人くらい', show: '約500人' }, { value: 1000, ask: '1000人以上', show: '1000人以上' }] as const;
+export const peopleFor = (shop: string): readonly { value: number; ask: string; show: string }[] => (shop === 'q:pray' ? PRAY_PEOPLE : GOODS_PEOPLE);
 export const MAX_SHOPS = 5;
 
 /** 公式で確かめられた売り場の名前（「／」区切り・5か所まで）。無ければ「グッズ売り場の列」1つだけ */
@@ -109,7 +112,7 @@ export function goodsNow(all: GoodsReport[], shop: string, now: number): (Consen
   if (c.report.value === 'long') {
     const last = new Map<string, GoodsReport>();
     for (const r of [...list].sort((a, b) => a.created_at - b.created_at)) if (ageMinutes(r.created_at, now) < (c.stale ? 60 : 30)) last.set(r.who, r);
-    const n = GOODS_PEOPLE.map((p) => ({ p, n: [...last.values()].filter((r) => r.value === 'long' && r.people === p.value).length })).sort((a, b) => b.n - a.n);
+    const n = peopleFor(shop).map((p) => ({ p, n: [...last.values()].filter((r) => r.value === 'long' && r.people === p.value).length })).sort((a, b) => b.n - a.n);
     if (n[0].n > 0 && n[0].n > n[1].n) people = n[0].p.show;
   }
   return { ...c, people };

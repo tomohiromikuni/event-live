@@ -4,7 +4,7 @@ import { isOngoing, todayJST } from './dates';
 import { currentNotices, stopsToday } from './orgNotice';
 import { getOrCreateClientId, ipHash, LIMITS, waitText } from './posting';
 import { currentClientId } from './contrib';
-import { GOODS_OPTIONS, GOODS_PEOPLE, GOODS_SIZES, GOODS_SOLD, goodsItems, goodsShops, goodsSoldItems, hasGoods, sameAct, type GoodsItem, type GoodsReport, type PastGoods } from './goods';
+import { GOODS_OPTIONS, GOODS_PEOPLE, PRAY_PEOPLE, GOODS_SIZES, GOODS_SOLD, goodsItems, goodsShops, goodsSoldItems, hasGoods, sameAct, type GoodsItem, type GoodsReport, type PastGoods } from './goods';
 import { isLockerShop, LOCKER_OPTIONS, lockerShop } from './lockers';
 import { lockersOf } from './hall';
 import { isQueueShop, queueFor, queueOf, QUEUES } from './queues';
@@ -102,7 +102,8 @@ export async function setGoodsItem(id: number, item: string, size: string, on: b
 /** 「長い列」の人数（任意）：いま投稿した本人だけ・10分以内 */
 export async function setGoodsPeople(id: number, people: number): Promise<{ ok: boolean; event_id?: number }> {
   const cid = await currentClientId();
-  if (!cid || !GOODS_PEOPLE.some((p) => p.value === people)) return { ok: false };
-  const r = await one<{ event_id: number }>("UPDATE goods_reports SET people = $1 WHERE id = $2 AND client_id = $3 AND value = 'long' AND created_at >= $4 RETURNING event_id", [people, id, cid, Date.now() - 600_000]);
+  const all = GOODS_PEOPLE.some((p) => p.value === people), pray = PRAY_PEOPLE.some((p) => p.value === people);
+  if (!cid || (!all && !pray)) return { ok: false };
+  const r = await one<{ event_id: number }>("UPDATE goods_reports SET people = $1 WHERE id = $2 AND client_id = $3 AND value = 'long' AND created_at >= $4 AND CASE WHEN shop = 'q:pray' THEN $5::int ELSE $6::int END = 1 RETURNING event_id", [people, id, cid, Date.now() - 600_000, pray ? 1 : 0, all ? 1 : 0]);
   return r ? { ok: true, event_id: r.event_id } : { ok: false };
 }
