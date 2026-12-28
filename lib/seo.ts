@@ -48,13 +48,13 @@ function cityArea(e: Pick<EventCard, 'name' | 'city'>): string {
 }
 
 /** 会場の中だけのページ（ライブ・スポーツ・lib/hall.ts）で載せているもの */
-type Hall = { goods: boolean; locker: boolean; only?: boolean };
+type Hall = { /** グッズの言葉（goodsWord・出さないときは空） */ goods: string; gate?: boolean; locker: boolean; only?: boolean };
 export function eventTitle(e: EventCard, f?: Facts, hall?: Hall) {
   const hide = e.hide_cats ?? '';
   const hasShuttle = !hide.includes('shuttle') && (!!e.shuttle_info?.trim() || !!f?.shuttle);
   const hasTraffic = !!e.traffic_info?.trim();
   // 「イベント名＋駐車場 空き情報」でも引っかかるよう「空き情報」を入れる（運営者の依頼 2026-12）
-  const topics = hall ? [...(hall.goods ? ['グッズの列・売り切れ'] : []), ...(hall.locker ? ['コインロッカー'] : []), ...(hall.only ? [] : ['トイレ'])] : [f?.tempParking ? '臨時駐車場の空き情報' : '駐車場の空き情報', ...(hasShuttle ? ['シャトルバス'] : []), ...(hide.includes('toilet') ? [] : ['トイレ']), ...(hasTraffic ? ['交通規制'] : [])];
+  const topics = hall ? [...(hall.goods || hall.gate ? [hall.goods || '入場の列'] : []), ...(hall.locker ? ['コインロッカー'] : []), ...(hall.only ? [] : ['トイレ'])] : [f?.tempParking ? '臨時駐車場の空き情報' : '駐車場の空き情報', ...(hasShuttle ? ['シャトルバス'] : []), ...(hide.includes('toilet') ? [] : ['トイレ']), ...(hasTraffic ? ['交通規制'] : [])];
   // 会場名でも引っかかるよう、短くて1か所の会場名なら最後に添える（運営者の依頼 2026-12・切れても大事な言葉は前にある）
   const v = e.venue_name && e.venue_name.length <= 15 && !/[、,，/／]|ほか|各所|市内|町内|一帯|など/.test(e.venue_name) && !e.name.includes(e.venue_name) ? e.venue_name : '';
   // 開催エリア（市区町村）でも引っかかるよう、名前・会場名に含まれないときは添える（運営者の依頼 2026-12：「大仙市 臨時駐車場」など）
@@ -74,7 +74,7 @@ export function eventDescription(e: EventCard, f?: Facts, hall?: Hall) {
   };
   const venue = e.venue_name && e.venue_name.length <= 25 ? e.venue_name : '';
   const place = `${e.prefecture}${e.city}${venue ? `・${venue}` : ''}`;
-  if (hall) return `${e.name}の${[hall.goods && 'グッズ売り場の列・売り切れ', hall.goods && '入場の列', hall.locker && 'コインロッカーの空き', hall.only ? '' : 'トイレの混雑状況'].filter(Boolean).join('・')}がわかる「イベナウ！」。${fmtRange(e.start_date, e.end_date)}・${place}。${hall.only ? '' : `${hall.locker ? 'コインロッカーと館内のトイレの場所' : '館内のトイレの場所'}も確認できます。`}当日は来場者の投稿をリアルタイムで見られます。`;
+  if (hall) return `${e.name}の${[hall.goods, hall.gate && '入場の列', hall.locker && 'コインロッカーの空き', hall.only ? '' : 'トイレの混雑状況'].filter(Boolean).join('・')}がわかる「イベナウ！」。${fmtRange(e.start_date, e.end_date)}・${place}。${hall.only ? '' : `${hall.locker ? 'コインロッカーと館内のトイレの場所' : '館内のトイレの場所'}も確認できます。`}当日は来場者の投稿をリアルタイムで見られます。`;
   const counts = f ? [
     f.tempParking && `臨時駐車場${f.tempParking}か所`,
     f.tempToilet && `仮設トイレ${f.tempToilet}か所`,

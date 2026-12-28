@@ -4,7 +4,7 @@ import { isOngoing, todayJST } from './dates';
 import { currentNotices, stopsToday } from './orgNotice';
 import { getOrCreateClientId, ipHash, LIMITS, waitText } from './posting';
 import { currentClientId } from './contrib';
-import { GOODS_OPTIONS, peopleFor, scaleOf, GOODS_SIZES, GOODS_SOLD, GOODS_END, isPickup, PICKUP_NONE, ITEM_OPTIONS, goodsItems, goodsShops, goodsSoldItems, hasGoods, sameAct, type GoodsItem, type GoodsReport, type PastGoods } from './goods';
+import { GOODS_OPTIONS, peopleFor, scaleOf, GOODS_SIZES, GOODS_SOLD, GOODS_END, isPickup, isSoccer, PICKUP_NONE, ITEM_OPTIONS, goodsItems, goodsShops, goodsSoldItems, hasGoods, sameAct, type GoodsItem, type GoodsReport, type PastGoods } from './goods';
 import { isLockerShop, LOCKER_OPTIONS, lockerShop } from './lockers';
 import { lockersOf } from './hall';
 import { goodsEndFrom } from './gateFirst';
@@ -46,7 +46,7 @@ export async function postGoods(eventId: number, shop: string, value: string): P
   if (locker || queue) { /* 場所は上で確かめた */ } else if (shops.length ? !shops.includes(shop) : shop !== '') return { ok: false, error: '売り場の案内が変わりました。ページを読み直してください' };
   const why = await closed(eventId, e);
   if (why) return { ok: false, error: why };
-  if (isPickup(shop) && (value === GOODS_SOLD.value || value === GOODS_END.value)) return { ok: false, error: '投稿できませんでした' };
+  if ((isPickup(shop) || isSoccer(e)) && (value === GOODS_SOLD.value || value === GOODS_END.value)) return { ok: false, error: '投稿できませんでした' };
   if (value === GOODS_END.value) { const from = goodsEndFrom(e, todayJST()); if (!from || Date.now() < from) return { ok: false, error: '「販売は終わっていた」は、始まってから押せます' }; }
   const cid = await getOrCreateClientId(), iph = await ipHash(), now = Date.now();
   // 売り切れは1人1日1回（もう押していれば、その投稿を返すだけ）
@@ -92,7 +92,7 @@ export async function pastGoods(e: { id: number; name: string; start_date: strin
 /** 商品ごとの在庫（まだある・残りわずか・売り切れ）。公式の商品名だけ・1人1日1つの答え（押し直すと書きかえ・value が空なら取り消し） */
 export async function postGoodsItem(eventId: number, shop: string, item: string, value: string, size: string): Promise<Res> {
   const e = await event(eventId), it = e && goodsItems(e.goods_items).find((x) => x.name === item), shops = goodsShops(e?.goods_shops);
-  if (!e || !it || !hasGoods(e) || (shops.length ? !shops.includes(shop) : shop !== '')) return { ok: false, error: '商品の一覧が変わりました。ページを読み直してください' };
+  if (!e || !it || !hasGoods(e) || isSoccer(e) || (shops.length ? !shops.includes(shop) : shop !== '')) return { ok: false, error: '商品の一覧が変わりました。ページを読み直してください' };
   if (value && (!ITEM_OPTIONS.some((o) => o.value === value) || (value === GOODS_SOLD.value ? !sizeOk(it, size) : size !== ''))) return { ok: false, error: '投稿できませんでした' };
   const why = await closed(eventId, e);
   if (why) return { ok: false, error: why };

@@ -23,7 +23,7 @@ import { noticeItems } from '@/lib/notice';
 import { siteUrl } from '@/lib/site';
 import ShareBlock from '@/components/ShareBlock';
 import GoodsCard from '@/components/GoodsCard';
-import { goodsItems, goodsShops, isPickup, goodsTags, scaleOf, hasGoods } from '@/lib/goods';
+import { goodsItems, goodsShops, isPickup, isSoccer, goodsWord, goodsTags, scaleOf, hasGoods } from '@/lib/goods';
 import { pastGoods, recentGoods } from '@/lib/goodsStore';
 import LockerCard from '@/components/LockerCard';
 import { hallPage, isHallGenre, lockersOf } from '@/lib/hall';
@@ -112,8 +112,9 @@ export async function eventMetadata(slug: string, lang: Lang): Promise<Metadata>
   // 載っている駐車場・トイレの数（タイトル・説明文に実際の数だけ入れる）
   const facts = (await cardFacts([e.id]).catch(() => null))?.get(e.id);
   const floorIn = isHallGenre(e) && !(e.hide_cats ?? '').includes('toilet') && (await q<{ x: number }>("SELECT 1 AS x FROM spots WHERE event_id = $1 AND source = 'venue' LIMIT 1", [e.id]).catch(() => [])).length > 0;
-  const hall = floorIn || (hallPage(e) && hasGoods(e));
-  const topics = hall ? { goods: hasGoods(e), locker: !!lockersOf(e)?.places.length, only: !floorIn } : undefined; // 会場の中だけのページ（lib/hall.ts）
+  const gate = queueFor(e) === 'gate';
+  const hall = floorIn || (hallPage(e) && (hasGoods(e) || gate));
+  const topics = hall ? { goods: goodsWord(e), gate, locker: !!lockersOf(e)?.places.length, only: !floorIn } : undefined; // 会場の中だけのページ（lib/hall.ts）
   const title = eventTitle(e, facts, topics);
   const description = eventDescription(e, facts, topics);
   // 現地の新しい投稿があるときは「いまの状況」入りの共有画像（URLを10分ごとに変えて、X・LINE の古い画像の使い回しを避ける）。無ければ写真か、名前入りの画像
@@ -261,11 +262,11 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
   // ライブ・スポーツは「会場の中だけ」のページ（運営者の判断 2026-12-28・lib/hall.ts）。館内図を消している会場は、ふつうのページにもどる
   const floorOn = lang === 'ja' && !hide.has('toilet') && e.map_mode !== 'simple' && spots.some((s) => s.source === 'venue');
   const hallE = { name: raw!.name, venue_name: raw!.venue_name, prefecture: raw!.prefecture, genre_slug: genre.slug };
-  const goodsOn = hasGoods(e);
+  const goodsOn = hasGoods(e), gWord = goodsWord(e), lineOnly = isSoccer({ name: raw!.name, genre_slug: genre.slug }); // サッカーは列だけ
   const queue = queueFor({ ...hallE, start_date: e.start_date, end_date: e.end_date }); // 入場の列・参拝の列（2026-12-28）
   const ongoing = isOngoing(e.start_date, e.end_date);
   const stopped = ongoing ? stopsToday(notices) : undefined; // 主催者が「今日は中止」「終了しました」を出している
-  const goodsOnly = lang === 'ja' && !floorOn && goodsOn && !stopped && hallPage(hallE); // 館内図の無い会場（館内図がまだ入っていない新しいページも）はグッズの列だけ
+  const goodsOnly = lang === 'ja' && !floorOn && (goodsOn || queue === 'gate') && !stopped && hallPage(hallE); // 館内図の無い会場（館内図がまだ入っていない新しいページも）はグッズの列だけ
   const hall = goodsOnly || (floorOn && isHallGenre(hallE));
   const lockers = floorOn && !e.is_sample ? lockersOf(hallE) : undefined;
 
@@ -286,16 +287,16 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
     : `${e.start_date.slice(0, 4) !== thisYear ? `${e.start_date.slice(0, 4)}年 ` : ''}${md(e.start_date)}${e.end_date !== e.start_date ? `〜${md(e.end_date)}` : ''}`;
   const shareLines = isEn
     ? [e.name, `📅 ${fmt(e.start_date, e.end_date)}`, `📍 ${place}${lang === 'en' ? ', Japan' : ''}`, tx('Live parking & toilet status at the venue')]
-    : [e.name, `📅 ${fmtRange(e.start_date, e.end_date)}`, `📍 ${e.prefecture}${e.city}`, hall ? `${[goodsOn && 'グッズの列・売り切れ', lockers?.places.length && 'コインロッカー', !goodsOnly && 'トイレ'].filter(Boolean).join('・')}の「今」をチェック！` : 'トイレ・駐車場の混雑や待ち時間をチェック！'];
+    : [e.name, `📅 ${fmtRange(e.start_date, e.end_date)}`, `📍 ${e.prefecture}${e.city}`, hall ? `${[gWord || (queue === 'gate' && '入場の列'), lockers?.places.length && 'コインロッカー', !goodsOnly && 'トイレ'].filter(Boolean).join('・')}の「今」をチェック！` : 'トイレ・駐車場の混雑や待ち時間をチェック！'];
   const eventPath = `${prefix}/events/${e.slug}`;
   const liveTags = hashtagsFor({ ...raw!, genre_slug: genre.slug }, 'live');
   const talkTag = eventTag(raw!); // X で会話するときのイベント名のタグ
   const postable = e.status === 'scheduled' && ongoing && !stopped;
   // グッズ売り場の列：中止・延期・主催者が「今日は中止・終了」を出しているときは出さない
   const goods = lang === 'ja' && !e.is_sample && e.published && e.status === 'scheduled' && !stopped && (goodsOn || lockers || queue) ? (ongoing ? await recentGoods(e.id).catch(() => []) : []) : null;
-  const items = goodsItems(e.goods_items);
+  const items = lineOnly ? [] : goodsItems(e.goods_items);
   const toiletOk = !goodsOnly && !hide.has('toilet') && spots.some((s) => categories.find((c) => c.id === s.category_id)?.slug === 'toilet'); // グッズを投稿した人に、トイレの列もお願いする
-  const past = goods && goodsOn ? await pastGoods({ id: e.id, name: raw!.name, start_date: e.start_date }).catch(() => null) : null; // 前回の公演の売り切れ
+  const past = goods && goodsOn && !lineOnly ? await pastGoods({ id: e.id, name: raw!.name, start_date: e.start_date }).catch(() => null) : null; // 前回の公演の売り切れ
   const blocked = isEn
     ? (e.status === 'canceled' ? tx('This event is canceled.') : e.status === 'postponed' ? tx('This event is postponed.') : !ongoing ? tx('Reports open during the event ({d})', { d: fmt(e.start_date, e.end_date) }) : stopped ? noticeForeign(stopped, today, lang).title : '')
     : e.status === 'canceled' ? 'このイベントは中止のため、投稿を受け付けていません。'
@@ -335,11 +336,11 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
   const faq = !isEn && !e.is_sample ? (hall ? hallFaq(e, { goods: goodsOn, lockers, toilets: spots.filter((s) => s.source === 'venue').length }) : eventFaq(e, outer, categories, summary, hide, areaLabel)) : [];
   if (faq.length && queue) faq.push({ q: `${e.name}の${QUEUES[queue].title}・待ち具合はわかりますか？`, a: `開催日に、来場者が投稿した${QUEUES[queue].title}（${QUEUES[queue].none}・少し並ぶ・長い列）を、このページで確認できます。投稿がまだ無いときは出ません。` });
   const placeName = goodVenueName(e.venue_name) ? e.venue_name : `${e.prefecture}${e.city}`;
-  const ldDesc = hall ? `${e.name}（${fmtRange(e.start_date, e.end_date)}・${e.venue_name}）の${[goodsOn && 'グッズ売り場の列・売り切れ', lockers?.places.length && 'コインロッカーの場所と空き', !goodsOnly && '館内のトイレ'].filter(Boolean).join('、')}がわかる、来場者の投稿のページ。` : `${e.name}（${fmtRange(e.start_date, e.end_date)}・${e.prefecture}${e.city}）の駐車場・トイレ${hasShuttle ? '・シャトルバス' : ''}の場所と、来場者が投稿する当日の混雑状況。`;
+  const ldDesc = hall ? `${e.name}（${fmtRange(e.start_date, e.end_date)}・${e.venue_name}）の${[gWord || (queue === 'gate' && '入場の列'), lockers?.places.length && 'コインロッカーの場所と空き', !goodsOnly && '館内のトイレ'].filter(Boolean).join('、')}がわかる、来場者の投稿のページ。` : `${e.name}（${fmtRange(e.start_date, e.end_date)}・${e.prefecture}${e.city}）の駐車場・トイレ${hasShuttle ? '・シャトルバス' : ''}の場所と、来場者が投稿する当日の混雑状況。`;
   const ld = e.is_sample ? [] : [
     eventJsonLd(e, pageUrl, { description: ldDesc, placeName, geo: venueLevel !== 'none' }),
     breadcrumbJsonLd(e, pageUrl, venueOk ? { name: raw!.venue_name, url: `${siteUrl()}${venuePath(raw!.prefecture, raw!.venue_name)}` } : null),
-    ...(isEn ? [] : [webPageJsonLd({ url: pageUrl, name: hall ? `${e.name}の${goodsOnly ? 'グッズの列・売り切れ' : 'グッズ・コインロッカー・トイレの混雑状況'}` : `${e.name}の駐車場・トイレ・混雑状況`, description: ldDesc, modified: Number(raw?.updated_at ?? 0), about: `${pageUrl}#event` })]),
+    ...(isEn ? [] : [webPageJsonLd({ url: pageUrl, name: hall ? `${e.name}の${goodsOnly ? gWord || '入場の列' : `${gWord ? 'グッズ' : '入場の列'}・コインロッカー・トイレの混雑状況`}` : `${e.name}の駐車場・トイレ・混雑状況`, description: ldDesc, modified: Number(raw?.updated_at ?? 0), about: `${pageUrl}#event` })]),
     ...(faq.length ? [faqJsonLd(faq, pageUrl)] : []),
     ...(hall ? [] : (() => { const f = facilitiesJsonLd(e.name, pageUrl, outer, categories, venueLevel !== 'none' && (e.lat || e.lng) ? [e.lat, e.lng] : null); return f ? [f] : []; })()),
   ];
@@ -407,7 +408,7 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
           {/* 日本語は2行（案②・運営者の判断 2026-12）：小さく「みんなの投稿で」、大きく「イベントの『今』がわかる」（「今」は黄色の札）。外国語は訳があるので今までの見出し */}
           {lang === 'ja'
             // 見出しではなく飾りの一文（見出しはイベント名の h1 から始める・SEOの見直し 2026-12）
-            ? hall && goodsOn ? <p className="hb-h hb-two hb-hall"><span className="hb-1">みんなの投稿で</span><span className="hb-2">グッズの列・売り切れが「<span className="hb-ima">今</span>」わかる</span></p>
+            ? hall && goodsOn ? <p className="hb-h hb-two hb-hall"><span className="hb-1">みんなの投稿で</span><span className="hb-2">{gWord}が「<span className="hb-ima">今</span>」わかる</span></p>
             : <p className="hb-h hb-two"><span className="hb-1">みんなの投稿で</span><span className="hb-2">イベントの「<span className="hb-ima">今</span>」がわかる</span></p>
             : <p className="hb-h">{t(hasShuttle ? '駐車場・バス・トイレの「今」がわかる' : '駐車場・トイレの「今」がわかる')}</p>}
         </div>
@@ -489,7 +490,7 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
       <LiveOrder hall={hall} serverNow={nowMs} windows={queue !== 'gate' ? [] : ongoing ? gateWindows(e, today) : [[0, 9e15]] /* 前の日までも入場の列が先（運営者の依頼 2026-12-28） */}
         gate={goods && queue && <QueueCard kind={queue} eventId={e.id} initial={goods} serverNow={nowMs} open={postable} share={{ event: e.name, base, path: eventPath, tags: goodsTags(e), scale: scaleOf(e) }} />}
         goods={<>
-        {goods && goodsOn && <GoodsCard endFrom={ongoing ? goodsEndFrom({ ...e, genre_slug: genre.slug }, today) : 0} past={past} eventId={e.id} items={items} toilet={toiletOk} pickOnly={!!e.goods_pick} shops={goodsShops(e.goods_shops)} note={e.goods_note ?? ''} share={{ event: e.name, base, path: eventPath, tags: goodsTags(e), scale: scaleOf(e) }} initial={goods} serverNow={nowMs} open={postable} link={/^https?:/.test(e.goods_src ?? '') ? e.goods_src! : e.official_url} />}
+        {goods && goodsOn && <GoodsCard lineOnly={lineOnly} endFrom={ongoing ? goodsEndFrom({ ...e, genre_slug: genre.slug }, today) : 0} past={past} eventId={e.id} items={items} toilet={toiletOk} pickOnly={!!e.goods_pick} shops={goodsShops(e.goods_shops)} note={e.goods_note ?? ''} share={{ event: e.name, base, path: eventPath, tags: goodsTags(e), scale: scaleOf(e) }} initial={goods} serverNow={nowMs} open={postable} link={/^https?:/.test(e.goods_src ?? '') ? e.goods_src! : e.official_url} />}
         {/* 商品ごとの「まだある・残りわずか・売り切れ」（運営者の依頼 2026-12-28・公式の商品名があるものだけ） */}
         {goods && goodsOn && items.length > 0 && <GoodsItems eventId={e.id} shops={goodsShops(e.goods_shops).some((s) => !isPickup(s)) ? goodsShops(e.goods_shops).filter((s) => !isPickup(s)) : goodsShops(e.goods_shops)} items={items} link={[e.goods_items_src, e.goods_src].find((u) => /^https?:/.test(u ?? '')) ?? ''} pickOnly={!!e.goods_pick} past={past} toilet={toiletOk} share={{ event: e.name, base, path: eventPath, tags: goodsTags(e), scale: scaleOf(e) }} initial={goods} serverNow={nowMs} open={postable} />}
         </>}
@@ -549,7 +550,7 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
           <details className="mc-row">
             <summary>
               <span className="mc-ic" style={{ background: '#e8eefe' }} aria-hidden>{hall ? '❓' : '🅿️'}</span>
-              <span className="mc-tx"><h2>{hall ? 'よくある質問' : hide.has('toilet') ? '駐車場のまとめ' : '駐車場・トイレのまとめ'}</h2><small>{hall ? '会場・グッズなど' : faq.length > 0 ? 'よくある質問も' : '載っている情報から'}</small></span>
+              <span className="mc-tx"><h2>{hall ? 'よくある質問' : hide.has('toilet') ? '駐車場のまとめ' : '駐車場・トイレのまとめ'}</h2><small>{hall ? (goodsOn ? '会場・グッズなど' : '会場・トイレなど') : faq.length > 0 ? 'よくある質問も' : '載っている情報から'}</small></span>
               <span className="mc-go" aria-hidden data-open="開く ▾" data-close="閉じる ▴" />
             </summary>
             <div className="mc-body crowd-summary">

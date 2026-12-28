@@ -130,7 +130,7 @@ export async function save(q: Q, e: E): Promise<'new' | 'fixed' | ''> {
   if (mine) {
     const summary = e.what;
     if (mine.time_text === e.time && mine.end_date === e.to && mine.summary.includes(summary)) return '';
-    await q('UPDATE events SET time_text = $2, end_date = $3, summary = $4, updated_at = $5 WHERE id = $1', [mine.id, e.time, e.to, `${summary}（${v.venue}）の、グッズの列・売り切れ・館内の混雑のページです。`, Date.now()]);
+    await q('UPDATE events SET time_text = $2, end_date = $3, summary = $4, updated_at = $5 WHERE id = $1', [mine.id, e.time, e.to, `${summary}（${v.venue}）の、グッズの列${e.genre === 'sports' ? '' : '・売り切れ'}・館内の混雑のページです。`, Date.now()]);
     return 'fixed';
   }
   // 同じ会場・同じ日のページ（手で足したもの・自動収集のもの）があれば作らない

@@ -10,7 +10,7 @@ import { levelColor, relTime } from '@/lib/freshness';
  * グッズ売り場の列（案A・運営者の判断 2026-12-28）。ボタンは開催日だけ・それより前は1行だけ。地図には出さない。
  * 売り場が複数あると公式で分かったときは、名前ごとの行（押した行だけボタンが開く）。
  */
-export default function GoodsCard({ eventId, shops, initial, serverNow, open, link, note, share, pickOnly, items, past, toilet, endFrom }: { endFrom: number; toilet: boolean; past: PastGoods | null; items: GoodsItem[]; pickOnly: boolean; note: string; share: GoodsShareInfo; eventId: number; shops: string[]; initial: GoodsReport[]; serverNow: number; open: boolean; link: string }) {
+export default function GoodsCard({ eventId, shops, initial, serverNow, open, link, note, share, pickOnly, items, past, toilet, endFrom, lineOnly }: { /** 列だけ（サッカー）：売り切れ・販売終了を出さない */ lineOnly: boolean; endFrom: number; toilet: boolean; past: PastGoods | null; items: GoodsItem[]; pickOnly: boolean; note: string; share: GoodsShareInfo; eventId: number; shops: string[]; initial: GoodsReport[]; serverNow: number; open: boolean; link: string }) {
   const [list, setList] = useState(initial);
   const [now, setNow] = useState(serverNow);
   const [skew] = useState(() => (typeof window === 'undefined' ? 0 : serverNow - Date.now()));
@@ -70,7 +70,7 @@ export default function GoodsCard({ eventId, shops, initial, serverNow, open, li
 
   const title = shops.length > 0 && shops.every(isPickup) ? 'グッズ受け取りの列' : 'グッズ売り場の列';
   if (!open) return (
-    <section className="gd" aria-label={title}><p className="gd-pre in"><b><span aria-hidden>🛍️</span> {title}</b><span>{note ? `🕒 ${note}・` : ''}当日、列と売り切れの様子がここに出ます</span></p>{before}</section>
+    <section className="gd" aria-label={title}><p className="gd-pre in"><b><span aria-hidden>🛍️</span> {title}</b><span>{note ? `🕒 ${note}・` : ''}当日、{lineOnly || title === 'グッズ受け取りの列' ? '列' : '列と売り切れ'}の様子がここに出ます</span></p>{before}</section>
   );
 
   const state = (shop: string) => {
@@ -90,12 +90,12 @@ export default function GoodsCard({ eventId, shops, initial, serverNow, open, li
         <div className="gd-g">
           {GOODS_OPTIONS.map((o) => <button key={o.value} type="button" disabled={busy} aria-pressed={mine?.value === o.value} onClick={() => void tap(shop, o.value)}><u style={{ background: levelColor(o.level) }} />{o.value === 'none' && isPickup(shop) ? PICKUP_NONE : o.label}</button>)}
         </div>
-        {endFrom > 0 && !isPickup(shop) && now >= endFrom && <button type="button" className="gd-end" disabled={busy} aria-pressed={mine?.value === GOODS_END.value} onClick={() => void tap(shop, GOODS_END.value)}>{GOODS_END.label}</button>}
+        {endFrom > 0 && !lineOnly && !isPickup(shop) && now >= endFrom && <button type="button" className="gd-end" disabled={busy} aria-pressed={mine?.value === GOODS_END.value} onClick={() => void tap(shop, GOODS_END.value)}>{GOODS_END.label}</button>}
         {mine?.value === 'long' && (
           <div className="gd-p"><p>だいたい何人くらい？<small>（任意）</small></p>
             <div>{peopleFor('', share.scale).map((x) => <button key={x.value} type="button" disabled={busy} aria-pressed={mine.people === x.value} onClick={() => void people(x.value)}>{x.ask}</button>)}</div></div>
         )}
-        {(items.length === 0 || pickOnly) && !isPickup(shop) && (() => {
+        {(items.length === 0 || pickOnly) && !lineOnly && !isPickup(shop) && (() => {
           const sold = goodsSold(list, shop);
           return (
             <div className="gd-so"><div className="gd-sr"><p><b>{items.length ? '一覧にない商品の売り切れ' : 'グッズの売り切れ'}</b><small>{sold ? <><strong>{sold.n}人が投稿</strong>・{relTime(sold.at, now)}</> : '見かけたら教えてください'}</small></p>

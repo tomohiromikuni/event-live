@@ -107,6 +107,13 @@ export function hasGoods(e: E): boolean {
   if (e.goods_on) return e.goods_on > 0;
   return goodsShops(e.goods_shops).length > 0 || isIndoorShow(e);
 }
+/** サッカーの試合のグッズは列だけ（運営者の依頼 2026-12-28）：売り切れ・商品の一覧・前回の売り切れは出さず、公式のグッズ探しもしない */
+export const isSoccer = (e: { name: string; genre_slug?: string }) => e.genre_slug === 'sports' && !/ラグビー|バスケ|バレー|ハンドボール|アメフト|野球/.test(e.name) && /サッカー|天皇杯|皇后杯|Jリーグ|ルヴァン|J[1-3]|マリノス|トリコロールフェスタ|SAMURAI BLUE|FC|F・/.test(e.name);
+/** 見出し・タイトルの言葉（出さないイベントは空・受け取りだけの公演は「受け取りの列」） */
+export function goodsWord(e: E): string {
+  const s = goodsShops(e.goods_shops);
+  return !hasGoods(e) ? '' : s.length > 0 && s.every(isPickup) ? 'グッズ受け取りの列' : isSoccer(e) ? 'グッズの列' : 'グッズの列・売り切れ';
+}
 /** ライブ・フェス／展示場の催し／スタジアムなどのスポーツ（31日を超える長いものは除く） */
 export function isIndoorShow(e: Pick<E, 'genre_slug' | 'venue_name' | 'start_date' | 'end_date'>): boolean {
   if ((Date.parse(e.end_date) - Date.parse(e.start_date)) / 86400_000 > 30) return false;

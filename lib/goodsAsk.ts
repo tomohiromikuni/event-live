@@ -1,7 +1,7 @@
 import 'server-only';
 import { q } from './db';
 import { addDays, todayJST } from './dates';
-import { hasGoods } from './goods';
+import { hasGoods, isSoccer } from './goods';
 import { floorOf, hallNoFloor, isHallGenre } from './hall';
 
 export type GoodsAsk = { id: number; slug: string; name: string; venue_name: string; prefecture: string; start_date: string; end_date: string; genre_slug: string; goods_on: number; goods_shops: string; goods_find_n: number; goods_find_url: string; goods_src: string; goods_manual: number };
@@ -17,5 +17,5 @@ export async function goodsToAsk(): Promise<GoodsAsk[]> {
     WHERE e.published = 1 AND e.is_sample = 0 AND e.status = 'scheduled' AND e.goods_items = '' AND e.goods_ask_off = 0 AND e.end_date >= $1 AND e.start_date <= $2
       AND g.slug IN ('music', 'sports') AND (e.goods_find_n > 0 OR e.goods_manual = 1 OR e.start_date <= $3)
     ORDER BY e.start_date, e.id LIMIT 60`, [today, addDays(today, 10), addDays(today, 1)]))
-    .filter((e) => hasGoods(e) && isHallGenre(e) && (floorOf(e) || hallNoFloor(e)));
+    .filter((e) => hasGoods(e) && !isSoccer(e) && isHallGenre(e) && (floorOf(e) || hallNoFloor(e)));
 }

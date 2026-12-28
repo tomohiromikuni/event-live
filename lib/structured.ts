@@ -1,3 +1,4 @@
+import { isPickup, isSoccer } from './goods';
 import { distM } from './fromMe';
 import { cleanNote } from './noteClean';
 import { cleanInfoText } from './infoText';
@@ -98,10 +99,13 @@ export function eventFaq(ev: FaqEv, spots: Spot[], cats: Category[], summary: { 
 export function hallFaq(ev: FaqEv & { goods_shops?: string; goods_note?: string }, o: { goods: boolean; lockers?: { floor: { venue: string; title?: string }; places: { name: string }[]; info: string }; toilets: number }): Faq[] {
   const n = ev.name, v = ev.venue_name || '会場', out: Faq[] = [];
   out.push({ q: `${n}の会場・場所はどこですか？`, a: `会場は${v}（${ev.address?.trim() ? clip(ev.address, 60) : `${ev.prefecture ?? ''}${ev.city ?? ''}`}）です。` });
-  if (o.goods) {
-    const shops = (ev.goods_shops ?? '').split(/[／\n]/).map((x) => x.trim()).filter(Boolean);
+  const shops = (ev.goods_shops ?? '').split(/[／\n]/).map((x) => x.trim()).filter(Boolean);
+  if (o.goods && shops.length > 0 && shops.every(isPickup)) {
+    out.push({ q: `${n}のグッズ受け取りの列はわかりますか？`, a: `${ev.goods_note ? `${clip(ev.goods_note, 60)}。` : ''}開催日に、来場者が投稿した受け取りの列（すぐ受け取れる・少し並ぶ・長い列）を、このページで確認できます。投稿がまだ無いときは出ません。` });
+  } else if (o.goods) {
+    const line = isSoccer({ name: n, genre_slug: 'sports' }); // サッカーは列だけ
     out.push({ q: `${n}のグッズ売り場はどこですか？何時からですか？`, a: `${shops.length ? `公式の案内では、売り場は${shops.join('、')}です。` : '売り場の場所は、まだ確認できていません。'}${ev.goods_note ? `${clip(ev.goods_note, 60)}。` : shops.length ? '' : '公式サイトをご確認ください。'}` });
-    out.push({ q: `${n}のグッズの列・売り切れはわかりますか？`, a: '開催日に、来場者が投稿したグッズ売り場の列（並ばず買える・少し並ぶ・長い列）と、商品ごとの在庫（まだある・残りわずか・売り切れ）を、このページで確認できます。投稿がまだ無いときは出ません。' });
+    out.push({ q: `${n}のグッズの列${line ? '' : '・売り切れ'}はわかりますか？`, a: `開催日に、来場者が投稿したグッズ売り場の列（並ばず買える・少し並ぶ・長い列）${line ? '' : 'と、商品ごとの在庫（まだある・残りわずか・売り切れ）'}を、このページで確認できます。投稿がまだ無いときは出ません。` });
   }
   if (o.lockers) out.push({ q: `${o.lockers.floor.title ?? o.lockers.floor.venue}にコインロッカーはありますか？`, a: o.lockers.places.length ? `あります。会場の公式の案内では、${o.lockers.places.slice(0, 6).map((x) => x.name).join('、')}${o.lockers.places.length > 6 ? `など${o.lockers.places.length}か所` : ''}です。${o.lockers.info}。開催日は、来場者が投稿した空きの様子も確認できます。` : `会場の公式の案内では、コインロッカーはありません。${o.lockers.info ? `${o.lockers.info}。` : ''}` });
   if (o.toilets) out.push({ q: `${v}のトイレはどこですか？`, a: `館内のトイレ${o.toilets}か所の場所を、このページの館内図で確認できます。開催日は、来場者が投稿した列の様子も出ます。` });

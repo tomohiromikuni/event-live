@@ -2,7 +2,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { q } from '../db';
 import { addDays, todayJST } from '../dates';
 import { getSetting, setSetting } from './run';
-import { goodsItems, goodsItemsText, hasGoods, goodsShops } from '../goods';
+import { goodsItems, goodsItemsText, hasGoods, isSoccer, goodsShops } from '../goods';
 import { floorOf, hallNoFloor, isHallGenre } from '../hall';
 import { collectModel, extractorReady } from './extract';
 import { BLOCKED_DOMAINS, addSpend, costYen, discoverSettings, monthSpend, parseUrls } from './discover';
@@ -41,7 +41,7 @@ export async function goodsFindStep(): Promise<string> {
       AND e.end_date >= $1 AND e.start_date <= $2 AND (g.slug IN ('music', 'sports'))
       AND (e.goods_find_at < $3 OR (e.start_date <= $4 AND e.goods_find_at < $5))
     ORDER BY e.start_date, e.goods_find_n, e.id LIMIT 60`, [today, addDays(today, 10), now - 3 * 86400_000, addDays(today, 1), now - 20 * 3600_000]);
-  const ev = rows.find((e) => hasGoods(e) && isHallGenre(e) && (floorOf(e) || hallNoFloor(e)));
+  const ev = rows.find((e) => hasGoods(e) && !isSoccer(e) && isHallGenre(e) && (floorOf(e) || hallNoFloor(e)));
   if (!ev) return '';
   const { budgetYen } = await discoverSettings();
   const key = `goods_find_spend_${today.slice(0, 7)}`, spentBefore = Number(await getSetting(key, '0')) || 0;
