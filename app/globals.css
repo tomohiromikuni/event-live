@@ -2167,3 +2167,7 @@ html:not([lang="ja"]) .fb-tx small { font-size: 11px; white-space: nowrap; overf
 .gd-sh a, .gd-sh button { display: flex; align-items: center; justify-content: center; min-height: 46px; border: 2px solid var(--ink); border-radius: 10px; font: inherit; font-weight: 900; font-size: 13.5px; text-decoration: none; color: #fff; cursor: pointer; padding: 0; }
 .gd-sh .x { background: #0f1419; } .gd-sh .ig { background: #c13584; }
 .gd-shn { display: block; margin-top: 6px; }
+.gd-so { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin: 10px 0 0; font-size: 13px; }
+.gd-so b { color: #b91c1c; font-weight: 900; }
+.gd-so small { color: #5b556e; font-weight: 700; }
+.gd-so a { color: #1d4ed8; font-weight: 700; }

@@ -10,8 +10,9 @@ export const GOODS_OPTIONS = [
   { value: 'none', label: '並ばず買える', level: 0 },
   { value: 'some', label: '少し並ぶ', level: 1 },
   { value: 'long', label: '長い列', level: 3 },
-  { value: 'closed', label: '販売していない', level: 4 },
 ] as const;
+/** 「売り切れが出ている」（運営者の判断 2026-12-28）：何が売り切れたかは書かせず、X の検索に任せる。列の投稿とは別に数え、その日のあいだ出す */
+export const GOODS_SOLD = { value: 'soldout', label: '売り切れあり', level: 4 } as const;
 /** 「長い列」を押した人にだけ聞く、だいたいの人数（任意） */
 export const GOODS_PEOPLE = [{ value: 50, ask: '50人くらい', show: '約50人' }, { value: 100, ask: '100人くらい', show: '約100人' }, { value: 200, ask: '200人以上', show: '200人以上' }] as const;
 export const MAX_SHOPS = 5;
@@ -35,18 +36,25 @@ export function hasGoods(e: E): boolean {
   return e.genre_slug === 'music' || (e.genre_slug === 'sports' && SPORTS_RE.test(e.venue_name ?? '')) || EXPO_RE.test(e.venue_name ?? '');
 }
 
+/** 出演者・催しの名前（会場名と「公演」を外したもの） */
+export function goodsName(e: { name: string; venue_name: string | null }): string {
+  let n = e.name.replace(/「[^」]*」|（[^）]*）|\([^)]*\)|公演|20\d\d/g, ' ');
+  if (e.venue_name) n = n.split(e.venue_name).join(' ');
+  return n.replace(/\s+/g, ' ').trim() || e.name;
+}
+/** 何が売り切れたかを X で探すリンク（新しい順） */
+export const goodsXSearch = (name: string) => `https://x.com/search?q=${encodeURIComponent(`${name} (グッズ OR 物販) (売り切れ OR 売切 OR 完売)`)}&f=live`;
 /** 共有に付けるタグ：#イベナウ＋出演者・催しの名前（会場名と「公演」を外したもの）。管理画面でタグを決めていれば、それを使う */
 export function goodsTags(e: { name: string; venue_name: string | null; hashtags?: string | null }): string[] {
   const own = (e.hashtags ?? '').split(/[\s,、]+/).map((t) => cleanTag(t));
-  let n = e.name.replace(/「[^」]*」|（[^）]*）|\([^)]*\)|公演|20\d\d/g, ' ');
-  if (e.venue_name) n = n.split(e.venue_name).join(' ');
+  const n = goodsName(e);
   return [...new Set([OFFICIAL_TAG, ...(own.some(Boolean) ? own : [cleanTag(n)])].filter((t): t is string => !!t))].slice(0, 4);
 }
 
 export type GoodsReport = { id: number; shop: string; value: string; label: string; level: number; people: number; created_at: number; who: string };
 /** 売り場の「いまの列」。トイレと同じ多数決。1時間以上前のものは出さない。人数は「長い列」の人の中でいちばん多い答え（同じ数に割れたら出さない） */
 export function goodsNow(all: GoodsReport[], shop: string, now: number): (Consensus<GoodsReport> & { people: string }) | null {
-  const list = all.filter((r) => r.shop === shop);
+  const list = all.filter((r) => r.shop === shop && r.value !== GOODS_SOLD.value);
   const c = consensus(list, now);
   if (!c || ageMinutes(c.report.created_at, now) >= 60) return null;
   let people = '';
@@ -57,4 +65,9 @@ export function goodsNow(all: GoodsReport[], shop: string, now: number): (Consen
     if (n[0].n > 0 && n[0].n > n[1].n) people = n[0].p.show;
   }
   return { ...c, people };
+}
+/** 売り切れが出ていると教えてくれた人数と、最後の時刻 */
+export function goodsSold(all: GoodsReport[], shop: string): { n: number; at: number } | null {
+  const l = all.filter((r) => r.shop === shop && r.value === GOODS_SOLD.value);
+  return l.length ? { n: new Set(l.map((r) => r.who)).size, at: Math.max(...l.map((r) => r.created_at)) } : null;
 }

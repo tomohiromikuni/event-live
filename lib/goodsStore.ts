@@ -1,22 +1,23 @@
 import 'server-only';
 import { one, q } from './db';
-import { isOngoing } from './dates';
+import { isOngoing, todayJST } from './dates';
 import { currentNotices, stopsToday } from './orgNotice';
 import { getOrCreateClientId, ipHash, LIMITS, waitText } from './posting';
 import { currentClientId } from './contrib';
-import { GOODS_OPTIONS, GOODS_PEOPLE, goodsShops, hasGoods, type GoodsReport } from './goods';
+import { GOODS_OPTIONS, GOODS_PEOPLE, GOODS_SOLD, goodsShops, hasGoods, type GoodsReport } from './goods';
 
 const SALT = process.env.IP_HASH_SALT || process.env.ADMIN_SECRET || 'evenow-who';
 const row = `id, shop, value, people, created_at, substr(md5(client_id || $3), 1, 10) AS who`;
 const full = (r: Omit<GoodsReport, 'label' | 'level'>): GoodsReport => {
-  const o = GOODS_OPTIONS.find((x) => x.value === r.value) ?? GOODS_OPTIONS[0];
+  const o = [...GOODS_OPTIONS, GOODS_SOLD].find((x) => x.value === r.value) ?? GOODS_OPTIONS[0];
   return { ...r, created_at: Number(r.created_at), label: o.label, level: o.level };
 };
 
-/** 直近90分の投稿（匿名IDは返さない） */
+const dayStart = () => Date.parse(`${todayJST()}T00:00:00+09:00`);
+/** 直近90分の列の投稿と、今日の「売り切れが出ている」（匿名IDは返さない） */
 export async function recentGoods(eventId: number): Promise<GoodsReport[]> {
-  return (await q<GoodsReport>(`SELECT ${row} FROM goods_reports WHERE event_id = $1 AND hidden = 0 AND created_at >= $2 ORDER BY created_at DESC LIMIT 200`,
-    [eventId, Date.now() - 90 * 60_000, SALT])).map(full);
+  return (await q<GoodsReport>(`SELECT ${row} FROM goods_reports WHERE event_id = $1 AND hidden = 0 AND (created_at >= $2 OR (value = 'soldout' AND created_at >= $4)) ORDER BY created_at DESC LIMIT 200`,
+    [eventId, Date.now() - 90 * 60_000, SALT, dayStart()])).map(full);
 }
 
 type Res = { ok: true; report: GoodsReport } | { ok: false; error: string };
@@ -25,7 +26,7 @@ export async function postGoods(eventId: number, shop: string, value: string): P
   const e = await one<{ name: string; genre_slug: string; venue_name: string; start_date: string; end_date: string; status: string; goods_on: number; goods_shops: string }>(
     `SELECT e.name, g.slug AS genre_slug, e.venue_name, e.start_date, e.end_date, e.status, e.goods_on, e.goods_shops
      FROM events e JOIN genres g ON g.id = e.genre_id WHERE e.id = $1 AND e.published = 1`, [eventId]);
-  const opt = GOODS_OPTIONS.find((o) => o.value === value);
+  const opt = [...GOODS_OPTIONS, GOODS_SOLD].find((o) => o.value === value);
   if (!e || !opt || !hasGoods(e)) return { ok: false, error: '投稿できませんでした' };
   const shops = goodsShops(e.goods_shops);
   if (shops.length ? !shops.includes(shop) : shop !== '') return { ok: false, error: '売り場の案内が変わりました。ページを読み直してください' };
@@ -33,7 +34,12 @@ export async function postGoods(eventId: number, shop: string, value: string): P
   if (!isOngoing(e.start_date, e.end_date)) return { ok: false, error: '投稿は開催日だけ受け付けています' };
   if (stopsToday(await currentNotices(eventId))) return { ok: false, error: '主催者のお知らせ（今日は中止・終了）が出ているため、投稿できません' };
   const cid = await getOrCreateClientId(), iph = await ipHash(), now = Date.now();
-  const last = await one<{ at: number }>('SELECT created_at AS at FROM goods_reports WHERE client_id = $1 AND event_id = $2 AND shop = $3 ORDER BY created_at DESC LIMIT 1', [cid, eventId, shop]);
+  // 売り切れは1人1日1回（もう押していれば、その投稿を返すだけ）
+  if (value === GOODS_SOLD.value) {
+    const had = await one<GoodsReport>(`SELECT ${row} FROM goods_reports WHERE client_id = $1 AND event_id = $2 AND shop = $4 AND value = 'soldout' AND hidden = 0 AND created_at >= $5 LIMIT 1`, [cid, eventId, SALT, shop, dayStart()]);
+    if (had) return { ok: true, report: full(had) };
+  }
+  const last = value === GOODS_SOLD.value ? undefined : await one<{ at: number }>("SELECT created_at AS at FROM goods_reports WHERE client_id = $1 AND event_id = $2 AND shop = $3 AND value <> 'soldout' ORDER BY created_at DESC LIMIT 1", [cid, eventId, shop]);
   if (last && now - Number(last.at) < LIMITS.sameSpotIntervalSec * 1000) return { ok: false, error: `同じ場所への投稿は1分あけてください（${waitText(LIMITS.sameSpotIntervalSec - (now - Number(last.at)) / 1000)}）` };
   const n = await one<{ c: number; i: number }>('SELECT COUNT(*) FILTER (WHERE client_id = $1)::int AS c, COUNT(*) FILTER (WHERE ip_hash = $2)::int AS i FROM goods_reports WHERE created_at >= $3 AND (client_id = $1 OR ip_hash = $2)',
     [cid, iph, now - LIMITS.perClientWindowMin * 60_000]);

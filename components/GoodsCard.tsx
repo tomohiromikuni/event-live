@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { GOODS_OPTIONS, GOODS_PEOPLE, goodsNow, type GoodsReport } from '@/lib/goods';
+import { GOODS_OPTIONS, GOODS_PEOPLE, GOODS_SOLD, goodsNow, goodsSold, type GoodsReport } from '@/lib/goods';
 import GoodsShare, { type GoodsShareInfo } from './GoodsShare';
 import { levelColor, relTime } from '@/lib/freshness';
 
@@ -8,7 +8,7 @@ import { levelColor, relTime } from '@/lib/freshness';
  * グッズ売り場の列（案A・運営者の判断 2026-12-28）。ボタンは開催日だけ・それより前は1行だけ。地図には出さない。
  * 売り場が複数あると公式で分かったときは、名前ごとの行（押した行だけボタンが開く）。
  */
-export default function GoodsCard({ eventId, shops, initial, serverNow, open, link, note, share }: { note: string; share: GoodsShareInfo; eventId: number; shops: string[]; initial: GoodsReport[]; serverNow: number; open: boolean; link: string }) {
+export default function GoodsCard({ eventId, shops, initial, serverNow, open, link, note, share, xSearch }: { xSearch: string; note: string; share: GoodsShareInfo; eventId: number; shops: string[]; initial: GoodsReport[]; serverNow: number; open: boolean; link: string }) {
   const [list, setList] = useState(initial);
   const [now, setNow] = useState(serverNow);
   const [skew] = useState(() => (typeof window === 'undefined' ? 0 : serverNow - Date.now()));
@@ -38,7 +38,7 @@ export default function GoodsCard({ eventId, shops, initial, serverNow, open, li
     setBusy(true); setErr('');
     try {
       const r = await send({ eventId, shop, value });
-      if (r.ok && r.report) { setList((l) => [r.report!, ...l]); setNow(Date.now() + skew); setDone({ id: r.report.id, shop, value, people: 0 }); } else setErr(r.error ?? '投稿できませんでした');
+      if (r.ok && r.report) { setList((l) => [r.report!, ...l.filter((x) => x.id !== r.report!.id)]); setNow(Date.now() + skew); setDone({ id: r.report.id, shop, value, people: 0 }); } else setErr(r.error ?? '投稿できませんでした');
     } catch { setErr('電波が弱く、送れませんでした。もう一度押してください'); }
     setBusy(false);
   }
@@ -69,7 +69,12 @@ export default function GoodsCard({ eventId, shops, initial, serverNow, open, li
         <p className="gd-q" role="status">{mine ? '✅ 投稿しました。ありがとうございます！' : 'いま見た状況をタップ'}</p>
         <div className="gd-g">
           {GOODS_OPTIONS.map((o) => <button key={o.value} type="button" disabled={busy} aria-pressed={mine?.value === o.value} onClick={() => void tap(shop, o.value)}><u style={{ background: levelColor(o.level) }} />{o.label}</button>)}
+          <button type="button" disabled={busy} aria-pressed={mine?.value === GOODS_SOLD.value} onClick={() => void tap(shop, GOODS_SOLD.value)}><span aria-hidden>🏷️</span>売り切れあり</button>
         </div>
+        {(() => {
+          const sold = goodsSold(list, shop);
+          return sold && <p className="gd-so"><b>🏷️ 売り切れの投稿 {sold.n}人</b><small>{relTime(sold.at, now)}</small><a href={xSearch} target="_blank" rel="noopener noreferrer">何が売り切れた？ Xで見る ↗</a></p>;
+        })()}
         {mine?.value === 'long' && (
           <div className="gd-p"><p>だいたい何人くらい？<small>（任意）</small></p>
             <div>{GOODS_PEOPLE.map((x) => <button key={x.value} type="button" disabled={busy} aria-pressed={mine.people === x.value} onClick={() => void people(x.value)}>{x.ask}</button>)}</div></div>

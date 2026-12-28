@@ -145,8 +145,8 @@ function statusText(e: Ev) {
 }
 
 /** グッズ売り場の列の投稿も、現地の投稿として並べる（地点の番号は重ならないようにマイナス） */
-const GOODS_REPS = `UNION ALL SELECT -1 - ABS(hashtext(shop) % 1000000) AS spot_id, 'グッズ売り場' || CASE WHEN shop = '' THEN '' ELSE '（' || shop || '）' END, value,
-  CASE value WHEN 'none' THEN '並ばず買える' WHEN 'some' THEN '少し並ぶ' WHEN 'long' THEN '長い列' ELSE '販売していない' END,
+const GOODS_REPS = `UNION ALL SELECT -1 - ABS(hashtext(shop) % 1000000) - CASE WHEN value = 'soldout' THEN 2000000 ELSE 0 END AS spot_id, 'グッズ売り場' || CASE WHEN shop = '' THEN '' ELSE '（' || shop || '）' END, value,
+  CASE value WHEN 'none' THEN '並ばず買える' WHEN 'some' THEN '少し並ぶ' WHEN 'long' THEN '長い列' WHEN 'soldout' THEN '売り切れが出ています' ELSE '販売していない' END,
   CASE value WHEN 'none' THEN 0 WHEN 'some' THEN 1 WHEN 'long' THEN 3 ELSE 4 END, created_at, client_id, '' FROM goods_reports WHERE event_id = $1 AND hidden = 0 AND created_at >= $2`;
 type Rep = { spot_id: number; spot_name: string; value: string; label: string; level: number; created_at: number; client_id: string; sex: string };
 /** 地点ごとにまとめる（トイレは女性用と男性用を分ける＝lib/toiletSex.ts） */

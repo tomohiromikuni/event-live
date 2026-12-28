@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import type { GoodsReport } from '@/lib/goods';
-import { GOODS_PEOPLE } from '@/lib/goods';
+import { GOODS_PEOPLE, GOODS_SOLD } from '@/lib/goods';
 import { goodsImage } from '@/lib/goodsImage';
 import { clockTime, levelColor } from '@/lib/freshness';
 import { composePost, shareUrl, xIntent } from '@/lib/share';
@@ -17,12 +17,13 @@ export default function GoodsShare({ eventId, r, s }: { eventId: number; r: Good
   // 押した瞬間に共有の画面を開けるように（iPhone は待つと開けない）、先に作っておく
   useEffect(() => {
     let on = true;
-    goodsImage({ event: s.event, shop: r.shop, label: r.label, color: levelColor(r.level), people, time }).then((f) => { if (on) setFile(f); }).catch(() => {});
+    goodsImage({ title: r.value === GOODS_SOLD.value ? 'グッズ売り場' : 'グッズ売り場の列', event: s.event, shop: r.shop, label: r.label, color: levelColor(r.level), people, time }).then((f) => { if (on) setFile(f); }).catch(() => {});
     return () => { on = false; };
-  }, [s.event, r.shop, r.label, r.level, people, time]);
+  }, [s.event, r.value, r.shop, r.label, r.level, people, time]);
 
   const rec = (channel: string) => { fetch('/api/share', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ eventId, channel, context: 'live' }), keepalive: true }).catch(() => {}); };
-  const lines = [`【${s.event}】`, `グッズ売り場の列、いま「${r.label}${people ? `・${people}` : ''}」です（${time}時点）`, r.shop ? `📍 ${r.shop}` : '', '現地のいまの様子はこちら'];
+  const sold = r.value === GOODS_SOLD.value;
+  const lines = [`【${s.event}】`, sold ? `グッズ、売り切れが出ています（${time}時点）` : `グッズ売り場の列、いま「${r.label}${people ? `・${people}` : ''}」です（${time}時点）`, r.shop ? `📍 ${r.shop}` : '', '現地のいまの様子はこちら'];
   const url = (ref: string) => shareUrl(s.base, s.path, ref);
   async function insta() {
     if (!file) return;

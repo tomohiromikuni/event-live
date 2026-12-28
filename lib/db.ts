@@ -839,7 +839,9 @@ UPDATE events SET lat = 33.88961, lng = 130.88548, loc_src = 'manual', city = '�
   `UPDATE events SET hashtags = '#THEYELLOWMONKEY #メカラウロコ37' WHERE slug = 'yellow-monkey-budokan' AND hashtags = ''`,
   // V126：グッズ売り場を手で入れたか（自動の読み取りで書きかえない）
   `ALTER TABLE events ADD COLUMN IF NOT EXISTS goods_manual INTEGER NOT NULL DEFAULT 0;
-   UPDATE events SET goods_manual = 1 WHERE goods_shops <> ''`];
+   UPDATE events SET goods_manual = 1 WHERE goods_shops <> ''`,
+  // V127：「販売していない」はやめた（運営者の判断 2026-12-28）。前の投稿は出さない
+  `UPDATE goods_reports SET hidden = 1 WHERE value = 'closed'`];
 
 export type Param = string | number | null;
 /** SQL を実行して行を返す（プレースホルダは $1, $2 …） */
