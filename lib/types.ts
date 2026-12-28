@@ -38,6 +38,8 @@ export type EventRow = {
   official?: number; staff_ver?: number; lead_ver?: number; loc_src?: string;
   /** 表示しない種類（'toilet,shuttle' など。主催者の要望で駐車場だけにする・2026-12） */
   hide_cats?: string;
+  /** グッズ売り場の列（lib/goods.ts）：出す(1)・出さない(-1)・自動(0)／公式で分かった売り場の名前（「／」区切り）／読んだページ（手で入れたものは 'manual'） */
+  goods_on?: number; goods_shops?: string; goods_src?: string;
   created_at: number; updated_at: number;
 };
 

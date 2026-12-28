@@ -824,7 +824,14 @@ UPDATE events SET lat = 33.88961, lng = 130.88548, loc_src = 'manual', city = '�
   // V122：「ほかに何が知りたいですか？」の答え（運営者の判断 2026-12-28）。だれが答えたかは持たない。want_limits は大量送信の防止だけ（翌日以降に消す）
   `CREATE TABLE IF NOT EXISTS wants (id SERIAL PRIMARY KEY, event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE, rid TEXT NOT NULL UNIQUE, picks TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '', edits INTEGER NOT NULL DEFAULT 0, created_at BIGINT NOT NULL);
    CREATE INDEX IF NOT EXISTS wants_at ON wants (created_at);
-   CREATE TABLE IF NOT EXISTS want_limits (day TEXT NOT NULL, ip_hash TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, ip_hash))`];
+   CREATE TABLE IF NOT EXISTS want_limits (day TEXT NOT NULL, ip_hash TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, ip_hash))`,
+  // V123：グッズ売り場の列（運営者の判断 2026-12-28）。売り場は施設（spots）に入れず別に持つ＝地図・数・まとめに混ざらない
+  `ALTER TABLE events ADD COLUMN IF NOT EXISTS goods_on INTEGER NOT NULL DEFAULT 0;
+   ALTER TABLE events ADD COLUMN IF NOT EXISTS goods_shops TEXT NOT NULL DEFAULT '';
+   ALTER TABLE events ADD COLUMN IF NOT EXISTS goods_src TEXT NOT NULL DEFAULT '';
+   CREATE TABLE IF NOT EXISTS goods_reports (id SERIAL PRIMARY KEY, event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE, shop TEXT NOT NULL DEFAULT '', value TEXT NOT NULL, people INTEGER NOT NULL DEFAULT 0, client_id TEXT NOT NULL, ip_hash TEXT NOT NULL DEFAULT '', created_at BIGINT NOT NULL, hidden INTEGER NOT NULL DEFAULT 0);
+   CREATE INDEX IF NOT EXISTS goods_ev ON goods_reports (event_id, created_at);
+   CREATE INDEX IF NOT EXISTS goods_cid ON goods_reports (client_id, created_at)`];
 
 export type Param = string | number | null;
 /** SQL を実行して行を返す（プレースホルダは $1, $2 …） */

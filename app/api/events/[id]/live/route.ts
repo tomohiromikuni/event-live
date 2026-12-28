@@ -7,6 +7,8 @@ import { isEnded } from '@/lib/dates';
 import type { Report } from '@/lib/types';
 import { latestStaff } from '@/lib/fieldStaff';
 import type { StaffNow } from '@/lib/staffOptions';
+import { recentGoods } from '@/lib/goodsStore';
+import type { GoodsReport } from '@/lib/goods';
 import { currentNotices } from '@/lib/orgNotice';
 import type { OrgNotice } from '@/lib/noticeOptions';
 
@@ -20,8 +22,8 @@ export const dynamic = 'force-dynamic';
  */
 const CACHE_MS = 10_000;
 const SLOT_MS = 30 * 60_000;
-const g = globalThis as unknown as { __liveCache?: Map<number, { at: number; reports: Report[]; ended: boolean; staff: Record<number, StaffNow>; notices: OrgNotice[] }> };
-const cache = (g.__liveCache ??= new Map<number, { at: number; reports: Report[]; ended: boolean; staff: Record<number, StaffNow>; notices: OrgNotice[] }>());
+const g = globalThis as unknown as { __liveCache?: Map<number, { at: number; reports: Report[]; ended: boolean; staff: Record<number, StaffNow>; notices: OrgNotice[]; goods: GoodsReport[] }> };
+const cache = (g.__liveCache ??= new Map<number, { at: number; reports: Report[]; ended: boolean; staff: Record<number, StaffNow>; notices: OrgNotice[]; goods: GoodsReport[] }>());
 
 export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> }) {
   const id = Number((await ctx.params).id);
@@ -33,9 +35,9 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
     const ev = await one<{ end_date: string; published: number; staff_ver: number; lead_ver: number }>('SELECT end_date, published, staff_ver, lead_ver FROM events WHERE id = $1', [id]);
     const ended = !ev || !ev.published || isEnded(ev.end_date); // 非公開・終了したイベントの投稿は公開しない
     // 現地スタッフの入力（公認ページでスタッフ用リンクを発行したイベントだけ読む）
-    const [reports, staff, notices] = ended ? [[], {}, []] : await Promise.all([recentReports(id), ev!.staff_ver > 0 || ev!.lead_ver > 0 ? latestStaff(id).catch(() => ({})) : Promise.resolve({}),
-      ev!.lead_ver !== 0 ? currentNotices(id).catch(() => []) : Promise.resolve([])]);
-    entry = { at: Date.now(), ended, reports, staff, notices };
+    const [reports, staff, notices, goods] = ended ? [[], {}, [], []] : await Promise.all([recentReports(id), ev!.staff_ver > 0 || ev!.lead_ver > 0 ? latestStaff(id).catch(() => ({})) : Promise.resolve({}),
+      ev!.lead_ver !== 0 ? currentNotices(id).catch(() => []) : Promise.resolve([]), recentGoods(id).catch(() => [])]);
+    entry = { at: Date.now(), ended, reports, staff, notices, goods };
     cache.set(id, entry);
     if (cache.size > 500) cache.delete(cache.keys().next().value!);
   }
@@ -48,7 +50,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
       [id, cid, reports[reports.length - 1].created_at])).map((r) => r.id));
     if (mine.size) reports = reports.map((r) => (mine.has(r.id) ? { ...r, mine: true } : { ...r, mine: false }));
   }
-  const res = NextResponse.json({ now: Date.now(), reports, staff: entry.staff, notices: entry.notices }, { headers });
+  const res = NextResponse.json({ now: Date.now(), reports, staff: entry.staff, notices: entry.notices, goods: entry.goods }, { headers });
   // 閲覧数の記録は30分に1回（同じ時間枠ならスキップ）
   const slot = `${id}:${Math.floor(Date.now() / SLOT_MS)}`;
   if ((await cookies()).get('evl_vs')?.value !== slot) {

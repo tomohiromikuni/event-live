@@ -21,6 +21,9 @@ import type { EventCard } from '@/lib/types';
 import { noticeItems } from '@/lib/notice';
 import { siteUrl } from '@/lib/site';
 import ShareBlock from '@/components/ShareBlock';
+import GoodsCard from '@/components/GoodsCard';
+import { goodsShops, hasGoods } from '@/lib/goods';
+import { recentGoods } from '@/lib/goodsStore';
 import WantBlock from '@/components/WantBlock';
 import { wantsFor } from '@/lib/wantOptions';
 import BowIllust from '@/components/BowIllust';
@@ -268,6 +271,8 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
   const ongoing = isOngoing(e.start_date, e.end_date);
   const stopped = ongoing ? stopsToday(notices) : undefined; // 主催者が「今日は中止」「終了しました」を出している
   const postable = e.status === 'scheduled' && ongoing && !stopped;
+  // グッズ売り場の列：中止・延期・主催者が「今日は中止・終了」を出しているときは出さない
+  const goods = lang === 'ja' && !e.is_sample && e.published && e.status === 'scheduled' && !stopped && hasGoods(e) ? (ongoing ? await recentGoods(e.id).catch(() => []) : []) : null;
   const blocked = isEn
     ? (e.status === 'canceled' ? tx('This event is canceled.') : e.status === 'postponed' ? tx('This event is postponed.') : !ongoing ? tx('Reports open during the event ({d})', { d: fmt(e.start_date, e.end_date) }) : stopped ? noticeForeign(stopped, today, lang).title : '')
     : e.status === 'canceled' ? 'このイベントは中止のため、投稿を受け付けていません。'
@@ -453,6 +458,8 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
         </section>
       )}
       {/* 検索エンジン向けの見出し（画面には出さない。すぐ下の「いまの混雑」が同じ役目） */}
+      {/* グッズ売り場の列（ライブ・フェス・展示場の催しだけ・運営者の判断 2026-12-28・日本語版のみ・地図には出さない） */}
+      {goods && <GoodsCard eventId={e.id} shops={goodsShops(e.goods_shops)} initial={goods} serverNow={nowMs} open={postable} link={/^https?:/.test(e.goods_src ?? '') ? e.goods_src! : e.official_url} />}
       <EventLive eventId={e.id} eventSlug={e.slug} eventName={e.name} canvas={{ w: e.map_w, h: e.map_h }} geo={e.map_mode === 'geo'} simple={e.map_mode === 'simple'} center={e.lat || e.lng ? [e.lat, e.lng] : undefined} venueLevel={venueLevel} venuePrev={raw?.loc_src === 'prev'} venueName={goodVenueName(e.venue_name) && e.venue_name.length <= 20 ? e.venue_name : undefined} areaName={areas[0] ? (areas[0] === cityShort(e.city) ? e.city : areas[0]) : undefined} categories={categories} spots={spots} shapes={shapes}
         initialReports={reports} serverNow={nowMs} postable={postable} stopped={!!stopped} postBlockedReason={blocked}
         official={{ parking: e.parking_info, shuttle: hide.has('shuttle') ? '' : e.shuttle_info, traffic: e.traffic_info, toilet: hide.has('toilet') ? '' : e.toilet_info, food: e.food_info }} hide={[...hide]}
@@ -473,7 +480,7 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
       )}
 
       {/* 知りたい情報を聞く（運営者の判断 2026-12-28・日本語版のみ・答えは管理ページだけ） */}
-      {lang === 'ja' && !e.is_sample && !!e.published && <WantBlock eventId={e.id} options={wantsFor({ name: e.name, big: isBigVenue(e.venue_name) })} />}
+      {lang === 'ja' && !e.is_sample && !!e.published && <WantBlock eventId={e.id} options={wantsFor({ name: e.name, big: isBigVenue(e.venue_name) }).filter((w) => !(goods && w === 'goods'))} />}
 
       {!e.is_sample && e.published && (
         <ShareBlock eventId={e.id} tag={talkTag} url={shareUrl(base, eventPath, 'copy')}

@@ -1,0 +1,51 @@
+import { consensus, type Consensus } from './consensus';
+import { ageMinutes } from './freshness';
+
+/**
+ * グッズ売り場の列（運営者の判断 2026-12-28・モックで決定・v23.56）。
+ * 売り場は公演ごとに変わるので地図には出さず、施設（spots）とは別の表（goods_reports）で持つ＝駐車場・トイレの数や一覧に混ざらない。
+ */
+export const GOODS_OPTIONS = [
+  { value: 'none', label: '並ばず買える', level: 0 },
+  { value: 'some', label: '少し並ぶ', level: 1 },
+  { value: 'long', label: '長い列', level: 3 },
+  { value: 'closed', label: '販売していない', level: 4 },
+] as const;
+/** 「長い列」を押した人にだけ聞く、だいたいの人数（任意） */
+export const GOODS_PEOPLE = [{ value: 50, ask: '50人くらい', show: '約50人' }, { value: 100, ask: '100人くらい', show: '約100人' }, { value: 200, ask: '200人以上', show: '200人以上' }] as const;
+export const MAX_SHOPS = 5;
+
+/** 公式で確かめられた売り場の名前（「／」区切り・5か所まで）。無ければ「グッズ売り場の列」1つだけ */
+export const goodsShops = (s?: string | null): string[] =>
+  [...new Set((s ?? '').split(/[／\n]/).map((x) => x.replace(/\s+/g, ' ').trim()).filter((x) => x && x.length <= 24))].slice(0, MAX_SHOPS);
+
+type E = { name: string; genre_slug: string; venue_name: string | null; start_date: string; end_date: string; goods_on?: number; goods_shops?: string };
+const EXPO_RE = /(幕張メッセ|ビッグサイト|東京国際展示場|インテックス大阪|ポートメッセ|Sky ?Expo|パシフィコ横浜|マリンメッセ|ツインメッセ|北九州メッセ)/i;
+const SPORTS_RE = /(スタジアム|ドーム|アリーナ|球場|競技場|サーキット|スピードウェイ|国技館|武道館)/;
+/**
+ * グッズ売り場の列を出すイベントか（運営者の判断 2026-12-28「ライブやスポーツも、グッズ販売がある場合は入れる」）：
+ * 公式に売り場の案内があるもの／ライブ・フェス／展示場の催し／スタジアム・国技館などのスポーツ。31日を超える長いものは出さない。
+ * 管理画面で「出す／出さない」を選べる（goods_on：1／-1・0＝自動）
+ */
+export function hasGoods(e: E): boolean {
+  if (e.goods_on) return e.goods_on > 0;
+  if (goodsShops(e.goods_shops).length) return true;
+  if ((Date.parse(e.end_date) - Date.parse(e.start_date)) / 86400_000 > 30) return false;
+  return e.genre_slug === 'music' || (e.genre_slug === 'sports' && SPORTS_RE.test(e.venue_name ?? '')) || EXPO_RE.test(e.venue_name ?? '');
+}
+
+export type GoodsReport = { id: number; shop: string; value: string; label: string; level: number; people: number; created_at: number; who: string };
+/** 売り場の「いまの列」。トイレと同じ多数決。1時間以上前のものは出さない。人数は「長い列」の人の中でいちばん多い答え（同じ数に割れたら出さない） */
+export function goodsNow(all: GoodsReport[], shop: string, now: number): (Consensus<GoodsReport> & { people: string }) | null {
+  const list = all.filter((r) => r.shop === shop);
+  const c = consensus(list, now);
+  if (!c || ageMinutes(c.report.created_at, now) >= 60) return null;
+  let people = '';
+  if (c.report.value === 'long') {
+    const last = new Map<string, GoodsReport>();
+    for (const r of [...list].sort((a, b) => a.created_at - b.created_at)) if (ageMinutes(r.created_at, now) < (c.stale ? 60 : 30)) last.set(r.who, r);
+    const n = GOODS_PEOPLE.map((p) => ({ p, n: [...last.values()].filter((r) => r.value === 'long' && r.people === p.value).length })).sort((a, b) => b.n - a.n);
+    if (n[0].n > 0 && n[0].n > n[1].n) people = n[0].p.show;
+  }
+  return { ...c, people };
+}

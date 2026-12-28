@@ -2129,3 +2129,34 @@ html:not([lang="ja"]) .fb-tx small { font-size: 11px; white-space: nowrap; overf
 .am-want-n { display: flex; gap: 8px; align-items: flex-start; justify-content: space-between; padding: 8px 0; border-bottom: 1px dashed var(--border); }
 .am-want-n b { display: block; font-size: 15px; word-break: break-word; } .am-want-n small { font-size: 12px; color: var(--muted); }
 .am-want-e { border-bottom: 1px dashed var(--border); padding: 8px 0; } .am-want-e summary { cursor: pointer; font-size: 14px; font-weight: 700; } .am-want-e summary b { float: right; margin-left: 8px; }
+
+/* グッズ売り場の列（案A・運営者の判断 2026-12-28） */
+.gd { background: #fff; border: 2.5px solid var(--ink); border-radius: 16px; box-shadow: 3px 4px 0 var(--ink); padding: 12px 14px; margin: 0 0 14px; }
+.gd-pre { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: center; font-size: 13px; }
+.gd-pre b { font-size: 15px; font-weight: 900; }
+.gd-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; }
+.gd-h h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 17px; font-weight: 900; }
+.gd-h h2 span { font-size: 22px; }
+.gd-one { margin: 0 0 4px; font-weight: 700; font-size: 14px; }
+.gd-n { font-size: 12.5px; color: #5b556e; font-weight: 700; white-space: nowrap; margin-left: auto; }
+.gd-v { text-align: right; line-height: 1.25; margin-left: auto; flex: none; }
+.gd-v b { display: inline-block; color: #fff; border-radius: 99px; padding: 4px 12px; font-size: 14px; font-weight: 900; }
+.gd-v b.old { background: #fff; color: #5b556e; box-shadow: inset 0 0 0 1.5px #a8a2b8; }
+.gd-v small { display: block; font-size: 11.5px; color: #5b556e; margin-top: 3px; font-weight: 700; }
+.gd-v small strong { color: #dc2626; font-size: 13px; }
+.gd-q { font-size: 13px; font-weight: 700; color: #5b556e; margin: 4px 0 6px; }
+.gd-g { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.gd-g button, .gd-p button { border: 2px solid var(--ink); border-radius: 12px; min-height: 46px; padding: 4px; font: inherit; font-weight: 900; font-size: 14.5px; background: #fff; color: var(--ink); display: flex; align-items: center; justify-content: center; gap: 7px; cursor: pointer; }
+.gd-g button[aria-pressed='true'], .gd-p button[aria-pressed='true'] { background: #ffe08a; }
+.gd-g u { width: 11px; height: 11px; border-radius: 50%; flex: none; }
+.gd-p { background: #fff7d6; border-radius: 12px; padding: 10px; margin-top: 10px; }
+.gd-p p { margin: 0 0 8px; font-weight: 900; font-size: 14.5px; }
+.gd-p p small { font-weight: 700; color: #5b556e; }
+.gd-p div { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.gd-p button { font-size: 13px; border-radius: 10px; }
+.gd-err { color: #b91c1c; font-weight: 700; font-size: 13px; margin: 8px 0 0; }
+.gd-l { width: 100%; display: flex; align-items: center; gap: 8px; background: none; border: 0; border-top: 1.5px dashed #d9d3c4; padding: 8px 0; min-height: 58px; font: inherit; font-weight: 900; font-size: 15px; color: var(--ink); text-align: left; cursor: pointer; }
+.gd-l em { font-style: normal; flex: none; }
+.gd-s .gd-in { padding-bottom: 12px; }
+.gd-f { font-size: 12px; margin: 9px 0 0; color: #5b556e; }
+.gd-f a { color: #1d4ed8; font-weight: 700; }

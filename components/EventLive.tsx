@@ -334,9 +334,10 @@ export default function EventLive(p: Props) {
     try {
       const res = await fetch(`/api/events/${p.eventId}/live`, { cache: 'no-store' });
       if (!res.ok) return;
-      const data = (await res.json()) as { now?: number; reports: Report[]; staff?: Record<number, StaffNow>; notices?: unknown[] };
+      const data = (await res.json()) as { now?: number; reports: Report[]; staff?: Record<number, StaffNow>; notices?: unknown[]; goods?: unknown[] };
       if (data.staff) setStaff(data.staff);
       if (data.notices) dispatchEvent(new CustomEvent('evenow:notices', { detail: { notices: data.notices, now: data.now ?? Date.now() } })); // 主催者からのお知らせ（OrgNoticeCard）
+      if (data.goods) dispatchEvent(new CustomEvent('evenow:goods', { detail: { goods: data.goods, now: data.now ?? Date.now() } })); // グッズ売り場の列（GoodsCard）
       // 端末の控え（public/sw.js が返したもの）なら案内を出したまま、ネットから取れたら案内を消す
       const savedAt = Number(res.headers.get('x-evenow-saved') || 0);
       setOfflineAt(savedAt ? (data.now ?? savedAt) : null);
