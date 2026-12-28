@@ -8,7 +8,7 @@ import { levelColor, relTime } from '@/lib/freshness';
  * グッズ売り場の列（案A・運営者の判断 2026-12-28）。ボタンは開催日だけ・それより前は1行だけ。地図には出さない。
  * 売り場が複数あると公式で分かったときは、名前ごとの行（押した行だけボタンが開く）。
  */
-export default function GoodsCard({ eventId, shops, initial, serverNow, open, link, note, share, xSearch, items, itemsLink, past }: { past: PastGoods | null; items: GoodsItem[]; itemsLink: string; xSearch: string; note: string; share: GoodsShareInfo; eventId: number; shops: string[]; initial: GoodsReport[]; serverNow: number; open: boolean; link: string }) {
+export default function GoodsCard({ eventId, shops, initial, serverNow, open, link, note, share, pickOnly, items, itemsLink, past }: { past: PastGoods | null; items: GoodsItem[]; itemsLink: string; pickOnly: boolean; note: string; share: GoodsShareInfo; eventId: number; shops: string[]; initial: GoodsReport[]; serverNow: number; open: boolean; link: string }) {
   const [list, setList] = useState(initial);
   const [now, setNow] = useState(serverNow);
   const [skew] = useState(() => (typeof window === 'undefined' ? 0 : serverNow - Date.now()));
@@ -76,12 +76,12 @@ export default function GoodsCard({ eventId, shops, initial, serverNow, open, li
   const matched = new Set(items.map((x) => similarPast(x.name, past)?.item).filter(Boolean));
   const rest = past?.items.filter((x) => !matched.has(x.item)) ?? [];
   const catalog = items.length > 0 && (
-    <details className="gd-cat"><summary><b>グッズ一覧</b><small>{items.length}点</small></summary>
+    <details className="gd-cat"><summary><b>{pickOnly ? 'おもなグッズ' : 'グッズ一覧'}</b><small>{items.length}点</small></summary>
       {groups.map((g) => <div key={g.cat}>{g.cat && <h3>{g.cat}</h3>}<ul>{g.items.map((x) => {
         const p = similarPast(x.name, past);
         return <li key={x.name}><span>{x.name}</span>{x.opts.length > 0 && <small>{x.opts.join('・')}</small>}{p && <em>前回{p.item === x.name ? '' : `、似た商品（${p.item}）`}は {p.at}ごろ {p.label}の投稿</em>}</li>;
       })}</ul></div>)}
-      <small>商品名は{itemsLink ? <a href={itemsLink} target="_blank" rel="noopener noreferrer">公式の案内 ↗</a> : '公式の案内'}より</small></details>
+      <small>商品名は{itemsLink ? <a href={itemsLink} target="_blank" rel="noopener noreferrer">公式の案内 ↗</a> : '公式の案内'}より{pickOnly && '（一部をのせています）'}</small></details>
   );
   const before = past && (
     <details className="gd-past" open={!open}><summary><b>前回の売り切れ</b><small>{when}{past.same ? '（この公演の前の日）' : past.venue && ` ${past.venue}`}</small></summary>
@@ -134,12 +134,11 @@ export default function GoodsCard({ eventId, shops, initial, serverNow, open, li
                     const c = g.items.filter((x) => x.name in picked).length;
                     return g.cat ? <details key={g.cat} className="gd-gr"><summary><b>{g.cat}</b><small>{c ? <strong>{c}点を選択中</strong> : `${g.items.length}点`}</small></summary>{body}</details> : <div key="all" className="gd-flat">{body}</div>;
                   })}
-                  <small>商品名は{itemsLink ? <a href={itemsLink} target="_blank" rel="noopener noreferrer">公式の案内 ↗</a> : '公式の案内'}より</small></div>
+                  <small>商品名は{itemsLink ? <a href={itemsLink} target="_blank" rel="noopener noreferrer">公式の案内 ↗</a> : '公式の案内'}より{pickOnly && '（一部をのせています）'}</small></div>
               )}
               {out.length > 0 && <ul aria-label="売り切れの投稿がある商品">{(moreSold ? out : out.slice(0, 5)).map((x) => <li key={x.item}><span>{x.item}</span><b className={x.label.endsWith('かも') ? 'w' : undefined}>{x.label}</b><small>{x.n}人・{relTime(x.at, now)}</small>
                 {x.opts.length > 0 && !/^全/.test(x.label) && <p>{x.opts.map((o) => <i key={o.name} className={o.n > 1 ? undefined : 'w'}>{o.name}{o.n > 1 ? '' : 'かも'}</i>)}</p>}</li>)}</ul>}
               {out.length > 5 && !moreSold && <button type="button" className="gd-more" onClick={() => setMoreSold(true)}>ほかの{out.length - 5}点を見る ▾</button>}
-              {sold && <a href={xSearch} target="_blank" rel="noopener noreferrer">何が売り切れた？ Xで見る ↗</a>}
             </div>
           );
         })()}

@@ -9,7 +9,7 @@ export const XMAS_NAME_RE = /(クリスマス|Christmas|X'?mas|イルミ|ライ�
 /** 冬に人が大勢集まる、全国で知られた行事（名簿 ROSTER に無いもの）。Google への申請を先に出す（運営者の依頼 2026-12-25「最新の大事なもの」） */
 export const WINTER_FAMOUS_RE = /(一般参賀|今宮戎|十日恵比須神社|京都ゑびす|京都えびす|西宮神社|オートサロン|白川郷|山焼き|ルミナリエ|さっぽろ雪まつり|ランタンフェスティバル|旭川冬まつり|雪あかりの路|氷濤まつり|十日町雪まつり|上杉雪灯篭|瑠璃絵|灯明まつり|糸川桜|湯河原梅林|大須観音節分|吉田神社.*節分|鷽替|ボロ市)/;
 
-type Rankable = { name: string; start_date: string; big: boolean; famous?: boolean };
+type Rankable = { name: string; start_date: string; big: boolean; famous?: boolean ; live?: boolean };
 const dayDiff = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86400_000);
 /** 申請の目標＝開催の3週間前（2026-12 に1週間前から早めた・運営者の依頼：登録まで数日〜数週間かかるため）。1週間前を過ぎたら後回し */
 export const INDEX_GOAL = 21;
@@ -76,8 +76,11 @@ export function orderForIndex<T extends Rankable>(rows: T[], today: string, year
   const ny = rush ? soon.filter((r) => !top.includes(r) && isNewYearEvent(r, today)).sort((a, b) => topShrine(a.name) - topShrine(b.name)
     || Number(!!b.famous) - Number(!!a.famous) || Number(NY_MAIN_RE.test(b.name)) - Number(NY_MAIN_RE.test(a.name)) || by(a, b)) : [];
   const famous = soon.filter((r) => r.famous && !top.includes(r) && !ny.includes(r)).sort((a, b) => Number(a.untilStart < 5) - Number(b.untilStart < 5) || a.start_date.localeCompare(b.start_date));
-  const used = new Set([...top, ...ny, ...famous]);
-  while (ny.length || famous.length) top.push(...ny.splice(0, 2), ...famous.splice(0, 1));
+  // 大型ライブ・サッカー日本代表戦を最優先に（運営者の判断 2026-12-28）：まだ登録が間に合うもの（5日以上先）から近い順に2件、年末年始を1件、全国の行事を1件ずつ
+  const lives = [...ny, ...famous, ...soon].filter((r, i, l) => r.live && !top.includes(r) && !isNewYearEvent(r, today) && l.indexOf(r) === i).sort((a, b) => Number(a.untilStart < 5) - Number(b.untilStart < 5) || a.start_date.localeCompare(b.start_date));
+  const ny1 = ny.filter((r) => !lives.includes(r)), fam1 = famous.filter((r) => !lives.includes(r));
+  const used = new Set([...top, ...lives, ...ny1, ...fam1]);
+  while (lives.length || ny1.length || fam1.length) top.push(...lives.splice(0, 2), ...ny1.splice(0, lives.length ? 1 : 2), ...fam1.splice(0, 1));
   const mixed: typeof all = [];
   while (ontime.length || lateNy.length) { const a = ontime.shift(), b = lateNy.shift(); if (a) mixed.push(a); if (b) mixed.push(b); }
   const others = [...mixed, ...rest].filter((r) => !used.has(r));

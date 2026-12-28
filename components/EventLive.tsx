@@ -64,6 +64,8 @@ type Props = {
   hide?: string[];
   /** ライブ・スポーツの「会場の中だけ」のページ（lib/hall.ts）：館内のトイレは1行に折りたたみ・会場の外は出さない */
   hall?: boolean;
+  /** 館内図の無い会場のライブ・試合：地図・一覧は出さない（自動更新だけ動かす＝グッズの列が届く） */
+  goodsOnly?: boolean;
   /** 公認ページの現地スタッフの入力（地点ごとの最新・3時間以内） */
   staff?: Record<number, StaffNow>;
   /** 主催者のお知らせ（今日は中止・終了）で投稿を止めている */
@@ -870,6 +872,8 @@ export default function EventLive(p: Props) {
           </div>
         );
       };
+
+  if (p.goodsOnly) return offlineAt ? <p className="offline-bar">📶 電波が弱いため、{clockTime(offlineAt)}に端末に控えた内容を表示しています</p> : null;
 
   return (
     <section id="live" className="live-cards" style={{ scrollMarginTop: 70 }}>

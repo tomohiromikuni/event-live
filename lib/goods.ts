@@ -11,7 +11,7 @@ export const GOODS_OPTIONS = [
   { value: 'some', label: '少し並ぶ', level: 1 },
   { value: 'long', label: '長い列', level: 3 },
 ] as const;
-/** 「売り切れが出ている」（運営者の判断 2026-12-28）：何が売り切れたかは書かせず、公式の商品名（events.goods_items）があれば選んでもらう。無ければ X の検索に任せる。列の投稿とは別に数え、その日のあいだ出す */
+/** 「売り切れが出ている」（運営者の判断 2026-12-28）：何が売り切れたかは書かせず、公式の商品名（events.goods_items）があれば選んでもらう。列の投稿とは別に数え、その日のあいだ出す */
 export const GOODS_SOLD = { value: 'soldout', label: '売り切れあり', level: 4 } as const;
 /** 「長い列」を押した人にだけ聞く、だいたいの人数（任意） */
 export const GOODS_PEOPLE = [{ value: 50, ask: '50人くらい', show: '約50人' }, { value: 100, ask: '100人くらい', show: '約100人' }, { value: 200, ask: '200人以上', show: '200人以上' }] as const;
@@ -70,7 +70,7 @@ export function goodsGroups(items: GoodsItem[]): { cat: string; items: GoodsItem
 
 type E = { name: string; genre_slug: string; venue_name: string | null; start_date: string; end_date: string; goods_on?: number; goods_shops?: string };
 const EXPO_RE = /(幕張メッセ|ビッグサイト|東京国際展示場|インテックス大阪|ポートメッセ|Sky ?Expo|パシフィコ横浜|マリンメッセ|ツインメッセ|北九州メッセ)/i;
-const SPORTS_RE = /(スタジアム|ドーム|アリーナ|球場|競技場|サーキット|スピードウェイ|国技館|武道館)/;
+const SPORTS_RE = /(スタジアム|ピースウイング|ドーム|アリーナ|球場|競技場|サーキット|スピードウェイ|国技館|武道館)/;
 /**
  * グッズ売り場の列を出すイベントか（運営者の判断 2026-12-28「ライブやスポーツも、グッズ販売がある場合は入れる」）：
  * 公式に売り場の案内があるもの／ライブ・フェス／展示場の催し／スタジアム・国技館などのスポーツ。31日を超える長いものは出さない。
@@ -89,8 +89,6 @@ export function goodsName(e: { name: string; venue_name: string | null }): strin
   if (e.venue_name) n = n.split(e.venue_name).join(' ');
   return n.replace(/\s+/g, ' ').trim() || e.name;
 }
-/** 何が売り切れたかを X で探すリンク（新しい順） */
-export const goodsXSearch = (name: string) => `https://x.com/search?q=${encodeURIComponent(`${name} (グッズ OR 物販) (売り切れ OR 売切 OR 完売)`)}&f=live`;
 /** 共有に付けるタグ：#イベナウ＋出演者・催しの名前（会場名と「公演」を外したもの）。管理画面でタグを決めていれば、それを使う */
 export function goodsTags(e: { name: string; venue_name: string | null; hashtags?: string | null }): string[] {
   const own = (e.hashtags ?? '').split(/[\s,、]+/).map((t) => cleanTag(t));

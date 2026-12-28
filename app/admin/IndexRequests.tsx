@@ -1,3 +1,5 @@
+import { hallPage } from '@/lib/hall';
+import { BIG_LIVE_RE } from '@/lib/collect/publish';
 import { q } from '@/lib/db';
 import { todayJST, addDays } from '@/lib/dates';
 import { getSetting } from '@/lib/collect/run';
@@ -34,11 +36,11 @@ export async function indexRequestState() {
   // 本当に登録されたか（自動の確認・lib/gscIndex.ts）。登録済みは一覧から外す。一度コピーしたページは、未登録でももう出さない（運営者の依頼 2026-12-25「コピーされていないものだけ・重複しないように」）
   const gsc = await gscRows();
   const recent = new Set(Object.entries(done).filter(([, d]) => d >= addDays(today, -GSC_KEEP_DAYS)).map(([s]) => s));
-  const all = (await q<{ slug: string; name: string; prefecture: string; start_date: string; big: boolean }>(`SELECT e.slug, e.name, e.prefecture, e.start_date, ${BIG_EVENT_SQL} AS big FROM events e
+  const all = (await q<{ slug: string; name: string; prefecture: string; venue_name: string; genre_slug: string; start_date: string; big: boolean }>(`SELECT e.slug, e.name, e.prefecture, e.venue_name, (SELECT slug FROM genres WHERE id = e.genre_id) AS genre_slug, e.start_date, ${BIG_EVENT_SQL} AS big FROM events e
     WHERE e.published = 1 AND e.is_sample = 0 AND e.end_date >= $1 AND e.start_date <= $2
       AND ((e.start_date <= $7 AND e.end_date >= $6) OR e.end_date >= $5)
     ORDER BY (e.start_date <= $7 AND e.end_date >= $6) DESC, ${yearEndSql('$3', '$4')} DESC, ${BIG_EVENT_SQL} DESC, e.start_date, e.id LIMIT 400`, [today, addDays(today, 90), ...yearEndWindow(today), addDays(today, 7), `${yearEndWindow(today)[0].slice(0, 4)}-12-29`, `${Number(yearEndWindow(today)[0].slice(0, 4)) + 1}-01-03`]).catch(() => [])).filter((r) => !gsc.get(r.slug)?.indexed && !recent.has(r.slug));
-  const ordered = orderForIndex(all.map((r) => ({ ...r, famous: isFamous(r) })), today, yearEndWindow(today));
+  const ordered = orderForIndex(all.map((r) => ({ ...r, famous: isFamous(r), live: hallPage(r) && BIG_LIVE_RE.test(r.venue_name) || /^サッカー日本代表/.test(r.name) })), today, yearEndWindow(today));
   // 目標（開催の3週間前）を過ぎているのに、まだ申請していないもの（1週間以上前＝まだ間に合うもの）
   const urgent = ordered.filter((r) => r.untilStart >= 7 && r.untilStart <= INDEX_GOAL).length;
   // 年末年始のページで、まだコピーしていない数（全部済んだのか、出ていないだけなのか分かるように・2026-12-25）
@@ -50,7 +52,7 @@ export async function indexRequestState() {
   const hub = `page:${NEWYEAR_PATH}`;
   if (left > 0 && newYearSeason(today) && !gsc.get(hub)?.indexed && !recent.has(hub)) {
     const url = `${base}${NEWYEAR_PATH}`;
-    out.unshift({ slug: hub, name: '年末年始の特集（いちばん先に）', prefecture: '', famous: false, start_date: today, big: true, rank: 1, untilStart: null as number | null, state: '', url, inspect: scInspect(url) });
+    out.unshift({ slug: hub, name: '年末年始の特集（いちばん先に）', prefecture: '', famous: false, live: false, venue_name: '', genre_slug: '', start_date: today, big: true, rank: 1, untilStart: null as number | null, state: '', url, inspect: scInspect(url) });
   }
   // これから90日以内に始まる公開中のイベントのうち、確かめた数・登録済みの数・開催まで1週間以内なのに未登録の数
   const up = gsc.size ? await q<{ slug: string; start_date: string }>('SELECT slug, start_date FROM events WHERE published = 1 AND is_sample = 0 AND end_date >= $1 AND start_date <= $2', [today, addDays(today, 90)]).catch(() => []) : [];

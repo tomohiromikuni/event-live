@@ -875,7 +875,12 @@ UPDATE events SET lat = 33.88961, lng = 130.88548, loc_src = 'manual', city = '�
   `UPDATE events SET genre_id = (SELECT id FROM genres WHERE slug = 'marche'), updated_at = 1798444800000 WHERE (name LIKE '%クリエーターズマーケット%' OR name LIKE '%わんにゃんドーム%') AND EXISTS (SELECT 1 FROM genres WHERE slug = 'marche');
    UPDATE events SET genre_id = (SELECT id FROM genres WHERE slug = 'sports'), updated_at = 1798444800000 WHERE name LIKE '%トリコロールフェスタ%' AND EXISTS (SELECT 1 FROM genres WHERE slug = 'sports');
    UPDATE events SET image_url = '', image_credit = '', image_page = '', photo_season = 1, updated_at = 1798444800000
-     WHERE image_page LIKE '%/wiki/File:%' AND (name ~* 'コンサート|ライブ|\\mLIVE\\M|ROCK FES|MUSIC FES' OR genre_id IN (SELECT id FROM genres WHERE slug = 'music'))`];
+     WHERE image_page LIKE '%/wiki/File:%' AND (name ~* 'コンサート|ライブ|\\mLIVE\\M|ROCK FES|MUSIC FES' OR genre_id IN (SELECT id FROM genres WHERE slug = 'music'))`,
+  // V135：公式のグッズの商品名を自動で読む（lib/collect/goodsFind.ts）・Hey! Say! JUMP の元日の公演（会場の公式サイトの予定表・2026-12-28）
+  `ALTER TABLE events ADD COLUMN IF NOT EXISTS goods_find_at BIGINT NOT NULL DEFAULT 0;
+   ALTER TABLE events ADD COLUMN IF NOT EXISTS goods_find_n INTEGER NOT NULL DEFAULT 0;
+   ALTER TABLE events ADD COLUMN IF NOT EXISTS goods_pick INTEGER NOT NULL DEFAULT 0;
+   UPDATE events SET end_date = '2027-01-01', time_text = '12/29・30・1/1 とも 17:00開演（12/31は休演日）', updated_at = 1798444800000 WHERE slug = 'hey-say-jump-tokyo-dome' AND end_date = '2026-12-30'`];
 
 export type Param = string | number | null;
 /** SQL を実行して行を返す（プレースホルダは $1, $2 …） */

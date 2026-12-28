@@ -6,7 +6,7 @@ import type { Q } from './db';
  * 館内のトイレは lib/venueFloorArenas.ts から定期実行が入れる。会場を増やすときは VENUES と EVENTS に1件ずつ足す
  */
 type V = { venue: string; pref: string; city: string; address: string; lat: number; lng: number; src: string; parking: string; notice: string; toilet: string };
-const VENUES = {
+export const VENUES = {
   vantelin: { venue: 'バンテリンドーム ナゴヤ', pref: '愛知県', city: '名古屋市東区', address: '愛知県名古屋市東区大幸南1-1-1', lat: 35.185955, lng: 136.947395, src: 'https://www.nagoya-dome.co.jp/',
     parking: '駐車場に入れる時間は催しごとにちがいます。会場の公式サイトのカレンダーでご確認ください。最寄りの駅はナゴヤドーム前矢田駅。', notice: '',
     toilet: '館内のトイレは2階・3階・4階（プライム席の階）・5階。ゲートの外では、2階の2ゲート前・東チケット売場横・8ゲート前にもあります。多目的トイレにはベビーベッドがあります（公式）。' },
@@ -73,8 +73,19 @@ const VENUES = {
   tdome: { venue: '東京ドーム', pref: '東京都', city: '文京区', address: '東京都文京区後楽1-3-61', lat: 35.70564, lng: 139.75189, src: 'https://www.tokyo-dome.co.jp/dome/event/schedule.html',
     parking: '会場の駐車場（公式）：東京ドーム駐車場＝7:00〜23:00・400台、ラクーア駐車場＝24時間・170台、東京ドーム第2駐車場＝10:00〜23:00・100台（平日は休み・催しにより臨時営業）。どれも平日30分400円、土日祝と特定日は30分500円・車の高さ2.1mまで（一部2.0m）。イベントの日はとても混み合うので、公式は電車・バスをすすめています。', notice: '駐車場はイベントの日とても混み合います（公式は電車・バスをすすめています）',
     toilet: '館内のトイレは、1階・2階・3階・4階と外野にあります。多目的トイレは1階・2階・4階です（館内に掲示の案内図）。' },
+  // 大型ライブ・サッカー日本代表戦（公式カレンダーから自動で足す＝lib/collect/liveCalendar.ts・2026-12-28）。館内図の無い会場は、グッズの列だけのページになる（lib/hall.ts）
+  kyocera: { venue: '京セラドーム大阪', pref: '大阪府', city: '大阪市西区', address: '大阪府大阪市西区千代崎3-中2-1', lat: 34.66933, lng: 135.47611, src: 'https://www.kyoceradome-osaka.jp/schedule/',
+    parking: '会場の駐車場はイベントの日 1日3,000円・11:00〜19:00（催しにより変わります）・乗用車は高さ1.53mまで。イベントの日は周辺の道路がとても混むため、公式は公共交通機関をすすめています。', notice: '',
+    toilet: '' },
+  kokuritsu: { venue: '国立競技場（MUFGスタジアム）', pref: '東京都', city: '新宿区', address: '東京都新宿区霞ヶ丘町10-1', lat: 35.67777, lng: 139.71471, src: 'https://jns-e.com/access/',
+    parking: '国立競技場に、一般のお客様が使える駐車場・駐輪場はありません（公式）。公式は公共交通機関か、近隣の駐車場などの利用を案内しています。駅からの徒歩：国立競技場駅（A2出口）1分、千駄ケ谷駅・信濃町駅 各5分、外苑前駅（2b出口）9分。', notice: '一般の人が使える駐車場・駐輪場はありません',
+    toilet: 'スタジアムの中のトイレは、上の館内図の1階・2階・4階にあります。おむつ替えは、1階・2階・4階などのベビーケアルームで（使えるかは催しごとにちがいます）。スタジアムのまわり（北西・東・南東）に、だれでも使えるトイレが1か所ずつあります。男性用・女性用・車いす使用者用、7時〜21時（公式）。' },
+  spdome: { venue: '大和ハウス プレミストドーム（札幌ドーム）', pref: '北海道', city: '札幌市豊平区', address: '北海道札幌市豊平区羊ケ丘1番地', lat: 43.01513, lng: 141.40972, src: 'https://www.sapporo-dome.co.jp/schedule/', parking: '', notice: '',
+    toilet: '館内のトイレは、1階・2階・3階・地下2階などにあります。車いす・オストメイト対応、おむつ替えの場所も公式のフロアマップにのっています。' },
+  suita: { venue: 'パナソニックスタジアム吹田', pref: '大阪府', city: '吹田市', address: '大阪府吹田市千里万博公園3-3', lat: 34.80261, lng: 135.53817, src: 'https://www.suitacityfootballstadium.jp/', parking: '', notice: '', toilet: '' },
+  hiroshima: { venue: 'エディオンピースウイング広島', pref: '広島県', city: '広島市中区', address: '広島県広島市中区基町15-2-1', lat: 34.40156, lng: 132.45337, src: 'https://hiroshima-stadiumpark.jp/', parking: '', notice: '', toilet: '' },
 } satisfies Record<string, V>;
-type E = { v: keyof typeof VENUES; slug: string; /** 同じ催しがもうあるかを見る言葉 */ like: string; name: string; what: string; from: string; to: string; time: string; genre?: 'sports' | 'music' | 'marche'; url?: string; parking?: string; notice?: string };
+export type E = { v: keyof typeof VENUES; slug: string; /** 同じ催しがもうあるかを見る言葉 */ like: string; name: string; what: string; from: string; to: string; time: string; genre?: 'sports' | 'music' | 'marche'; url?: string; parking?: string; notice?: string };
 const EVENTS: E[] = [
   { v: 'vantelin', slug: 'rizin-vantelin-dome', like: 'RIZIN', name: '超RIZIN.6 大晦日（バンテリンドーム ナゴヤ）', what: '超RIZIN.6', genre: 'sports', from: '2026-12-31', to: '2026-12-31', time: '11:00開場・13:00開始', url: 'https://www.nagoya-dome.co.jp/newstopics/event/2026/12/26-2176.php',
     parking: '会場の駐車場は8:00から入れます。入れるのは20:00まで。公式は電車・バスをすすめています。最寄りの駅はナゴヤドーム前矢田駅。', notice: '駐車場に入れるのは 8:00〜20:00（公式は電車・バスをすすめています）' },
@@ -188,27 +199,34 @@ const EVENTS: E[] = [
   { v: 'kokugikan', slug: 'ozumo-hatsubasho-2027', like: '大相撲|初場所|一月場所', name: '大相撲 初場所2027（両国国技館）', what: '大相撲の一月場所（初場所）', genre: 'sports', from: '2027-01-10', to: '2027-01-24', time: '8:45開場（1/22・23は10:30、千秋楽1/24は10:00）' },
   { v: 'hanazono', slug: 'hanazono-high-school-rugby-106', like: '高校ラグビー|高等学校ラグビー', name: '第106回 全国高校ラグビー大会（花園）', what: '第106回 全国高等学校ラグビーフットボール大会', genre: 'sports', from: '2026-12-27', to: '2027-01-07', time: '試合は12/27・28・30、1/1・3・5・7。1/1・3 は10:30から、準決勝1/5 は12:45から、決勝1/7 は14:00から' },
   // 2026-12-28 に会場の公式サイトの予定表で確認（運営者の依頼「カウントダウンのやつとかだしたい」）
-  { v: 'tdome', slug: 'hey-say-jump-tokyo-dome', like: 'Hey! ?Say! ?JUMP', name: 'Hey! Say! JUMP 東京ドーム公演', what: 'Hey! Say! JUMP DOME TOUR 2026-2027 Juliet の東京公演', from: '2026-12-29', to: '2026-12-30', time: '両日とも 17:00開演' },
+  { v: 'tdome', slug: 'hey-say-jump-tokyo-dome', like: 'Hey! ?Say! ?JUMP', name: 'Hey! Say! JUMP 東京ドーム公演', what: 'Hey! Say! JUMP DOME TOUR 2026-2027 Juliet の東京公演', from: '2026-12-29', to: '2027-01-01', time: '12/29・30・1/1 とも 17:00開演（12/31は休演日）' },
   { v: 'tdome', slug: 'starto-countdown-tokyo-dome', like: 'COUNTDOWN CONCERT|カウコン|STARTO', name: 'STARTO カウントダウンコンサート（東京ドーム）', what: 'COUNTDOWN CONCERT 2026-2027 STARTO to WORLD（カウコン）', from: '2026-12-31', to: '2026-12-31', time: '21:45開演', notice: '東京ドーム駐車場は23:00まで（24時間なのはラクーア駐車場・年末の営業は公式で確認を）' },
 ];
 
 export async function addArenas2027(q: Q, only?: (keyof typeof VENUES)[]) {
-  const now = Date.now();
   const genres = new Map((await q<{ id: number; slug: string }>("SELECT id, slug FROM genres WHERE slug IN ('music', 'sports', 'marche')")).map((g) => [g.slug, g.id]));
   if (genres.size < 3) return; // まだ何も入っていない新しいデータベース
-  const { enableSimpleMode } = await import('./simple');
   for (const e of EVENTS) {
     if (only && !only.includes(e.v)) continue;
     const v: V = VENUES[e.v];
     // 自動収集ですでに公開していれば作らない（同じ催しのページを2つにしない）
     const [same] = await q('SELECT id FROM events WHERE prefecture = $4 AND name ~* $1 AND start_date <= $3 AND end_date >= $2 AND is_sample = 0 AND published = 1', [e.like, e.from, e.to, v.pref]);
     if (same) continue;
-    const summary = `${e.what}（${v.venue}）の、${e.v === 'hanazono' ? '' : '館内の'}トイレと、まわりの駐車場の状況のページです。`, notice = e.notice ?? v.notice;
-    const [row] = await q<{ id: number }>(`INSERT INTO events (slug, name, genre_id, prefecture, city, venue_name, address, start_date, end_date, time_text, summary, organizer, official_url, source_url, source_checked_at,
-        parking_info, shuttle_info, traffic_info, toilet_info, crowd_info, ticket_info, notice, notice_src, notice_at, lat, lng, loc_src, loc_at, recurring, special, published, is_sample, created_at, updated_at)
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'',$12,$13,'2026-12-27',$14,'','',$15,'','',$16,$17,$18,$19,$20,'manual',$21,0,1,1,0,$21,$21)
-      ON CONFLICT (slug) DO NOTHING RETURNING id`, [e.slug, e.name, genres.get(e.genre ?? 'music')!, v.pref, v.city, v.venue, v.address, e.from, e.to, e.time, summary, e.url ?? v.src, e.url ?? v.src, e.parking ?? v.parking, v.toilet,
-      notice, notice ? (e.notice ? e.url ?? v.src : v.src) : '', now, v.lat, v.lng, now]);
-    if (row) await enableSimpleMode(q, row.id); // 地図・まわりの駐車場・館内のトイレは定期実行が入れる（0円）
+    await insertArenaEvent(q, e);
   }
+}
+
+/** 1件のページを作る（作れたら true）。公式カレンダーからの自動の追加（lib/collect/liveCalendar.ts）でも使う */
+export async function insertArenaEvent(q: Q, e: E): Promise<boolean> {
+  const now = Date.now(), v: V = VENUES[e.v], { enableSimpleMode } = await import('./simple');
+  const [g] = await q<{ id: number }>('SELECT id FROM genres WHERE slug = $1', [e.genre ?? 'music']);
+  if (!g) return false;
+  const summary = `${e.what}（${v.venue}）の、${e.v === 'hanazono' ? 'トイレと、まわりの駐車場の状況' : `グッズの列・売り切れ${v.toilet ? '・館内のトイレ' : ''}`}のページです。`, notice = e.notice ?? v.notice;
+  const [row] = await q<{ id: number }>(`INSERT INTO events (slug, name, genre_id, prefecture, city, venue_name, address, start_date, end_date, time_text, summary, organizer, official_url, source_url, source_checked_at,
+      parking_info, shuttle_info, traffic_info, toilet_info, crowd_info, ticket_info, notice, notice_src, notice_at, lat, lng, loc_src, loc_at, recurring, special, published, is_sample, created_at, updated_at)
+    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'',$12,$13,'2026-12-27',$14,'','',$15,'','',$16,$17,$18,$19,$20,'manual',$21,0,1,1,0,$21,$21)
+    ON CONFLICT (slug) DO NOTHING RETURNING id`, [e.slug, e.name, g.id, v.pref, v.city, v.venue, v.address, e.from, e.to, e.time, summary, e.url ?? v.src, e.url ?? v.src, e.parking ?? v.parking, v.toilet,
+    notice, notice ? (e.notice ? e.url ?? v.src : v.src) : '', now, v.lat, v.lng, now]);
+  if (row) await enableSimpleMode(q, row.id); // 地図・館内のトイレは定期実行が入れる（0円）
+  return !!row;
 }

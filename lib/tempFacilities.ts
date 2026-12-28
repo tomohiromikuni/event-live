@@ -1,4 +1,5 @@
 import 'server-only';
+import { hallPage } from './hall';
 import { cleanNote } from './noteClean';
 import Anthropic from '@anthropic-ai/sdk';
 import { one, q, type Q } from './db';
@@ -346,13 +347,14 @@ const TEMP_WORDS = /(臨時|仮設|駐車場|パーキング|トイレ|シャト
 export const TEMP_SEARCH_DAYS = 60;
 
 export async function searchTempFacilities(eventId: number): Promise<string> {
-  const ev = await one<{ name: string; prefecture: string; city: string; start_date: string; end_date: string; official_url: string; source_url: string; temp_search_at: number; big: boolean; final_day: string }>(
-    `SELECT name, prefecture, city, start_date, end_date, official_url, source_url, temp_search_at, final_day, ${BIG_EVENT_SQL} AS big FROM events e WHERE id = $1`, [eventId]);
+  const ev = await one<{ name: string; venue_name: string; genre_slug: string; prefecture: string; city: string; start_date: string; end_date: string; official_url: string; source_url: string; temp_search_at: number; big: boolean; final_day: string }>(
+    `SELECT name, venue_name, (SELECT slug FROM genres WHERE id = e.genre_id) AS genre_slug, prefecture, city, start_date, end_date, official_url, source_url, temp_search_at, final_day, ${BIG_EVENT_SQL} AS big FROM events e WHERE id = $1`, [eventId]);
   if (!ev || !extractorReady()) return '';
   // いちばん高い作業（1回 約5円）なので、大きいイベント（警察の交通規制・特別・名簿で「大」）だけ（運営者の判断・2026-11：大型イベントの情報を厚く）。
   // 初詣・年越し（期間が12/31〜1/3に重なるもの）も（運営者の判断 2026-12：初詣に向けてページを厚く）
   const newYear = newYearChecks(ev.start_date, ev.end_date).length > 0;
   if (!ev.big && !newYear) return '';
+  if (hallPage(ev)) return ''; // 会場の中だけのページ（ライブ・試合）は駐車場を出さないので探さない（2026-12-28・約5円の節約）
   const today = todayJST();
   if (ev.end_date < today || ev.start_date > addDays(today, TEMP_SEARCH_DAYS)) return '';
   if (!tempDue(ev.start_date, Number(ev.temp_search_at), today, ev.final_day, ev.end_date)) return '';
