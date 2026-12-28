@@ -1,5 +1,5 @@
 /** インスタのストーリーズ用の画像（1080×1920）を、端末の中で描く。サーバーには送らない・保存しない（2026-12-28） */
-export async function goodsImage(d: { title: string; event: string; shop: string; label: string; color: string; people: string; time: string }): Promise<File | null> {
+export async function goodsImage(d: { icon: string; title: string; event: string; shop: string; label: string; color: string; people: string; time: string }): Promise<File | null> {
   const W = 1080, H = 1920, cv = document.createElement('canvas');
   cv.width = W; cv.height = H;
   const c = cv.getContext('2d');
@@ -17,7 +17,7 @@ export async function goodsImage(d: { title: string; event: string; shop: string
   let names = wrap(d.event, 62); if (names.length > 3) names = [...names.slice(0, 2), `${names[2].slice(0, -1)}…`];
   names.forEach((l, i) => text(l, 440 + i * 80, 62));
   const y = 440 + names.length * 80;
-  text(`🛍️ ${d.title}`, y + 60, 66);
+  text(`${d.icon} ${d.title}`, y + 60, 66);
   if (d.shop) text(d.shop, y + 130, 40, '#5b556e', 700);
   font(118); const bw = Math.min(880, c.measureText(d.label).width + 130);
   box((W - bw) / 2, y + 190, bw, 210, 105, d.color); text(d.label, y + 336, 118, '#fff');

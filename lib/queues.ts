@@ -1,0 +1,23 @@
+import { GOODS_OPTIONS, isIndoorShow } from './goods';
+
+/**
+ * 入場の列・参拝の列（運営者の依頼 2026-12-28・v23.77）。グッズの列と同じしくみ・同じ表（goods_reports の shop を「q:gate」「q:pray」）。
+ * 地図には出さない（入口・並ぶ場所は催しごとに変わり、公式でも分からないことが多いため、場所は書かない）。ボタンは開催日だけ。
+ * 入場＝ライブ・スタジアムの試合・展示場の催し、参拝＝初詣・除夜の鐘・十日えびす・節分などの寺社の行事。
+ */
+export const QUEUES = {
+  gate: { shop: 'q:gate', icon: '🚪', title: '入場の列', none: 'すぐ入れる' },
+  pray: { shop: 'q:pray', icon: '⛩️', title: '参拝の列', none: 'すぐ参拝できる' },
+} as const;
+export type QueueKind = keyof typeof QUEUES;
+export const isQueueShop = (shop: string) => shop.startsWith('q:');
+export const queueOf = (shop: string) => Object.values(QUEUES).find((x) => x.shop === shop);
+export const queueOptions = (k: QueueKind) => GOODS_OPTIONS.map((o) => (o.value === 'none' ? { ...o, label: QUEUES[k].none } : o));
+
+const PRAY_RE = /初詣|初もうで|初参り|元旦祭|歳旦祭|元朝|除夜|十日えびす|十日戎|えべっさん|初えびす|節分|初午|初大師|初観音|初不動|酉の市|七五三|正月大祭/;
+/** そのイベントに出す列（どちらか1つ・無ければ null） */
+export function queueFor(e: { name: string; genre_slug: string; venue_name: string | null; start_date: string; end_date: string }): QueueKind | null {
+  if ((Date.parse(e.end_date) - Date.parse(e.start_date)) / 86400_000 > 40 || /花火|駅伝|マラソン/.test(e.name)) return null;
+  if (PRAY_RE.test(e.name)) return 'pray';
+  return isIndoorShow(e) ? 'gate' : null;
+}

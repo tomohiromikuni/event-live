@@ -2135,6 +2135,7 @@ html:not([lang="ja"]) .fb-tx small { font-size: 11px; white-space: nowrap; overf
 /* グッズ売り場の列（案A・運営者の判断 2026-12-28） */
 .gd { background: #fff; border: 2.5px solid var(--ink); border-radius: 16px; box-shadow: 3px 4px 0 var(--ink); padding: 12px 14px; margin: 0 0 14px; }
 .event-head + .gd { margin-top: 20px; } /* 写真の影と重ならないように */
+.gd-g button { word-break: keep-all; }
 .gd-pre { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: center; font-size: 13px; }
 .gd-pre b { font-size: 15px; font-weight: 900; }
 .gd-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; }

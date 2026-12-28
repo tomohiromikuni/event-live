@@ -1,0 +1,58 @@
+'use client';
+import { useEffect, useState } from 'react';
+import { GOODS_PEOPLE, goodsNow, type GoodsReport } from '@/lib/goods';
+import { QUEUES, queueOptions, type QueueKind } from '@/lib/queues';
+import { levelColor, relTime } from '@/lib/freshness';
+import GoodsShare, { type GoodsShareInfo } from './GoodsShare';
+
+/** 入場の列・参拝の列（運営者の依頼 2026-12-28）。グッズの列と同じ見た目・同じしくみ。人数は入場の「長い列」だけ聞く（初詣は数えられないほど並ぶため） */
+export default function QueueCard({ kind, eventId, initial, serverNow, open, share }: { kind: QueueKind; eventId: number; initial: GoodsReport[]; serverNow: number; open: boolean; share: GoodsShareInfo }) {
+  const Q = QUEUES[kind];
+  const [list, setList] = useState(initial);
+  const [now, setNow] = useState(serverNow);
+  const [skew] = useState(() => (typeof window === 'undefined' ? 0 : serverNow - Date.now()));
+  const [done, setDone] = useState<{ id: number; value: string; people: number } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  useEffect(() => {
+    const on = (ev: Event) => {
+      const d = (ev as CustomEvent<{ goods: GoodsReport[]; now: number }>).detail;
+      setList((prev) => [...prev.filter((r) => !d.goods.some((x) => x.id === r.id) && d.now - r.created_at < 30_000), ...d.goods.map((x) => { const p = prev.find((r) => r.id === x.id); return p && p.people && !x.people ? { ...x, people: p.people } : x; })]);
+      setNow(d.now);
+    };
+    addEventListener('evenow:goods', on);
+    const t = setInterval(() => setNow(Date.now() + skew), 15_000);
+    return () => { removeEventListener('evenow:goods', on); clearInterval(t); };
+  }, [skew]);
+
+  const send = async (body: object, fail: string, ok: (r: { report?: GoodsReport }) => void) => {
+    if (busy) return;
+    setBusy(true); setErr('');
+    try {
+      const r = (await (await fetch('/api/goods', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json()) as { ok: boolean; error?: string; report?: GoodsReport };
+      if (r.ok) ok(r); else setErr(r.error ?? fail);
+    } catch { setErr('電波が弱く、送れませんでした。もう一度押してください'); }
+    setBusy(false);
+  };
+  const tap = (value: string) => send({ eventId, shop: Q.shop, value }, '投稿できませんでした', (r) => { if (!r.report) return; setList((l) => [r.report!, ...l.filter((x) => x.id !== r.report!.id)]); setNow(Date.now() + skew); setDone({ id: r.report.id, value, people: 0 }); });
+  const people = (n: number) => done && send({ id: done.id, people: n }, '人数を送れませんでした（投稿はできています）', () => { setDone({ ...done, people: n }); setList((l) => l.map((x) => (x.id === done.id ? { ...x, people: n } : x))); });
+
+  if (!open) return <section className="gd" aria-label={Q.title}><p className="gd-pre in"><b><span aria-hidden>{Q.icon}</span> {Q.title}</b><span>当日、列の様子がここに出ます</span></p></section>;
+  const c = goodsNow(list, Q.shop, now), mine = done && list.find((r) => r.id === done.id);
+  return (
+    <section className="gd" aria-labelledby={`q-${kind}`}>
+      <div className="gd-h"><h2 id={`q-${kind}`}><span aria-hidden>{Q.icon}</span>{Q.title}</h2>
+        {c ? <span className="gd-v">{c.stale ? <b className="old">⚠️ {c.report.label}</b> : <b style={{ background: levelColor(c.report.level) }}>{c.report.label}</b>}<small>{c.people && <strong>{c.people}</strong>}{c.people && '・'}{relTime(c.report.created_at, now)}</small></span> : <span className="gd-n">まだ投稿なし</span>}</div>
+      <div className="gd-in">
+        <p className="gd-q" role="status">{done ? '✅ 投稿しました。ありがとうございます！' : 'いま見た状況をタップ'}</p>
+        <div className="gd-g">{queueOptions(kind).map((o) => <button key={o.value} type="button" disabled={busy} aria-pressed={done?.value === o.value} onClick={() => void tap(o.value)}><u style={{ background: levelColor(o.level) }} />{o.label}</button>)}</div>
+        {kind === 'gate' && done?.value === 'long' && (
+          <div className="gd-p"><p>だいたい何人くらい？<small>（任意）</small></p>
+            <div>{GOODS_PEOPLE.map((x) => <button key={x.value} type="button" disabled={busy} aria-pressed={done.people === x.value} onClick={() => void people(x.value)}>{x.ask}</button>)}</div></div>
+        )}
+        {mine && <GoodsShare eventId={eventId} r={mine} s={share} items={[]} queue={Q} />}
+        {err && <p className="gd-err" role="alert">{err}</p>}
+      </div>
+    </section>
+  );
+}

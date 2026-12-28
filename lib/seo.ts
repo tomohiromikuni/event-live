@@ -1,3 +1,4 @@
+import { queueFor } from './queues';
 import { fmtRange } from './dates';
 import type { EventCard } from './types';
 import { areaWords, cityShort } from './areaWords';
@@ -73,7 +74,7 @@ export function eventDescription(e: EventCard, f?: Facts, hall?: Hall) {
   };
   const venue = e.venue_name && e.venue_name.length <= 25 ? e.venue_name : '';
   const place = `${e.prefecture}${e.city}${venue ? `・${venue}` : ''}`;
-  if (hall) return `${e.name}の${[hall.goods && 'グッズ売り場の列・売り切れ', hall.locker && 'コインロッカーの空き', hall.only ? '' : 'トイレの混雑状況'].filter(Boolean).join('・')}がわかる「イベナウ！」。${fmtRange(e.start_date, e.end_date)}・${place}。${hall.only ? '' : `${hall.locker ? 'コインロッカーと館内のトイレの場所' : '館内のトイレの場所'}も確認できます。`}当日は来場者の投稿をリアルタイムで見られます。`;
+  if (hall) return `${e.name}の${[hall.goods && 'グッズ売り場の列・売り切れ', hall.goods && '入場の列', hall.locker && 'コインロッカーの空き', hall.only ? '' : 'トイレの混雑状況'].filter(Boolean).join('・')}がわかる「イベナウ！」。${fmtRange(e.start_date, e.end_date)}・${place}。${hall.only ? '' : `${hall.locker ? 'コインロッカーと館内のトイレの場所' : '館内のトイレの場所'}も確認できます。`}当日は来場者の投稿をリアルタイムで見られます。`;
   const counts = f ? [
     f.tempParking && `臨時駐車場${f.tempParking}か所`,
     f.tempToilet && `仮設トイレ${f.tempToilet}か所`,
@@ -85,7 +86,7 @@ export function eventDescription(e: EventCard, f?: Facts, hall?: Hall) {
   const hideT = (e.hide_cats ?? '').includes('toilet');
   // 「混雑状況がわかるサイト」と一目で伝わるように、サービス名も添える（運営者の依頼 2026-12）
   const city = cityArea(e);
-  const lead = `${e.name}${city ? `（${city}）` : ''}の${f?.tempParking ? '臨時駐車場' : '駐車場'}の空き情報${hideT ? '・混雑状況' : '・トイレの混雑状況'}がわかる「イベナウ！」。`;
+  const lead = `${e.name}${city ? `（${city}）` : ''}の${f?.tempParking ? '臨時駐車場' : '駐車場'}の空き情報${hideT ? '・混雑状況' : `${queueFor({ ...e, genre_slug: '' }) === 'pray' ? '・参拝の列' : ''}・トイレの混雑状況`}がわかる「イベナウ！」。`;
   return [
     lead,
     `${fmtRange(e.start_date, e.end_date)}・${place}。`,

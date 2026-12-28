@@ -7,12 +7,13 @@ import { currentClientId } from './contrib';
 import { GOODS_OPTIONS, GOODS_PEOPLE, GOODS_SIZES, GOODS_SOLD, goodsItems, goodsShops, goodsSoldItems, hasGoods, sameAct, type GoodsItem, type GoodsReport, type PastGoods } from './goods';
 import { isLockerShop, LOCKER_OPTIONS, lockerShop } from './lockers';
 import { lockersOf } from './hall';
+import { isQueueShop, queueFor, queueOf, QUEUES } from './queues';
 
 const SALT = process.env.IP_HASH_SALT || process.env.ADMIN_SECRET || 'evenow-who';
 const row = `id, shop, value, item, size, people, created_at, substr(md5(client_id || $3), 1, 10) AS who`;
 const full = (r: Omit<GoodsReport, 'label' | 'level'>): GoodsReport => {
   const o = [...GOODS_OPTIONS, GOODS_SOLD, ...LOCKER_OPTIONS].find((x) => x.value === r.value) ?? GOODS_OPTIONS[0];
-  return { ...r, created_at: Number(r.created_at), label: o.label, level: o.level };
+  return { ...r, created_at: Number(r.created_at), label: (o.value === 'none' && queueOf(r.shop)?.none) || o.label, level: o.level };
 };
 
 const dayStart = () => Date.parse(`${todayJST()}T00:00:00+09:00`);
@@ -30,10 +31,12 @@ export async function postGoods(eventId: number, shop: string, value: string): P
      FROM events e JOIN genres g ON g.id = e.genre_id WHERE e.id = $1 AND e.published = 1`, [eventId]);
   // コインロッカーの空き（shop は「lk:場所」・会場の公式の案内にある場所だけ）
   const locker = isLockerShop(shop);
-  const opt = (locker ? LOCKER_OPTIONS : [...GOODS_OPTIONS, GOODS_SOLD]).find((o) => o.value === value);
-  if (!e || !opt || (locker ? !lockersOf(e)?.places.some((p) => lockerShop(p.k) === shop) : !hasGoods(e))) return { ok: false, error: '投稿できませんでした' };
+  // 入場の列・参拝の列（shop は「q:gate」「q:pray」・そのイベントに出しているほうだけ）
+  const queue = isQueueShop(shop), qk = e && queue ? queueFor(e) : null;
+  const opt = (locker ? LOCKER_OPTIONS : queue ? GOODS_OPTIONS : [...GOODS_OPTIONS, GOODS_SOLD]).find((o) => o.value === value);
+  if (!e || !opt || (locker ? !lockersOf(e)?.places.some((p) => lockerShop(p.k) === shop) : queue ? !qk || QUEUES[qk].shop !== shop : !hasGoods(e))) return { ok: false, error: '投稿できませんでした' };
   const shops = goodsShops(e.goods_shops);
-  if (locker) { /* 場所は上で確かめた */ } else if (shops.length ? !shops.includes(shop) : shop !== '') return { ok: false, error: '売り場の案内が変わりました。ページを読み直してください' };
+  if (locker || queue) { /* 場所は上で確かめた */ } else if (shops.length ? !shops.includes(shop) : shop !== '') return { ok: false, error: '売り場の案内が変わりました。ページを読み直してください' };
   if (e.status !== 'scheduled') return { ok: false, error: 'このイベントは中止・延期のため投稿できません' };
   if (!isOngoing(e.start_date, e.end_date)) return { ok: false, error: '投稿は開催日だけ受け付けています' };
   if (stopsToday(await currentNotices(eventId))) return { ok: false, error: '主催者のお知らせ（今日は中止・終了）が出ているため、投稿できません' };
@@ -68,7 +71,7 @@ export async function pastGoods(e: { id: number; name: string; start_date: strin
   const last = await one<{ event_id: number; at: number }>("SELECT event_id, created_at AS at FROM goods_reports WHERE event_id = ANY(string_to_array($1, ',')::int[]) AND item <> '' AND hidden = 0 AND created_at < $2 ORDER BY created_at DESC LIMIT 1", [evs.map((x) => x.id).join(','), today]);
   if (!last) return null;
   const ev = evs.find((x) => x.id === last.event_id)!, date = jstDay(Number(last.at)), from = Date.parse(`${date}T00:00:00+09:00`);
-  const reps = (await q<GoodsReport>(`SELECT ${row} FROM goods_reports WHERE event_id = $1 AND hidden = 0 AND created_at >= $2 AND created_at < $4 AND (value = 'long' OR item <> '') ORDER BY created_at`, [ev.id, from, SALT, from + 86400_000])).map(full);
+  const reps = (await q<GoodsReport>(`SELECT ${row} FROM goods_reports WHERE event_id = $1 AND hidden = 0 AND created_at >= $2 AND created_at < $4 AND (value = 'long' OR item <> '') AND shop NOT LIKE 'q:%' ORDER BY created_at`, [ev.id, from, SALT, from + 86400_000])).map(full);
   const items = goodsSoldItems(reps, null, goodsItems(ev.goods_items)).map((x) => ({ item: x.item, label: x.label, n: x.n, t: Math.min(...reps.filter((r) => r.item === x.item).map((r) => r.created_at)) }))
     .sort((a, b) => a.t - b.t).map(({ t, ...x }) => ({ ...x, at: jstHm(t) }));
   // 「長い列」が2人以上から出ていた時間帯（いちばん多かった1時間）

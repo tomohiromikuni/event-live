@@ -26,6 +26,8 @@ import { goodsItems, goodsShops, goodsTags, hasGoods } from '@/lib/goods';
 import { pastGoods, recentGoods } from '@/lib/goodsStore';
 import LockerCard from '@/components/LockerCard';
 import { hallPage, isHallGenre, lockersOf } from '@/lib/hall';
+import QueueCard from '@/components/QueueCard';
+import { QUEUES, queueFor } from '@/lib/queues';
 import WantBlock from '@/components/WantBlock';
 import { wantsFor } from '@/lib/wantOptions';
 import BowIllust from '@/components/BowIllust';
@@ -256,6 +258,7 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
   const floorOn = lang === 'ja' && !hide.has('toilet') && e.map_mode !== 'simple' && spots.some((s) => s.source === 'venue');
   const hallE = { name: raw!.name, venue_name: raw!.venue_name, prefecture: raw!.prefecture, genre_slug: genre.slug };
   const goodsOn = hasGoods(e);
+  const queue = queueFor({ ...hallE, start_date: e.start_date, end_date: e.end_date }); // 入場の列・参拝の列（2026-12-28）
   const ongoing = isOngoing(e.start_date, e.end_date);
   const stopped = ongoing ? stopsToday(notices) : undefined; // 主催者が「今日は中止」「終了しました」を出している
   const goodsOnly = lang === 'ja' && !floorOn && goodsOn && !stopped && hallPage(hallE); // 館内図の無い会場（館内図がまだ入っていない新しいページも）はグッズの列だけ
@@ -285,7 +288,7 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
   const talkTag = eventTag(raw!); // X で会話するときのイベント名のタグ
   const postable = e.status === 'scheduled' && ongoing && !stopped;
   // グッズ売り場の列：中止・延期・主催者が「今日は中止・終了」を出しているときは出さない
-  const goods = lang === 'ja' && !e.is_sample && e.published && e.status === 'scheduled' && !stopped && (goodsOn || lockers) ? (ongoing ? await recentGoods(e.id).catch(() => []) : []) : null;
+  const goods = lang === 'ja' && !e.is_sample && e.published && e.status === 'scheduled' && !stopped && (goodsOn || lockers || queue) ? (ongoing ? await recentGoods(e.id).catch(() => []) : []) : null;
   const past = goods && goodsOn ? await pastGoods({ id: e.id, name: raw!.name, start_date: e.start_date }).catch(() => null) : null; // 前回の公演の売り切れ
   const blocked = isEn
     ? (e.status === 'canceled' ? tx('This event is canceled.') : e.status === 'postponed' ? tx('This event is postponed.') : !ongoing ? tx('Reports open during the event ({d})', { d: fmt(e.start_date, e.end_date) }) : stopped ? noticeForeign(stopped, today, lang).title : '')
@@ -324,6 +327,7 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
   const areas = isEn ? [] : areaWords(e, stationArea(spots, venueLevel !== 'none' && (e.lat || e.lng) ? [e.lat, e.lng] : null));
   const areaLabel = areas[0] ? (areas[0] === cityShort(e.city) ? e.city : `${areas[0]}${e.city && !areas[0].includes(cityShort(e.city)) ? `（${e.city}）` : ''}`) : '';
   const faq = !isEn && !e.is_sample ? (hall ? hallFaq(e, { goods: goodsOn, lockers, toilets: spots.filter((s) => s.source === 'venue').length }) : eventFaq(e, outer, categories, summary, hide, areaLabel)) : [];
+  if (faq.length && queue) faq.push({ q: `${e.name}の${QUEUES[queue].title}・待ち具合はわかりますか？`, a: `開催日に、来場者が投稿した${QUEUES[queue].title}（${QUEUES[queue].none}・少し並ぶ・長い列）を、このページで確認できます。投稿がまだ無いときは出ません。` });
   const placeName = goodVenueName(e.venue_name) ? e.venue_name : `${e.prefecture}${e.city}`;
   const ldDesc = hall ? `${e.name}（${fmtRange(e.start_date, e.end_date)}・${e.venue_name}）の${[goodsOn && 'グッズ売り場の列・売り切れ', lockers?.places.length && 'コインロッカーの場所と空き', !goodsOnly && '館内のトイレ'].filter(Boolean).join('、')}がわかる、来場者の投稿のページ。` : `${e.name}（${fmtRange(e.start_date, e.end_date)}・${e.prefecture}${e.city}）の駐車場・トイレ${hasShuttle ? '・シャトルバス' : ''}の場所と、来場者が投稿する当日の混雑状況。`;
   const ld = e.is_sample ? [] : [
@@ -475,6 +479,7 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
       {/* 検索エンジン向けの見出し（画面には出さない。すぐ下の「いまの混雑」が同じ役目） */}
       {/* グッズ売り場の列（ライブ・フェス・展示場の催しだけ・運営者の判断 2026-12-28・日本語版のみ・地図には出さない） */}
       {goods && goodsOn && <GoodsCard past={past} eventId={e.id} items={goodsItems(e.goods_items)} itemsLink={/^https?:/.test(e.goods_items_src ?? '') ? e.goods_items_src! : ''} pickOnly={!!e.goods_pick} shops={goodsShops(e.goods_shops)} note={e.goods_note ?? ''} share={{ event: e.name, base, path: eventPath, tags: goodsTags(e) }} initial={goods} serverNow={nowMs} open={postable} link={/^https?:/.test(e.goods_src ?? '') ? e.goods_src! : e.official_url} />}
+      {goods && queue && <QueueCard kind={queue} eventId={e.id} initial={goods} serverNow={nowMs} open={postable} share={{ event: e.name, base, path: eventPath, tags: goodsTags(e) }} />}
       {/* コインロッカーの場所と空き（館内図のある会場・公式で場所が分かるものだけ・運営者の判断 2026-12-28） */}
       {goods && !!lockers?.places.length && <LockerCard eventId={e.id} floor={lockers.floor} places={lockers.places} info={lockers.info} src={lockers.src} initial={goods} serverNow={nowMs} open={postable} />}
       <EventLive hall={hall} goodsOnly={goodsOnly} eventId={e.id} eventSlug={e.slug} eventName={e.name} canvas={{ w: e.map_w, h: e.map_h }} geo={e.map_mode === 'geo'} simple={e.map_mode === 'simple'} center={e.lat || e.lng ? [e.lat, e.lng] : undefined} venueLevel={venueLevel} venuePrev={raw?.loc_src === 'prev'} venueName={goodVenueName(e.venue_name) && e.venue_name.length <= 20 ? e.venue_name : undefined} areaName={areas[0] ? (areas[0] === cityShort(e.city) ? e.city : areas[0]) : undefined} categories={categories} spots={spots} shapes={shapes}
@@ -497,7 +502,7 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
       )}
 
       {/* 知りたい情報を聞く（運営者の判断 2026-12-28・日本語版のみ・答えは管理ページだけ） */}
-      {lang === 'ja' && !e.is_sample && !!e.published && <WantBlock eventId={e.id} options={wantsFor({ name: e.name, big: isBigVenue(e.venue_name) }).filter((w) => !(goods && goodsOn && w === 'goods') && !(goods && lockers && w === 'locker'))} />}
+      {lang === 'ja' && !e.is_sample && !!e.published && <WantBlock eventId={e.id} options={wantsFor({ name: e.name, big: isBigVenue(e.venue_name) }).filter((w) => !(goods && goodsOn && w === 'goods') && !(goods && lockers && w === 'locker') && !(goods && w === queue))} />}
 
       {!e.is_sample && e.published && (
         <ShareBlock eventId={e.id} tag={talkTag} url={shareUrl(base, eventPath, 'copy')}

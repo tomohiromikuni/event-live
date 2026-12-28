@@ -1,3 +1,4 @@
+import { queueOf } from '@/lib/queues';
 import { isLockerShop, LOCKER_OPTIONS, lockerName } from '@/lib/lockers';
 import { floorOf } from '@/lib/hall';
 import { q } from '@/lib/db';
@@ -40,7 +41,7 @@ export default async function MobilePosts() {
           <p className="am-iname">{e.name}</p>
           <p className="am-sub">{e.n}件・最後 {hm(e.last)}</p>
           <ul className="am-reps">{e.reps.map((r, i) => <li key={i}><span>{withSex(r.spot, r.sex)}</span><b>{r.label}</b><small>{hm(r.created_at)}</small></li>)}
-            {e.goods.map((r) => <li key={`g${r.id}`} className="am-rep-g"><span>{isLockerShop(r.shop) ? `🔐 ロッカー ${lockerName(floorOf(e)?.key, r.shop)}` : `🛍️ ${r.shop || 'グッズ売り場'}`}</span><b>{[...GOODS_OPTIONS, GOODS_SOLD, ...LOCKER_OPTIONS].find((o) => o.value === r.value)?.label}{r.item && `：${r.item}`}{r.size && `（${GOODS_SIZES.find((z) => z.value === r.size)?.short ?? r.size.split(',').join('・')}）`}{r.people ? `・${GOODS_PEOPLE.find((x) => x.value === r.people)?.show}` : ''}</b><small>{hm(r.created_at)}</small>
+            {e.goods.map((r) => <li key={`g${r.id}`} className="am-rep-g"><span>{isLockerShop(r.shop) ? `🔐 ロッカー ${lockerName(floorOf(e)?.key, r.shop)}` : queueOf(r.shop) ? `${queueOf(r.shop)!.icon} ${queueOf(r.shop)!.title}` : `🛍️ ${r.shop || 'グッズ売り場'}`}</span><b>{(r.value === 'none' && queueOf(r.shop)?.none) || [...GOODS_OPTIONS, GOODS_SOLD, ...LOCKER_OPTIONS].find((o) => o.value === r.value)?.label}{r.item && `：${r.item}`}{r.size && `（${GOODS_SIZES.find((z) => z.value === r.size)?.short ?? r.size.split(',').join('・')}）`}{r.people ? `・${GOODS_PEOPLE.find((x) => x.value === r.people)?.show}` : ''}</b><small>{hm(r.created_at)}</small>
               <form action={hideGoodsReport}><input type="hidden" name="id" value={r.id} /><button className="am-xmini am-mini-ghost" aria-label="この投稿を消す">×</button></form></li>)}</ul>
           {e.x ? (<>
             <details className="am-xprev"><summary>X に出す文面を見る ▼</summary><p className="am-live-text">{e.x.text}</p></details>

@@ -78,7 +78,10 @@ const SPORTS_RE = /(スタジアム|ピースウイング|ドーム|アリーナ
  */
 export function hasGoods(e: E): boolean {
   if (e.goods_on) return e.goods_on > 0;
-  if (goodsShops(e.goods_shops).length) return true;
+  return goodsShops(e.goods_shops).length > 0 || isIndoorShow(e);
+}
+/** ライブ・フェス／展示場の催し／スタジアムなどのスポーツ（31日を超える長いものは除く） */
+export function isIndoorShow(e: Pick<E, 'genre_slug' | 'venue_name' | 'start_date' | 'end_date'>): boolean {
   if ((Date.parse(e.end_date) - Date.parse(e.start_date)) / 86400_000 > 30) return false;
   return e.genre_slug === 'music' || (e.genre_slug === 'sports' && SPORTS_RE.test(e.venue_name ?? '')) || EXPO_RE.test(e.venue_name ?? '');
 }
