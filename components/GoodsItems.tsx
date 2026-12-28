@@ -1,7 +1,8 @@
 'use client';
 import { askFirst } from './FirstPost';
 import { useEffect, useState } from 'react';
-import { GOODS_SIZES, ITEM_OPTIONS, goodsGroups, itemState, partLabel, similarPast, type GoodsItem, type GoodsReport, type ItemState, type PastGoods } from '@/lib/goods';
+import { useRouter } from 'next/navigation';
+import { badCount, GOODS_BAD, GOODS_SIZES, ITEM_OPTIONS, goodsGroups, itemState, partLabel, similarPast, type GoodsItem, type GoodsReport, type ItemState, type PastGoods } from '@/lib/goods';
 import { clockTime, levelColor, relTime } from '@/lib/freshness';
 import GoodsShare, { type GoodsShareInfo } from './GoodsShare';
 import ToiletAsk from './ToiletAsk';
@@ -23,6 +24,8 @@ export default function GoodsItems({ eventId, shops, items, link, pickOnly, init
   const [posted, setPosted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  const router = useRouter();
+  const [gone, setGone] = useState(''); // 「誤った情報」が集まって消えた商品
   const [more, setMore] = useState(false);
   const groups = goodsGroups(items), key = (n: string) => `${shop}／${n}`;
 
@@ -42,13 +45,17 @@ export default function GoodsItems({ eventId, shops, items, link, pickOnly, init
     if (busy || !(await askFirst())) return;
     setBusy(true); setErr('');
     try {
-      const r = (await (await fetch('/api/goods', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ eventId, shop, item, value, size }) })).json()) as { ok: boolean; error?: string; report?: GoodsReport; removed?: number };
-      if (r.ok) {
+      const r = (await (await fetch('/api/goods', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ eventId, shop, item, value, size }) })).json()) as { ok: boolean; error?: string; report?: GoodsReport; removed?: number; gone?: boolean };
+      if (r.ok && r.gone) { // 「誤った情報」が集まって消えた
+        setList((l) => l.filter((x) => !(x.shop === shop && x.item === item)));
+        setMine((m) => { const n = { ...m }; delete n[key(item)]; return n; });
+        setGone(item); router.refresh();
+      } else if (r.ok) {
         const id = r.report?.id ?? r.removed;
         setList((l) => [...(r.report ? [r.report] : []), ...l.filter((x) => x.id !== id)]);
         setMine((m) => { const n = { ...m }; if (value) n[key(item)] = { value, size }; else delete n[key(item)]; return n; });
         setAsking(''); setNow(Date.now() + skew);
-        if (value) setPosted(true);
+        if (value && value !== GOODS_BAD.value) setPosted(true);
         if (value === 'soldout') setLast(r.report ?? null); else if (last?.item === item) setLast(null);
       } else setErr(r.error ?? '送れませんでした');
     } catch { setErr('電波が弱く、送れませんでした。もう一度押してください'); }
@@ -80,10 +87,15 @@ export default function GoodsItems({ eventId, shops, items, link, pickOnly, init
     const s = st.get(x.name), sold = s?.sold, m = mine[key(x.name)];
     const v = sold ? 'soldout' : s?.avail && !s.avail.stale && s.avail.level > 0 ? 'it_few' : '';
     if (!open || !v) return null;
-    if (m?.value === v) return <span className="gi-me on">✅ 投稿ずみ</span>;
     const names = sold?.opts.map((o) => o.name) ?? [];
     const size = !sold || !x.sized ? '' : names.length ? (names.length === x.opts.length ? 'all' : x.opts.filter((o) => names.includes(o)).join(',')) : /^全/.test(sold.label) ? 'all' : 'some';
-    return <button type="button" className="gi-me" disabled={busy} aria-label={`${x.name}：私も確認しました`} onClick={() => void send(x.name, v, size)}>🙋 私も確認しました</button>;
+    const bad = badCount(list, shop, x.name), no = m?.value === GOODS_BAD.value;
+    return (
+      <div className="gi-mes">
+        {m?.value === v ? <span className="gi-me on">✅ 投稿ずみ</span> : <button type="button" className="gi-me" disabled={busy} aria-label={`${x.name}：私も確認しました`} onClick={() => void send(x.name, v, size)}>🙋 私も確認</button>}
+        <button type="button" className="gi-me bad" disabled={busy} aria-pressed={no} aria-label={`${x.name}：これは誤った情報です`} onClick={() => press(x, GOODS_BAD.value)}>👎 誤った情報{bad > 0 && ` ${bad}`}</button>
+      </div>
+    );
   };
   const row = (x: GoodsItem) => {
     const s = st.get(x.name), p = similarPast(x.name, past), m = mine[key(x.name)], on = at === x.name;
@@ -98,7 +110,7 @@ export default function GoodsItems({ eventId, shops, items, link, pickOnly, init
         {!grouped && me(x)}
         {on && (
           <div className="gi-b">
-            <p role="status">{m ? '✅ 投稿しました（もう一度押すと取り消し）' : 'いま見た状況をタップ'}</p>
+            <p role="status">{m && m.value !== GOODS_BAD.value ? '✅ 投稿しました（もう一度押すと取り消し）' : 'いま見た状況をタップ'}</p>
             <div className="gd-g">{ITEM_OPTIONS.map((o) => <button key={o.value} type="button" disabled={busy} aria-pressed={m?.value === o.value || (o.value === 'soldout' && asking === x.name)} onClick={() => press(x, o.value)}><u style={{ background: levelColor(o.level) }} />{o.label}</button>)}</div>
             {sizes && (
               <div className="gi-s"><p>売り切れていたのは？{x.opts.length > 0 && <small>（いくつでも）</small>}</p><div>
@@ -130,6 +142,7 @@ export default function GoodsItems({ eventId, shops, items, link, pickOnly, init
         const n = g.items.filter((x) => st.get(x.name)?.sold).length;
         return <details key={g.cat} className="gi-g" open={i === 0 && g.items.length <= 12}><summary><b>{g.cat}</b><small>{g.items.length}点{n > 0 && <strong>・売り切れ {n}点</strong>}</small></summary><ul>{g.items.map(row)}</ul></details>;
       }) : <ul>{items.map(row)}</ul>}
+      {gone && <p className="gi-gone" role="status">👎 が集まったため、「{gone}」の投稿を消しました。教えてくれてありがとうございます。</p>}
       {last && <GoodsShare eventId={eventId} r={last} s={share} items={soldMine} />}
       {posted && toilet && <ToiletAsk />}
       <p className="gd-f">商品名は{tip === 1 ? '来場者の投稿' : tip ? '公式の案内と来場者の投稿' : '公式の案内'}より{pickOnly && '（一部をのせています）'}。{open ? '在庫は来場者の投稿です。' : ''}</p>

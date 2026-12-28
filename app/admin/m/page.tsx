@@ -4,7 +4,6 @@ import { addDays, todayJST } from '@/lib/dates';
 import { pendingCounts } from '@/lib/admin-data';
 import { collectProblems, collectSupply } from '@/lib/collectHealth';
 import { getSetting } from '@/lib/collect/run';
-import GoodsTipCard from './GoodsTipCard';
 import MHead from './MHead';
 import FloorSwitch from '../FloorSwitch';
 import { sweepProgress, sweepStatus } from '@/lib/collect/sweep';
@@ -127,7 +126,6 @@ export default async function AdminMobile() {
         ))}
       </section>
 
-      <GoodsTipCard />
 
       {gsc && (gsc.rows.length > 0 || gsc.doneToday > 0 || gsc.check.state !== 'none') && <section className="am-card am-xday">
         <div className="am-xhead"><span className="am-label">🔎 Google に登録</span><span className="am-xcount">{gsc.rows.length ? `のこり${gsc.rows.length}件` : ''}{gsc.doneToday ? ` · 済 ${gsc.doneToday}` : ''}</span></div>

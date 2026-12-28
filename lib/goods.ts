@@ -24,6 +24,9 @@ export const ITEM_OPTIONS = [
   { value: 'it_few', label: '残りわずか', level: 1 },
   { value: 'soldout', label: '売り切れ', level: 4 },
 ] as const;
+/** 「👎 誤った情報」（運営者の依頼 2026-12-28）：2人以上で、売り切れの人数以上になると、その商品の今日の投稿が消える（lib/goodsTips.ts の voteBad） */
+export const GOODS_BAD = { value: 'it_bad', label: '👎 誤った情報', level: 0 } as const;
+export const badCount = (all: GoodsReport[], shop: string, item: string) => new Set(all.filter((r) => r.shop === shop && r.item === item && r.value === GOODS_BAD.value).map((r) => r.who)).size;
 /** 「長い列」を押した人にだけ聞く、だいたいの人数（任意） */
 export const GOODS_PEOPLE = [{ value: 50, ask: '50人くらい', show: '約50人' }, { value: 100, ask: '100人くらい', show: '約100人' }, { value: 200, ask: '200人以上', show: '200人以上' }] as const;
 /** 参拝の列は桁がちがうので別の目安（運営者の依頼 2026-12-28） */
@@ -177,7 +180,7 @@ export function goodsSoldItems(all: GoodsReport[], shop: string | null, items: G
 export type ItemState = { sold?: SoldItem & { first: number }; avail?: { label: string; level: number; at: number; n: number; stale: boolean } };
 export function itemState(all: GoodsReport[], shop: string, it: GoodsItem, now: number): ItemState {
   const rows = all.filter((r) => r.shop === shop && r.item === it.name), s = goodsSoldItems(rows, shop, [it])[0];
-  const av = rows.filter((r) => r.value !== GOODS_SOLD.value && ageMinutes(r.created_at, now) < 180).sort((a, b) => b.created_at - a.created_at);
+  const av = rows.filter((r) => r.value !== GOODS_SOLD.value && r.value !== GOODS_BAD.value && ageMinutes(r.created_at, now) < 180).sort((a, b) => b.created_at - a.created_at);
   const newer = s ? av.filter((r) => r.created_at > s.at) : av, part = !!s && /^一部/.test(s.label);
   if (s && (part || newer.length < s.n)) return { sold: { ...s, first: Math.min(...rows.filter((r) => r.value === GOODS_SOLD.value).map((r) => r.created_at)) } };
   if (!newer.length) return {};

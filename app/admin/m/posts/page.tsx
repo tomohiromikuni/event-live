@@ -3,7 +3,7 @@ import { isLockerShop, LOCKER_OPTIONS, lockerName } from '@/lib/lockers';
 import { floorOf } from '@/lib/hall';
 import { q } from '@/lib/db';
 import { todayJST } from '@/lib/dates';
-import { GOODS_OPTIONS, peopleShow, scaleOf, GOODS_SIZES, GOODS_SOLD, GOODS_END, isPickup, PICKUP_NONE, ITEM_OPTIONS } from '@/lib/goods';
+import { GOODS_OPTIONS, peopleShow, scaleOf, GOODS_SIZES, GOODS_SOLD, GOODS_END, isPickup, PICKUP_NONE, GOODS_BAD, ITEM_OPTIONS } from '@/lib/goods';
 import { hideGoodsReport } from '@/app/admin/actions';
 import MHead from '../MHead';
 import { manualLiveText } from '@/lib/sns/compose';
@@ -52,7 +52,7 @@ export default async function MobilePosts() {
           <p className="am-sub">{e.n}件・<b>{e.who.length}人</b>が投稿・最後 {hm(e.last)}</p>
           {e.who.some((w) => w.n > 1) && <p className="am-whos">{[...e.who].sort((a, b) => b.n - a.n).slice(0, 8).map((w) => <span key={w.c}>{who(e, w.c)}{w.n}件</span>)}{e.who.length > 8 && <span>ほか{e.who.length - 8}人</span>}</p>}
           <ul className="am-reps">{e.reps.map((r, i) => <li key={i}><span>{withSex(r.spot, r.sex)}</span><b>{r.label}</b><small>{who(e, r.client_id)}{hm(r.created_at)}</small></li>)}
-            {e.goods.map((r) => <li key={`g${r.id}`} className="am-rep-g"><span>{isLockerShop(r.shop) ? `🔐 ロッカー ${lockerName(floorOf(e)?.key, r.shop)}` : queueOf(r.shop) ? `${queueOf(r.shop)!.icon} ${queueOf(r.shop)!.title}` : `🛍️ ${r.shop || 'グッズ売り場'}`}</span><b>{(r.value === 'none' && (queueOf(r.shop)?.none ?? (isPickup(r.shop) && PICKUP_NONE))) || [...GOODS_OPTIONS, ...ITEM_OPTIONS.slice(0, 2), GOODS_SOLD, GOODS_END, ...LOCKER_OPTIONS].find((o) => o.value === r.value)?.label}{r.item && `：${r.item}`}{r.size && `（${GOODS_SIZES.find((z) => z.value === r.size)?.short ?? r.size.split(',').join('・')}）`}{r.people ? `・${peopleShow(r.shop, scaleOf(e), r.people)}` : ''}</b><small>{who(e, r.client_id)}{hm(r.created_at)}</small>
+            {e.goods.map((r) => <li key={`g${r.id}`} className="am-rep-g"><span>{isLockerShop(r.shop) ? `🔐 ロッカー ${lockerName(floorOf(e)?.key, r.shop)}` : queueOf(r.shop) ? `${queueOf(r.shop)!.icon} ${queueOf(r.shop)!.title}` : `🛍️ ${r.shop || 'グッズ売り場'}`}</span><b>{(r.value === 'none' && (queueOf(r.shop)?.none ?? (isPickup(r.shop) && PICKUP_NONE))) || [...GOODS_OPTIONS, ...ITEM_OPTIONS.slice(0, 2), GOODS_BAD, GOODS_SOLD, GOODS_END, ...LOCKER_OPTIONS].find((o) => o.value === r.value)?.label}{r.item && `：${r.item}`}{r.size && `（${GOODS_SIZES.find((z) => z.value === r.size)?.short ?? r.size.split(',').join('・')}）`}{r.people ? `・${peopleShow(r.shop, scaleOf(e), r.people)}` : ''}</b><small>{who(e, r.client_id)}{hm(r.created_at)}</small>
               <form action={hideGoodsReport}><input type="hidden" name="id" value={r.id} /><button className="am-xmini am-mini-ghost" aria-label="この投稿を消す">×</button></form></li>)}</ul>
           {e.x ? (<>
             <details className="am-xprev"><summary>X に出す文面を見る ▼</summary><p className="am-live-text">{e.x.text}</p></details>

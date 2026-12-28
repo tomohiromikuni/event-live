@@ -1,6 +1,7 @@
 'use client';
 import { askFirst } from './FirstPost';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { GOODS_OPTIONS, peopleFor, GOODS_END, isPickup, PICKUP_NONE, GOODS_SOLD, goodsNow, goodsSold, similarPast, type GoodsItem, type GoodsReport, type PastGoods } from '@/lib/goods';
 import SoldWhat from './SoldWhat';
 import ToiletAsk from './ToiletAsk';
@@ -21,17 +22,22 @@ export default function GoodsCard({ eventId, shops, initial, serverNow, open, li
   const [err, setErr] = useState('');
   const [tips, setTips] = useState<string[]>([]); // 自分が書いた売り切れの商品名（X・インスタ用）
 
+  // 商品の一覧に、来場者が書いた新しい商品が増えたら読み直す（20秒ごとの自動更新で届く）
+  const router = useRouter(), known = useRef(new Set(items.map((x) => x.name)));
+  useEffect(() => { for (const x of items) known.current.add(x.name); }, [items]);
   useEffect(() => {
     const on = (ev: Event) => {
       const d = (ev as CustomEvent<{ goods: GoodsReport[]; now: number }>).detail;
       // サーバーの短い控えにまだ無い、直前の自分の投稿は消さない
       setList((prev) => [...prev.filter((r) => !d.goods.some((x) => x.id === r.id) && d.now - r.created_at < 30_000), ...d.goods.map((x) => { const p = prev.find((r) => r.id === x.id); return p && p.people && !x.people ? { ...x, people: p.people } : x; })]);
       setNow(d.now);
+      const add = d.goods.filter((x) => x.item && !known.current.has(x.item));
+      if (add.length) { for (const x of add) known.current.add(x.item); router.refresh(); }
     };
     addEventListener('evenow:goods', on);
     const t = setInterval(() => setNow(Date.now() + skew), 15_000);
     return () => { removeEventListener('evenow:goods', on); clearInterval(t); };
-  }, [skew]);
+  }, [skew, router]);
 
   const send = async (body: object) => {
     const r = await fetch('/api/goods', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -102,7 +108,7 @@ export default function GoodsCard({ eventId, shops, initial, serverNow, open, li
           return (
             <div className="gd-so"><div className="gd-sr"><p><b>{items.length ? '一覧にない商品の売り切れ' : 'グッズの売り切れ'}</b><small>{sold ? <><strong>{sold.n}人が投稿</strong>・{relTime(sold.at, now)}</> : '見かけたら教えてください'}</small></p>
               <button type="button" disabled={busy} aria-pressed={mine?.value === GOODS_SOLD.value} onClick={() => void tap(shop, GOODS_SOLD.value)}><span aria-hidden>🏷️</span>売り切れあり</button></div>
-              {mine?.value === GOODS_SOLD.value && <SoldWhat reportId={mine.id} onSent={(t) => setTips((l) => [...l, t])} />}</div>
+              {mine?.value === GOODS_SOLD.value && <SoldWhat reportId={mine.id} onSent={(t) => { setTips((l) => [...l, t]); router.refresh(); }} />}</div>
           );
         })()}
         {mine && list.some((r) => r.id === mine.id) && <GoodsShare eventId={eventId} r={list.find((r) => r.id === mine.id)!} s={share} items={mine.value === GOODS_SOLD.value ? tips : []} />}

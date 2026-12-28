@@ -4,16 +4,17 @@ import { isOngoing, todayJST } from './dates';
 import { currentNotices, stopsToday } from './orgNotice';
 import { getOrCreateClientId, ipHash, LIMITS, waitText } from './posting';
 import { currentClientId } from './contrib';
-import { GOODS_OPTIONS, peopleFor, scaleOf, GOODS_SIZES, GOODS_SOLD, GOODS_END, isPickup, isSoccer, PICKUP_NONE, ITEM_OPTIONS, goodsItems, goodsShops, goodsSoldItems, hasGoods, sameAct, type GoodsItem, type GoodsReport, type PastGoods } from './goods';
+import { GOODS_BAD, GOODS_OPTIONS, peopleFor, scaleOf, GOODS_SIZES, GOODS_SOLD, GOODS_END, isPickup, isSoccer, PICKUP_NONE, ITEM_OPTIONS, goodsItems, goodsShops, goodsSoldItems, hasGoods, sameAct, type GoodsItem, type GoodsReport, type PastGoods } from './goods';
 import { isLockerShop, LOCKER_OPTIONS, lockerShop } from './lockers';
 import { lockersOf } from './hall';
+import { voteBad } from './goodsTips';
 import { goodsEndFrom } from './gateFirst';
 import { isQueueShop, queueFor, queueOf, QUEUES } from './queues';
 
 const SALT = process.env.IP_HASH_SALT || process.env.ADMIN_SECRET || 'evenow-who';
 const row = `id, shop, value, item, size, people, created_at, substr(md5(client_id || $3), 1, 10) AS who`;
 const full = (r: Omit<GoodsReport, 'label' | 'level'>): GoodsReport => {
-  const o = (r.item ? ITEM_OPTIONS : [...GOODS_OPTIONS, GOODS_SOLD, GOODS_END, ...LOCKER_OPTIONS]).find((x) => x.value === r.value) ?? GOODS_OPTIONS[0];
+  const o = (r.item ? [...ITEM_OPTIONS, GOODS_BAD] : [...GOODS_OPTIONS, GOODS_SOLD, GOODS_END, ...LOCKER_OPTIONS]).find((x) => x.value === r.value) ?? GOODS_OPTIONS[0];
   return { ...r, created_at: Number(r.created_at), label: (o.value === 'none' && (queueOf(r.shop)?.none ?? (isPickup(r.shop) ? PICKUP_NONE : ''))) || o.label, level: o.level };
 };
 
@@ -24,7 +25,7 @@ export async function recentGoods(eventId: number): Promise<GoodsReport[]> {
     [eventId, Date.now() - 90 * 60_000, SALT, dayStart()])).map(full);
 }
 
-type Res = { ok: true; report?: GoodsReport; removed?: number } | { ok: false; error: string };
+type Res = { ok: true; report?: GoodsReport; removed?: number; /** 「誤った情報」が集まって、この商品の投稿を消した */ gone?: boolean } | { ok: false; error: string };
 const event = (id: number) => one<{ name: string; genre_slug: string; venue_name: string; start_date: string; end_date: string; status: string; goods_on: number; goods_shops: string; goods_items: string; prefecture: string; time_text: string }>(
   `SELECT e.name, g.slug AS genre_slug, e.venue_name, e.start_date, e.end_date, e.status, e.goods_on, e.goods_shops, e.goods_items, e.prefecture, e.time_text
    FROM events e JOIN genres g ON g.id = e.genre_id WHERE e.id = $1 AND e.published = 1`, [id]);
@@ -91,13 +92,17 @@ export async function pastGoods(e: { id: number; name: string; start_date: strin
 
 /** 商品ごとの在庫（まだある・残りわずか・売り切れ）。公式の商品名だけ・1人1日1つの答え（押し直すと書きかえ・value が空なら取り消し） */
 export async function postGoodsItem(eventId: number, shop: string, item: string, value: string, size: string): Promise<Res> {
+  const r = await saveItem(eventId, shop, item, value, size);
+  return r.ok && value === GOODS_BAD.value && await voteBad(eventId, shop, item) ? { ...r, gone: true } : r;
+}
+async function saveItem(eventId: number, shop: string, item: string, value: string, size: string): Promise<Res> {
   const e = await event(eventId), it = e && goodsItems(e.goods_items).find((x) => x.name === item), shops = goodsShops(e?.goods_shops);
   if (!e || !it || !hasGoods(e) || isSoccer(e) || (shops.length ? !shops.includes(shop) : shop !== '')) return { ok: false, error: '商品の一覧が変わりました。ページを読み直してください' };
-  if (value && (!ITEM_OPTIONS.some((o) => o.value === value) || (value === GOODS_SOLD.value ? !sizeOk(it, size) : size !== ''))) return { ok: false, error: '投稿できませんでした' };
+  if (value && (![...ITEM_OPTIONS, GOODS_BAD].some((o) => o.value === value) || (value === GOODS_SOLD.value ? !sizeOk(it, size) : size !== ''))) return { ok: false, error: '投稿できませんでした' };
   const why = await closed(eventId, e);
   if (why) return { ok: false, error: why };
   const cid = await getOrCreateClientId(), iph = await ipHash(), now = Date.now();
-  const had = await one<GoodsReport & { off: number }>(`SELECT ${row}, hidden AS off FROM goods_reports WHERE client_id = $1 AND event_id = $2 AND shop = $4 AND item = $5 AND created_at >= $6 ORDER BY id DESC LIMIT 1`, [cid, eventId, SALT, shop, item, dayStart()]);
+  const had = await one<GoodsReport & { off: number }>(`SELECT ${row}, hidden AS off FROM goods_reports WHERE client_id = $1 AND event_id = $2 AND shop = $4 AND item = $5 AND created_at >= $6 AND hidden <> 2 ORDER BY id DESC LIMIT 1`, [cid, eventId, SALT, shop, item, dayStart()]);
   if (had?.off) return { ok: false, error: '投稿できませんでした' }; // 運営が消したもの
   if (!value) {
     if (had) await q('DELETE FROM goods_reports WHERE id = $1', [had.id]);

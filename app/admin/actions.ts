@@ -1,4 +1,5 @@
 'use server';
+import { dropTipItem } from '@/lib/goodsTips';
 import { goodsItems, goodsShops, goodsItemsText } from '@/lib/goods';
 import { autoMap, autoMapPending } from '@/lib/automap';
 import { importGuideMap } from '@/lib/guidemap';
@@ -410,7 +411,8 @@ export async function setGoodsAction(f: FormData) {
 /** グッズ売り場の投稿を1件消す（公開ページに出さない） */
 export async function hideGoodsReport(f: FormData) {
   await requireAdmin();
-  await q('UPDATE goods_reports SET hidden = 1 WHERE id = $1', [n(f, 'id')]);
+  const [r] = await q<{ event_id: number; item: string }>('UPDATE goods_reports SET hidden = 1 WHERE id = $1 RETURNING event_id, item', [n(f, 'id')]);
+  if (r?.item) await dropTipItem(r.event_id, r.item, 2); // 来場者が書いた商品なら、商品の一覧からも消す
   redirect('/admin/m/posts');
 }
 
