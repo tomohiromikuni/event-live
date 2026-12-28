@@ -87,6 +87,7 @@ export async function goodsFindStep(): Promise<string> {
       WHERE id = $1 AND goods_items = '' AND goods_manual = 0`, [ev.id, text, url, got.total > picked ? 1 : 0, shops, got.time.length <= 30 && flat(page.text).includes(flat(got.time)) ? got.time : '']);
     return `グッズ：「${ev.name}」の商品名を${picked}点${got.total > picked ? `（全${got.total}点から抜粋）` : ''}・約${Math.round(spent)}円`;
   }
+  if (urls[0]) await q('UPDATE events SET goods_find_url = $2 WHERE id = $1', [ev.id, urls[0].slice(0, 500)]); // 管理ページの「グッズを確認してください」から開けるように
   return `グッズ：「${ev.name}」は公式の一覧を読めず（${urls.length}件を確認）・約${Math.round(spent)}円`;
 }
 

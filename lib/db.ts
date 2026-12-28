@@ -880,7 +880,13 @@ UPDATE events SET lat = 33.88961, lng = 130.88548, loc_src = 'manual', city = '�
   `ALTER TABLE events ADD COLUMN IF NOT EXISTS goods_find_at BIGINT NOT NULL DEFAULT 0;
    ALTER TABLE events ADD COLUMN IF NOT EXISTS goods_find_n INTEGER NOT NULL DEFAULT 0;
    ALTER TABLE events ADD COLUMN IF NOT EXISTS goods_pick INTEGER NOT NULL DEFAULT 0;
-   UPDATE events SET end_date = '2027-01-01', time_text = '12/29・30・1/1 とも 17:00開演（12/31は休演日）', updated_at = 1798444800000 WHERE slug = 'hey-say-jump-tokyo-dome' AND end_date = '2026-12-30'`];
+   UPDATE events SET end_date = '2027-01-01', time_text = '12/29・30・1/1 とも 17:00開演（12/31は休演日）', updated_at = 1798444800000 WHERE slug = 'hey-say-jump-tokyo-dome' AND end_date = '2026-12-30'`,
+  // V136：Hey! Say! JUMP のグッズ（運営者が送った公式の通販ページの画面から・2026-12-28）。会場だけの商品があるかもしれないので「おもなグッズ」（goods_pick）にする。パーカーのサイズは画面に無いので書かない
+  // グッズの商品名を自動で取れなかった公演を、スマホの管理ページで知らせる（goods_find_url＝見つけたが読めなかった公式ページ・goods_ask_off＝もう出さない）
+  `ALTER TABLE events ADD COLUMN IF NOT EXISTS goods_find_url TEXT NOT NULL DEFAULT '';
+   ALTER TABLE events ADD COLUMN IF NOT EXISTS goods_ask_off INTEGER NOT NULL DEFAULT 0;
+   UPDATE events SET goods_items = '■応援グッズ／オリジナルペンライト／ジャンボうちわ[山田涼介,知念侑李,有岡大貴,髙木雄也,伊野尾慧,八乙女光,薮宏太]／フェイスタオル／ラバーバンド／■本・写真／パンフレット／オリジナルフォトセット[混合,山田涼介,知念侑李,有岡大貴,髙木雄也,伊野尾慧,八乙女光,薮宏太]／フォトシートセット[山田涼介,知念侑李,有岡大貴,髙木雄也,伊野尾慧,八乙女光,薮宏太]／■ウェア・バッグ／パーカー／靴下[23〜25cm,25〜27cm]／ショッピングバッグ／■小物／ブリスターキーホルダー[山田涼介,知念侑李,有岡大貴,髙木雄也,伊野尾慧,八乙女光,薮宏太]／ぷちぷぅシール',
+     goods_items_src = 'https://famikura-store.jp/s/j/group/list/204261/item?ima=5101#/goods/0', goods_manual = 1, goods_pick = 1, updated_at = 1798462800000 WHERE slug = 'hey-say-jump-tokyo-dome'`];
 
 export type Param = string | number | null;
 /** SQL を実行して行を返す（プレースホルダは $1, $2 …） */
