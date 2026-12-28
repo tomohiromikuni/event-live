@@ -2160,3 +2160,10 @@ html:not([lang="ja"]) .fb-tx small { font-size: 11px; white-space: nowrap; overf
 .gd-s .gd-in { padding-bottom: 12px; }
 .gd-f { font-size: 12px; margin: 9px 0 0; color: #5b556e; }
 .gd-f a { color: #1d4ed8; font-weight: 700; }
+.gd-sh { border-top: 1.5px dashed #d9d3c4; margin-top: 12px; padding-top: 10px; }
+.gd-sh p { margin: 0 0 8px; font-weight: 900; font-size: 14px; }
+.gd-sh small { font-weight: 700; color: #5b556e; font-size: 11.5px; }
+.gd-sh div { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.gd-sh a, .gd-sh button { display: flex; align-items: center; justify-content: center; min-height: 46px; border: 2px solid var(--ink); border-radius: 10px; font: inherit; font-weight: 900; font-size: 13.5px; text-decoration: none; color: #fff; cursor: pointer; padding: 0; }
+.gd-sh .x { background: #0f1419; } .gd-sh .ig { background: #c13584; } .gd-sh .ln { background: #047a3f; }
+.gd-shn { display: block; margin-top: 6px; }

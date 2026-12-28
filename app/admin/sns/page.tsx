@@ -5,7 +5,7 @@ import { hashtagsFor } from '@/lib/hashtags';
 type Row = { id: number; name: string; prefecture: string; start_date: string; hashtags: string; genre_slug: string;
   clicks: number; visits: number; x: number; line: number; copy: number; live: number };
 
-const CH = [['x', 'X'], ['line', 'LINE'], ['copy', 'URLコピー'], ['native', '端末の共有']] as const;
+const CH = [['x', 'X'], ['line', 'LINE'], ['copy', 'URLコピー'], ['native', '端末の共有'], ['instagram', 'インスタ（画像）']] as const;
 
 /**
  * SNS・シェアの集計。

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { q } from '@/lib/db';
 
-const CHANNELS = ['x', 'line', 'copy', 'native'];
+const CHANNELS = ['x', 'line', 'copy', 'native', 'instagram'];
 
 /** 共有ボタンが押されたことを記録する（集計用。個人を特定する情報は保存しない） */
 export async function POST(req: Request) {

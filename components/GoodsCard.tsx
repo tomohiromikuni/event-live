@@ -1,13 +1,14 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { GOODS_OPTIONS, GOODS_PEOPLE, goodsNow, type GoodsReport } from '@/lib/goods';
+import GoodsShare, { type GoodsShareInfo } from './GoodsShare';
 import { levelColor, relTime } from '@/lib/freshness';
 
 /**
  * グッズ売り場の列（案A・運営者の判断 2026-12-28）。ボタンは開催日だけ・それより前は1行だけ。地図には出さない。
  * 売り場が複数あると公式で分かったときは、名前ごとの行（押した行だけボタンが開く）。
  */
-export default function GoodsCard({ eventId, shops, initial, serverNow, open, link, note }: { note: string; eventId: number; shops: string[]; initial: GoodsReport[]; serverNow: number; open: boolean; link: string }) {
+export default function GoodsCard({ eventId, shops, initial, serverNow, open, link, note, share }: { note: string; share: GoodsShareInfo; eventId: number; shops: string[]; initial: GoodsReport[]; serverNow: number; open: boolean; link: string }) {
   const [list, setList] = useState(initial);
   const [now, setNow] = useState(serverNow);
   const [skew] = useState(() => (typeof window === 'undefined' ? 0 : serverNow - Date.now()));
@@ -20,7 +21,7 @@ export default function GoodsCard({ eventId, shops, initial, serverNow, open, li
     const on = (ev: Event) => {
       const d = (ev as CustomEvent<{ goods: GoodsReport[]; now: number }>).detail;
       // サーバーの短い控えにまだ無い、直前の自分の投稿は消さない
-      setList((prev) => [...prev.filter((r) => !d.goods.some((x) => x.id === r.id) && d.now - r.created_at < 30_000), ...d.goods]);
+      setList((prev) => [...prev.filter((r) => !d.goods.some((x) => x.id === r.id) && d.now - r.created_at < 30_000), ...d.goods.map((x) => { const p = prev.find((r) => r.id === x.id); return p && p.people && !x.people ? { ...x, people: p.people } : x; })]);
       setNow(d.now);
     };
     addEventListener('evenow:goods', on);
@@ -73,6 +74,7 @@ export default function GoodsCard({ eventId, shops, initial, serverNow, open, li
           <div className="gd-p"><p>だいたい何人くらい？<small>（任意）</small></p>
             <div>{GOODS_PEOPLE.map((x) => <button key={x.value} type="button" disabled={busy} aria-pressed={mine.people === x.value} onClick={() => void people(x.value)}>{x.ask}</button>)}</div></div>
         )}
+        {mine && list.some((r) => r.id === mine.id) && <GoodsShare eventId={eventId} r={list.find((r) => r.id === mine.id)!} s={share} />}
         {err && at === shop && <p className="gd-err" role="alert">{err}</p>}
       </div>
     );
@@ -87,7 +89,7 @@ export default function GoodsCard({ eventId, shops, initial, serverNow, open, li
           {at === s && buttons(s)}
         </div>
       )) : buttons(shops[0] ?? '')}
-      <p className="gd-f">{shops.length || note ? '公式の案内より。変わることがあります：' : '売り場の場所・販売時間は '}{link ? <a href={link} target="_blank" rel="noopener noreferrer">公式サイトで ↗</a> : '公式の案内でご確認ください'}</p>
+      <p className="gd-f">{shops.length || note ? '場所・時間は変わることがあります。' : '売り場の場所・販売時間は '}{link ? <a href={link} target="_blank" rel="noopener noreferrer">{shops.length || note ? '公式の案内 ↗' : '公式サイトで ↗'}</a> : '公式の案内でご確認ください'}</p>
     </section>
   );
 }

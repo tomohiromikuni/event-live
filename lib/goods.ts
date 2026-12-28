@@ -1,3 +1,4 @@
+import { cleanTag, OFFICIAL_TAG } from './hashtags';
 import { consensus, type Consensus } from './consensus';
 import { ageMinutes } from './freshness';
 
@@ -32,6 +33,14 @@ export function hasGoods(e: E): boolean {
   if (goodsShops(e.goods_shops).length) return true;
   if ((Date.parse(e.end_date) - Date.parse(e.start_date)) / 86400_000 > 30) return false;
   return e.genre_slug === 'music' || (e.genre_slug === 'sports' && SPORTS_RE.test(e.venue_name ?? '')) || EXPO_RE.test(e.venue_name ?? '');
+}
+
+/** 共有に付けるタグ：#イベナウ＋出演者・催しの名前（会場名と「公演」を外したもの）。管理画面でタグを決めていれば、それを使う */
+export function goodsTags(e: { name: string; venue_name: string | null; hashtags?: string | null }): string[] {
+  const own = (e.hashtags ?? '').split(/[\s,、]+/).map((t) => cleanTag(t));
+  let n = e.name.replace(/「[^」]*」|（[^）]*）|\([^)]*\)|公演|20\d\d/g, ' ');
+  if (e.venue_name) n = n.split(e.venue_name).join(' ');
+  return [...new Set([OFFICIAL_TAG, ...(own.some(Boolean) ? own : [cleanTag(n)])].filter((t): t is string => !!t))].slice(0, 4);
 }
 
 export type GoodsReport = { id: number; shop: string; value: string; label: string; level: number; people: number; created_at: number; who: string };

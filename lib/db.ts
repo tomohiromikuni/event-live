@@ -834,7 +834,9 @@ UPDATE events SET lat = 33.88961, lng = 130.88548, loc_src = 'manual', city = '�
    CREATE INDEX IF NOT EXISTS goods_cid ON goods_reports (client_id, created_at)`,
   // V124：グッズの販売時間などの一言（公式に書かれているものだけ）。THE YELLOW MONKEY 日本武道館公演は公式の「当日情報のご案内」から（2026-12-28 確認）
   `ALTER TABLE events ADD COLUMN IF NOT EXISTS goods_note TEXT NOT NULL DEFAULT '';
-   UPDATE events SET goods_shops = '北西階段下・特設テント', goods_note = '14:00〜販売予定', goods_src = 'https://theyellowmonkeysuper.jp/news/detail/12627' WHERE slug = 'yellow-monkey-budokan'`];
+   UPDATE events SET goods_shops = '北西階段下・特設テント', goods_note = '14:00〜販売予定', goods_src = 'https://theyellowmonkeysuper.jp/news/detail/12627' WHERE slug = 'yellow-monkey-budokan'`,
+  // V125：公演の名前「メカラウロコ 37」を X のタグに（公式サイトで確認）
+  `UPDATE events SET hashtags = '#THEYELLOWMONKEY #メカラウロコ37' WHERE slug = 'yellow-monkey-budokan' AND hashtags = ''`];
 
 export type Param = string | number | null;
 /** SQL を実行して行を返す（プレースホルダは $1, $2 …） */
