@@ -2122,6 +2122,7 @@ html:not([lang="ja"]) .fb-tx small { font-size: 11px; white-space: nowrap; overf
 .want-err { margin: 0 0 10px; font-size: 14px; font-weight: 700; color: var(--danger); }
 .want-b { width: 100%; min-height: 48px; border: var(--pop-border); border-radius: 14px; box-shadow: var(--shadow); background: var(--brand); color: #fff; font: inherit; font-size: 16px; font-weight: 900; cursor: pointer; }
 .want-b:disabled { opacity: .6; }
+.want-ok { margin: 12px 0 0; font-size: 14px; font-weight: 700; }
 .want-thx { margin: 0; font-size: 18px; font-weight: 900; }
 .want-thx + .want-sub { margin-bottom: 0; }
 .am-bars { list-style: none; margin: 10px 0 4px; padding: 0; }
