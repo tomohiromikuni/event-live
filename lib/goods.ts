@@ -45,11 +45,11 @@ export const goodsShops = (s?: string | null): string[] =>
   [...new Set((s ?? '').split(/[／\n]/).map((x) => x.replace(/\s+/g, ' ').trim()).filter((x) => x && x.length <= 24))].slice(0, MAX_SHOPS);
 
 /**
- * 公式に載っている商品（「／」か改行の区切り・80点まで）。書き方（運営者の依頼 2026-12-28・v23.72「種類はなるべく細かく・サイズも・見づらくならないように整理」）：
+ * 公式に載っている商品（「／」か改行の区切り・120点まで）。書き方（運営者の依頼 2026-12-28・v23.72「種類はなるべく細かく・サイズも・見づらくならないように整理」）：
  * 「■ウェア」＝そこから下の分類／「Tシャツ（黒）[S,M,L,XL]」＝サイズや種類が公式で分かる商品（1つずつ選べる）／最後の * は中身の分からないサイズ、+ は種類がある商品／うしろに空白と https://… で商品ページ
  */
 export type GoodsItem = { name: string; sized: '' | 'size' | 'kind'; opts: string[]; cat: string; url: string };
-export const MAX_ITEMS = 80;
+export const MAX_ITEMS = 120;
 const SIZE_RE = /^(\d?[SMLX]{1,4}|\d*XL|F|FREE|フリー|キッズ.*|\d{2,3}([〜~-]\d{2,3})?(cm)?)$/i;
 export function goodsItems(s?: string | null): GoodsItem[] {
   const m = new Map<string, GoodsItem>();
@@ -60,7 +60,7 @@ export function goodsItems(s?: string | null): GoodsItem[] {
     const br = /[[［]([^\]］]*)[\]］]\s*$/.exec(x);
     const opts = br ? [...new Set(br[1].split(/[,，、]/).map((o) => o.trim()).filter((o) => o && o.length <= 16 && o !== 'some' && o !== 'all'))].slice(0, 24) : [];
     const name = (br ? x.slice(0, br.index) : x).replace(/[*＊+＋]\s*$/, '').replace(/\s+/g, ' ').trim();
-    if (!name || name.length > 32 || m.has(name)) continue;
+    if (!name || name.length > 48 || m.has(name)) continue;
     m.set(name, { name, cat, opts, url, sized: opts.length ? (opts.every((o) => SIZE_RE.test(o)) ? 'size' : 'kind') : /[*＊]\s*$/.test(x) ? 'size' : /[+＋]\s*$/.test(x) ? 'kind' : '' });
   }
   return [...m.values()].slice(0, MAX_ITEMS);

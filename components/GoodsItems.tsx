@@ -117,7 +117,7 @@ export default function GoodsItems({ eventId, shops, items, link, pickOnly, init
       )}
       {grouped ? groups.map((g, i) => {
         const n = g.items.filter((x) => st.get(x.name)?.sold).length;
-        return <details key={g.cat} className="gi-g" open={i === 0}><summary><b>{g.cat}</b><small>{g.items.length}点{n > 0 && <strong>・売り切れ {n}点</strong>}</small></summary><ul>{g.items.map(row)}</ul></details>;
+        return <details key={g.cat} className="gi-g" open={i === 0 && g.items.length <= 12}><summary><b>{g.cat}</b><small>{g.items.length}点{n > 0 && <strong>・売り切れ {n}点</strong>}</small></summary><ul>{g.items.map(row)}</ul></details>;
       }) : <ul>{items.map(row)}</ul>}
       {last && <GoodsShare eventId={eventId} r={last} s={share} items={soldMine} />}
       {posted && toilet && <ToiletAsk />}

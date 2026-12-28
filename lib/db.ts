@@ -886,7 +886,9 @@ UPDATE events SET lat = 33.88961, lng = 130.88548, loc_src = 'manual', city = '�
   `ALTER TABLE events ADD COLUMN IF NOT EXISTS goods_find_url TEXT NOT NULL DEFAULT '';
    ALTER TABLE events ADD COLUMN IF NOT EXISTS goods_ask_off INTEGER NOT NULL DEFAULT 0;
    UPDATE events SET goods_items = '■応援グッズ／オリジナルペンライト／ジャンボうちわ[山田涼介,知念侑李,有岡大貴,髙木雄也,伊野尾慧,八乙女光,薮宏太]／フェイスタオル／ラバーバンド／■本・写真／パンフレット／オリジナルフォトセット[混合,山田涼介,知念侑李,有岡大貴,髙木雄也,伊野尾慧,八乙女光,薮宏太]／フォトシートセット[山田涼介,知念侑李,有岡大貴,髙木雄也,伊野尾慧,八乙女光,薮宏太]／■ウェア・バッグ／パーカー／靴下[23〜25cm,25〜27cm]／ショッピングバッグ／■小物／ブリスターキーホルダー[山田涼介,知念侑李,有岡大貴,髙木雄也,伊野尾慧,八乙女光,薮宏太]／ぷちぷぅシール',
-     goods_items_src = 'https://famikura-store.jp/s/j/group/list/204261/item?ima=5101#/goods/0', goods_manual = 1, goods_pick = 1, updated_at = 1798462800000 WHERE slug = 'hey-say-jump-tokyo-dome'`];
+     goods_items_src = 'https://famikura-store.jp/s/j/group/list/204261/item?ima=5101#/goods/0', goods_manual = 1, goods_pick = 1, updated_at = 1798462800000 WHERE slug = 'hey-say-jump-tokyo-dome'`,
+  // V137：COUNTDOWN JAPAN 26/27 の公式グッズ（運営者が送った一覧から・2026-12-28）。出演者のグッズは一覧に無いので「おもな」（goods_pick）
+  async (q) => { const { CDJ_ITEMS } = await import('./goodsCdj2627'); await q("UPDATE events SET goods_items = $1, goods_manual = 1, goods_pick = 1, updated_at = 1798466400000 WHERE slug = 'countdown-japan-makuhari'", [CDJ_ITEMS]); }];
 
 export type Param = string | number | null;
 /** SQL を実行して行を返す（プレースホルダは $1, $2 …） */
