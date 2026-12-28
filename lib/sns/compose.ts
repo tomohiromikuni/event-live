@@ -149,7 +149,7 @@ function statusText(e: Ev) {
 /** グッズ売り場の列の投稿も、現地の投稿として並べる（地点の番号は重ならないようにマイナス） */
 const GOODS_REPS = `UNION ALL SELECT -1 - ABS(hashtext(shop) % 1000000) - CASE WHEN value = 'soldout' THEN 2000000 ELSE 0 END AS spot_id, CASE WHEN shop LIKE 'lk:%' THEN shop WHEN shop = 'q:gate' THEN '入場の列' WHEN shop = 'q:pray' THEN '参拝の列' ELSE 'グッズ売り場' || CASE WHEN shop = '' THEN '' ELSE '（' || shop || '）' END END, value,
   CASE value WHEN 'none' THEN CASE shop WHEN 'q:gate' THEN 'すぐ入れる' WHEN 'q:pray' THEN 'すぐ参拝できる' ELSE '並ばず買える' END WHEN 'some' THEN '少し並ぶ' WHEN 'long' THEN '長い列' WHEN 'soldout' THEN '売り切れが出ています' WHEN 'lk_free' THEN '空きあり' WHEN 'lk_few' THEN '残りわずか' WHEN 'lk_full' THEN '空きなし' ELSE '販売していない' END,
-  CASE value WHEN 'none' THEN 0 WHEN 'some' THEN 1 WHEN 'long' THEN 3 WHEN 'lk_free' THEN 0 WHEN 'lk_few' THEN 1 WHEN 'lk_full' THEN 3 ELSE 4 END, created_at, client_id, '' FROM goods_reports WHERE event_id = $1 AND hidden = 0 AND item = '' AND created_at >= $2`;
+  CASE value WHEN 'none' THEN 0 WHEN 'some' THEN 1 WHEN 'long' THEN 3 WHEN 'lk_free' THEN 0 WHEN 'lk_few' THEN 1 WHEN 'lk_full' THEN 3 ELSE 4 END, created_at, client_id, '' FROM goods_reports WHERE event_id = $1 AND hidden = 0 AND (item = '' OR value = 'soldout') AND created_at >= $2`;
 type Rep = { spot_id: number; spot_name: string; value: string; label: string; level: number; created_at: number; client_id: string; sex: string };
 /** 地点ごとにまとめる（トイレは女性用と男性用を分ける＝lib/toiletSex.ts） */
 function groupReps(reps: Rep[], e: Ev) {

@@ -78,7 +78,7 @@ export async function goodsFindStep(): Promise<string> {
     await pay(costYen({ searches: 0, input: r.usage.input_tokens, output: r.usage.output_tokens }));
     if (r.stop_reason !== 'end_turn') continue;
     const got = JSON.parse(r.content.map((b) => (b.type === 'text' ? b.text : '')).join('')) as { items: { name: string; category: string; sizes: string[] }[]; total: number; shops: string[]; time: string };
-    const { text, picked } = goodsText(got.items, page.text);
+    const { text, picked } = goodsText(got.items, page.text, page.anchors);
     if (picked < 2) continue; // 1点だけは読みまちがいのことが多い
     const shops = goodsShops(got.shops.filter((s) => flat(page.text).includes(flat(s))).join('／')).join('／');
     await q(`UPDATE events SET goods_items = $2, goods_items_src = $3, goods_pick = $4,
@@ -91,11 +91,14 @@ export async function goodsFindStep(): Promise<string> {
 }
 
 /** 本文に本当に書かれている商品・サイズだけを、保存の形（■分類／名前[S,M,L]）に */
-export function goodsText(items: { name: string; category: string; sizes: string[] }[], body: string): { text: string; picked: number } {
+export function goodsText(items: { name: string; category: string; sizes: string[] }[], body: string, anchors: { text: string; url: string }[] = []): { text: string; picked: number } {
   const b = flat(body), clean = (s: string) => s.replace(/[／\n\[\]［］■*＊+＋]/g, ' ').replace(/\s+/g, ' ').trim();
   const ok = items.map((x) => ({ name: clean(x.name), cat: clean(x.category).slice(0, 12), sizes: x.sizes.map((s) => clean(s).replace(/[,，、]/g, '')).filter((s) => s && b.includes(flat(s))) }))
     .filter((x) => x.name && x.name.length <= 32 && b.includes(flat(x.name))).slice(0, MAX_PICK);
   const cats = [...new Set(ok.map((x) => x.cat))];
   const parsed = goodsItems(cats.flatMap((c) => [...(c ? [`■${c}`] : []), ...ok.filter((x) => x.cat === c).map((x) => x.name + (x.sizes.length > 1 ? `[${x.sizes.join(',')}]` : ''))]).join('／'));
+  // 商品名が書かれたリンクがあれば、その商品のページとして付ける（いちばん短い文字のもの＝別の商品の長い名前を避ける）
+  const an = anchors.map((x) => ({ t: flat(x.text), url: x.url })).filter((x) => !/[／\s]/.test(x.url) && x.url.length <= 300).sort((p, r) => p.t.length - r.t.length);
+  for (const x of parsed) x.url = an.find((y) => y.t.includes(flat(x.name)))?.url ?? '';
   return { text: goodsItemsText(parsed), picked: parsed.length };
 }

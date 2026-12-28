@@ -48,7 +48,7 @@ export default async function AdminMobile() {
   const [v, vPrev, posts, fresh, counts, problems, pubNow] = await Promise.all([
     one<{ views: number; visitors: number }>('SELECT COALESCE(SUM(views), 0)::int AS views, COALESCE(SUM(visitors), 0)::int AS visitors FROM event_views WHERE day = $1', [today]),
     one<{ views: number }>('SELECT COALESCE(SUM(views), 0)::int AS views FROM event_views WHERE day = $1', [weekAgo]),
-    one<{ n: number; last: number | null }>("SELECT COUNT(*)::int AS n, MAX(created_at) AS last FROM (SELECT event_id, ip_hash, hidden, created_at FROM reports UNION ALL SELECT event_id, ip_hash, hidden, created_at FROM goods_reports WHERE item = '') r WHERE hidden = 0 AND ip_hash <> 'seed' AND created_at >= $1", [todayMs]),
+    one<{ n: number; last: number | null }>("SELECT COUNT(*)::int AS n, MAX(created_at) AS last FROM (SELECT event_id, ip_hash, hidden, created_at FROM reports UNION ALL SELECT event_id, ip_hash, hidden, created_at FROM goods_reports) r WHERE hidden = 0 AND ip_hash <> 'seed' AND created_at >= $1", [todayMs]),
     one<{ n: number; pub: number; last: string | null }>(`SELECT COUNT(*) FILTER (WHERE created_at >= $1)::int AS n, COUNT(*) FILTER (WHERE created_at >= $1 AND published = 1)::int AS pub,
       MAX(created_at)::text AS last FROM events WHERE is_sample = 0`, [todayMs]),
     pendingCounts(),

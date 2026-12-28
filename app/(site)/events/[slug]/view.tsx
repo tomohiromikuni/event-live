@@ -26,6 +26,7 @@ import { goodsItems, goodsShops, goodsTags, scaleOf, hasGoods } from '@/lib/good
 import { pastGoods, recentGoods } from '@/lib/goodsStore';
 import LockerCard from '@/components/LockerCard';
 import { hallPage, isHallGenre, lockersOf } from '@/lib/hall';
+import GoodsItems from '@/components/GoodsItems';
 import QueueCard from '@/components/QueueCard';
 import { QUEUES, queueFor } from '@/lib/queues';
 import WantBlock from '@/components/WantBlock';
@@ -289,6 +290,8 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
   const postable = e.status === 'scheduled' && ongoing && !stopped;
   // グッズ売り場の列：中止・延期・主催者が「今日は中止・終了」を出しているときは出さない
   const goods = lang === 'ja' && !e.is_sample && e.published && e.status === 'scheduled' && !stopped && (goodsOn || lockers || queue) ? (ongoing ? await recentGoods(e.id).catch(() => []) : []) : null;
+  const items = goodsItems(e.goods_items);
+  const toiletOk = !goodsOnly && !hide.has('toilet') && spots.some((s) => categories.find((c) => c.id === s.category_id)?.slug === 'toilet'); // グッズを投稿した人に、トイレの列もお願いする
   const past = goods && goodsOn ? await pastGoods({ id: e.id, name: raw!.name, start_date: e.start_date }).catch(() => null) : null; // 前回の公演の売り切れ
   const blocked = isEn
     ? (e.status === 'canceled' ? tx('This event is canceled.') : e.status === 'postponed' ? tx('This event is postponed.') : !ongoing ? tx('Reports open during the event ({d})', { d: fmt(e.start_date, e.end_date) }) : stopped ? noticeForeign(stopped, today, lang).title : '')
@@ -478,7 +481,9 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
       )}
       {/* 検索エンジン向けの見出し（画面には出さない。すぐ下の「いまの混雑」が同じ役目） */}
       {/* グッズ売り場の列（ライブ・フェス・展示場の催しだけ・運営者の判断 2026-12-28・日本語版のみ・地図には出さない） */}
-      {goods && goodsOn && <GoodsCard past={past} eventId={e.id} items={goodsItems(e.goods_items)} itemsLink={/^https?:/.test(e.goods_items_src ?? '') ? e.goods_items_src! : ''} pickOnly={!!e.goods_pick} shops={goodsShops(e.goods_shops)} note={e.goods_note ?? ''} share={{ event: e.name, base, path: eventPath, tags: goodsTags(e), scale: scaleOf(e) }} initial={goods} serverNow={nowMs} open={postable} link={/^https?:/.test(e.goods_src ?? '') ? e.goods_src! : e.official_url} />}
+      {goods && goodsOn && <GoodsCard past={past} eventId={e.id} items={items} toilet={toiletOk} pickOnly={!!e.goods_pick} shops={goodsShops(e.goods_shops)} note={e.goods_note ?? ''} share={{ event: e.name, base, path: eventPath, tags: goodsTags(e), scale: scaleOf(e) }} initial={goods} serverNow={nowMs} open={postable} link={/^https?:/.test(e.goods_src ?? '') ? e.goods_src! : e.official_url} />}
+      {/* 商品ごとの「まだある・残りわずか・売り切れ」（運営者の依頼 2026-12-28・公式の商品名があるものだけ） */}
+      {goods && goodsOn && items.length > 0 && <GoodsItems eventId={e.id} shops={goodsShops(e.goods_shops)} items={items} link={[e.goods_items_src, e.goods_src].find((u) => /^https?:/.test(u ?? '')) ?? ''} pickOnly={!!e.goods_pick} past={past} toilet={toiletOk} share={{ event: e.name, base, path: eventPath, tags: goodsTags(e), scale: scaleOf(e) }} initial={goods} serverNow={nowMs} open={postable} />}
       {goods && queue && <QueueCard kind={queue} eventId={e.id} initial={goods} serverNow={nowMs} open={postable} share={{ event: e.name, base, path: eventPath, tags: goodsTags(e), scale: scaleOf(e) }} />}
       {/* コインロッカーの場所と空き（館内図のある会場・公式で場所が分かるものだけ・運営者の判断 2026-12-28） */}
       {goods && !!lockers?.places.length && <LockerCard eventId={e.id} floor={lockers.floor} places={lockers.places} info={lockers.info} src={lockers.src} initial={goods} serverNow={nowMs} open={postable} />}

@@ -101,7 +101,7 @@ export default async function EditEvent({ params, searchParams }: { params: Prom
           <label>売り場の名前（1行に1つ・5か所まで・1つ24字まで。1か所か分からないときは空）<textarea name="goods_shops" rows={3} defaultValue={(e.goods_shops ?? '').split('／').join('\n')} style={{ width: '100%' }} /></label>
           <label>販売時間（例：14:00〜販売予定）<input name="goods_note" maxLength={40} defaultValue={e.goods_note ?? ''} style={{ width: '100%' }} /></label>
           <label>公式の案内のページ<input type="url" name="goods_src" defaultValue={e.goods_src ?? ''} placeholder="https://" style={{ width: '100%' }} /></label>
-          <label>商品の名前（公式に文字で載っているものだけ・1行に1つ・80点まで。「■ウェア」の行で分類・「Tシャツ（黒）[S,M,L,XL]」でサイズや種類を1つずつ選べます。中身が分からないときは、最後に * で「一部サイズ／全サイズ」、+ で「一部の種類／全種類」）<textarea name="goods_items" rows={8} defaultValue={(e.goods_items ?? '').split('／').join('\n')} style={{ width: '100%' }} /></label>
+          <label>商品の名前（公式に文字で載っているものだけ・1行に1つ・80点まで。「■ウェア」の行で分類・「Tシャツ（黒）[S,M,L,XL]」でサイズや種類を1つずつ選べます。中身が分からないときは、最後に * で「一部サイズ／全サイズ」、+ で「一部の種類／全種類」。うしろに空白をあけて https://… を書くと「商品ページ」のリンクになります）<textarea name="goods_items" rows={8} defaultValue={(e.goods_items ?? '').split('／').join('\n')} style={{ width: '100%' }} /></label>
           <label>商品の一覧がある公式のページ<input type="url" name="goods_items_src" defaultValue={e.goods_items_src ?? ''} placeholder="https://" style={{ width: '100%' }} /></label>
           <div><button className="btn sm">保存</button></div>
         </div>

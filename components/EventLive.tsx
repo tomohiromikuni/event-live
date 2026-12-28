@@ -320,7 +320,13 @@ export default function EventLive(p: Props) {
     };
     fromHash();
     window.addEventListener('hashchange', fromHash);
-    return () => window.removeEventListener('hashchange', fromHash);
+    // グッズを投稿したあとの「トイレへ ›」（components/ToiletAsk.tsx）
+    const toToilet = () => {
+      if (p.hall) setToiletOpen(true); else if (!indoor) { tabChosen.current = true; setTab('toilet'); }
+      setTimeout(() => (indoor ? document.getElementById('inside') : tabsRef.current)?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 120);
+    };
+    window.addEventListener('evenow:toilet', toToilet);
+    return () => { window.removeEventListener('hashchange', fromHash); window.removeEventListener('evenow:toilet', toToilet); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   // 利用者がタブを自分で選んだ（または #toilet などで開いた）ら、自動では切り替えない

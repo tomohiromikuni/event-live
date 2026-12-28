@@ -97,7 +97,7 @@ export function parseRobots(txt: string) {
   return pick.flatMap((g) => g.rules);
 }
 
-export type Page = { url: string; title: string; text: string; hash: string; links: string[] };
+export type Page = { url: string; title: string; text: string; hash: string; links: string[]; anchors?: { text: string; url: string }[] };
 
 /** ページを取得して本文テキストにする（robots.txt で禁止なら null） */
 export async function fetchPage(url: string): Promise<Page | null> {
@@ -120,7 +120,12 @@ export function htmlToPage(url: string, html: string): Page {
   const text = decode(body.replace(/<br\s*\/?>|<\/(p|div|li|tr|h\d|dd|dt|th|td|section)>/gi, '\n').replace(/<[^>]+>/g, ' '))
     .split('\n').map((l) => l.replace(/[ \t　]+/g, ' ').trim()).filter(Boolean).join('\n')
     .slice(0, 15_000); // AIに送る量を抑える
-  return { url, title, text, hash: createHash('sha256').update(text).digest('hex').slice(0, 32), links };
+  // 本文のリンク（文字と画像の説明）＝グッズの商品ページを見つけるため
+  const anchors = [...body.matchAll(/<a\b[^>]*href=["']([^"'#][^"']*)["'][^>]*>([\s\S]*?)<\/a>/gi)].slice(0, 400).flatMap((m) => {
+    const t = decode(`${m[2].replace(/<[^>]+>/g, ' ')} ${[...m[2].matchAll(/alt=["']([^"']+)["']/gi)].map((x) => x[1]).join(' ')}`).replace(/\s+/g, ' ').trim();
+    try { const u = new URL(decode(m[1]), url); return t && t.length <= 200 && /^https?:$/.test(u.protocol) ? [{ text: t, url: u.href }] : []; } catch { return []; }
+  });
+  return { url, title, text, hash: createHash('sha256').update(text).digest('hex').slice(0, 32), links, anchors };
 }
 
 /** RSS / Atom の記事一覧（新しい順に最大 limit 件） */
