@@ -21,9 +21,17 @@ export const MAX_SHOPS = 5;
 export const goodsShops = (s?: string | null): string[] =>
   [...new Set((s ?? '').split(/[／\n]/).map((x) => x.replace(/\s+/g, ' ').trim()).filter((x) => x && x.length <= 24))].slice(0, MAX_SHOPS);
 
-/** 公式に載っている商品の名前（「／」区切り・30点まで） */
-export const goodsItems = (s?: string | null): string[] =>
-  [...new Set((s ?? '').split(/[／\n]/).map((x) => x.replace(/\s+/g, ' ').trim()).filter((x) => x && x.length <= 24))].slice(0, 30);
+/** 公式に載っている商品（「／」区切り・30点まで）。名前の最後の * は、サイズがある商品の印（画面には出さない） */
+export type GoodsItem = { name: string; sized: boolean };
+export function goodsItems(s?: string | null): GoodsItem[] {
+  const m = new Map<string, GoodsItem>();
+  for (const x of (s ?? '').split(/[／\n]/)) {
+    const name = x.replace(/[*＊]\s*$/, '').replace(/\s+/g, ' ').trim();
+    if (name && name.length <= 24 && !m.has(name)) m.set(name, { name, sized: /[*＊]\s*$/.test(x) });
+  }
+  return [...m.values()].slice(0, 30);
+}
+export const GOODS_SIZES = [{ value: 'some', label: '一部サイズ' }, { value: 'all', label: '全サイズ' }] as const;
 
 type E = { name: string; genre_slug: string; venue_name: string | null; start_date: string; end_date: string; goods_on?: number; goods_shops?: string };
 const EXPO_RE = /(幕張メッセ|ビッグサイト|東京国際展示場|インテックス大阪|ポートメッセ|Sky ?Expo|パシフィコ横浜|マリンメッセ|ツインメッセ|北九州メッセ)/i;
@@ -55,7 +63,7 @@ export function goodsTags(e: { name: string; venue_name: string | null; hashtags
   return [...new Set([OFFICIAL_TAG, ...(own.some(Boolean) ? own : [cleanTag(n)])].filter((t): t is string => !!t))].slice(0, 4);
 }
 
-export type GoodsReport = { item: string; id: number; shop: string; value: string; label: string; level: number; people: number; created_at: number; who: string };
+export type GoodsReport = { item: string; size: string; id: number; shop: string; value: string; label: string; level: number; people: number; created_at: number; who: string };
 /** 売り場の「いまの列」。トイレと同じ多数決。1時間以上前のものは出さない。人数は「長い列」の人の中でいちばん多い答え（同じ数に割れたら出さない） */
 export function goodsNow(all: GoodsReport[], shop: string, now: number): (Consensus<GoodsReport> & { people: string }) | null {
   const list = all.filter((r) => r.shop === shop && r.value !== GOODS_SOLD.value);
@@ -75,8 +83,11 @@ export function goodsSold(all: GoodsReport[], shop: string): { n: number; at: nu
   const l = all.filter((r) => r.shop === shop && r.value === GOODS_SOLD.value);
   return l.length ? { n: new Set(l.map((r) => r.who)).size, at: Math.max(...l.map((r) => r.created_at)) } : null;
 }
-/** 商品ごとの売り切れ（教えてくれた人が多い順・今日の分）。1人だけのときは「かも」と弱めて出す */
-export function goodsSoldItems(all: GoodsReport[], shop: string, items: string[]): { item: string; n: number; at: number }[] {
-  return items.map((item) => { const l = all.filter((r) => r.shop === shop && r.item === item); return { item, n: new Set(l.map((r) => r.who)).size, at: Math.max(0, ...l.map((r) => r.created_at)) }; })
-    .filter((x) => x.n).sort((a, b) => b.n - a.n || b.at - a.at);
+/** 商品ごとの売り切れ（教えてくれた人が多い順・今日の分）。1人だけのときは「かも」と弱めて出す。サイズは多いほう（同じ数なら「一部」） */
+export function goodsSoldItems(all: GoodsReport[], shop: string, items: GoodsItem[]): { item: string; n: number; at: number; label: string }[] {
+  return items.map(({ name: item, sized }) => {
+    const l = all.filter((r) => r.shop === shop && r.item === item), who = (size: string) => new Set(l.filter((r) => r.size === size).map((r) => r.who)).size;
+    const n = new Set(l.map((r) => r.who)).size, a = who('all'), b = who('some');
+    return { item, n, at: Math.max(0, ...l.map((r) => r.created_at)), label: `${sized && a + b ? (a > b ? '全サイズ' : '一部サイズ') : ''}売り切れ${n > 1 ? '' : 'かも'}` };
+  }).filter((x) => x.n).sort((a, b) => b.n - a.n || b.at - a.at);
 }

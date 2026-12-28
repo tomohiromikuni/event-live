@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { GOODS_OPTIONS, GOODS_PEOPLE, GOODS_SOLD, goodsNow, goodsSold, goodsSoldItems, type GoodsReport } from '@/lib/goods';
+import { GOODS_OPTIONS, GOODS_PEOPLE, GOODS_SIZES, GOODS_SOLD, goodsNow, goodsSold, goodsSoldItems, type GoodsItem, type GoodsReport } from '@/lib/goods';
 import GoodsShare, { type GoodsShareInfo } from './GoodsShare';
 import { levelColor, relTime } from '@/lib/freshness';
 
@@ -8,13 +8,13 @@ import { levelColor, relTime } from '@/lib/freshness';
  * グッズ売り場の列（案A・運営者の判断 2026-12-28）。ボタンは開催日だけ・それより前は1行だけ。地図には出さない。
  * 売り場が複数あると公式で分かったときは、名前ごとの行（押した行だけボタンが開く）。
  */
-export default function GoodsCard({ eventId, shops, initial, serverNow, open, link, note, share, xSearch, items, itemsLink }: { items: string[]; itemsLink: string; xSearch: string; note: string; share: GoodsShareInfo; eventId: number; shops: string[]; initial: GoodsReport[]; serverNow: number; open: boolean; link: string }) {
+export default function GoodsCard({ eventId, shops, initial, serverNow, open, link, note, share, xSearch, items, itemsLink }: { items: GoodsItem[]; itemsLink: string; xSearch: string; note: string; share: GoodsShareInfo; eventId: number; shops: string[]; initial: GoodsReport[]; serverNow: number; open: boolean; link: string }) {
   const [list, setList] = useState(initial);
   const [now, setNow] = useState(serverNow);
   const [skew] = useState(() => (typeof window === 'undefined' ? 0 : serverNow - Date.now()));
   const [at, setAt] = useState(shops[0] ?? '');
   const [done, setDone] = useState<{ id: number; shop: string; value: string; people: number } | null>(null);
-  const [picked, setPicked] = useState<string[]>([]); // 自分が選んだ、売り切れの商品
+  const [picked, setPicked] = useState<Record<string, string>>({}); // 自分が選んだ、売り切れの商品 → サイズ（'some'・'all'・サイズ無しは ''）
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
 
@@ -32,14 +32,14 @@ export default function GoodsCard({ eventId, shops, initial, serverNow, open, li
 
   const send = async (body: object) => {
     const r = await fetch('/api/goods', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-    return (await r.json()) as { ok: boolean; error?: string; report?: GoodsReport; mine?: string[]; removed?: number };
+    return (await r.json()) as { ok: boolean; error?: string; report?: GoodsReport; mine?: Record<string, string>; removed?: number };
   };
   async function tap(shop: string, value: string) {
     if (busy) return;
     setBusy(true); setErr('');
     try {
       const r = await send({ eventId, shop, value });
-      if (r.ok && r.report) { setList((l) => [r.report!, ...l.filter((x) => x.id !== r.report!.id)]); setNow(Date.now() + skew); setDone({ id: r.report.id, shop, value, people: 0 }); setPicked(r.mine ?? []); } else setErr(r.error ?? '投稿できませんでした');
+      if (r.ok && r.report) { setList((l) => [r.report!, ...l.filter((x) => x.id !== r.report!.id)]); setNow(Date.now() + skew); setDone({ id: r.report.id, shop, value, people: 0 }); setPicked(r.mine ?? {}); } else setErr(r.error ?? '投稿できませんでした');
     } catch { setErr('電波が弱く、送れませんでした。もう一度押してください'); }
     setBusy(false);
   }
@@ -53,13 +53,13 @@ export default function GoodsCard({ eventId, shops, initial, serverNow, open, li
     setBusy(false);
   }
 
-  async function pick(item: string) {
+  async function pick(item: string, size = '') {
     if (!done || busy) return;
-    const on = !picked.includes(item);
+    const on = picked[item] !== size;
     setBusy(true); setErr('');
     try {
-      const r = await send({ id: done.id, item, on });
-      if (r.ok) { setPicked((l) => (on ? [...l, item] : l.filter((x) => x !== item))); setNow(Date.now() + skew); setList((l) => (on && r.report ? [r.report, ...l.filter((x) => x.id !== r.report!.id)] : l.filter((x) => x.id !== r.removed))); } else setErr('送れませんでした。ページを読み直してください');
+      const r = await send({ id: done.id, item, size, on });
+      if (r.ok) { setPicked((l) => { const m = { ...l }; if (on) m[item] = size; else delete m[item]; return m; }); setNow(Date.now() + skew); setList((l) => (on && r.report ? [r.report, ...l.filter((x) => x.id !== r.report!.id)] : l.filter((x) => x.id !== r.removed))); } else setErr('送れませんでした。ページを読み直してください');
     } catch { setErr('電波が弱く、送れませんでした。もう一度押してください'); }
     setBusy(false);
   }
@@ -94,15 +94,16 @@ export default function GoodsCard({ eventId, shops, initial, serverNow, open, li
                 <button type="button" disabled={busy} aria-pressed={mine?.value === GOODS_SOLD.value} onClick={() => void tap(shop, GOODS_SOLD.value)}><span aria-hidden>🏷️</span>売り切れあり</button></div>
               {choosing && (
                 <div className="gd-it"><p>何が売り切れていましたか？<small>（いくつでも・もう一度押すと取り消し）</small></p>
-                  <div>{items.map((x) => <button key={x} type="button" disabled={busy} aria-pressed={picked.includes(x)} onClick={() => void pick(x)}>{x}</button>)}</div>
+                  {items.filter((x) => x.sized).map((x) => <div key={x.name} className="gd-sz" role="group" aria-label={x.name}><b>{x.name}</b>{GOODS_SIZES.map((z) => <button key={z.value} type="button" disabled={busy} aria-pressed={picked[x.name] === z.value} onClick={() => void pick(x.name, z.value)}>{z.label}</button>)}</div>)}
+                  <div>{items.filter((x) => !x.sized).map((x) => <button key={x.name} type="button" disabled={busy} aria-pressed={x.name in picked} onClick={() => void pick(x.name)}>{x.name}</button>)}</div>
                   <small>商品名は{itemsLink ? <a href={itemsLink} target="_blank" rel="noopener noreferrer">公式の案内 ↗</a> : '公式の案内'}より</small></div>
               )}
-              {out.length > 0 && <ul aria-label="売り切れの投稿がある商品">{out.map((x) => <li key={x.item}><span>{x.item}</span><b className={x.n > 1 ? undefined : 'w'}>{x.n > 1 ? '売り切れ' : '売り切れかも'}</b><small>{x.n}人・{relTime(x.at, now)}</small></li>)}</ul>}
+              {out.length > 0 && <ul aria-label="売り切れの投稿がある商品">{out.map((x) => <li key={x.item}><span>{x.item}</span><b className={x.n > 1 ? undefined : 'w'}>{x.label}</b><small>{x.n}人・{relTime(x.at, now)}</small></li>)}</ul>}
               {sold && <a href={xSearch} target="_blank" rel="noopener noreferrer">何が売り切れた？ Xで見る ↗</a>}
             </div>
           );
         })()}
-        {mine && list.some((r) => r.id === mine.id) && <GoodsShare eventId={eventId} r={list.find((r) => r.id === mine.id)!} s={share} items={mine.value === GOODS_SOLD.value ? picked : []} />}
+        {mine && list.some((r) => r.id === mine.id) && <GoodsShare eventId={eventId} r={list.find((r) => r.id === mine.id)!} s={share} items={mine.value === GOODS_SOLD.value ? Object.entries(picked).map(([k, z]) => k + (z ? `（${GOODS_SIZES.find((x) => x.value === z)?.label}）` : '')) : []} />}
         {err && at === shop && <p className="gd-err" role="alert">{err}</p>}
       </div>
     );

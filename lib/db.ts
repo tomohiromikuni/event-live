@@ -847,7 +847,10 @@ UPDATE events SET lat = 33.88961, lng = 130.88548, loc_src = 'manual', city = '�
    ALTER TABLE events ADD COLUMN IF NOT EXISTS goods_items TEXT NOT NULL DEFAULT '';
    ALTER TABLE events ADD COLUMN IF NOT EXISTS goods_items_src TEXT NOT NULL DEFAULT '';
    UPDATE events SET goods_items = 'Tシャツ／ジップパーカー／フェイスタオル／PVCポーチ／記念枡／タイムカプセル／フリンジ付きマフラー／ブランケット／メガネケース',
-     goods_items_src = 'https://theyellowmonkeysuper.jp/feature/mekarauroko37' WHERE slug = 'yellow-monkey-budokan'`];
+     goods_items_src = 'https://theyellowmonkeysuper.jp/feature/mekarauroko37' WHERE slug = 'yellow-monkey-budokan'`,
+  // V129：サイズのある商品（名前の最後に *）は「一部サイズ／全サイズ」で選ぶ（運営者の依頼 2026-12-28）
+  `ALTER TABLE goods_reports ADD COLUMN IF NOT EXISTS size TEXT NOT NULL DEFAULT '';
+   UPDATE events SET goods_items = replace(replace(goods_items, 'Tシャツ／', 'Tシャツ*／'), 'ジップパーカー／', 'ジップパーカー*／') WHERE slug = 'yellow-monkey-budokan'`];
 
 export type Param = string | number | null;
 /** SQL を実行して行を返す（プレースホルダは $1, $2 …） */

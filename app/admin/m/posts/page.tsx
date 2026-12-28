@@ -1,6 +1,6 @@
 import { q } from '@/lib/db';
 import { todayJST } from '@/lib/dates';
-import { GOODS_OPTIONS, GOODS_PEOPLE, GOODS_SOLD } from '@/lib/goods';
+import { GOODS_OPTIONS, GOODS_PEOPLE, GOODS_SIZES, GOODS_SOLD } from '@/lib/goods';
 import { hideGoodsReport } from '@/app/admin/actions';
 import MHead from '../MHead';
 import { manualLiveText } from '@/lib/sns/compose';
@@ -22,7 +22,7 @@ export default async function MobilePosts() {
     GROUP BY e.id ORDER BY last DESC LIMIT 30`, [todayMs]);
   const list = await Promise.all(evs.map(async (e) => ({
     ...e,
-    goods: await q<{ id: number; shop: string; item: string; value: string; people: number; created_at: number }>('SELECT id, shop, item, value, people, created_at FROM goods_reports WHERE event_id = $1 AND hidden = 0 AND created_at >= $2 ORDER BY created_at DESC LIMIT 20', [e.id, todayMs]),
+    goods: await q<{ id: number; shop: string; item: string; size: string; value: string; people: number; created_at: number }>('SELECT id, shop, item, size, value, people, created_at FROM goods_reports WHERE event_id = $1 AND hidden = 0 AND created_at >= $2 ORDER BY created_at DESC LIMIT 20', [e.id, todayMs]),
     reps: await q<{ spot: string; sex: string; label: string; created_at: number }>(`SELECT s.name AS spot, r.sex, r.label, r.created_at FROM reports r JOIN spots s ON s.id = r.spot_id
       WHERE r.event_id = $1 AND r.hidden = 0 AND r.ip_hash <> 'seed' AND r.created_at >= $2 ORDER BY r.created_at DESC LIMIT 8`, [e.id, todayMs]),
     x: await manualLiveText(e.id).catch(() => null),
@@ -38,7 +38,7 @@ export default async function MobilePosts() {
           <p className="am-iname">{e.name}</p>
           <p className="am-sub">{e.n}件・最後 {hm(e.last)}</p>
           <ul className="am-reps">{e.reps.map((r, i) => <li key={i}><span>{withSex(r.spot, r.sex)}</span><b>{r.label}</b><small>{hm(r.created_at)}</small></li>)}
-            {e.goods.map((r) => <li key={`g${r.id}`}><span>🛍️ {r.shop || 'グッズ売り場'}</span><b>{[...GOODS_OPTIONS, GOODS_SOLD].find((o) => o.value === r.value)?.label}{r.item && `：${r.item}`}{r.people ? `・${GOODS_PEOPLE.find((x) => x.value === r.people)?.show}` : ''}</b><small>{hm(r.created_at)}</small>
+            {e.goods.map((r) => <li key={`g${r.id}`}><span>🛍️ {r.shop || 'グッズ売り場'}</span><b>{[...GOODS_OPTIONS, GOODS_SOLD].find((o) => o.value === r.value)?.label}{r.item && `：${r.item}`}{r.size && `（${GOODS_SIZES.find((z) => z.value === r.size)?.label}）`}{r.people ? `・${GOODS_PEOPLE.find((x) => x.value === r.people)?.show}` : ''}</b><small>{hm(r.created_at)}</small>
               <form action={hideGoodsReport}><input type="hidden" name="id" value={r.id} /><button className="am-xmini am-mini-ghost" aria-label="このグッズの投稿を消す">×</button></form></li>)}</ul>
           {e.x ? (<>
             <details className="am-xprev"><summary>X に出す文面を見る ▼</summary><p className="am-live-text">{e.x.text}</p></details>
