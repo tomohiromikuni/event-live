@@ -1,18 +1,18 @@
 'use client';
 import { useEffect, useState } from 'react';
 import type { GoodsReport } from '@/lib/goods';
-import { GOODS_SOLD, peopleFor } from '@/lib/goods';
+import { GOODS_SOLD, peopleShow, type Scale } from '@/lib/goods';
 import { goodsImage } from '@/lib/goodsImage';
 import { clockTime, levelColor } from '@/lib/freshness';
 import { composePost, shareUrl, xIntent } from '@/lib/share';
 
-export type GoodsShareInfo = { event: string; base: string; path: string; tags: string[] };
+export type GoodsShareInfo = { scale: Scale; event: string; base: string; path: string; tags: string[] };
 
 /** 投稿したあとに「この情報を X・インスタにも」（運営者の依頼 2026-12-28）。インスタは文を渡せないので、ストーリーズ用の画像を端末で作って渡す */
 export default function GoodsShare({ eventId, r, s, items, queue }: { queue?: { icon: string; title: string }; items: string[]; eventId: number; r: GoodsReport; s: GoodsShareInfo }) {
   const [file, setFile] = useState<File | null>(null);
   const [msg, setMsg] = useState('');
-  const people = peopleFor(r.shop).find((p) => p.value === r.people)?.show ?? '';
+  const people = peopleShow(r.shop, s.scale, r.people);
   const time = clockTime(r.created_at);
   // 押した瞬間に共有の画面を開けるように（iPhone は待つと開けない）、先に作っておく
   useEffect(() => {

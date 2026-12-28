@@ -5,7 +5,7 @@ import { QUEUES, queueOptions, type QueueKind } from '@/lib/queues';
 import { levelColor, relTime } from '@/lib/freshness';
 import GoodsShare, { type GoodsShareInfo } from './GoodsShare';
 
-/** 入場の列・参拝の列（運営者の依頼 2026-12-28）。グッズの列と同じ見た目・同じしくみ。「長い列」の人にだけ、だいたいの人数も聞く（参拝は桁を大きく＝PRAY_PEOPLE） */
+/** 入場の列・参拝の列（運営者の依頼 2026-12-28）。グッズの列と同じ見た目・同じしくみ。「長い列」の人にだけ、だいたいの人数も聞く（選択肢は会場の規模で変わる＝peopleFor） */
 export default function QueueCard({ kind, eventId, initial, serverNow, open, share }: { kind: QueueKind; eventId: number; initial: GoodsReport[]; serverNow: number; open: boolean; share: GoodsShareInfo }) {
   const Q = QUEUES[kind];
   const [list, setList] = useState(initial);
@@ -38,7 +38,7 @@ export default function QueueCard({ kind, eventId, initial, serverNow, open, sha
   const people = (n: number) => done && send({ id: done.id, people: n }, '人数を送れませんでした（投稿はできています）', () => { setDone({ ...done, people: n }); setList((l) => l.map((x) => (x.id === done.id ? { ...x, people: n } : x))); });
 
   if (!open) return <section className="gd" aria-label={Q.title}><p className="gd-pre in"><b><span aria-hidden>{Q.icon}</span> {Q.title}</b><span>当日、列の様子がここに出ます</span></p></section>;
-  const c = goodsNow(list, Q.shop, now), mine = done && list.find((r) => r.id === done.id);
+  const c = goodsNow(list, Q.shop, now, share.scale), mine = done && list.find((r) => r.id === done.id);
   return (
     <section className="gd" aria-labelledby={`q-${kind}`}>
       <div className="gd-h"><h2 id={`q-${kind}`}><span aria-hidden>{Q.icon}</span>{Q.title}</h2>
@@ -48,7 +48,7 @@ export default function QueueCard({ kind, eventId, initial, serverNow, open, sha
         <div className="gd-g">{queueOptions(kind).map((o) => <button key={o.value} type="button" disabled={busy} aria-pressed={done?.value === o.value} onClick={() => void tap(o.value)}><u style={{ background: levelColor(o.level) }} />{o.label}</button>)}</div>
         {done?.value === 'long' && (
           <div className="gd-p"><p>だいたい何人くらい？<small>（任意）</small></p>
-            <div>{peopleFor(Q.shop).map((x) => <button key={x.value} type="button" disabled={busy} aria-pressed={done.people === x.value} onClick={() => void people(x.value)}>{x.ask}</button>)}</div></div>
+            <div>{peopleFor(Q.shop, share.scale).map((x) => <button key={x.value} type="button" disabled={busy} aria-pressed={done.people === x.value} onClick={() => void people(x.value)}>{x.ask}</button>)}</div></div>
         )}
         {mine && <GoodsShare eventId={eventId} r={mine} s={share} items={[]} queue={Q} />}
         {err && <p className="gd-err" role="alert">{err}</p>}

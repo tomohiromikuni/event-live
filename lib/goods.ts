@@ -17,7 +17,19 @@ export const GOODS_SOLD = { value: 'soldout', label: '売り切れあり', level
 export const GOODS_PEOPLE = [{ value: 50, ask: '50人くらい', show: '約50人' }, { value: 100, ask: '100人くらい', show: '約100人' }, { value: 200, ask: '200人以上', show: '200人以上' }] as const;
 /** 参拝の列は桁がちがうので別の目安（運営者の依頼 2026-12-28） */
 export const PRAY_PEOPLE = [{ value: 100, ask: '100人くらい', show: '約100人' }, { value: 500, ask: '500人くらい', show: '約500人' }, { value: 1000, ask: '1000人以上', show: '1000人以上' }] as const;
-export const peopleFor = (shop: string): readonly { value: number; ask: string; show: string }[] => (shop === 'q:pray' ? PRAY_PEOPLE : GOODS_PEOPLE);
+/** 会場の規模で人数の目安を変える（運営者の依頼 2026-12-28・グッズの列と入場の列）：L＝ドーム・スタジアム・展示場、M＝アリーナ・武道館など（約8千〜2万人）、S＝それ以外 */
+export type Scale = 'S' | 'M' | 'L';
+const MID_PEOPLE = [{ value: 100, ask: '100人くらい', show: '約100人' }, { value: 300, ask: '300人くらい', show: '約300人' }, { value: 500, ask: '500人以上', show: '500人以上' }] as const;
+const MID_RE = /アリーナ|ARENA|武道館|国技館|体育館|サンドーム|マリンメッセ|北九州メッセ|西日本総合展示場|大阪城ホール|ガイシホール|ワールド記念ホール|ガーデンシアター/i;
+const LARGE_RE = /ドーム(?!シティ)|スタジアム|球場|競技場|ラグビー場|サーキット|メッセ|展示場|展示館|ビッグサイト|インテックス|Sky ?Expo|エスコンフィールド|ZOZOマリン|ピースウイング/i;
+export function scaleOf(e: { name: string; venue_name: string | null }): Scale {
+  const v = e.venue_name ?? '';
+  return MID_RE.test(v) ? 'M' : LARGE_RE.test(v) ? 'L' : /フェス|\bFES/i.test(e.name) ? 'M' : 'S';
+}
+type People = { value: number; ask: string; show: string };
+export const peopleFor = (shop: string, scale: Scale = 'S'): readonly People[] => (shop === 'q:pray' || scale === 'L' ? PRAY_PEOPLE : scale === 'M' ? MID_PEOPLE : GOODS_PEOPLE);
+/** 表示の言葉（目安を変える前の投稿の数字も読めるように、ほかの段階の言い方も見る） */
+export const peopleShow = (shop: string, scale: Scale, value: number) => [...peopleFor(shop, scale), ...GOODS_PEOPLE, ...PRAY_PEOPLE].find((p) => p.value === value)?.show ?? '';
 export const MAX_SHOPS = 5;
 
 /** 公式で確かめられた売り場の名前（「／」区切り・5か所まで）。無ければ「グッズ売り場の列」1つだけ */
@@ -104,7 +116,7 @@ export function goodsTags(e: { name: string; venue_name: string | null; hashtags
 
 export type GoodsReport = { item: string; size: string; id: number; shop: string; value: string; label: string; level: number; people: number; created_at: number; who: string };
 /** 売り場の「いまの列」。トイレと同じ多数決。1時間以上前のものは出さない。人数は「長い列」の人の中でいちばん多い答え（同じ数に割れたら出さない） */
-export function goodsNow(all: GoodsReport[], shop: string, now: number): (Consensus<GoodsReport> & { people: string }) | null {
+export function goodsNow(all: GoodsReport[], shop: string, now: number, scale: Scale = 'S'): (Consensus<GoodsReport> & { people: string }) | null {
   const list = all.filter((r) => r.shop === shop && r.value !== GOODS_SOLD.value);
   const c = consensus(list, now);
   if (!c || ageMinutes(c.report.created_at, now) >= 60) return null;
@@ -112,8 +124,9 @@ export function goodsNow(all: GoodsReport[], shop: string, now: number): (Consen
   if (c.report.value === 'long') {
     const last = new Map<string, GoodsReport>();
     for (const r of [...list].sort((a, b) => a.created_at - b.created_at)) if (ageMinutes(r.created_at, now) < (c.stale ? 60 : 30)) last.set(r.who, r);
-    const n = peopleFor(shop).map((p) => ({ p, n: [...last.values()].filter((r) => r.value === 'long' && r.people === p.value).length })).sort((a, b) => b.n - a.n);
-    if (n[0].n > 0 && n[0].n > n[1].n) people = n[0].p.show;
+    const vals = [...last.values()].filter((r) => r.value === 'long' && r.people > 0).map((r) => r.people);
+    const n = [...new Set(vals)].map((v) => ({ v, n: vals.filter((x) => x === v).length })).sort((a, b) => b.n - a.n);
+    if (n.length && n[0].n > (n[1]?.n ?? 0)) people = peopleShow(shop, scale, n[0].v);
   }
   return { ...c, people };
 }

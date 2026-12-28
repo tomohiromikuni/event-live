@@ -22,7 +22,7 @@ import { noticeItems } from '@/lib/notice';
 import { siteUrl } from '@/lib/site';
 import ShareBlock from '@/components/ShareBlock';
 import GoodsCard from '@/components/GoodsCard';
-import { goodsItems, goodsShops, goodsTags, hasGoods } from '@/lib/goods';
+import { goodsItems, goodsShops, goodsTags, scaleOf, hasGoods } from '@/lib/goods';
 import { pastGoods, recentGoods } from '@/lib/goodsStore';
 import LockerCard from '@/components/LockerCard';
 import { hallPage, isHallGenre, lockersOf } from '@/lib/hall';
@@ -478,8 +478,8 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
       )}
       {/* 検索エンジン向けの見出し（画面には出さない。すぐ下の「いまの混雑」が同じ役目） */}
       {/* グッズ売り場の列（ライブ・フェス・展示場の催しだけ・運営者の判断 2026-12-28・日本語版のみ・地図には出さない） */}
-      {goods && goodsOn && <GoodsCard past={past} eventId={e.id} items={goodsItems(e.goods_items)} itemsLink={/^https?:/.test(e.goods_items_src ?? '') ? e.goods_items_src! : ''} pickOnly={!!e.goods_pick} shops={goodsShops(e.goods_shops)} note={e.goods_note ?? ''} share={{ event: e.name, base, path: eventPath, tags: goodsTags(e) }} initial={goods} serverNow={nowMs} open={postable} link={/^https?:/.test(e.goods_src ?? '') ? e.goods_src! : e.official_url} />}
-      {goods && queue && <QueueCard kind={queue} eventId={e.id} initial={goods} serverNow={nowMs} open={postable} share={{ event: e.name, base, path: eventPath, tags: goodsTags(e) }} />}
+      {goods && goodsOn && <GoodsCard past={past} eventId={e.id} items={goodsItems(e.goods_items)} itemsLink={/^https?:/.test(e.goods_items_src ?? '') ? e.goods_items_src! : ''} pickOnly={!!e.goods_pick} shops={goodsShops(e.goods_shops)} note={e.goods_note ?? ''} share={{ event: e.name, base, path: eventPath, tags: goodsTags(e), scale: scaleOf(e) }} initial={goods} serverNow={nowMs} open={postable} link={/^https?:/.test(e.goods_src ?? '') ? e.goods_src! : e.official_url} />}
+      {goods && queue && <QueueCard kind={queue} eventId={e.id} initial={goods} serverNow={nowMs} open={postable} share={{ event: e.name, base, path: eventPath, tags: goodsTags(e), scale: scaleOf(e) }} />}
       {/* コインロッカーの場所と空き（館内図のある会場・公式で場所が分かるものだけ・運営者の判断 2026-12-28） */}
       {goods && !!lockers?.places.length && <LockerCard eventId={e.id} floor={lockers.floor} places={lockers.places} info={lockers.info} src={lockers.src} initial={goods} serverNow={nowMs} open={postable} />}
       <EventLive hall={hall} goodsOnly={goodsOnly} eventId={e.id} eventSlug={e.slug} eventName={e.name} canvas={{ w: e.map_w, h: e.map_h }} geo={e.map_mode === 'geo'} simple={e.map_mode === 'simple'} center={e.lat || e.lng ? [e.lat, e.lng] : undefined} venueLevel={venueLevel} venuePrev={raw?.loc_src === 'prev'} venueName={goodVenueName(e.venue_name) && e.venue_name.length <= 20 ? e.venue_name : undefined} areaName={areas[0] ? (areas[0] === cityShort(e.city) ? e.city : areas[0]) : undefined} categories={categories} spots={spots} shapes={shapes}

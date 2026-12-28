@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { GOODS_OPTIONS, GOODS_PEOPLE, GOODS_SIZES, GOODS_SOLD, partLabel, goodsGroups, goodsNow, goodsSold, goodsSoldItems, similarPast, type GoodsItem, type GoodsReport, type PastGoods } from '@/lib/goods';
+import { GOODS_OPTIONS, peopleFor, GOODS_SIZES, GOODS_SOLD, partLabel, goodsGroups, goodsNow, goodsSold, goodsSoldItems, similarPast, type GoodsItem, type GoodsReport, type PastGoods } from '@/lib/goods';
 import GoodsShare, { type GoodsShareInfo } from './GoodsShare';
 import { levelColor, relTime } from '@/lib/freshness';
 
@@ -98,7 +98,7 @@ export default function GoodsCard({ eventId, shops, initial, serverNow, open, li
   );
 
   const state = (shop: string) => {
-    const c = goodsNow(list, shop, now);
+    const c = goodsNow(list, shop, now, share.scale);
     if (!c) return <span className="gd-n">まだ投稿なし</span>;
     return <span className="gd-v">{c.stale ? <b className="old">⚠️ {c.report.label}</b> : <b style={{ background: levelColor(c.report.level) }}>{c.report.label}</b>}
       <small>{c.people && <strong>{c.people}</strong>}{c.people && '・'}{relTime(c.report.created_at, now)}</small></span>;
@@ -113,7 +113,7 @@ export default function GoodsCard({ eventId, shops, initial, serverNow, open, li
         </div>
         {mine?.value === 'long' && (
           <div className="gd-p"><p>だいたい何人くらい？<small>（任意）</small></p>
-            <div>{GOODS_PEOPLE.map((x) => <button key={x.value} type="button" disabled={busy} aria-pressed={mine.people === x.value} onClick={() => void people(x.value)}>{x.ask}</button>)}</div></div>
+            <div>{peopleFor('', share.scale).map((x) => <button key={x.value} type="button" disabled={busy} aria-pressed={mine.people === x.value} onClick={() => void people(x.value)}>{x.ask}</button>)}</div></div>
         )}
         {(() => {
           const sold = goodsSold(list, shop), out = goodsSoldItems(list, shop, items), choosing = items.length > 0 && mine?.value === GOODS_SOLD.value;
