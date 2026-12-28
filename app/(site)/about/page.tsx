@@ -54,7 +54,7 @@ export default function About() {
         <ul className="small credit-list">
           {Object.values(THEMES).map((t) => (
             <li key={t.key}>
-              <strong>{t.label}</strong>：{t.credit
+              <strong>{t.label}</strong>：{t.own ? 'イベナウ！で描いた絵' : t.credit
                 ? <>写真 <a href={t.credit.page} target="_blank" rel="noopener noreferrer">{t.credit.artist}</a>（{t.credit.license}）</>
                 : 'パブリックドメイン／CC0（クレジット表記不要）'}
             </li>

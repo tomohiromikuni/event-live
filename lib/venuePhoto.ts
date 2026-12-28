@@ -43,6 +43,9 @@ async function query(params: Record<string, string>): Promise<Page[]> {
   return j.query?.pages ?? [];
 }
 
+/** 球場・ドームでのライブには会場の写真を使わない（野球の写真が出ていたため・運営者の依頼 2026-12-28）。写真の題名だけでは中身が分からないので、会場の種類で外す */
+const BALLPARK_LIVE = `(venue_name ~ 'ドーム|スタジアム|球場|エスコンフィールド' AND genre_id IN (SELECT id FROM genres WHERE slug = 'music'))`;
+
 export type VenuePhoto = { url: string; credit: string; page: string };
 
 /** 会場の写真を探す（見つからなければ null） */
@@ -88,7 +91,7 @@ export async function findVenuePhoto(ev: { name: string; start_date: string; ven
 export async function fillVenuePhotos(limit = 3): Promise<{ id: number; name: string; found: boolean }[]> {
   const rows = await q<{ id: number; name: string; start_date: string; venue_name: string; city: string; lat: number; lng: number }>(
     `SELECT id, name, start_date, venue_name, city, lat, lng FROM events WHERE published = 1 AND image_url = '' AND end_date >= $1
-       AND (lat <> 0 OR venue_name <> '') AND photo_checked_at < $2 ORDER BY start_date LIMIT $3`,
+       AND (lat <> 0 OR venue_name <> '') AND photo_checked_at < $2 AND NOT ${BALLPARK_LIVE} ORDER BY start_date LIMIT $3`,
     [todayJST(), Date.now() - RECHECK_DAYS * 86400_000, limit]);
   const out = [];
   for (const r of rows) {
@@ -103,7 +106,7 @@ export async function fillVenuePhotos(limit = 3): Promise<{ id: number; name: st
 /** 1件だけ（管理画面の「会場マップを自動作成」・地図の自動作成のあと） */
 export async function fillVenuePhoto(eventId: number): Promise<string> {
   const r = await one<{ id: number; name: string; start_date: string; venue_name: string; city: string; lat: number; lng: number; image_url: string }>(
-    'SELECT id, name, start_date, venue_name, city, lat, lng, image_url FROM events WHERE id = $1', [eventId]);
+    `SELECT id, name, start_date, venue_name, city, lat, lng, image_url FROM events WHERE id = $1 AND NOT ${BALLPARK_LIVE}`, [eventId]);
   if (!r || r.image_url) return '';
   const ph = await findVenuePhoto(r).catch(() => null);
   if (!ph) { await q('UPDATE events SET photo_checked_at = $1 WHERE id = $2', [Date.now(), eventId]); return ''; }

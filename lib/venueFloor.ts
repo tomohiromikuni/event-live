@@ -117,9 +117,9 @@ export const floorToilet = (ext?: string | null) => (ext ? TOILETS.get(ext) : un
 export const isBigVenue = (name: string) => FLOORS.some((f) => name.includes(f.venue)) || /スタジアム|ドーム|アリーナ|競技場|球場|サーキット|メッセ|展示場|ビッグサイト|武道館|国技館/.test(name);
 
 /** 階の書き方（B2F＝地下2階） */
-export const floorLabel = (n: number, ja: boolean) => (n === 99 ? (ja ? 'コンコース' : 'Concourse') : n < 0 ? `B${-n}F` : ja ? `${n}階` : `${n}F`);
+export const floorLabel = (n: number, ja: boolean) => (n === 98 ? (ja ? '外野' : 'Outfield') : n === 99 ? (ja ? 'コンコース' : 'Concourse') : n < 0 ? `B${-n}F` : ja ? `${n}階` : `${n}F`);
 
-const noteOf = (x: FloorToilet) => [x.floor === 99 ? '館内コンコース' : x.floor ? `館内${x.floor < 0 ? `B${-x.floor}` : x.floor}階` : '屋外', x.f ? `女性用 個室${x.f}` : '', x.m ? `男性用 個室${x.m}` : '', x.wc ? '車いす対応' : '', x.wcSide ? `車いす用は${x.wcSide === 'f' ? '女子' : '男子'}トイレ内` : '', x.os ? 'オストメイト対応' : '', x.baby ? (x.babyW ? '女子トイレ内におむつ替え台' : 'おむつ替え台') : '', x.limited ? '使えない日あり' : '', x.approx ? '位置は目安' : ''].filter(Boolean).join('・');
+const noteOf = (x: FloorToilet) => [x.floor === 98 ? '館内の外野' : x.floor === 99 ? '館内コンコース' : x.floor ? `館内${x.floor < 0 ? `B${-x.floor}` : x.floor}階` : '屋外', x.f ? `女性用 個室${x.f}` : '', x.m ? `男性用 個室${x.m}` : '', x.wc ? '車いす対応' : '', x.wcSide ? `車いす用は${x.wcSide === 'f' ? '女子' : '男子'}トイレ内` : '', x.os ? 'オストメイト対応' : '', x.baby ? (x.babyW ? '女子トイレ内におむつ替え台' : 'おむつ替え台') : '', x.limited ? '使えない日あり' : '', x.approx ? '位置は目安' : ''].filter(Boolean).join('・');
 
 /**
  * 館内図をすぐ消す・もどす（運営者の依頼 2026-12-26：会場から止めてほしいと言われたらスマホから1回で消せるように）。
@@ -153,7 +153,7 @@ export async function syncVenueFloors(q: Q): Promise<number> {
   const off = await floorsOff(q);
   for (const fl of FLOORS) {
     if (off.has(fl.key)) continue; // 管理画面で消してある会場
-    const evs = await q<{ id: number }>(`SELECT id FROM events WHERE is_sample = 0 AND map_mode = 'geo' AND end_date >= $1 AND prefecture = $2 AND venue_name LIKE $3 AND venue_name !~ 'けやきひろば|TOIRO'`, [today, fl.prefecture, `%${fl.venue}%`]);
+    const evs = await q<{ id: number }>(`SELECT id FROM events WHERE is_sample = 0 AND map_mode = 'geo' AND end_date >= $1 AND prefecture = $2 AND venue_name LIKE $3 AND venue_name !~ 'けやきひろば|TOIRO|東京ドーム(シティ|ホテル)'`, [today, fl.prefecture, `%${fl.venue}%`]);
     const at = Date.parse(`${fl.checked}T12:00:00+09:00`);
     for (const e of evs) {
       const have = new Map((await q<{ ext_id: string; name: string; note: string; lat: number; lng: number }>("SELECT ext_id, name, note, lat, lng FROM spots WHERE event_id = $1 AND source = 'venue'", [e.id])).map((s) => [s.ext_id, s]));
@@ -172,7 +172,7 @@ export async function syncVenueFloors(q: Q): Promise<number> {
     n += (await q(`DELETE FROM spots s USING events e WHERE e.id = s.event_id AND s.source = 'venue' AND s.ext_id LIKE $1 AND e.end_date >= $2
       AND NOT (s.ext_id = ANY(string_to_array($3, chr(10)))) AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.spot_id = s.id) RETURNING s.id`, [`floor:${fl.key}:%`, today, fl.toilets.map((x) => x.ext).join("\n")])).length;
     await q(`DELETE FROM spots s USING events e WHERE e.id = s.event_id AND s.source = 'venue' AND s.ext_id LIKE $1 AND e.end_date >= $2
-      AND NOT (e.prefecture = $3 AND e.venue_name LIKE $4 AND e.venue_name !~ 'けやきひろば|TOIRO') AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.spot_id = s.id)`, [`floor:${fl.key}:%`, today, fl.prefecture, `%${fl.venue}%`]);
+      AND NOT (e.prefecture = $3 AND e.venue_name LIKE $4 AND e.venue_name !~ 'けやきひろば|TOIRO|東京ドーム(シティ|ホテル)') AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.spot_id = s.id)`, [`floor:${fl.key}:%`, today, fl.prefecture, `%${fl.venue}%`]);
   }
   return n;
 }

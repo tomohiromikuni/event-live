@@ -4,7 +4,7 @@
  * 写真は Wikimedia Commons の商用利用できるもの（CC0・パブリックドメイン・CC BY・CC BY-SA）。public/themes に置く。
  * 実際のイベントの写真ではないので、必ず「写真はイメージ」と表示し、CC BY 系は作者とライセンスを表示する。
  */
-export type Theme = { key: string; label: string; credit: { artist: string; license: string; page: string } | null };
+export type Theme = { key: string; label: string; credit: { artist: string; license: string; page: string } | null; /** イベナウで描いた絵（写真ではない） */ own?: boolean };
 
 const C = (artist: string, license: string, file: string) => ({ artist, license, page: `https://commons.wikimedia.org/wiki/${file}` });
 
@@ -17,6 +17,7 @@ export const THEMES: Record<string, Theme> = {
   autumn: { key: 'autumn', label: '紅葉', credit: C('Suicasmo', 'CC BY-SA 4.0', 'File:Momiji_in_Engaku-ji_20211212.jpg') },
   beach: { key: 'beach', label: '海', credit: C('L. K.', 'CC BY 2.0', 'File:Tokashiku_Beach_on_Tokashiki_Island_Okinawa_2018.png') },
   music: { key: 'music', label: '音楽フェス', credit: C('Shixart1985', 'CC BY 2.0', 'File:Musicians_perform_at_an_outdoor_music_festival,_captivating_the_crowd_with_energetic_guitar_riffs_and_dynamic_stage_presence.jpg') },
+  live: { key: 'live', label: 'ライブ・コンサート', credit: null, own: true }, // ペンライトの客席の絵（public/themes/live.webp）
   food: { key: 'food', label: 'グルメ', credit: C('Daniel Lu', 'CC BY-SA 4.0', 'File:Shiinamachi_night_festival_Toshima_Tokyo_2024_dllu.jpg') },
   market: { key: 'market', label: 'マルシェ・フリマ', credit: null }, // CC0
   sports: { key: 'sports', label: 'スポーツ', credit: C('Ludahai', 'CC BY-SA 4.0', 'File:TWN-JPN_Crowd_at_2007_Baseball_World_Cup.JPG') },
@@ -41,7 +42,10 @@ const BY_WORD: [RegExp, string][] = [
 const BY_GENRE: Record<string, string> = { fireworks: 'fireworks', festival: 'matsuri', music: 'music', marche: 'market', food: 'food', sports: 'sports' };
 
 export function themeFor(e: { name: string; genre_slug?: string }): Theme | null {
-  for (const [re, key] of BY_WORD) if (re.test(e.name)) return THEMES[key];
+  const hit = BY_WORD.find(([re]) => re.test(e.name))?.[1];
+  // 会場でのライブ・公演はペンライトの客席の絵（運営者の依頼 2026-12-28：野球やバンドの写真が出ていた）。フェスは音楽の写真のまま
+  if (e.genre_slug === 'music' && (!hit || hit === 'music' || hit === 'sports') && !/フェス|\bFES/i.test(e.name)) return THEMES.live;
+  if (hit) return THEMES[hit];
   const g = e.genre_slug ? BY_GENRE[e.genre_slug] : undefined;
   return g ? THEMES[g] : null;
 }

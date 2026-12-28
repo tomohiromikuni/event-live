@@ -2086,6 +2086,8 @@ body:has(.map-card.map-top.full) .sheet { z-index: 2701; }
 .fl-badge + .fl-sex { margin-left: 6px; }
 .fl-line .fl-badge + .fl-sex, .fl-kind .fl-badge + .fl-sex { margin-left: 0; }
 .vf-only small { font-size: 11.5px; font-weight: 700; color: #15803d; }
+.vf-kinds + .vf-box { margin-top: 8px; }
+.vf-ask { margin: 2px 2px 6px; font-size: 15px; font-weight: 900; line-height: 1.4; text-align: center; }
 .vf-unsplit { margin: 5px 2px 6px; font-size: 11.5px; font-weight: 700; line-height: 1.4; color: var(--muted); }
 .sex-tabs { margin: 0 0 8px; }
 .sex-tabs .vf-kinds button { flex-direction: column; gap: 1px; padding: 5px 4px; }

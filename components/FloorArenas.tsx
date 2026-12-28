@@ -470,6 +470,36 @@ export function PayPayDome({ ja, level }: P) {
   return <>{oval(460, 1017, 322, 308, SEAT, 0.4)}{band(470, 1022, 358, 338, -145, 158)}{oval(440, 1000, 235, 215, FIELD, 0.35)}{field(440, 1000)}{sides}{note('チケットによっては入れない所があります', 'Some areas need a specific ticket')}</>;
 }
 
+/** 東京ドーム：丸い図。下がバックネット裏（22ゲート）・左が3塁側・右が1塁側・上が外野。角度は右が0・下が90 */
+export function TokyoDome({ ja, level }: P) {
+  const { t, cx, cy } = kit('tdome', level, ja);
+  const at = (deg: number, r: number) => [r * Math.cos((deg * Math.PI) / 180), r * Math.sin((deg * Math.PI) / 180)] as const;
+  /** 通路の帯（from〜to の角度・内側 r0・外側 r1） */
+  const band = (from: number, to: number, r0: number, r1: number, fill: string, o = 1) => {
+    const p = (d: number, r: number) => { const [x, y] = at(d, r); return `${cx + x},${cy + y}`; }, big = to - from > 180 ? 1 : 0;
+    return <path key={`${from}${r0}`} d={`M${p(from, r1)} A${r1},${r1} 0 ${big} 1 ${p(to, r1)} L${p(to, r0)} A${r0},${r0} 0 ${big} 0 ${p(from, r0)} Z`} fill={fill} stroke={INK} strokeWidth={2} strokeOpacity={o} strokeLinejoin="round" />;
+  };
+  const gate = (n: number, deg: number, r = 334) => { const [x, y] = at(deg, r); return <g key={n}><rect x={cx + x - 21} y={cy + y - 13} width={42} height={26} rx={13} fill={INK} /><text x={cx + x} y={cy + y + 6} fontSize={16} fontWeight={900} fill="#fff" textAnchor="middle">{n}</text></g>; };
+  const aisle = (n: string, deg: number, r = level === 1 ? 207 : 214) => { const [x, y] = at(deg, r); return t(x, y, n, n.replace('〜', '–'), { s: 12, c: PALE }); };
+  const note = (a: string, b: string) => <text x={465} y={26} fontSize={13} fontWeight={700} fill={SOFT} textAnchor="middle">{ja ? a : b}</text>;
+  const hall: [number, number][] = level === 1 ? [[8, 172]] : level === 2 ? [[-12, 192]] : level === 98 ? [[196, 344]] : level === 3 ? [[0, 62], [118, 180]] : [[-6, 186]];
+  return (
+    <>
+      <circle cx={cx} cy={cy} r={304} fill="#fffdf5" stroke={INK} strokeWidth={2} strokeOpacity={0.3} />
+      <circle cx={cx} cy={cy} r={196} fill={SEAT} stroke={INK} strokeWidth={2} strokeOpacity={0.3} />
+      <circle cx={cx} cy={cy} r={142} fill={FIELD} stroke={INK} strokeWidth={2} strokeOpacity={0.3} />
+      {hall.map(([a, b]) => band(a, b, 232, 304, HALL))}
+      {t(0, -8, 'グラウンド', 'Field', { s: 22, w: 900, c: INK })}{t(0, 18, '（公演の日はアリーナ席）', '(floor seats at concerts)', { s: 12 })}
+      {t(0, -166, '外野', 'Outfield')}{t(0, 170, 'バックネット裏', 'Home plate')}{t(-168, 0, '3塁側', '3B side')}{t(168, 0, '1塁側', '1B side')}
+      {level === 1 && <>{[['1〜13', 26], ['14〜16', 41], ['17〜19', 56], ['20〜22', 73], ['23〜24', 86], ['25〜26', 99], ['27〜29', 112], ['30〜32', 126], ['33〜35', 141], ['36〜48', 156]].map(([n, d]) => aisle(n as string, d as number))}{(() => { const [x, y] = at(48, 268); return t(x, y, '授乳室', 'Nursing', { s: 12, w: 900 }); })()}{note('1階（小さい数字＝通路の番号）', '1F (small numbers = aisles)')}</>}
+      {level === 2 && <>{gate(20, 14)}{gate(21, 53)}{gate(22, 90)}{gate(23, 129)}{gate(24, 168)}{[['1', -9], ['7', 14], ['13', 36], ['19', 58], ['24', 83], ['25', 97], ['30', 122], ['36', 144], ['42', 167], ['48', 189]].map(([n, d]) => aisle(n as string, d as number))}{note('黒い札＝ゲート・小さい数字＝通路の番号', 'Black = gates, small numbers = aisles')}</>}
+      {level === 98 && <>{gate(11, 194)}{gate(25, 290)}{[['49', 204], ['50', 219], ['51', 234], ['52', 244], ['53', 253], ['54', 287], ['55', 296], ['56', 308], ['57', 321], ['58', 336]].map(([n, d]) => aisle(n as string, d as number))}{note('外野席の通路', 'Outfield concourse')}</>}
+      {level === 3 && <>{gate(33, 131)}{gate(30, 49)}</>}
+      {level === 4 && <>{gate(41, 137)}{gate(40, 44)}{[['1', 0], ['4', 41], ['7', 82], ['8', 98], ['11', 139], ['14', 180]].map(([n, d]) => aisle(n as string, d as number))}</>}
+    </>
+  );
+}
+
 /** ぴあアリーナMM：右が舞台・下がみなとみらい大通りの側。L・C・Rは客席の扉 */
 export function PiaArena({ ja, level }: P) {
   const { t, poly } = kit('pia', level, ja);
@@ -581,6 +611,7 @@ export const ARENA_JUMPS: Record<string, Jump[]> = {
   pia: [{ ja: '1階 L側', en: '1F L side', at: [250, 40, 700, 300], level: 1 }, { ja: 'Gate P', en: 'Gate P', at: [30, 480, 420, 800], level: 1 }, { ja: '2階 舞台側', en: '2F stage side', at: [560, 40, 920, 780], level: 2 }, { ja: '2階 L15', en: '2F L15', at: [30, 40, 400, 330], level: 2 }],
   glion: [{ ja: '1階', en: '1F', at: [180, 330, 700, 580], level: 1 }, { ja: '2階 山側', en: '2F mountain', at: [90, 80, 470, 480], level: 2 }, { ja: '2階 海側', en: '2F sea', at: [470, 80, 880, 480], level: 2 }, { ja: '5階 山側', en: '5F mountain', at: [40, 60, 420, 520], level: 5 }, { ja: '5階 海側', en: '5F sea', at: [510, 60, 910, 520], level: 5 }],
   igarena: [{ ja: '1階 通路', en: '1F corridor', at: [480, 200, 800, 700], level: 1 }, { ja: '2階 上側', en: '2F upper', at: [130, 260, 640, 480], level: 2 }, { ja: '2階 下側', en: '2F lower', at: [130, 640, 640, 850], level: 2 }, { ja: '4階', en: '4F', at: [30, 60, 900, 860], level: 4 }],
+  tdome: [{ ja: '3塁側', en: '3B side', at: [90, 300, 500, 780], level: 2 }, { ja: '1塁側', en: '1B side', at: [430, 300, 840, 780], level: 2 }, { ja: '外野 左', en: 'Outfield L', at: [90, 50, 500, 400], level: 98 }, { ja: '外野 右', en: 'Outfield R', at: [430, 50, 840, 400], level: 98 }],
   kokugikan: [{ ja: '1階 向正面', en: '1F Mukō', at: [90, 40, 840, 260], level: 1 }, { ja: '1階 正面', en: '1F Shōmen', at: [90, 540, 840, 760], level: 1 }, { ja: '入口ホール', en: 'Entrance', at: [180, 680, 700, 950], level: 1 }, { ja: '2階 東', en: '2F East', at: [90, 60, 420, 720], level: 2 }, { ja: '2階 西', en: '2F West', at: [510, 60, 840, 720], level: 2 }],
   budokan: [{ ja: '1階 北東', en: '1F NE', at: [500, 60, 900, 370], level: 1 }, { ja: '1階 南側', en: '1F south', at: [130, 360, 800, 720], level: 1 }, { ja: '2階 西・南', en: '2F W / S', at: [60, 220, 520, 720], level: 2 }, { ja: '2階 東・南', en: '2F E / S', at: [410, 220, 880, 720], level: 2 }],
   ssa: [{ ja: 'A・B側', en: 'Gates A/B', at: [350, 10, 890, 740], level: 2 }, { ja: '西側', en: 'West', at: [10, 100, 350, 640], level: 2 }, { ja: 'S1・S2側', en: 'Gates S1/S2', at: [520, 100, 910, 700], level: 1 }, { ja: 'Nゲート', en: 'Gate N', at: [30, 200, 360, 620], level: 4 }],

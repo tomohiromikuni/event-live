@@ -22,6 +22,8 @@ export const FLOOR_ORIGINALS: Record<string, FloorOriginal[]> = {
   intex: [],
   // 日本武道館は公式サイトに図が無い（館内に掲示の案内図をもとにした）
   budokan: [],
+  // 東京ドームも、館内に掲示の案内図の写真から（公式サイトの図は使っていない）
+  tdome: [],
   // 公式のデジタルマップは自動の読み取りを断っているので、図は出さずリンクだけ
   paypay: [],
   pia: [1, 2, 3, 4].map((n) => ({ url: `https://pia-arena-mm.jp/assets/images/floor/floor_img0${n}_pc.jpg`, levels: [n] })),

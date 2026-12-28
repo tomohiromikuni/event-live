@@ -9,7 +9,7 @@ import { fetchBinary } from './collect/web';
 import { newYearChecks, searchAgainWindow, tempDue } from './tempSchedule';
 import { createHash } from 'node:crypto';
 import { goodsShops, hasGoods } from './goods';
-import { cleanNotice } from './notice';
+import { cleanNotice, noticeItems } from './notice';
 import { getSetting, setSetting } from './collect/run';
 import { collectModel, extractorReady } from './collect/extract';
 import { addSpend, BLOCKED_DOMAINS, costYen, discoverSettings, monthSpend, parseUrls } from './collect/discover';
@@ -266,8 +266,8 @@ export async function relocateTempItems(eventId: number): Promise<number> {
 }
 
 export async function importTempFacilities(eventId: number): Promise<string> {
-  const ev = await one<{ name: string; official_url: string; source_url: string; start_date: string; end_date: string; temp_at: number; temp_hash: string; final_day: string; genre_slug: string; venue_name: string; goods_on: number; goods_shops: string; goods_manual: number }>(
-    `SELECT e.name, e.official_url, e.source_url, e.start_date, e.end_date, e.temp_at, e.temp_hash, e.final_day, g.slug AS genre_slug, e.venue_name, e.goods_on, e.goods_shops, e.goods_manual
+  const ev = await one<{ name: string; official_url: string; source_url: string; start_date: string; end_date: string; temp_at: number; temp_hash: string; final_day: string; genre_slug: string; venue_name: string; goods_on: number; goods_shops: string; goods_manual: number; notice_keep: string }>(
+    `SELECT e.name, e.official_url, e.source_url, e.start_date, e.end_date, e.temp_at, e.temp_hash, e.final_day, g.slug AS genre_slug, e.venue_name, e.goods_on, e.goods_shops, e.goods_manual, e.notice_keep
      FROM events e JOIN genres g ON g.id = e.genre_id WHERE e.id = $1`, [eventId]);
   if (!ev || !extractorReady()) return '';
   // 調べるのは「集めたとき」と「開催の前日」だけ
@@ -279,6 +279,8 @@ export async function importTempFacilities(eventId: number): Promise<string> {
   if (hash) await q('UPDATE events SET temp_hash = $1 WHERE id = $2', [hash, eventId]);
   if (same) return '公式サイトの臨時・仮設の案内：前と同じ内容（読み直しはしていません）';
   // 公式の大事なお知らせ（運営者の依頼 2026-12）：読んだときに無くなっていれば消す。公式サイトを読んだときだけ（Web 検索のページでは書き換えない）
+  // 手で確かめたお知らせ（notice_keep）は消さず、読んだもののうしろに残す
+  if (notice && ev.notice_keep) notice.text = [...new Set([...noticeItems(notice.text), ...noticeItems(ev.notice_keep)])].slice(0, 3).join('／');
   if (notice) await q('UPDATE events SET notice = $1, notice_src = $2, notice_at = $3 WHERE id = $4', [notice.text, notice.src, notice.text ? Date.now() : 0, eventId]);
   if (goods) await q('UPDATE events SET goods_shops = $1, goods_note = $2, goods_src = $3 WHERE id = $4 AND goods_manual = 0', [goods.shops, goods.time, goods.src, eventId]);
   if (!items.length) return notice?.text ? `公式のお知らせ：${notice.text}` : '';

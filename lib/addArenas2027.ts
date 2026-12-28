@@ -69,10 +69,10 @@ const VENUES = {
   ssa: { venue: 'GMOアリーナさいたま', pref: '埼玉県', city: 'さいたま市中央区', address: '埼玉県さいたま市中央区新都心8', lat: 35.895, lng: 139.6308, src: 'https://arena.gmo/access/',
     parking: '会場の駐車場は、改修工事のため使えません（2026年1月13日から最大18か月間）。となりの「けやきひろば駐車場」は24時間・最初の1時間400円、その後30分ごとに200円・当日最大2,200円（0〜7時は別）。機械式なので、大きい車（高さ2.0m・幅1.8m・長さ5.0mを超える車）の場所は限られます（公式）。', notice: '会場の駐車場は工事のため使えません（となりの けやきひろば駐車場は使えます）',
     toilet: '館内のトイレは1〜5階にあります。いちばん多いのは2階（A・B・Cゲートの階）。オストメイト対応は1〜4階にあります。' },
-  // 東京ドームは規約のため館内図を作らない。日時・駐車場は会場の公式サイトだけから（starto.jp は robots.txt で AI の読み取りを断っているので読まない・2026-12-28）
+  // 館内図は、館内に掲示の案内図の写真から（v23.69・lib/venueFloorArenas.ts）。日時・駐車場は会場の公式サイトだけから（starto.jp は robots.txt で AI の読み取りを断っているので読まない・2026-12-28）
   tdome: { venue: '東京ドーム', pref: '東京都', city: '文京区', address: '東京都文京区後楽1-3-61', lat: 35.70564, lng: 139.75189, src: 'https://www.tokyo-dome.co.jp/dome/event/schedule.html',
     parking: '会場の駐車場（公式）：東京ドーム駐車場＝7:00〜23:00・400台、ラクーア駐車場＝24時間・170台、東京ドーム第2駐車場＝10:00〜23:00・100台（平日は休み・催しにより臨時営業）。どれも平日30分400円、土日祝と特定日は30分500円・車の高さ2.1mまで（一部2.0m）。イベントの日はとても混み合うので、公式は電車・バスをすすめています。', notice: '駐車場はイベントの日とても混み合います（公式は電車・バスをすすめています）',
-    toilet: '館内のトイレの場所は、東京ドームの公式サイトでご確認ください。' },
+    toilet: '館内のトイレは、1階・2階・3階・4階と外野にあります。多目的トイレは1階・2階・4階です（館内に掲示の案内図）。' },
 } satisfies Record<string, V>;
 type E = { v: keyof typeof VENUES; slug: string; /** 同じ催しがもうあるかを見る言葉 */ like: string; name: string; what: string; from: string; to: string; time: string; genre?: 'sports' | 'music' | 'marche'; url?: string; parking?: string; notice?: string };
 const EVENTS: E[] = [
@@ -203,7 +203,7 @@ export async function addArenas2027(q: Q, only?: (keyof typeof VENUES)[]) {
     // 自動収集ですでに公開していれば作らない（同じ催しのページを2つにしない）
     const [same] = await q('SELECT id FROM events WHERE prefecture = $4 AND name ~* $1 AND start_date <= $3 AND end_date >= $2 AND is_sample = 0 AND published = 1', [e.like, e.from, e.to, v.pref]);
     if (same) continue;
-    const summary = `${e.what}（${v.venue}）の、${e.v === 'hanazono' || e.v === 'tdome' ? '' : '館内の'}トイレと、まわりの駐車場の状況のページです。`, notice = e.notice ?? v.notice;
+    const summary = `${e.what}（${v.venue}）の、${e.v === 'hanazono' ? '' : '館内の'}トイレと、まわりの駐車場の状況のページです。`, notice = e.notice ?? v.notice;
     const [row] = await q<{ id: number }>(`INSERT INTO events (slug, name, genre_id, prefecture, city, venue_name, address, start_date, end_date, time_text, summary, organizer, official_url, source_url, source_checked_at,
         parking_info, shuttle_info, traffic_info, toilet_info, crowd_info, ticket_info, notice, notice_src, notice_at, lat, lng, loc_src, loc_at, recurring, special, published, is_sample, created_at, updated_at)
       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'',$12,$13,'2026-12-27',$14,'','',$15,'','',$16,$17,$18,$19,$20,'manual',$21,0,1,1,0,$21,$21)

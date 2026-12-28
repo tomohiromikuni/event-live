@@ -321,7 +321,10 @@ export default function EventLive(p: Props) {
   const tabChosen = useRef(false);
   /** タブの札を押したら、投稿のある施設へ地図を寄せる（運営者の依頼 2026-12：まとめた丸の中だとどこが空いているか分からないため） */
   const [flyTo, setFlyTo] = useState<{ pts: [number, number][]; key: number } | null>(null);
+  // 「どちらのトイレを見ますか？」のポップアップは、自分でトイレのタブを押したときだけ（運営者の依頼 2026-12-28：グッズを見に来た人が、開いてすぐトイレを聞かれるのは変）
+  const [toiletTap, setToiletTap] = useState(false);
   function openTab(id: string) {
+    setToiletTap(id === 'toilet');
     tabChosen.current = true;
     setTab(id);
     try { history.replaceState(null, '', `#${id}`); } catch { /* 無視 */ }
@@ -711,11 +714,12 @@ export default function EventLive(p: Props) {
               )}
         </div>
       );
-  // 館内図のある会場は開いたとき、ふつうのイベントはトイレのタブを開いたときに聞く
-  const askSex = sexAsk && (indoor || tab === 'toilet') && spotsOf(['toilet']).length > 0;
+  // ポップアップは、ふつうのイベントで自分でトイレのタブを押したときだけ。館内図のある会場や自動で開いたときは、女性用・男性用のタブの上で1行聞く（画面をふさがない）
+  const askSex = sexAsk && !indoor && toiletTap && tab === 'toilet' && spotsOf(['toilet']).length > 0;
   /** 外の地図のトイレの「女性用／男性用」（館内図のタブと同じ見た目） */
   const sexTabs = (
     <div className="sex-tabs" role="group" aria-label={t('トイレの種類')}>
+      {sexAsk && <p className="vf-ask">{FT.askSex[lang]}</p>}
       <div className="vf-kinds">{(['f', 'm'] as const).map((k) => { const v = k === 'f' ? 'female' : 'male'; return <button key={k} type="button" className={`k-${k}${toiletSex === v ? ' on' : ''}`} aria-pressed={toiletSex === v} onClick={() => setToiletSex(v)}><SexMark sex={k} lang={lang} />{sexStatus(v)}</button>; })}</div>
       <p className="vf-unsplit">{FT.unsplit[lang]}</p>
     </div>
@@ -948,7 +952,7 @@ export default function EventLive(p: Props) {
       {indoor && floor ? (
         <>
           <div className="topic-card map-card indoor-card" id="inside" style={{ scrollMarginTop: 70 }}>
-            <VenueFloor floor={floor} pins={floorPins} lang={lang} kind={floorKind} onKind={setFloorKind} onPick={setSelected} onBig={() => { setFloorMove(''); setFloorOpen(true); }} />
+            <VenueFloor floor={floor} pins={floorPins} lang={lang} ask={sexAsk} kind={floorKind} onKind={setFloorKind} onPick={setSelected} onBig={() => { setFloorMove(''); setFloorOpen(true); }} />
           </div>
           {TOPICS.filter((x) => x.id === 'toilet').map((x) => topicCard(x))}
           <details className="topic-card around-card" id="around" open={parkOpen} onToggle={(e) => setParkOpen(e.currentTarget.open)} style={{ scrollMarginTop: 70 }}>
@@ -998,7 +1002,7 @@ export default function EventLive(p: Props) {
         <>
           <div className={`sheet-backdrop ${floorMove}`} onClick={closeFloor} />
           <div className={`sheet floor-sheet ${floorMove}`} role="dialog" aria-label={`${lang === 'ja' ? (floor.title ?? floor.venue) : floor.en}${FT.title[lang]}`} {...swipeFloor}>
-            <VenueFloor floor={floor} pins={floorPins} lang={lang} kind={floorKind} onKind={setFloorKind} onPick={setSelected} onClose={closeFloor} />
+            <VenueFloor floor={floor} pins={floorPins} lang={lang} ask={sexAsk} kind={floorKind} onKind={setFloorKind} onPick={setSelected} onClose={closeFloor} />
           </div>
         </>
       )}

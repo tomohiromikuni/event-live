@@ -13,7 +13,7 @@ type Opt = Partial<Pick<FloorToilet, 'wc' | 'os' | 'baby' | 'babyW'>> & { only?:
 export type Fit = { ox: number; oy: number; k: number; /** この階だけ、館内図の1が何mかがちがうとき */ m?: number };
 type Venue = { key: string; cx: number; cy: number; lat: number; lng: number; /** 館内図の1が何mか */ m: number; /** 図の上の方角（北＝0・東＝90） */ up: number; fit: Record<number, Fit> };
 
-export const ARENA: Record<'vantelin' | 'yokoari' | 'karena' | 'osakajo' | 'escon' | 'ajinomoto' | 'bigsight' | 'ariake' | 'portmesse' | 'marinemesse' | 'kitamesse' | 'koshien' | 'hamasta' | 'ssa' | 'budokan' | 'toyota' | 'paypay' | 'pia' | 'glion' | 'igarena' | 'kokugikan', Venue> = {
+export const ARENA: Record<'vantelin' | 'yokoari' | 'karena' | 'osakajo' | 'escon' | 'ajinomoto' | 'bigsight' | 'ariake' | 'portmesse' | 'marinemesse' | 'kitamesse' | 'koshien' | 'hamasta' | 'ssa' | 'budokan' | 'toyota' | 'paypay' | 'pia' | 'glion' | 'igarena' | 'kokugikan' | 'tdome', Venue> = {
   vantelin: { key: 'vantelin', cx: 465, cy: 420, lat: 35.185955, lng: 136.947395, m: 0.377, up: 105, fit: { 2: { ox: 683, oy: 718, k: 300 / 593 }, 3: { ox: 661, oy: 695, k: 300 / 553 }, 4: { ox: 535, oy: 537, k: 300 / 477 }, 5: { ox: 709, oy: 673, k: 300 / 597 } } },
   yokoari: { key: 'yokoari', cx: 465, cy: 410, lat: 35.51227, lng: 139.62019, m: 0.194, up: 45, fit: { 1: { ox: 354, oy: 215, k: 0.95 }, 2: { ox: 1070, oy: 411, k: 0.95 }, 3: { ox: 353, oy: 1141, k: 0.95 } } },
   karena: { key: 'karena', cx: 465, cy: 330, lat: 35.46444, lng: 139.63056, m: 0.165, up: 60, fit: { 1: { ox: 345, oy: 285, k: 1.35 }, 3: { ox: 1045, oy: 285, k: 1.35 }, 4: { ox: 345, oy: 855, k: 1.35 }, 5: { ox: 1045, oy: 855, k: 1.35 }, 7: { ox: 345, oy: 1435, k: 1.35 } } },
@@ -42,6 +42,8 @@ export const ARENA: Record<'vantelin' | 'yokoari' | 'karena' | 'osakajo' | 'esco
   // 図の左が山側（北）
   glion: { key: 'glion', cx: 465, cy: 330, lat: 34.681815, lng: 135.196072, m: 0.196, up: 82, fit: { 1: { ox: 450, oy: 245, k: 1.15 }, 2: { ox: 448, oy: 245, k: 1.15 }, 5: { ox: 447, oy: 265, k: 1.12 } } },
   igarena: { key: 'igarena', cx: 465, cy: 440, lat: 35.190096, lng: 136.902466, m: 0.19, up: 35, fit: { 1: { ox: 465, oy: 425, k: 0.95 }, 2: { ox: 447, oy: 393, k: 0.95 }, 4: { ox: 465, oy: 425, k: 0.95 } } },
+  // 点は図の真ん中からの距離（tdA が角度から出す）。方角は確かめられないので、緯度経度は会場の真ん中へ寄せる（m を小さく）
+  tdome: { key: 'tdome', cx: 465, cy: 400, lat: 35.70564, lng: 139.75189, m: 0.06, up: 0, fit: Object.fromEntries([1, 2, 98, 3, 4].map((n) => [n, { ox: 0, oy: 0, k: 1 }])) },
   // 図の下が正面入口（国技館通りの側）
   kokugikan: { key: 'kokugikan', cx: 465, cy: 480, lat: 35.696921, lng: 139.793479, m: 0.142, up: 103, fit: { 1: { ox: 458, oy: 570, k: 0.9 }, 2: { ox: 1364, oy: 613, k: 0.9 } } },
 };
@@ -50,7 +52,7 @@ const maker = (v: Venue) => (id: string, floor: number, px: number, py: number, 
   const { only, multi, uni, share, side, ...rest } = o, f = v.fit[floor], dx = (px - f.ox) * f.k, dy = (py - f.oy) * f.k, a = (v.up * Math.PI) / 180;
   const m = f.m ?? v.m, e = (dx * Math.cos(a) - dy * Math.sin(a)) * m, n = (-dx * Math.sin(a) - dy * Math.cos(a)) * m;
   const kind = share ? 'ユニバーサル' : uni ? '男女共用・車いす対応' : multi ? '多目的' : only === 'f' ? '女子' : only === 'm' ? '男子' : '', kindEn = share ? ' (universal)' : uni ? ' (all-gender / accessible)' : multi ? ' (accessible)' : only === 'f' ? " (women's)" : only === 'm' ? " (men's)" : '';
-  return { ext: `floor:${v.key}:${floor}-${id}`, floor, name: `${floor === 99 ? '' : `${floor}階 `}${place}の${kind}トイレ`, en: floor === 99 ? `${placeEn[0].toUpperCase()}${placeEn.slice(1)}${kindEn}` : `${floor}F, ${placeEn}${kindEn}`,
+  return { ext: `floor:${v.key}:${floor}-${id}`, floor, name: `${floor === 99 ? '' : floor === 98 ? '外野 ' : `${floor}階 `}${place}の${kind}トイレ`, en: floor > 90 ? `${floor === 98 ? 'Outfield, ' : ''}${floor === 98 ? placeEn : placeEn[0].toUpperCase() + placeEn.slice(1)}${kindEn}` : `${floor}F, ${placeEn}${kindEn}`,
     short: only ? `${short}（${kind}）` : short, shortEn: only ? `${shortEn} (${only === 'f' ? 'W' : 'M'})` : shortEn,
     lat: Number((v.lat + n / 111000).toFixed(6)), lng: Number((v.lng + e / (111320 * Math.cos((v.lat * Math.PI) / 180))).toFixed(6)),
     approx: true, inside: true, x: Math.round(v.cx + dx), y: Math.round(v.cy + dy), side, ...rest, ...(multi || uni ? { wc: true } : {}) };
@@ -384,7 +386,26 @@ const kokugikan: FloorToilet[] = [
   kd('swf', 2, 1038, 785, '正6', 'Shōmen 6', { ...FB, side: 'left' }), kd('swm', 2, 1089, 817, '正6', 'Shōmen 6', M), kd('sef', 2, 1666, 785, '正1', 'Shōmen 1', { ...FB, side: 'right' }), kd('sem', 2, 1641, 817, '正1', 'Shōmen 1', M),
 ];
 
+/* ───── 東京ドーム（館内に掲示の「東京ドーム案内図」の写真から・運営者が送ってくれたもの・2026-12-28）─────
+   公式サイトの内容は使わない。図は斜めから見た絵なので、丸い図の角度（右が0・下が90＝バックネット裏）に直した＝位置は目安。外野は階の書き方が無いので「外野」（floor 98） */
+const tdM = maker(ARENA.tdome);
+const td = (id: string, f: number, deg: number, place: string, placeEn: string, short: string, shortEn: string, o: Opt & { r?: number } = {}) => {
+  const { r = 268, ...rest } = o, a = (deg * Math.PI) / 180;
+  return tdM(id, f, r * Math.cos(a), r * Math.sin(a), place, placeEn, short, shortEn, rest);
+};
+const tg2 = (id: string, f: number, deg: number, n: number, o: Opt & { r?: number } = {}) => td(id, f, deg, `${n}ゲートの近く`, `near Gate ${n}`, `${n}ゲート`, `Gate ${n}`, o);
+const tn = (id: string, f: number, deg: number, n: string, o: Opt & { r?: number } = {}) => td(id, f, deg, `${n}番通路の近く`, `near aisle ${n.replace('〜', '–')}`, `${n}番`, n.replace('〜', '–'), o);
+const FO = { only: 'f' } as const, MO = { only: 'm' } as const, AO = { multi: true } as const;
+const tdome: FloorToilet[] = [
+  tn('l', 1, 158, '36〜48', L), tn('w', 1, 124, '30〜32', { ...AO, ...L }), tn('30', 1, 113, '30〜32'), tn('20f', 1, 80, '20〜22', FO), tn('17m', 1, 64, '17〜19', { ...MO, ...R }), tn('r', 1, 22, '1〜13', R),
+  tg2('24m', 2, 155, 24, { ...MO, ...L }), tg2('24w', 2, 143, 24, { ...AO, ...L }), tg2('23f', 2, 117, 23, FO), tg2('22f', 2, 75, 22, FO), tg2('21m', 2, 63, 21, { ...MO, ...R }), tg2('21w', 2, 43, 21, { ...AO, ...R }), tg2('20f', 2, 31, 20, { ...FO, ...R }),
+  tn('49f', 98, 203, '49', { ...FO, ...L }), tn('50f', 98, 219, '50', { ...FO, ...L }), tn('51m', 98, 234, '51', { ...MO, ...L }), tn('56f', 98, 302, '56', { ...FO, ...U }), tn('57m', 98, 315, '57', { ...MO, ...R }),
+  td('33i', 3, 166, '3塁側の外野寄り', '3rd base side, toward the outfield', '3塁側', '3B side', L), tg2('33', 3, 122, 33, L), tg2('30', 3, 58, 30, R), td('30i', 3, 14, '1塁側の外野寄り', '1st base side, toward the outfield', '1塁側', '1B side', R),
+  td('lf', 4, 169, '3塁側の外野寄り', '3rd base side, toward the outfield', '3塁側', '3B side', { ...FO, ...L }), tg2('41m', 4, 150, 41, { ...MO, ...L }), tg2('41w', 4, 122, 41, { ...AO, ...L }), tn('8f', 4, 109, '8', FO), tg2('40m', 4, 63, 40, MO), td('rf', 4, 26, '1塁側の外野寄り', '1st base side, toward the outfield', '1塁側', '1B side', { ...FO, ...R }), td('rm', 4, 13, '1塁側の外野寄り', '1st base side, toward the outfield', '1塁側', '1B side', { ...MO, ...R }),
+];
+
 export const ARENAS: Floor[] = [
+  { key: 'tdome', venue: '東京ドーム', en: 'Tokyo Dome', prefecture: '東京都', src: 'https://www.tokyo-dome.co.jp/dome/', guide: 'https://www.tokyo-dome.co.jp/dome/', posted: '運営者が送った写真', checked: '2026-12-28', w: 930, h: 800, levels: [1, 2, 98, 3, 4], first: 2, toilets: tdome },
   { key: 'vantelin', venue: 'バンテリンドーム', title: 'バンテリンドーム ナゴヤ', en: 'Vantelin Dome Nagoya', prefecture: '愛知県', src: 'https://www.nagoya-dome.co.jp/guidemap.php', guide: 'https://www.nagoya-dome.co.jp/guidemap.php', checked: day, w: 930, h: 800, levels: [2, 3, 4, 5], toilets: vantelin },
   { key: 'yokoari', venue: '横浜アリーナ', en: 'Yokohama Arena', prefecture: '神奈川県', src: 'https://www.yokohama-arena.co.jp/floormap/2f.html', guide: 'https://www.yokohama-arena.co.jp/floormap/2f.html', checked: day, w: 930, h: 800, levels: [1, 2, 3], toilets: yokoari },
   { key: 'karena', venue: 'Kアリーナ横浜', en: 'K-Arena Yokohama', prefecture: '神奈川県', src: 'https://k-arena.com/floor', guide: 'https://k-arena.com/floor', checked: day, w: 930, h: 660, levels: [1, 3, 4, 5, 7], toilets: karena },

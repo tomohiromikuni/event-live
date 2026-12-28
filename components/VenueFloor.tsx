@@ -1,5 +1,5 @@
 'use client';
-import { Ajinomoto, ARENA_JUMPS, Ariake, BigSight, Budokan, Escon, GlionArena, Hamasta, IgArena, KArena, KitaMesse, Kokugikan, Koshien, MarineMesse, OsakaJo, PayPayDome, PiaArena, PortMesse, SaitamaArena, ToyotaArena, Vantelin, Yokoari } from './FloorArenas';
+import { Ajinomoto, ARENA_JUMPS, Ariake, BigSight, Budokan, Escon, GlionArena, Hamasta, IgArena, KArena, KitaMesse, Kokugikan, Koshien, MarineMesse, OsakaJo, PayPayDome, PiaArena, PortMesse, SaitamaArena, TokyoDome, ToyotaArena, Vantelin, Yokoari } from './FloorArenas';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { floorFit, floorIcon, floorLabel, floorSex, FT, MK, MK_HALLS, type Floor, type FloorSex, type FloorToilet } from '@/lib/venueFloor';
 import { IX, IX_62, IX_63, IX_C2 } from '@/lib/venueFloorIntex';
@@ -267,7 +267,7 @@ function Kokuritsu({ ja, level }: { ja: boolean; level: number }) {
   );
 }
 
-const DRAW: Record<string, (p: { ja: boolean; level: number }) => ReactNode> = { makuhari: Makuhari, intex: Intex, sapporo: Sapporo, nissan: Nissan, kokuritsu: Kokuritsu, vantelin: Vantelin, yokoari: Yokoari, karena: KArena, osakajo: OsakaJo, escon: Escon, ajinomoto: Ajinomoto, bigsight: BigSight, ariake: Ariake, portmesse: PortMesse, marinemesse: MarineMesse, kitamesse: KitaMesse, koshien: Koshien, hamasta: Hamasta, ssa: SaitamaArena, budokan: Budokan, toyota: ToyotaArena, paypay: PayPayDome, pia: PiaArena, glion: GlionArena, igarena: IgArena, kokugikan: Kokugikan };
+const DRAW: Record<string, (p: { ja: boolean; level: number }) => ReactNode> = { makuhari: Makuhari, intex: Intex, sapporo: Sapporo, nissan: Nissan, kokuritsu: Kokuritsu, vantelin: Vantelin, yokoari: Yokoari, karena: KArena, osakajo: OsakaJo, escon: Escon, ajinomoto: Ajinomoto, bigsight: BigSight, ariake: Ariake, portmesse: PortMesse, marinemesse: MarineMesse, kitamesse: KitaMesse, koshien: Koshien, hamasta: Hamasta, ssa: SaitamaArena, budokan: Budokan, toyota: ToyotaArena, paypay: PayPayDome, tdome: TokyoDome, pia: PiaArena, glion: GlionArena, igarena: IgArena, kokugikan: Kokugikan };
 /** 行きたい所へ寄るボタン（at＝図の上の範囲 x0, y0, x1, y1・level を指定すると階も切り替える） */
 const JUMPS: Record<string, { ja: string; en: string; at: [number, number, number, number]; level?: number }[]> = {
   ...ARENA_JUMPS,
@@ -471,7 +471,7 @@ export const FloorOnly = ({ kind, n, lang, free, onClear }: { kind: FloorSex; n:
   <p className="vf-only on"><span>{FT[kind === 'f' ? 'onlyF' : kind === 'm' ? 'onlyM' : 'onlyU'][lang].replace('{n}', String(n))}</span>{free && <small>{FT.free[lang]}</small>}{onClear && <button type="button" onClick={onClear}>{FT.clear[lang]}</button>}</p>
 );
 
-export default function VenueFloor({ floor, pins: every, lang, kind: given, onKind, onPick, onClose, onBig, onLevel }: { /** 絞り込み（ページの一覧とそろえるとき） */ kind?: FloorSex; onKind?: (k: FloorSex) => void; floor: Floor; pins: FloorPin[]; lang: Lang; onPick: (id: number) => void; /** 下から出る画面のとき */ onClose?: () => void; /** ページの中に出すとき（「大きく」を押した） */ onBig?: () => void; /** 管理画面の見くらべ：階が変わったら知らせる（題・注意書きは出さない） */ onLevel?: (n: number) => void }) {
+export default function VenueFloor({ floor, pins: every, lang, kind: given, onKind, onPick, onClose, onBig, onLevel, ask = false }: { /** まだ女性用・男性用を選んでいない端末：タブの上で1行聞く（画面をふさがない） */ ask?: boolean; /** 絞り込み（ページの一覧とそろえるとき） */ kind?: FloorSex; onKind?: (k: FloorSex) => void; floor: Floor; pins: FloorPin[]; lang: Lang; onPick: (id: number) => void; /** 下から出る画面のとき */ onClose?: () => void; /** ページの中に出すとき（「大きく」を押した） */ onBig?: () => void; /** 管理画面の見くらべ：階が変わったら知らせる（題・注意書きは出さない） */ onLevel?: (n: number) => void }) {
   const Draw = DRAW[floor.key];
   const ja = lang === 'ja';
   const [, mo, d] = floor.checked.split('-').map(Number);
@@ -507,6 +507,7 @@ export default function VenueFloor({ floor, pins: every, lang, kind: given, onKi
         {(JUMPS[floor.key] ?? []).map((j) => <button key={j.ja} type="button" onClick={() => { if (j.level) setLevel(j.level); pz.region(j.at); }}>{ja ? j.ja : j.en}</button>)}
       </div>
       {kinds.length > 0 && <>
+        {ask && <p className="vf-ask">{FT.askSex[lang]}</p>}
         <div className="vf-kinds" role="group">{kinds.map((k) => <button key={k} type="button" className={`k-${k}${kind === k ? ' on' : ''}`} aria-pressed={kind === k} aria-label={k === 'u' ? FT.multi[lang] : undefined} onClick={() => pickKind(onLevel && kind === k ? '' : k)}>{k === 'u' ? <span className="fl-sex s-u"><i aria-hidden dangerouslySetInnerHTML={{ __html: floorIcon('u', 19) }} /></span> : <SexMark sex={k} lang={lang} />}</button>)}</div>
         {onLevel ? kind && <FloorOnly kind={kind} n={pins.length} lang={lang} onClear={() => pickKind('')} />
           : kind === 'u' ? <FloorOnly kind={kind} n={pins.length} lang={lang} /> : !split && <p className="vf-unsplit">{FT.unsplit[lang]}</p>}
