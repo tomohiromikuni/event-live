@@ -850,7 +850,12 @@ UPDATE events SET lat = 33.88961, lng = 130.88548, loc_src = 'manual', city = '�
      goods_items_src = 'https://theyellowmonkeysuper.jp/feature/mekarauroko37' WHERE slug = 'yellow-monkey-budokan'`,
   // V129：サイズのある商品（名前の最後に *）は「一部サイズ／全サイズ」で選ぶ（運営者の依頼 2026-12-28）
   `ALTER TABLE goods_reports ADD COLUMN IF NOT EXISTS size TEXT NOT NULL DEFAULT '';
-   UPDATE events SET goods_items = replace(replace(goods_items, 'Tシャツ／', 'Tシャツ*／'), 'ジップパーカー／', 'ジップパーカー*／') WHERE slug = 'yellow-monkey-budokan'`];
+   UPDATE events SET goods_items = replace(replace(goods_items, 'Tシャツ／', 'Tシャツ*／'), 'ジップパーカー／', 'ジップパーカー*／') WHERE slug = 'yellow-monkey-budokan'`,
+  // V130：東京ドームの公演2件（Hey! Say! JUMP・カウントダウン・運営者の依頼 2026-12-28）
+  async (q) => { const { addArenas2027 } = await import('./addArenas2027'); await addArenas2027(q, ['tdome']);
+    await q("UPDATE events SET hashtags = '#カウコン #STARTOtoWORLD' WHERE slug = 'starto-countdown-tokyo-dome' AND hashtags = ''");
+    await q("UPDATE events SET hashtags = '#HeySayJUMP' WHERE slug = 'hey-say-jump-tokyo-dome' AND hashtags = ''");
+    await q("UPDATE events SET notice_src = 'https://www.tokyo-dome.co.jp/access/parking' WHERE slug IN ('starto-countdown-tokyo-dome', 'hey-say-jump-tokyo-dome')"); }];
 
 export type Param = string | number | null;
 /** SQL を実行して行を返す（プレースホルダは $1, $2 …） */
