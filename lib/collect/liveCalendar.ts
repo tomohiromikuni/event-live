@@ -24,7 +24,8 @@ const ALIAS: [RegExp, string][] = [[/Bruno Mars/i, 'ブルーノ・マーズ'], 
 export function actName(title: string): string {
   const a = ALIAS.find(([re]) => re.test(title));
   if (a) return a[1];
-  const t = title.replace(/^20\d\d\s+/, '').replace(/\s*(?:at|in) (?:TOKYO DOME|KYOCERA DOME(?: OSAKA)?)\s*$/i, '');
+  title = title.replace(/\s*presents.*$/i, '').replace(/\s*(?:ONE-?MAN|SPECIAL|Hall)\s+(?=LIVE|TOUR)/gi, ' ');
+  const t = title.replace(/^20\d\d(?:-20\d\d)?\s+/, '').replace(/\s*(?:at|in) (?:TOKYO DOME|KYOCERA DOME(?: OSAKA)?)\s*$/i, '');
   return (t.split(/\s*(?:「|“|\d+(?:st|nd|rd|th)\b|20\d\d|\b(?:WORLD|DOME|LIVE|TOUR|ASIA|CONCERT|in TOKYO)\b)/i)[0].trim() || t).slice(0, 40);
 }
 const clock = (s: string) => s.replace(/\s/g, '');
@@ -40,6 +41,22 @@ const SOURCES: Src[] = [
         if (!d || Number(d[1]) !== Number(m) || !/^(コンサート|イベント|スポーツ)$/.test(ls[i + 1] ?? '') || !ls[i + 2]) continue;
         const t = /^開/.test(ls[i + 3] ?? '') ? ls[i + 3] : '', o = /開場\s*(\d+:\d+)/.exec(t)?.[1], s = /開[演始]\s*(\d+:\d+)/.exec(t)?.[1];
         out.push({ date: `${y}-${p2(d[1])}-${p2(d[2])}`, act: actName(ls[i + 2]), genre: ls[i + 1] === 'スポーツ' ? 'sports' : 'music', time: [o && `${o}開場`, s && `${s}${ls[i + 1] === 'スポーツ' ? '開始' : '開演'}`].filter(Boolean).join('・') });
+      }
+      return out;
+    } },
+  // B：2.5次元の舞台・VTuber・声優・アイドル（運営者の判断 2026-12-28）。トーク・展示・朗読などは入れない
+  { v: 'tdchall', slug: 'kanadevia-hall', short: 'Kanadevia Hall', pages: (d) => months(d, 7).map(([y, m]) => `https://www.tokyo-dome.co.jp/tdc-hall/event?date=${y}-${p2(m)}`),
+    parse: (ls, url) => {
+      const [y, m] = url.slice(-7).split('-'), out: Day[] = [];
+      for (let i = 0; i < ls.length; i++) {
+        const d = /^(\d+)月(\d+)日（.）$/.exec(ls[i]), kind = ls[i + 1] ?? '', title = ls[i + 2] ?? '';
+        if (!d || Number(d[1]) !== Number(m) || !title || !(/^(コンサート|ミュージカル)$/.test(kind) || (kind === '舞台' && /^舞台|ステージ|STAGE/i.test(title)))) continue;
+        const t: string[] = [];
+        for (let j = i + 3; j < i + 7 && /^開[場演]/.test(ls[j] ?? ''); j++) t.push(ls[j]);
+        const time = t.map((x) => x.replace(/開場\s*(\d+:\d+)/, '$1開場').replace(/開演\s*(\d+:\d+)/, '$1開演').replace('／', '・')).join('／');
+        const act = kind === 'コンサート' ? actName(title) : (/^.*?『[^』]+』/.exec(title)?.[0] ?? title).slice(0, 40);
+        // 『』があると検索結果の題名がそこで切れるので外す（titleName）
+        out.push({ date: `${y}-${p2(d[1])}-${p2(d[2])}`, act: act.replace(/[『』]/g, ' ').replace(/\s+in$/i, '').replace(/\s+/g, ' ').trim(), genre: 'music', time });
       }
       return out;
     } },
@@ -108,6 +125,7 @@ export function parseJfa(ls: string[], year: number): { date: string; cup: strin
 
 async function save(q: Q, e: E): Promise<'new' | 'fixed' | ''> {
   const v = VENUES[e.v];
+  if (e.genre === 'sports' && !SPORTS_ONLY.has(e.slug)) return '';
   const [mine] = await q<{ id: number; time_text: string; start_date: string; end_date: string; summary: string }>('SELECT id, time_text, start_date, end_date, summary FROM events WHERE slug = $1', [e.slug]);
   if (mine) {
     const summary = e.what;
@@ -121,6 +139,9 @@ async function save(q: Q, e: E): Promise<'new' | 'fixed' | ''> {
   return (await insertArenaEvent(q, e)) ? 'new' : '';
 }
 
+/** スポーツの試合は、2026-12-28 に出した分だけ（運営者の判断「Cはいったん今出したやつだけでいい」）。新しい試合は足さず、この分の時刻の変更だけ直す */
+const SPORTS_ONLY = new Set(['tokyo-dome-20270103', 'tokyo-dome-20270104', 'tokyo-dome-20270309', 'samurai-blue-20270325', 'samurai-blue-20270330', 'samurai-blue-20270611', 'samurai-blue-20270615']);
+
 export async function liveCalendarStep(): Promise<string> {
   const today = todayJST(), made: string[] = [], fixed: string[] = [], bad: string[] = [];
   const got = await Promise.all(SOURCES.map(async (s) => {
@@ -133,7 +154,7 @@ export async function liveCalendarStep(): Promise<string> {
     for (const g of groupDays(days)) {
       if (g.to < today) continue;
       const sports = g.genre === 'sports', name = sports ? `${g.act}（${s.short}）` : `${g.act} ${s.short}公演`;
-      const r = await save(db, { v: s.v, slug: `${s.slug}-${g.from.replaceAll('-', '')}`, like: { tdome: '東京ドーム(?!シティ|ホテル)', kyocera: '京セラドーム', budokan: '日本武道館' }[s.v as string] ?? VENUES[s.v].venue, name, what: `${g.act} の公演`.replace(sports ? / の公演$/ : /^$/, ''), genre: g.genre, from: g.from, to: g.to, time: g.time });
+      const r = await save(db, { v: s.v, slug: `${s.slug}-${g.from.replaceAll('-', '')}`, like: { tdome: '東京ドーム(?!シティ|ホテル)', kyocera: '京セラドーム', budokan: '日本武道館', tdchall: 'Kanadevia Hall' }[s.v as string] ?? VENUES[s.v].venue, name, what: `${g.act} の公演`.replace(sports ? / の公演$/ : /^$/, ''), genre: g.genre, from: g.from, to: g.to, time: g.time });
       if (r) (r === 'new' ? made : fixed).push(name);
     }
   }
