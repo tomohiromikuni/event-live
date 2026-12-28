@@ -888,7 +888,11 @@ UPDATE events SET lat = 33.88961, lng = 130.88548, loc_src = 'manual', city = '�
    UPDATE events SET goods_items = '■応援グッズ／オリジナルペンライト／ジャンボうちわ[山田涼介,知念侑李,有岡大貴,髙木雄也,伊野尾慧,八乙女光,薮宏太]／フェイスタオル／ラバーバンド／■本・写真／パンフレット／オリジナルフォトセット[混合,山田涼介,知念侑李,有岡大貴,髙木雄也,伊野尾慧,八乙女光,薮宏太]／フォトシートセット[山田涼介,知念侑李,有岡大貴,髙木雄也,伊野尾慧,八乙女光,薮宏太]／■ウェア・バッグ／パーカー／靴下[23〜25cm,25〜27cm]／ショッピングバッグ／■小物／ブリスターキーホルダー[山田涼介,知念侑李,有岡大貴,髙木雄也,伊野尾慧,八乙女光,薮宏太]／ぷちぷぅシール',
      goods_items_src = 'https://famikura-store.jp/s/j/group/list/204261/item?ima=5101#/goods/0', goods_manual = 1, goods_pick = 1, updated_at = 1798462800000 WHERE slug = 'hey-say-jump-tokyo-dome'`,
   // V137：COUNTDOWN JAPAN 26/27 の公式グッズ（運営者が送った一覧から・2026-12-28）。出演者のグッズは一覧に無いので「おもな」（goods_pick）
-  async (q) => { const { CDJ_ITEMS } = await import('./goodsCdj2627'); await q("UPDATE events SET goods_items = $1, goods_manual = 1, goods_pick = 1, updated_at = 1798466400000 WHERE slug = 'countdown-japan-makuhari'", [CDJ_ITEMS]); }];
+  async (q) => { const { CDJ_ITEMS } = await import('./goodsCdj2627'); await q("UPDATE events SET goods_items = $1, goods_manual = 1, goods_pick = 1, updated_at = 1798466400000 WHERE slug = 'countdown-japan-makuhari'", [CDJ_ITEMS]); },
+  // V138：NEW HORIZON FEST 2026 は、当日の販売と事前注文の受け取りを分ける（主催者の公式 X の案内・運営者の依頼 2026-12-28）
+  `UPDATE events SET goods_shops = '当日の販売／事前注文の受け取り', goods_note = '受け取りは 8:30〜17:00', goods_src = 'https://x.com/NEWH0RIZ0NFEST/status/2125514856040464703', goods_manual = 1, updated_at = 1798466400001 WHERE slug = 'new-horizon-fest-toyota-arena'`,
+  // V139：福山雅治 冬の大感謝祭 其の二十四 のグッズ14点（運営者が送った一覧から・2026-12-28）
+  `UPDATE events SET goods_items = '■Tシャツ・タオル／Tシャツ【Black】- SUPERNOVA[S,M,L,XL]／Tシャツ【White】- 破[S,M,L,XL]／Tシャツ【Pink】- 破[S,M,L,XL]／スポーツタオル【Black】- SUPERNOVA／スポーツタオル【Yellow】- 破／■バッグ・防寒／トートバッグ【Black】- SUPERNOVA／トートバッグ【Natural】- 破／ミニショルダー／イヤーマフ／もこもこソックス【Brown】（M）／もこもこソックス【Navy】（L）／■小物／バッジ＆ステッカーセット／ポチ袋／マーカーチャームセット', goods_manual = 1, goods_pick = 0, updated_at = 1798466400002 WHERE slug = 'fukuyama-k-arena'`];
 
 export type Param = string | number | null;
 /** SQL を実行して行を返す（プレースホルダは $1, $2 …） */

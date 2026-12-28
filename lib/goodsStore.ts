@@ -4,7 +4,7 @@ import { isOngoing, todayJST } from './dates';
 import { currentNotices, stopsToday } from './orgNotice';
 import { getOrCreateClientId, ipHash, LIMITS, waitText } from './posting';
 import { currentClientId } from './contrib';
-import { GOODS_OPTIONS, peopleFor, scaleOf, GOODS_SIZES, GOODS_SOLD, GOODS_END, ITEM_OPTIONS, goodsItems, goodsShops, goodsSoldItems, hasGoods, sameAct, type GoodsItem, type GoodsReport, type PastGoods } from './goods';
+import { GOODS_OPTIONS, peopleFor, scaleOf, GOODS_SIZES, GOODS_SOLD, GOODS_END, isPickup, PICKUP_NONE, ITEM_OPTIONS, goodsItems, goodsShops, goodsSoldItems, hasGoods, sameAct, type GoodsItem, type GoodsReport, type PastGoods } from './goods';
 import { isLockerShop, LOCKER_OPTIONS, lockerShop } from './lockers';
 import { lockersOf } from './hall';
 import { goodsEndFrom } from './gateFirst';
@@ -14,7 +14,7 @@ const SALT = process.env.IP_HASH_SALT || process.env.ADMIN_SECRET || 'evenow-who
 const row = `id, shop, value, item, size, people, created_at, substr(md5(client_id || $3), 1, 10) AS who`;
 const full = (r: Omit<GoodsReport, 'label' | 'level'>): GoodsReport => {
   const o = (r.item ? ITEM_OPTIONS : [...GOODS_OPTIONS, GOODS_SOLD, GOODS_END, ...LOCKER_OPTIONS]).find((x) => x.value === r.value) ?? GOODS_OPTIONS[0];
-  return { ...r, created_at: Number(r.created_at), label: (o.value === 'none' && queueOf(r.shop)?.none) || o.label, level: o.level };
+  return { ...r, created_at: Number(r.created_at), label: (o.value === 'none' && (queueOf(r.shop)?.none ?? (isPickup(r.shop) ? PICKUP_NONE : ''))) || o.label, level: o.level };
 };
 
 const dayStart = () => Date.parse(`${todayJST()}T00:00:00+09:00`);
@@ -46,6 +46,7 @@ export async function postGoods(eventId: number, shop: string, value: string): P
   if (locker || queue) { /* 場所は上で確かめた */ } else if (shops.length ? !shops.includes(shop) : shop !== '') return { ok: false, error: '売り場の案内が変わりました。ページを読み直してください' };
   const why = await closed(eventId, e);
   if (why) return { ok: false, error: why };
+  if (isPickup(shop) && (value === GOODS_SOLD.value || value === GOODS_END.value)) return { ok: false, error: '投稿できませんでした' };
   if (value === GOODS_END.value) { const from = goodsEndFrom(e, todayJST()); if (!from || Date.now() < from) return { ok: false, error: '「販売は終わっていた」は、始まってから押せます' }; }
   const cid = await getOrCreateClientId(), iph = await ipHash(), now = Date.now();
   // 売り切れは1人1日1回（もう押していれば、その投稿を返すだけ）

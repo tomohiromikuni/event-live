@@ -1,7 +1,7 @@
 'use client';
 import { askFirst } from './FirstPost';
 import { useEffect, useState } from 'react';
-import { GOODS_OPTIONS, peopleFor, GOODS_END, GOODS_SOLD, goodsNow, goodsSold, similarPast, type GoodsItem, type GoodsReport, type PastGoods } from '@/lib/goods';
+import { GOODS_OPTIONS, peopleFor, GOODS_END, isPickup, PICKUP_NONE, GOODS_SOLD, goodsNow, goodsSold, similarPast, type GoodsItem, type GoodsReport, type PastGoods } from '@/lib/goods';
 import ToiletAsk from './ToiletAsk';
 import GoodsShare, { type GoodsShareInfo } from './GoodsShare';
 import { levelColor, relTime } from '@/lib/freshness';
@@ -68,8 +68,9 @@ export default function GoodsCard({ eventId, shops, initial, serverNow, open, li
       <small>前回の来場者の投稿です。今回とは品ぞろえ・数がちがうことがあります。</small></details>
   );
 
+  const title = shops.length > 0 && shops.every(isPickup) ? 'グッズ受け取りの列' : 'グッズ売り場の列';
   if (!open) return (
-    <section className="gd" aria-label="グッズ売り場の列"><p className="gd-pre in"><b><span aria-hidden>🛍️</span> グッズ売り場の列</b><span>{note ? `🕒 ${note}・` : ''}当日、列と売り切れの様子がここに出ます</span></p>{before}</section>
+    <section className="gd" aria-label={title}><p className="gd-pre in"><b><span aria-hidden>🛍️</span> {title}</b><span>{note ? `🕒 ${note}・` : ''}当日、列と売り切れの様子がここに出ます</span></p>{before}</section>
   );
 
   const state = (shop: string) => {
@@ -87,14 +88,14 @@ export default function GoodsCard({ eventId, shops, initial, serverNow, open, li
       <div className="gd-in">
         <p className="gd-q" role="status">{mine ? '✅ 投稿しました。ありがとうございます！' : 'いま見た状況をタップ'}</p>
         <div className="gd-g">
-          {GOODS_OPTIONS.map((o) => <button key={o.value} type="button" disabled={busy} aria-pressed={mine?.value === o.value} onClick={() => void tap(shop, o.value)}><u style={{ background: levelColor(o.level) }} />{o.label}</button>)}
+          {GOODS_OPTIONS.map((o) => <button key={o.value} type="button" disabled={busy} aria-pressed={mine?.value === o.value} onClick={() => void tap(shop, o.value)}><u style={{ background: levelColor(o.level) }} />{o.value === 'none' && isPickup(shop) ? PICKUP_NONE : o.label}</button>)}
         </div>
-        {endFrom > 0 && now >= endFrom && <button type="button" className="gd-end" disabled={busy} aria-pressed={mine?.value === GOODS_END.value} onClick={() => void tap(shop, GOODS_END.value)}>{GOODS_END.label}</button>}
+        {endFrom > 0 && !isPickup(shop) && now >= endFrom && <button type="button" className="gd-end" disabled={busy} aria-pressed={mine?.value === GOODS_END.value} onClick={() => void tap(shop, GOODS_END.value)}>{GOODS_END.label}</button>}
         {mine?.value === 'long' && (
           <div className="gd-p"><p>だいたい何人くらい？<small>（任意）</small></p>
             <div>{peopleFor('', share.scale).map((x) => <button key={x.value} type="button" disabled={busy} aria-pressed={mine.people === x.value} onClick={() => void people(x.value)}>{x.ask}</button>)}</div></div>
         )}
-        {(items.length === 0 || pickOnly) && (() => {
+        {(items.length === 0 || pickOnly) && !isPickup(shop) && (() => {
           const sold = goodsSold(list, shop);
           return (
             <div className="gd-so"><div className="gd-sr"><p><b>{items.length ? '一覧にない商品の売り切れ' : 'グッズの売り切れ'}</b><small>{sold ? <><strong>{sold.n}人が投稿</strong>・{relTime(sold.at, now)}</> : '見かけたら教えてください'}</small></p>
@@ -109,7 +110,7 @@ export default function GoodsCard({ eventId, shops, initial, serverNow, open, li
   };
   return (
     <section className="gd" aria-labelledby="gd-h">
-      <div className="gd-h"><h2 id="gd-h"><span aria-hidden>🛍️</span>グッズ売り場の列</h2>{shops.length > 1 ? <span className="gd-n">{shops.length}か所</span> : state(shops[0] ?? '')}</div>
+      <div className="gd-h"><h2 id="gd-h"><span aria-hidden>🛍️</span>{title}</h2>{shops.length > 1 ? <span className="gd-n">{shops.length}か所</span> : state(shops[0] ?? '')}</div>
       {(shops.length === 1 || note) && <p className="gd-one">{shops.length === 1 && <span>📍 {shops[0]}</span>}{note && <span>🕒 {note}</span>}</p>}
       {shops.length > 1 ? shops.map((s) => (
         <div key={s} className="gd-s">

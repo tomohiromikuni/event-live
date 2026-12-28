@@ -25,6 +25,7 @@ const SYSTEM = `公式ページの本文から、指定された公演・試合�
 - sizes は本文に書かれたサイズ（S,M,L など）か種類の名前（メンバー名・色など・各16字以内・最大24）。書かれていなければ空配列。
 - category は「ウェア」「タオル」「応援グッズ」「小物」などの短い分類（12字以内）。
 - 商品が${MAX_PICK}点より多いときは、目玉だけ${MAX_PICK}点以内を選ぶ：限定品・日付や会場名の入ったもの・Tシャツ・タオル・ペンライト・うちわ・アクリルスタンドなど売り切れやすいものを先に。total は本文にある全部の数。
+- shops：会場で事前注文の受け取りができると書かれていれば、名前を「事前注文の受け取り」として加える（会場で売らず受け取りだけなら、それだけにする）。
 - shops は会場でグッズを売る場所の名前（本文にあるものだけ・会場名は付けない・24字以内・最大5）。time は会場での販売時間（30字以内・日によってちがう／無いときは空文字）。`;
 const flat = (s: string) => s.normalize('NFKC').toLowerCase().replace(/[\s・／/「」『』“”"'’()（）【】\[\]]/g, '');
 
@@ -80,7 +81,7 @@ export async function goodsFindStep(): Promise<string> {
     const got = JSON.parse(r.content.map((b) => (b.type === 'text' ? b.text : '')).join('')) as { items: { name: string; category: string; sizes: string[] }[]; total: number; shops: string[]; time: string };
     const { text, picked } = goodsText(got.items, page.text, page.anchors);
     if (picked < 2) continue; // 1点だけは読みまちがいのことが多い
-    const shops = goodsShops(got.shops.filter((s) => flat(page.text).includes(flat(s))).join('／')).join('／');
+    const shops = goodsShops(got.shops.filter((s) => (s === '事前注文の受け取り' ? /受け?取/.test(page.text) : flat(page.text).includes(flat(s)))).join('／')).join('／');
     await q(`UPDATE events SET goods_items = $2, goods_items_src = $3, goods_pick = $4,
         goods_shops = CASE WHEN goods_shops = '' THEN $5 ELSE goods_shops END, goods_note = CASE WHEN goods_note = '' THEN $6 ELSE goods_note END,
         goods_src = CASE WHEN goods_src = '' THEN $3 ELSE goods_src END

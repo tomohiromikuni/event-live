@@ -15,6 +15,9 @@ export const GOODS_OPTIONS = [
 export const GOODS_SOLD = { value: 'soldout', label: '売り切れあり', level: 4 } as const;
 /** 「販売は終わっていた」（運営者の了承 2026-12-28・v23.83）：ライブ中・終演後に買えるかは公演ごとにちがうため。ライブ・試合が始まってからだけボタンを出す（lib/gateFirst.ts の goodsEndFrom） */
 export const GOODS_END = { value: 'ended', label: '販売は終わっていた', level: 4 } as const;
+/** 事前に注文したグッズの受け取りの列（運営者の依頼 2026-12-28）：売り場の名前に「受け取り」があれば、買う列とは別の言い方にする */
+export const isPickup = (shop: string) => /受け?取/.test(shop);
+export const PICKUP_NONE = 'すぐ受け取れる';
 /** 商品ごとの在庫（運営者の依頼 2026-12-28・v23.80）。goods_reports の item に商品名を入れる＝列の投稿とは混ぜない */
 export const ITEM_OPTIONS = [
   { value: 'it_in', label: 'まだある', level: 0 },

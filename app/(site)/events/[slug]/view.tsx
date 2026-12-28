@@ -23,7 +23,7 @@ import { noticeItems } from '@/lib/notice';
 import { siteUrl } from '@/lib/site';
 import ShareBlock from '@/components/ShareBlock';
 import GoodsCard from '@/components/GoodsCard';
-import { goodsItems, goodsShops, goodsTags, scaleOf, hasGoods } from '@/lib/goods';
+import { goodsItems, goodsShops, isPickup, goodsTags, scaleOf, hasGoods } from '@/lib/goods';
 import { pastGoods, recentGoods } from '@/lib/goodsStore';
 import LockerCard from '@/components/LockerCard';
 import { hallPage, isHallGenre, lockersOf } from '@/lib/hall';
@@ -491,7 +491,7 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
         goods={<>
         {goods && goodsOn && <GoodsCard endFrom={ongoing ? goodsEndFrom({ ...e, genre_slug: genre.slug }, today) : 0} past={past} eventId={e.id} items={items} toilet={toiletOk} pickOnly={!!e.goods_pick} shops={goodsShops(e.goods_shops)} note={e.goods_note ?? ''} share={{ event: e.name, base, path: eventPath, tags: goodsTags(e), scale: scaleOf(e) }} initial={goods} serverNow={nowMs} open={postable} link={/^https?:/.test(e.goods_src ?? '') ? e.goods_src! : e.official_url} />}
         {/* 商品ごとの「まだある・残りわずか・売り切れ」（運営者の依頼 2026-12-28・公式の商品名があるものだけ） */}
-        {goods && goodsOn && items.length > 0 && <GoodsItems eventId={e.id} shops={goodsShops(e.goods_shops)} items={items} link={[e.goods_items_src, e.goods_src].find((u) => /^https?:/.test(u ?? '')) ?? ''} pickOnly={!!e.goods_pick} past={past} toilet={toiletOk} share={{ event: e.name, base, path: eventPath, tags: goodsTags(e), scale: scaleOf(e) }} initial={goods} serverNow={nowMs} open={postable} />}
+        {goods && goodsOn && items.length > 0 && <GoodsItems eventId={e.id} shops={goodsShops(e.goods_shops).some((s) => !isPickup(s)) ? goodsShops(e.goods_shops).filter((s) => !isPickup(s)) : goodsShops(e.goods_shops)} items={items} link={[e.goods_items_src, e.goods_src].find((u) => /^https?:/.test(u ?? '')) ?? ''} pickOnly={!!e.goods_pick} past={past} toilet={toiletOk} share={{ event: e.name, base, path: eventPath, tags: goodsTags(e), scale: scaleOf(e) }} initial={goods} serverNow={nowMs} open={postable} />}
         </>}
         locker={goods && !!lockers?.places.length && <LockerCard eventId={e.id} floor={lockers.floor} places={lockers.places} info={lockers.info} src={lockers.src} initial={goods} serverNow={nowMs} open={postable} />}
         live={<EventLive hall={hall} goodsOnly={goodsOnly} eventId={e.id} eventSlug={e.slug} eventName={e.name} canvas={{ w: e.map_w, h: e.map_h }} geo={e.map_mode === 'geo'} simple={e.map_mode === 'simple'} center={e.lat || e.lng ? [e.lat, e.lng] : undefined} venueLevel={venueLevel} venuePrev={raw?.loc_src === 'prev'} venueName={goodVenueName(e.venue_name) && e.venue_name.length <= 20 ? e.venue_name : undefined} areaName={areas[0] ? (areas[0] === cityShort(e.city) ? e.city : areas[0]) : undefined} categories={categories} spots={spots} shapes={shapes}
