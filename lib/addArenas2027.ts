@@ -44,6 +44,20 @@ const VENUES = {
   budokan: { venue: '日本武道館', pref: '東京都', city: '千代田区', address: '東京都千代田区北の丸公園2-3', lat: 35.693274, lng: 139.749976, src: 'https://www.nipponbudokan.or.jp/event/',
     parking: '来館者用の駐車場はありません。北の丸公園の第三駐車場は、コンサートの日は開場時間の1時間前から普通車が入れます（それより前は第一・第二駐車場へ）。とても混み合うことがあります（公式）。', notice: '会場に駐車場はありません（北の丸公園の第三駐車場は開場の1時間前から）',
     toilet: '館内のトイレは、1階の北東・南東・南西と、2階の西・東・南のロビー。車いす対応は1階の北東です（館内に掲示の案内図）。入場前のトイレは、中道場棟の中・北の丸公園第三駐車場の中・北の丸公園の中（レストハウスの裏）を使うよう案内されています（公式）。' },
+  pia: { venue: 'ぴあアリーナMM', pref: '神奈川県', city: '横浜市西区', address: '神奈川県横浜市西区みなとみらい3-2-2', lat: 35.455817, lng: 139.628431, src: 'https://pia-arena-mm.jp/event/index.html',
+    parking: '公式は電車・バスでの来場をお願いしています。まわりの道での路上駐車はできません。最寄りの駅は、みなとみらい駅（徒歩7分）・桜木町駅（徒歩7分）。', notice: '公式は電車・バスでの来場をお願いしています',
+    toilet: '館内のトイレは1階〜4階。個室がいちばん多いのは1階です（Gate Pの近くの女子23・L01扉の近くの女子18＝公式）。公演によって使えない所があります。開場前は、Gate Pの外の多目的トイレを使うよう案内されています。' },
+  glion: { venue: 'GLION ARENA KOBE', pref: '兵庫県', city: '神戸市中央区', address: '兵庫県神戸市中央区新港町2-1', lat: 34.681815, lng: 135.196072, src: 'https://www.totteikobe.jp/event',
+    parking: '会場に駐車場・駐輪場はありません。公式が案内している近くの有料駐車場：神戸みなと温泉 蓮・ラスイートルパンビル駐車場（徒歩約2分・約200台・温泉などの利用者が優先）、デビスパーキング2 海岸通（徒歩約9分・504台）、デビスパーキング1 元町（徒歩約15分・270台）。催しの日はとても混み合います。会場のまわりは路上駐車・送迎の停車も禁止です。', notice: '会場に駐車場はありません（送迎の停車も禁止）',
+    toilet: '館内のトイレは1階・2階・5階。車いす対応は1階の扉101・102、2階の扉204・207、5階の扉501・514の近くです（公式のフロアマップ）。' },
+  igarena: { venue: 'IGアリーナ', pref: '愛知県', city: '名古屋市北区', address: '愛知県名古屋市北区名城1-2-22', lat: 35.189942, lng: 136.902309, src: 'https://www.ig-arena.jp/events/',
+    parking: '会場に駐車場はありません。会場のまわりの道や近くのお店に車をとめないよう、公式が案内しています。最寄りの駅は地下鉄の名城公園駅（すぐ）。', notice: '会場に駐車場はありません（最寄りは名城公園駅）',
+    toilet: '館内のトイレは1階・2階・4階。車いす対応はどの階にもあります（公式のフロアマップ）。' },
+  kokugikan: { venue: '両国国技館', pref: '東京都', city: '墨田区', address: '東京都墨田区横網1-3-28', lat: 35.696921, lng: 139.793479, src: 'https://www.sumo.or.jp/Admission/isolate/639/',
+    parking: '車いす席の方の専用の駐車場だけがあり、予約が必要です（予約なしでは駐車できません・協会の五月場所の案内より）。最寄りの駅はJR両国駅。', notice: '',
+    toilet: '館内のトイレは1階と2階の四すみと、1階の入口ホール、2階の向正面・東・西。多目的トイレは1階の四すみだけです。授乳室は地下1階で、場内のスタッフに声をかけてください（協会の館内図）。' },
+  hanazono: { venue: '東大阪市花園ラグビー場', pref: '大阪府', city: '東大阪市', address: '大阪府東大阪市松原南1-1-1', lat: 34.669327, lng: 135.626569, src: 'https://www.rugby-japan.jp/news/54349',
+    parking: '近くに花園中央公園の駐車場（有料）があります。大会の日は使えないことや、試合のあとに出るまで時間がかかることがあります。最寄りの駅は近鉄の東花園駅。', notice: '', toilet: '場内のトイレの場所は、まだ確認できていません。' },
   toyota: { venue: 'TOYOTA ARENA TOKYO', pref: '東京都', city: '江東区', address: '東京都江東区青海1-3-1', lat: 35.626398, lng: 139.780572, src: 'https://www.toyota-arena-tokyo.jp/events/',
     parking: '会場に一般の来場者用の駐車場はありません。公式が案内している近くの駐車場：青海東臨時駐車場（徒歩4分・普通車975台・1日1回2,000円・7:00〜22:00）、青海北臨時駐車場（徒歩7分・366台・24時間）、ダイバーシティ東京 プラザ（徒歩12分・約1,400台）。', notice: '会場に来場者用の駐車場はありません（近くの青海東臨時駐車場などへ）', toilet: '' },
   koshien: { venue: '阪神甲子園球場', pref: '兵庫県', city: '西宮市', address: '兵庫県西宮市甲子園町1-82', lat: 34.72125, lng: 135.36158, src: 'https://koshien.hanshin.co.jp/access/',
@@ -146,6 +160,29 @@ const EVENTS: E[] = [
   { v: 'ssa', slug: 'babymonster-saitama', like: 'BABYMONSTER', name: 'BABYMONSTER GMOアリーナさいたま公演', what: 'BABYMONSTER の日本公演', from: '2027-04-24', to: '2027-04-25', time: '両日とも 16:00開場・18:00開演', url: 'https://yg-babymonster-official.jp/live/2027_worldtour_in_japan/' },
   { v: 'ssa', slug: 'viva-la-rock-2027', like: 'VIVA LA ROCK|ビバラ', name: 'VIVA LA ROCK 2027', what: '音楽フェス VIVA LA ROCK', from: '2027-05-02', to: '2027-05-05', time: '', url: 'https://vivalarock.jp/2027/' },
   { v: 'ssa', slug: 'creepy-nuts-saitama', like: 'Creepy Nuts', name: 'Creepy Nuts GMOアリーナさいたま公演', what: 'Creepy Nuts の埼玉公演', from: '2027-05-29', to: '2027-05-30', time: '', url: 'https://creepynuts.com/onemantour2027/' },
+  // 2026-12-28 に確認（会場・協会の公式サイト。運営者の依頼「ほかの施設は？直近イベントあればだす」）
+  { v: 'pia', slug: 'porno-graffitti-pia-arena', like: 'ポルノグラフィティ|ロマンスポルノ', name: 'ポルノグラフィティ 年越しライブ（ぴあアリーナMM）', what: 'ポルノグラフィティ「みなとみらいロマンスポルノ’26 〜鳥〜」', from: '2026-12-30', to: '2026-12-31', time: '12/30 16:00開場・17:00開演、12/31 21:00開場・22:30開演', url: 'https://pia-arena-mm.jp/event/7256.html' },
+  { v: 'pia', slug: 'hanyu-yuzuru-pia-arena', like: '羽生結弦|ICE STORY', name: '羽生結弦 ICE STORY 4th WHITE BOX（ぴあアリーナMM）', what: '羽生結弦さんのアイスショー ICE STORY 4th WHITE BOX', genre: 'sports', from: '2027-01-09', to: '2027-01-13', time: '1/9 15:30開場・17:00開演、1/11・13 14:30開場・16:00開演（1/10・12は公演なし）', url: 'https://pia-arena-mm.jp/event/7422.html' },
+  { v: 'pia', slug: 'kitani-tatsuya-pia-arena', like: 'キタニタツヤ', name: 'キタニタツヤ ぴあアリーナMM公演', what: 'キタニタツヤ のアリーナツアーの横浜公演', from: '2027-01-16', to: '2027-01-17', time: '1/16 17:00開場・18:00開演、1/17 16:00開場・17:00開演', url: 'https://pia-arena-mm.jp/event/7056.html' },
+  { v: 'pia', slug: 'nanajigen-seitokai-pia-arena', like: '七次元生徒会', name: '劇場版 七次元生徒会！（ぴあアリーナMM）', what: '劇場版 七次元生徒会！ ～ずっと一緒大作戦！～', from: '2027-01-23', to: '2027-01-23', time: '17:00開場・18:00開演', url: 'https://pia-arena-mm.jp/event/7266.html' },
+  { v: 'pia', slug: 'voltaction-pia-arena', like: 'VOLTACTION', name: 'VOLTACTION ぴあアリーナMM公演', what: 'VOLTACTION の2ndライブ「EVOLVE」', from: '2027-01-24', to: '2027-01-24', time: '16:30開場・18:00開演', url: 'https://pia-arena-mm.jp/event/7085.html' },
+  { v: 'pia', slug: 'colorful-peach-pia-arena', like: 'カラフルピーチ|からぴち', name: 'カラフルピーチ ぴあアリーナMM公演', what: 'カラフルピーチ のアリーナツアーの追加公演', from: '2027-01-30', to: '2027-01-31', time: '1/30 14:30開場・16:00開演、1/31 12:30開場・14:00開演', url: 'https://pia-arena-mm.jp/event/7381.html' },
+  { v: 'pia', slug: 'aimyon-pia-arena', like: 'あいみょん', name: 'あいみょん ぴあアリーナMM公演', what: 'あいみょん のツアーの横浜公演', from: '2027-02-06', to: '2027-02-07', time: '2/6 17:00開場・18:00開演、2/7 16:00開場・17:00開演', url: 'https://pia-arena-mm.jp/event/7087.html' },
+  { v: 'pia', slug: 'hiraidai-pia-arena', like: '平井 ?大|HIRAIDAI', name: '平井大 HOMECOMING 2027（ぴあアリーナMM）', what: '平井大 HOMECOMING 2027 の横浜公演', from: '2027-02-10', to: '2027-02-11', time: '2/10 17:00開場・18:00開演、2/11 15:00開場・16:00開演', url: 'https://pia-arena-mm.jp/event/7125.html' },
+  { v: 'pia', slug: 'super-junior-de-pia-arena', like: 'SUPER JUNIOR', name: 'SUPER JUNIOR-D&E ぴあアリーナMM公演', what: 'SUPER JUNIOR-D&E の日本ツアーの横浜公演', from: '2027-02-19', to: '2027-02-20', time: '2/19 17:30開場・18:30開演、2/20 14:30開場・15:30開演', url: 'https://pia-arena-mm.jp/event/7459.html' },
+  { v: 'pia', slug: 'momoclo-pia-arena', like: 'ももいろクローバー', name: 'ももいろクローバーZ ぴあアリーナMM公演', what: 'ももいろクローバーZ のアリーナツアーの横浜公演', from: '2027-03-20', to: '2027-03-21', time: '3/20 16:30開場・17:30開演、3/21 15:30開場・16:30開演', url: 'https://pia-arena-mm.jp/event/7437.html' },
+  { v: 'glion', slug: 'andteam-glion-arena', like: '＆TEAM|&TEAM', name: '＆TEAM GLION ARENA KOBE公演', what: '＆TEAM のツアーの神戸公演', from: '2027-02-03', to: '2027-02-04', time: '2/3 17:00開場・18:00開演、2/4 16:30開場・17:30開演', url: 'https://www.totteikobe.jp/event/article/30312' },
+  { v: 'glion', slug: 'ateez-glion-arena', like: 'ATEEZ', name: 'ATEEZ GLION ARENA KOBE公演', what: 'ATEEZ のワールドツアーの神戸公演', from: '2027-02-13', to: '2027-02-14', time: '2/13 16:30開場・17:30開演、2/14 14:30開場・15:30開演', url: 'https://www.totteikobe.jp/event/article/33177' },
+  { v: 'glion', slug: 'misia-glion-arena', like: 'MISIA', name: 'MISIA GLION ARENA KOBE公演', what: 'MISIA BIG BAND ORCHESTRA 2027 の神戸公演', from: '2027-02-20', to: '2027-02-21', time: '', url: 'https://www.totteikobe.jp/event/article/28162' },
+  { v: 'glion', slug: 'miyamoto-hiroji-glion-arena', like: '宮本浩次', name: '宮本浩次 GLION ARENA KOBE公演', what: '宮本浩次 のツアーの神戸公演', from: '2027-02-27', to: '2027-02-28', time: '2/27 16:30開場・17:30開演、2/28 16:00開場・17:00開演', url: 'https://www.totteikobe.jp/event/article/27656' },
+  { v: 'glion', slug: 'nct-wish-glion-arena', like: 'NCT WISH', name: 'NCT WISH GLION ARENA KOBE公演', what: 'NCT WISH の日本ツアーの神戸公演', from: '2027-03-05', to: '2027-03-07', time: '', url: 'https://www.totteikobe.jp/event/article/32413' },
+  { v: 'igarena', slug: 'hiraidai-ig-arena', like: '平井 ?大|HIRAIDAI', name: '平井大 HOMECOMING 2027（IGアリーナ）', what: '平井大 HOMECOMING 2027 の名古屋公演', from: '2027-01-09', to: '2027-01-10', time: '1/9 15:00開場・16:00開演、1/10 14:00開場・15:00開演', url: 'https://www.ig-arena.jp/events/2015/' },
+  { v: 'igarena', slug: 'b-league-allstar-2027', like: 'オールスター|ALL-STAR', name: 'Bリーグ オールスターゲーム2027（IGアリーナ）', what: 'B.LEAGUE ALL-STAR GAME WEEKEND 2027', genre: 'sports', from: '2027-01-15', to: '2027-01-17', time: '', url: 'https://www.ig-arena.jp/events/2032/' },
+  { v: 'igarena', slug: 'utapri-ig-arena', like: 'うたの☆プリンスさま|うたプリ', name: 'うたの☆プリンスさまっ♪ IGアリーナ公演', what: 'うたの☆プリンスさまっ♪ の15周年ライブ', from: '2027-01-30', to: '2027-01-31', time: '', url: 'https://www.ig-arena.jp/events/2031/' },
+  { v: 'igarena', slug: 'andteam-ig-arena', like: '＆TEAM|&TEAM', name: '＆TEAM IGアリーナ公演', what: '＆TEAM のツアーの名古屋公演', from: '2027-02-06', to: '2027-02-07', time: '2/6 17:00開場・18:00開演、2/7 15:00開場・16:00開演', url: 'https://www.ig-arena.jp/events/2036/' },
+  { v: 'igarena', slug: 'kawaii-lab-ig-arena', like: 'KAWAII LAB', name: 'KAWAII LAB. IGアリーナ公演', what: 'KAWAII LAB. の5周年ツアーの名古屋公演', from: '2027-02-20', to: '2027-02-21', time: '2/20 15:00開場・17:00開演、2/21 14:00開場・16:00開演', url: 'https://www.ig-arena.jp/events/2044/' },
+  { v: 'kokugikan', slug: 'ozumo-hatsubasho-2027', like: '大相撲|初場所|一月場所', name: '大相撲 初場所2027（両国国技館）', what: '大相撲の一月場所（初場所）', genre: 'sports', from: '2027-01-10', to: '2027-01-24', time: '8:45開場（1/22・23は10:30、千秋楽1/24は10:00）' },
+  { v: 'hanazono', slug: 'hanazono-high-school-rugby-106', like: '高校ラグビー|高等学校ラグビー', name: '第106回 全国高校ラグビー大会（花園）', what: '第106回 全国高等学校ラグビーフットボール大会', genre: 'sports', from: '2026-12-27', to: '2027-01-07', time: '試合は12/27・28・30、1/1・3・5・7。1/1・3 は10:30から、準決勝1/5 は12:45から、決勝1/7 は14:00から' },
 ];
 
 export async function addArenas2027(q: Q, only?: (keyof typeof VENUES)[]) {
@@ -159,7 +196,7 @@ export async function addArenas2027(q: Q, only?: (keyof typeof VENUES)[]) {
     // 自動収集ですでに公開していれば作らない（同じ催しのページを2つにしない）
     const [same] = await q('SELECT id FROM events WHERE prefecture = $4 AND name ~* $1 AND start_date <= $3 AND end_date >= $2 AND is_sample = 0 AND published = 1', [e.like, e.from, e.to, v.pref]);
     if (same) continue;
-    const summary = `${e.what}（${v.venue}）の、館内のトイレと、まわりの駐車場の状況のページです。`, notice = e.notice ?? v.notice;
+    const summary = `${e.what}（${v.venue}）の、${e.v === 'hanazono' ? '' : '館内の'}トイレと、まわりの駐車場の状況のページです。`, notice = e.notice ?? v.notice;
     const [row] = await q<{ id: number }>(`INSERT INTO events (slug, name, genre_id, prefecture, city, venue_name, address, start_date, end_date, time_text, summary, organizer, official_url, source_url, source_checked_at,
         parking_info, shuttle_info, traffic_info, toilet_info, crowd_info, ticket_info, notice, notice_src, notice_at, lat, lng, loc_src, loc_at, recurring, special, published, is_sample, created_at, updated_at)
       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'',$12,$13,'2026-12-27',$14,'','',$15,'','',$16,$17,$18,$19,$20,'manual',$21,0,1,1,0,$21,$21)

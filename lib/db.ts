@@ -818,7 +818,9 @@ UPDATE events SET lat = 33.88961, lng = 130.88548, loc_src = 'manual', city = '�
   `UPDATE spots s SET lat = 35.692817, lng = 139.75032, generic = 0, note = replace(s.note, '地図の位置は未確認', '位置は名前からの目安') FROM events e
      WHERE e.id = s.event_id AND e.venue_name LIKE '%日本武道館%' AND s.source = 'official_temp' AND s.name LIKE '%中道場%';
    UPDATE events SET toilet_info = '館内のトイレは、1階の北東・南東・南西と、2階の西・東・南のロビー。車いす対応は1階の北東です（館内に掲示の案内図）。' || toilet_info, updated_at = 1798329600000
-     WHERE venue_name LIKE '%日本武道館%' AND toilet_info LIKE '入場前のトイレは、中道場棟%'`];
+     WHERE venue_name LIKE '%日本武道館%' AND toilet_info LIKE '入場前のトイレは、中道場棟%'`,
+  // V121：ぴあアリーナMM・GLION ARENA KOBE・IGアリーナ・両国国技館の館内図と、近い大型の催し・花園の高校ラグビー（運営者の依頼 2026-12-28「ほかの施設は？直近イベントあればだす」）
+  async (q) => { const { addArenas2027 } = await import('./addArenas2027'); await addArenas2027(q, ['pia', 'glion', 'igarena', 'kokugikan', 'hanazono']); }];
 
 export type Param = string | number | null;
 /** SQL を実行して行を返す（プレースホルダは $1, $2 …） */

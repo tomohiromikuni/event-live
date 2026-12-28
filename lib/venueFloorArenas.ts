@@ -13,7 +13,7 @@ type Opt = Partial<Pick<FloorToilet, 'wc' | 'os' | 'baby' | 'babyW'>> & { only?:
 export type Fit = { ox: number; oy: number; k: number; /** この階だけ、館内図の1が何mかがちがうとき */ m?: number };
 type Venue = { key: string; cx: number; cy: number; lat: number; lng: number; /** 館内図の1が何mか */ m: number; /** 図の上の方角（北＝0・東＝90） */ up: number; fit: Record<number, Fit> };
 
-export const ARENA: Record<'vantelin' | 'yokoari' | 'karena' | 'osakajo' | 'escon' | 'ajinomoto' | 'bigsight' | 'ariake' | 'portmesse' | 'marinemesse' | 'kitamesse' | 'koshien' | 'hamasta' | 'ssa' | 'budokan' | 'toyota' | 'paypay', Venue> = {
+export const ARENA: Record<'vantelin' | 'yokoari' | 'karena' | 'osakajo' | 'escon' | 'ajinomoto' | 'bigsight' | 'ariake' | 'portmesse' | 'marinemesse' | 'kitamesse' | 'koshien' | 'hamasta' | 'ssa' | 'budokan' | 'toyota' | 'paypay' | 'pia' | 'glion' | 'igarena' | 'kokugikan', Venue> = {
   vantelin: { key: 'vantelin', cx: 465, cy: 420, lat: 35.185955, lng: 136.947395, m: 0.377, up: 105, fit: { 2: { ox: 683, oy: 718, k: 300 / 593 }, 3: { ox: 661, oy: 695, k: 300 / 553 }, 4: { ox: 535, oy: 537, k: 300 / 477 }, 5: { ox: 709, oy: 673, k: 300 / 597 } } },
   yokoari: { key: 'yokoari', cx: 465, cy: 410, lat: 35.51227, lng: 139.62019, m: 0.194, up: 45, fit: { 1: { ox: 354, oy: 215, k: 0.95 }, 2: { ox: 1070, oy: 411, k: 0.95 }, 3: { ox: 353, oy: 1141, k: 0.95 } } },
   karena: { key: 'karena', cx: 465, cy: 330, lat: 35.46444, lng: 139.63056, m: 0.165, up: 60, fit: { 1: { ox: 345, oy: 285, k: 1.35 }, 3: { ox: 1045, oy: 285, k: 1.35 }, 4: { ox: 345, oy: 855, k: 1.35 }, 5: { ox: 1045, oy: 855, k: 1.35 }, 7: { ox: 345, oy: 1435, k: 1.35 } } },
@@ -37,6 +37,13 @@ export const ARENA: Record<'vantelin' | 'yokoari' | 'karena' | 'osakajo' | 'esco
   // 図の下がメインゲート。向きは、まわりの街区の向き（地図データ）に合わせた目安
   toyota: { key: 'toyota', cx: 465, cy: 365, lat: 35.626398, lng: 139.780572, m: 0.17, up: 326, fit: { 3: { ox: 900, oy: 604, k: 0.6 }, 4: { ox: 900, oy: 631, k: 0.6 }, 5: { ox: 900, oy: 645, k: 0.56 } } },
   marinemesse: { key: 'marinemesse', cx: 465, cy: 450, lat: 33.607263, lng: 130.402104, m: 0.186, up: 310, fit: { 1: { ox: 570, oy: 500, k: 0.85 }, 2: { ox: 575, oy: 527, k: 0.85 } } },
+  // 図の下が「みなとみらい大通り」側（ペデストリアンデッキ）。舞台の裏は公式の図に無い
+  pia: { key: 'pia', cx: 465, cy: 420, lat: 35.455664, lng: 139.628552, m: 0.102, up: 236, fit: { 1: { ox: 513, oy: 390, k: 0.93 }, 2: { ox: 513, oy: 390, k: 0.93 }, 3: { ox: 513, oy: 390, k: 0.93 }, 4: { ox: 513, oy: 390, k: 0.93 } } },
+  // 図の左が山側（北）
+  glion: { key: 'glion', cx: 465, cy: 330, lat: 34.681815, lng: 135.196072, m: 0.196, up: 82, fit: { 1: { ox: 450, oy: 245, k: 1.15 }, 2: { ox: 448, oy: 245, k: 1.15 }, 5: { ox: 447, oy: 265, k: 1.12 } } },
+  igarena: { key: 'igarena', cx: 465, cy: 440, lat: 35.190096, lng: 136.902466, m: 0.19, up: 35, fit: { 1: { ox: 465, oy: 425, k: 0.95 }, 2: { ox: 447, oy: 393, k: 0.95 }, 4: { ox: 465, oy: 425, k: 0.95 } } },
+  // 図の下が正面入口（国技館通りの側）
+  kokugikan: { key: 'kokugikan', cx: 465, cy: 480, lat: 35.696921, lng: 139.793479, m: 0.142, up: 103, fit: { 1: { ox: 458, oy: 570, k: 0.9 }, 2: { ox: 1364, oy: 613, k: 0.9 } } },
 };
 
 const maker = (v: Venue) => (id: string, floor: number, px: number, py: number, place: string, placeEn: string, short: string, shortEn: string, o: Opt = {}): FloorToilet => {
@@ -324,6 +331,59 @@ const paypay: FloorToilet[] = [
 ];
 
 const day = '2026-12-26';
+/* ───── ぴあアリーナMM（公式のフロアガイド。扉の番号で書く） ───── */
+const pm2 = maker(ARENA.pia);
+const A = { multi: true } as const;
+const pia: FloorToilet[] = [
+  pm2('l1w', 1, 598, 51, 'L01扉の近く', 'near door L01', 'L01', 'L01', F), pm2('l1m', 1, 473, 51, 'L02扉の近く', 'near door L02', 'L02', 'L02', M),
+  pm2('pw', 1, 85, 610, 'Gate Pの近く', 'near Gate P', 'Gate P', 'Gate P', F), pm2('pm', 1, 133, 611, 'Gate Pの近く', 'near Gate P', 'Gate P', 'Gate P', M), pm2('pa', 1, 172, 592, 'Gate Pの近く・授乳室の横', 'near Gate P, by the nursing room', '多目的', 'Accessible', { ...A, os: true }),
+  pm2('out', 2, 185, 682, 'Gate Pの外（館外）', 'outside Gate P', '館外', 'Outside', { ...A, os: true }),
+  ...([[2, 122, 53, 111, 101, 163, 90, 117, 622], [3, 134, 66, 133, 159, 162, 128, 109, 630], [4, 157, 48, 0, 0, 162, 106, 109, 624]] as const).flatMap(([f, wx, wy, mx, my, ax, ay, mn, ms]) => [
+    pm2('l15w', f, wx, wy, 'L15扉の近く', 'near door L15', 'L15', 'L15', F), ...(mx ? [pm2('l15m', f, mx, my, 'L15扉の近く', 'near door L15', 'L15', 'L15', M)] : []), pm2('l15a', f, ax, ay, 'L15扉の近く', 'near door L15', '多目的', 'Accessible', A),
+    pm2('l1w', f, 915, 57, 'L01扉の近く', 'near door L01', 'L01', 'L01', F), pm2('l1m', f, 840, mn, 'L01扉の近く', 'near door L01', 'L01', 'L01', M),
+    pm2('r38w', f, 916, 714, 'R38扉の近く', 'near door R38', 'R38', 'R38', F), pm2('r38m', f, 840, ms, 'R38扉の近く', 'near door R38', 'R38', 'R38', M)]),
+];
+
+/* ───── GLION ARENA KOBE（公式のフロアマップ 2025年12月時点。扉の番号で書く） ───── */
+const gl = maker(ARENA.glion);
+const gd = (id: string, f: number, x: number, y: number, n: string, o: Opt = {}) => gl(id, f, x, y, `扉${n}の近く`, `near door ${n}`, o.multi ? '多目的' : `扉${n}`, o.multi ? 'Accessible' : `Door ${n}`, o);
+const glion: FloorToilet[] = [
+  gl('w', 1, 450, 345, '入口の正面（扉101と102の間）', 'facing the entrance (between doors 101 and 102)', '入口の正面', 'Entrance', F), gd('m', 1, 278, 345, '101', { ...M, side: 'left' }), gd('a1', 1, 392, 339, '101', A), gd('a2', 1, 510, 339, '102', A),
+  gd('201w', 2, 239, 74, '201', F), gd('201m', 2, 288, 155, '201', M), gd('204a', 2, 327, 347, '204', A), gd('210w', 2, 659, 74, '210', F), gd('209w', 2, 610, 147, '209', { ...F, side: 'right' }), gd('208m', 2, 610, 227, '208', { ...M, side: 'right' }), gd('207m', 2, 610, 303, '207', { ...M, side: 'right' }), gd('207a', 2, 601, 335, '207', { ...A, side: 'left' }),
+  gd('501', 5, 248, 100, '501', { side: 'up' }), gd('501a', 5, 285, 100, '501', A), gd('514', 5, 646, 100, '514', { side: 'up' }), gd('514a', 5, 610, 100, '514', A),
+  gd('502w', 5, 225, 163, '502', { ...F, side: 'left' }), gd('503m', 5, 225, 226, '503', { ...M, side: 'left' }), gd('504w', 5, 225, 290, '504', { ...F, side: 'left' }), gd('505w', 5, 225, 353, '505', { ...F, side: 'left' }),
+  gd('513w', 5, 669, 163, '513', { ...F, side: 'right' }), gd('512m', 5, 669, 226, '512', { ...M, side: 'right' }), gd('511w', 5, 669, 290, '511', { ...F, side: 'right' }), gd('510w', 5, 669, 353, '510', { ...F, side: 'right' }),
+];
+
+/* ───── IGアリーナ（公式のフロアマップ。客席の番号・ゲートで書く。サブアリーナのトイレは入れない） ───── */
+const ig = maker(ARENA.igarena);
+const ib = (id: string, f: number, x: number, y: number, n: string, o: Opt = {}) => ig(id, f, x, y, `${n}の近く`, `near ${n}`, o.multi ? '多目的' : n, o.multi ? 'Accessible' : n, o);
+const igarena: FloorToilet[] = [
+  ig('h', 1, 637, 265, 'GATE Hの近く', 'near GATE H', 'GATE H', 'GATE H', R), ig('ha', 1, 607, 246, 'GATE Hの近く', 'near GATE H', '多目的', 'Accessible', A),
+  ig('uw', 1, 706, 486, '客席の外の通路・上側', 'outer corridor, upper side', '通路 上側', 'Upper', F), ig('ua', 1, 669, 502, '客席の外の通路・上側', 'outer corridor, upper side', '多目的', 'Accessible', A),
+  ig('lw', 1, 706, 590, '客席の外の通路・下側', 'outer corridor, lower side', '通路 下側', 'Lower', F), ig('la', 1, 669, 575, '客席の外の通路・下側', 'outer corridor, lower side', '多目的', 'Accessible', A),
+  ig('um', 1, 567, 485, 'アリーナの横・上側', 'beside the arena floor, upper side', 'アリーナ横 上側', 'Upper', M), ig('lm', 1, 567, 594, 'アリーナの横・下側', 'beside the arena floor, lower side', 'アリーナ横 下側', 'Lower', M),
+  ig('nu', 1, 249, 375, 'アリーナの左奥・上側', 'far left of the arena floor, upper side', '左奥 上側', 'Far left, upper', U), ig('nua', 1, 220, 378, 'アリーナの左奥・上側', 'far left of the arena floor, upper side', '多目的', 'Accessible', A),
+  ig('nl', 1, 249, 699, 'アリーナの左奥・下側', 'far left of the arena floor, lower side', '左奥 下側', 'Far left, lower'), ig('nla', 1, 220, 701, 'アリーナの左奥・下側', 'far left of the arena floor, lower side', '多目的', 'Accessible', A),
+  ig('dm', 2, 173, 264, '225の近く・デッキ側', 'near 225, deck side', 'デッキ側', 'Deck side', M), ib('225w', 2, 219, 311, '225', F), ib('220m', 2, 456, 311, '220', M), ib('220a', 2, 482, 301, '220', { ...A, side: 'up' }), ib('219a', 2, 512, 312, '219', A), ib('219w', 2, 528, 334, '219', { ...F, side: 'right' }),
+  ig('sm', 2, 175, 756, '205の近く・デッキ側', 'near 205, deck side', 'デッキ側', 'Deck side', M), ib('205w', 2, 219, 704, '205', F), ib('210m', 2, 456, 706, '210', M), ib('210a', 2, 482, 713, '210', A), ib('211a', 2, 512, 705, '211', A), ib('211w', 2, 528, 681, '211', { ...F, side: 'right' }),
+  ib('424', 4, 330, 90, '424'), ib('421', 4, 603, 101, '421', R), ib('421a', 4, 578, 112, '421', A), ib('425a', 4, 245, 148, '425', A), ib('414a', 4, 746, 420, '414', A), ig('st', 4, 834, 452, '413・414の外側の通路', 'outer corridor by 413–414', '413・414', '413–414'),
+  ib('403', 4, 344, 814, '403'), ib('406', 4, 593, 806, '406', R), ib('406a', 4, 568, 795, '406', A), ib('402a', 4, 244, 756, '402', A),
+];
+
+/* ───── 両国国技館（相撲協会の館内図 2024年1月。向・正・東・西の扉の番号で書く） ───── */
+const kg = maker(ARENA.kokugikan);
+const kd = (id: string, f: number, x: number, y: number, n: string, nEn: string, o: Opt = {}) => kg(id, f, x, y, `${n}の近く`, `near ${nEn}`, o.multi ? '多目的' : n, o.multi ? 'Accessible' : nEn, o);
+const FB = { ...F, ...B } as const, AB = { ...A, ...B } as const;
+const kokugikan: FloorToilet[] = [
+  kd('nwf', 1, 187, 136, '向1', 'Mukō 1', FB), kd('nwm', 1, 148, 188, '向1', 'Mukō 1', M), kd('nwa', 1, 105, 220, '東3', 'East 3', AB), kd('nef', 1, 697, 136, '向3', 'Mukō 3', FB), kd('nem', 1, 763, 188, '向3', 'Mukō 3', M), kd('nea', 1, 803, 220, '西1', 'West 1', AB),
+  kd('swa', 1, 118, 694, '東1', 'East 1', A), kd('swf', 1, 140, 722, '正4', 'Shōmen 4', { ...FB, side: 'left' }), kd('swm', 1, 181, 767, '正4', 'Shōmen 4', { ...M, ...B }), kd('sea', 1, 799, 690, '西3', 'West 3', A), kd('sef', 1, 757, 720, '正1', 'Shōmen 1', { ...FB, side: 'right' }), kd('sem', 1, 718, 765, '正1', 'Shōmen 1', M),
+  kg('hm', 1, 555, 1033, '入口のホール・総合案内の横', 'in the entrance hall, by Information', '入口ホール', 'Entrance hall', { ...M, side: 'left' }), kg('hf', 1, 587, 1033, '入口のホール・総合案内の横', 'in the entrance hall, by Information', '入口ホール', 'Entrance hall', { ...F, side: 'right' }),
+  kd('nwf', 2, 1071, 195, '向1', 'Mukō 1', FB), kd('nwm', 2, 1054, 231, '向1', 'Mukō 1', { ...M, side: 'left' }), kg('nm', 2, 1338, 174, '向3と向4の間', 'between Mukō 3 and 4', '向3・4の間', 'Mukō 3–4', { ...M, side: 'left' }), kg('nf', 2, 1389, 174, '向3と向4の間', 'between Mukō 3 and 4', '向3・4の間', 'Mukō 3–4', { ...F, side: 'right' }), kd('nef', 2, 1631, 193, '向6', 'Mukō 6', FB), kd('nem', 2, 1655, 231, '向6', 'Mukō 6', { ...M, side: 'right' }),
+  kg('ef', 2, 1030, 487, '東3と東4の間', 'between East 3 and 4', '東3・4の間', 'East 3–4', { ...F, side: 'right' }), kg('em', 2, 1030, 529, '東3と東4の間', 'between East 3 and 4', '東3・4の間', 'East 3–4', { ...M, side: 'right' }), kg('wf', 2, 1697, 487, '西3と西4の間', 'between West 3 and 4', '西3・4の間', 'West 3–4', { ...F, side: 'left' }), kg('wm', 2, 1697, 529, '西3と西4の間', 'between West 3 and 4', '西3・4の間', 'West 3–4', { ...M, side: 'left' }),
+  kd('swf', 2, 1038, 785, '正6', 'Shōmen 6', { ...FB, side: 'left' }), kd('swm', 2, 1089, 817, '正6', 'Shōmen 6', M), kd('sef', 2, 1666, 785, '正1', 'Shōmen 1', { ...FB, side: 'right' }), kd('sem', 2, 1641, 817, '正1', 'Shōmen 1', M),
+];
+
 export const ARENAS: Floor[] = [
   { key: 'vantelin', venue: 'バンテリンドーム', title: 'バンテリンドーム ナゴヤ', en: 'Vantelin Dome Nagoya', prefecture: '愛知県', src: 'https://www.nagoya-dome.co.jp/guidemap.php', guide: 'https://www.nagoya-dome.co.jp/guidemap.php', checked: day, w: 930, h: 800, levels: [2, 3, 4, 5], toilets: vantelin },
   { key: 'yokoari', venue: '横浜アリーナ', en: 'Yokohama Arena', prefecture: '神奈川県', src: 'https://www.yokohama-arena.co.jp/floormap/2f.html', guide: 'https://www.yokohama-arena.co.jp/floormap/2f.html', checked: day, w: 930, h: 800, levels: [1, 2, 3], toilets: yokoari },
@@ -343,4 +403,8 @@ export const ARENAS: Floor[] = [
   { key: 'budokan', venue: '日本武道館', en: 'Nippon Budokan', prefecture: '東京都', src: 'https://www.nipponbudokan.or.jp/', guide: 'https://www.nipponbudokan.or.jp/', posted: 'https://trend-dogman.com/nipponbudokan/', checked: '2026-12-27', w: 930, h: 730, levels: [1, 2], toilets: budokan },
   { key: 'toyota', venue: 'TOYOTA ARENA TOKYO', en: 'TOYOTA ARENA TOKYO', prefecture: '東京都', src: 'https://www.toyota-arena-tokyo.jp/about-the-arena/main-arena/floor-map/', guide: 'https://www.toyota-arena-tokyo.jp/about-the-arena/main-arena/floor-map/', checked: '2026-12-28', w: 930, h: 760, levels: [3, 4, 5], toilets: toyota },
   { key: 'paypay', venue: 'PayPayドーム', title: 'みずほPayPayドーム福岡', en: 'Mizuho PayPay Dome Fukuoka', prefecture: '福岡県', src: 'https://www.softbankhawks.co.jp/stadium/shop.html', guide: 'https://platinumaps.jp/d/mizuho-paypaydome', checked: '2026-12-28', w: 930, h: 890, levels: [1, 2, 3, 4, 5, 6], first: 3, toilets: paypay },
+  { key: 'pia', venue: 'ぴあアリーナ', title: 'ぴあアリーナMM', en: 'PIA ARENA MM', prefecture: '神奈川県', src: 'https://pia-arena-mm.jp/floor/index.html', guide: 'https://pia-arena-mm.jp/floor/index.html', checked: '2026-12-28', w: 930, h: 860, levels: [1, 2, 3, 4], toilets: pia },
+  { key: 'glion', venue: 'GLION ARENA', title: 'GLION ARENA KOBE', en: 'GLION ARENA KOBE', prefecture: '兵庫県', src: 'https://www.totteikobe.jp/map/arena/', guide: 'https://www.totteikobe.jp/map/arena/', checked: '2026-12-28', w: 930, h: 620, levels: [1, 2, 5], toilets: glion },
+  { key: 'igarena', venue: 'IGアリーナ', en: 'IG Arena', prefecture: '愛知県', src: 'https://www.ig-arena.jp/floor/', guide: 'https://www.ig-arena.jp/floor/', checked: '2026-12-28', w: 930, h: 880, levels: [1, 2, 4], toilets: igarena },
+  { key: 'kokugikan', venue: '国技館', title: '両国国技館', en: 'Ryōgoku Kokugikan', prefecture: '東京都', src: 'https://www.sumo.or.jp/pdf/honbasho/kansen/tokyo/kannai_map.pdf', guide: 'https://www.sumo.or.jp/pdf/honbasho/kansen/tokyo/kannai_map.pdf', checked: '2026-12-28', w: 930, h: 960, levels: [1, 2], toilets: kokugikan },
 ];

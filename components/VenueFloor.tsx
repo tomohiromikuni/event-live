@@ -1,5 +1,5 @@
 'use client';
-import { Ajinomoto, ARENA_JUMPS, Ariake, BigSight, Budokan, Escon, Hamasta, KArena, KitaMesse, Koshien, MarineMesse, OsakaJo, PayPayDome, PortMesse, SaitamaArena, ToyotaArena, Vantelin, Yokoari } from './FloorArenas';
+import { Ajinomoto, ARENA_JUMPS, Ariake, BigSight, Budokan, Escon, GlionArena, Hamasta, IgArena, KArena, KitaMesse, Kokugikan, Koshien, MarineMesse, OsakaJo, PayPayDome, PiaArena, PortMesse, SaitamaArena, ToyotaArena, Vantelin, Yokoari } from './FloorArenas';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { floorFit, floorIcon, floorLabel, floorSex, FT, MK, MK_HALLS, type Floor, type FloorSex, type FloorToilet } from '@/lib/venueFloor';
 import { IX, IX_62, IX_63, IX_C2 } from '@/lib/venueFloorIntex';
@@ -267,7 +267,7 @@ function Kokuritsu({ ja, level }: { ja: boolean; level: number }) {
   );
 }
 
-const DRAW: Record<string, (p: { ja: boolean; level: number }) => ReactNode> = { makuhari: Makuhari, intex: Intex, sapporo: Sapporo, nissan: Nissan, kokuritsu: Kokuritsu, vantelin: Vantelin, yokoari: Yokoari, karena: KArena, osakajo: OsakaJo, escon: Escon, ajinomoto: Ajinomoto, bigsight: BigSight, ariake: Ariake, portmesse: PortMesse, marinemesse: MarineMesse, kitamesse: KitaMesse, koshien: Koshien, hamasta: Hamasta, ssa: SaitamaArena, budokan: Budokan, toyota: ToyotaArena, paypay: PayPayDome };
+const DRAW: Record<string, (p: { ja: boolean; level: number }) => ReactNode> = { makuhari: Makuhari, intex: Intex, sapporo: Sapporo, nissan: Nissan, kokuritsu: Kokuritsu, vantelin: Vantelin, yokoari: Yokoari, karena: KArena, osakajo: OsakaJo, escon: Escon, ajinomoto: Ajinomoto, bigsight: BigSight, ariake: Ariake, portmesse: PortMesse, marinemesse: MarineMesse, kitamesse: KitaMesse, koshien: Koshien, hamasta: Hamasta, ssa: SaitamaArena, budokan: Budokan, toyota: ToyotaArena, paypay: PayPayDome, pia: PiaArena, glion: GlionArena, igarena: IgArena, kokugikan: Kokugikan };
 /** 行きたい所へ寄るボタン（at＝図の上の範囲 x0, y0, x1, y1・level を指定すると階も切り替える） */
 const JUMPS: Record<string, { ja: string; en: string; at: [number, number, number, number]; level?: number }[]> = {
   ...ARENA_JUMPS,

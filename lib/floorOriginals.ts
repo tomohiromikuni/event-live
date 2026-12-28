@@ -24,6 +24,10 @@ export const FLOOR_ORIGINALS: Record<string, FloorOriginal[]> = {
   budokan: [],
   // 公式のデジタルマップは自動の読み取りを断っているので、図は出さずリンクだけ
   paypay: [],
+  pia: [1, 2, 3, 4].map((n) => ({ url: `https://pia-arena-mm.jp/assets/images/floor/floor_img0${n}_pc.jpg`, levels: [n] })),
+  glion: ([[1, 1], [2, 2], [5, 3]] as const).map(([n, pdf]) => ({ url: 'https://www.totteikobe.jp/pdf/map/map_floor.pdf', pdf, via: true, levels: [n] })),
+  igarena: [1, 2, 4].map((n) => ({ url: `https://www.ig-arena.jp/assets/img/floor/floor-${n}f-map.png`, levels: [n] })),
+  kokugikan: [{ url: 'https://www.sumo.or.jp/pdf/honbasho/kansen/tokyo/kannai_map.pdf', pdf: 1, via: true }],
   // 住所の最後の文字は、公式サイトが図を差し替えると変わる
   toyota: ([[3, '33d7735d'], [4, '76b18bfa'], [5, '4264683d']] as const).map(([n, h]) => ({ url: `https://www.toyota-arena-tokyo.jp/_next/static/media/img_floormap_${n}f.${h}.jpg`, levels: [n] })),
   sapporo: [{ url: `${SP}map-soccer-1f.jpg`, levels: [1] }, { url: `${SP}map-soccer-2f.jpg`, levels: [2] }, { url: `${SP}map-3f4f.jpg`, levels: [3] }, { url: `${SP}map-b2f.jpg`, levels: [-2] }],
