@@ -483,21 +483,20 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
       )}
       {/* 検索エンジン向けの見出し（画面には出さない。すぐ下の「いまの混雑」が同じ役目） */}
       {/* グッズ売り場の列（ライブ・フェス・展示場の催しだけ・運営者の判断 2026-12-28・日本語版のみ・地図には出さない） */}
-      {/* 始まる前は入場の列、始まったらグッズが先（運営者の依頼 2026-12-28）。前の日までと参拝の列は、グッズが先のまま */}
-      {goods && <LiveOrder serverNow={nowMs} windows={queue === 'gate' && ongoing ? gateWindows(e, today) : []}
-        gate={queue && <QueueCard kind={queue} eventId={e.id} initial={goods} serverNow={nowMs} open={postable} share={{ event: e.name, base, path: eventPath, tags: goodsTags(e), scale: scaleOf(e) }} />}
+      {/* 始まる前は入場の列、始まったらグッズが先・ライブとスポーツはそのあとにトイレ → コインロッカー（公式で場所が分かるものだけ）（運営者の依頼 2026-12-28）。前の日までと参拝の列は、グッズが先のまま */}
+      <LiveOrder hall={hall} serverNow={nowMs} windows={queue === 'gate' && ongoing ? gateWindows(e, today) : []}
+        gate={goods && queue && <QueueCard kind={queue} eventId={e.id} initial={goods} serverNow={nowMs} open={postable} share={{ event: e.name, base, path: eventPath, tags: goodsTags(e), scale: scaleOf(e) }} />}
         goods={<>
         {goods && goodsOn && <GoodsCard past={past} eventId={e.id} items={items} toilet={toiletOk} pickOnly={!!e.goods_pick} shops={goodsShops(e.goods_shops)} note={e.goods_note ?? ''} share={{ event: e.name, base, path: eventPath, tags: goodsTags(e), scale: scaleOf(e) }} initial={goods} serverNow={nowMs} open={postable} link={/^https?:/.test(e.goods_src ?? '') ? e.goods_src! : e.official_url} />}
         {/* 商品ごとの「まだある・残りわずか・売り切れ」（運営者の依頼 2026-12-28・公式の商品名があるものだけ） */}
         {goods && goodsOn && items.length > 0 && <GoodsItems eventId={e.id} shops={goodsShops(e.goods_shops)} items={items} link={[e.goods_items_src, e.goods_src].find((u) => /^https?:/.test(u ?? '')) ?? ''} pickOnly={!!e.goods_pick} past={past} toilet={toiletOk} share={{ event: e.name, base, path: eventPath, tags: goodsTags(e), scale: scaleOf(e) }} initial={goods} serverNow={nowMs} open={postable} />}
-        {/* コインロッカーの場所と空き（館内図のある会場・公式で場所が分かるものだけ・運営者の判断 2026-12-28） */}
-        {goods && !!lockers?.places.length && <LockerCard eventId={e.id} floor={lockers.floor} places={lockers.places} info={lockers.info} src={lockers.src} initial={goods} serverNow={nowMs} open={postable} />}
-        </>} />}
-      <EventLive hall={hall} goodsOnly={goodsOnly} eventId={e.id} eventSlug={e.slug} eventName={e.name} canvas={{ w: e.map_w, h: e.map_h }} geo={e.map_mode === 'geo'} simple={e.map_mode === 'simple'} center={e.lat || e.lng ? [e.lat, e.lng] : undefined} venueLevel={venueLevel} venuePrev={raw?.loc_src === 'prev'} venueName={goodVenueName(e.venue_name) && e.venue_name.length <= 20 ? e.venue_name : undefined} areaName={areas[0] ? (areas[0] === cityShort(e.city) ? e.city : areas[0]) : undefined} categories={categories} spots={spots} shapes={shapes}
+        </>}
+        locker={goods && !!lockers?.places.length && <LockerCard eventId={e.id} floor={lockers.floor} places={lockers.places} info={lockers.info} src={lockers.src} initial={goods} serverNow={nowMs} open={postable} />}
+        live={<EventLive hall={hall} goodsOnly={goodsOnly} eventId={e.id} eventSlug={e.slug} eventName={e.name} canvas={{ w: e.map_w, h: e.map_h }} geo={e.map_mode === 'geo'} simple={e.map_mode === 'simple'} center={e.lat || e.lng ? [e.lat, e.lng] : undefined} venueLevel={venueLevel} venuePrev={raw?.loc_src === 'prev'} venueName={goodVenueName(e.venue_name) && e.venue_name.length <= 20 ? e.venue_name : undefined} areaName={areas[0] ? (areas[0] === cityShort(e.city) ? e.city : areas[0]) : undefined} categories={categories} spots={spots} shapes={shapes}
         initialReports={reports} serverNow={nowMs} postable={postable} stopped={!!stopped} postBlockedReason={blocked}
         official={{ parking: e.parking_info, shuttle: hide.has('shuttle') ? '' : e.shuttle_info, traffic: e.traffic_info, toilet: hide.has('toilet') ? '' : e.toilet_info, food: e.food_info }} hide={[...hide]}
         share={!e.is_sample && e.published ? { eventName: e.name, base, path: eventPath, tags: liveTags } : undefined}
-        pins={pins} lang={lang} spotNames={en?.spots} staff={staffNow} officialUrl={e.official_url} officialX={e.official_x ?? ''} area={`${e.prefecture}${e.city ?? ''}`} />
+        pins={pins} lang={lang} spotNames={en?.spots} staff={staffNow} officialUrl={e.official_url} officialX={e.official_x ?? ''} area={`${e.prefecture}${e.city ?? ''}`} />} />
 
       {/* ガイドマップの受け付け（案B・運営者の依頼 2026-12：独立させて「みんなに伝える」の上に。ガイドマップから置いた施設がまだ無いときだけ。スタジアム・ドームなどの会場では出さない） */}
       {lang === 'ja' && !e.is_sample && e.published && !spots.some((s) => s.source === 'guide') && !isBigVenue(e.venue_name) && (
