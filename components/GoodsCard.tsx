@@ -1,4 +1,5 @@
 'use client';
+import { askFirst } from './FirstPost';
 import { useEffect, useState } from 'react';
 import { GOODS_OPTIONS, peopleFor, GOODS_END, GOODS_SOLD, goodsNow, goodsSold, similarPast, type GoodsItem, type GoodsReport, type PastGoods } from '@/lib/goods';
 import ToiletAsk from './ToiletAsk';
@@ -35,7 +36,7 @@ export default function GoodsCard({ eventId, shops, initial, serverNow, open, li
     return (await r.json()) as { ok: boolean; error?: string; report?: GoodsReport };
   };
   async function tap(shop: string, value: string) {
-    if (busy) return;
+    if (busy || !(await askFirst())) return;
     setBusy(true); setErr('');
     try {
       const r = await send({ eventId, shop, value });

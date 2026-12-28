@@ -1,4 +1,5 @@
 'use client';
+import { askFirst } from './FirstPost';
 import { cleanNote } from '@/lib/noteClean';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
@@ -477,7 +478,7 @@ export default function EventLive(p: Props) {
   };
 
   async function post(spotId: number, value: string) {
-    if (posting) return;
+    if (posting || !(await askFirst())) return;
     const target = spotById.get(spotId);
     const sex: VoteSex = target && catById.get(target.category_id)?.slug === 'toilet' ? fixedSex(target) ?? (toiletSex === 'male' ? 'm' : 'f') : '';
     setPosting(true);
@@ -585,6 +586,7 @@ export default function EventLive(p: Props) {
   }, [sheetOpen]);
 
   async function votePin(spotId: number, vote: number) {
+    if (!(await askFirst())) return;
     try {
       const res = await fetch('/api/pins/vote', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ spotId, vote }) });
       const d = await res.json();
@@ -594,6 +596,7 @@ export default function EventLive(p: Props) {
   }
   async function reportPin(kind: 'toilet' | 'parking') {
     setPinMenu(false);
+    if (!(await askFirst())) return;
     if (!('geolocation' in navigator)) { setToast({ msg: t('この端末では現在地を使えません'), error: true }); return; }
     setToast({ msg: t('現在地を確認しています…') });
     navigator.geolocation.getCurrentPosition(async (pos) => {

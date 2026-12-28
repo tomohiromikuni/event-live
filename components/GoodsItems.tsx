@@ -1,4 +1,5 @@
 'use client';
+import { askFirst } from './FirstPost';
 import { useEffect, useState } from 'react';
 import { GOODS_SIZES, ITEM_OPTIONS, goodsGroups, itemState, partLabel, similarPast, type GoodsItem, type GoodsReport, type ItemState, type PastGoods } from '@/lib/goods';
 import { clockTime, levelColor, relTime } from '@/lib/freshness';
@@ -38,7 +39,7 @@ export default function GoodsItems({ eventId, shops, items, link, pickOnly, init
 
   /** value が空なら取り消し */
   async function send(item: string, value: string, size = '') {
-    if (busy) return;
+    if (busy || !(await askFirst())) return;
     setBusy(true); setErr('');
     try {
       const r = (await (await fetch('/api/goods', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ eventId, shop, item, value, size }) })).json()) as { ok: boolean; error?: string; report?: GoodsReport; removed?: number };

@@ -1,4 +1,5 @@
 'use client';
+import { askFirst } from './FirstPost';
 import { useEffect, useState } from 'react';
 import { goodsNow, peopleFor, type GoodsReport } from '@/lib/goods';
 import { QUEUES, queueOptions, type QueueKind } from '@/lib/queues';
@@ -26,7 +27,7 @@ export default function QueueCard({ kind, eventId, initial, serverNow, open, sha
   }, [skew]);
 
   const send = async (body: object, fail: string, ok: (r: { report?: GoodsReport }) => void) => {
-    if (busy) return;
+    if (busy || !(await askFirst())) return;
     setBusy(true); setErr('');
     try {
       const r = (await (await fetch('/api/goods', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json()) as { ok: boolean; error?: string; report?: GoodsReport };

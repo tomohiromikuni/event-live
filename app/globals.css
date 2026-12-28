@@ -2122,6 +2122,14 @@ html:not([lang="ja"]) .fb-tx small { font-size: 11px; white-space: nowrap; overf
 .want-err { margin: 0 0 10px; font-size: 14px; font-weight: 700; color: var(--danger); }
 .want-b { width: 100%; min-height: 48px; border: var(--pop-border); border-radius: 14px; box-shadow: var(--shadow); background: var(--brand); color: #fff; font: inherit; font-size: 16px; font-weight: 900; cursor: pointer; }
 .want-b:disabled { opacity: .6; }
+.fp { width: min(340px, calc(100vw - 32px)); margin: auto; padding: 0; background: #fff; color: var(--ink); border: 3px solid var(--ink); border-radius: 22px; box-shadow: 0 5px 0 var(--ink); text-align: center; }
+.fp::backdrop { background: rgba(20, 16, 40, .55); }
+.fp > div { padding: 22px 16px 12px; }
+.fp p { white-space: pre-line; margin: 0 0 16px; font-size: 14.5px; line-height: 1.7; text-wrap: balance; }
+.fp #fp-h { margin-bottom: 8px; font-size: 18px; font-weight: 900; line-height: 1.4; }
+.fp button { width: 100%; font: inherit; cursor: pointer; }
+.fp-y { min-height: 50px; border: var(--pop-border); border-radius: 14px; box-shadow: var(--shadow); background: var(--brand); color: #fff; font-weight: 900 !important; font-size: 16px !important; }
+.fp-n { min-height: 44px; margin-top: 6px; border: 0; background: none; color: var(--muted); font-weight: 700 !important; font-size: 14px !important; }
 .want-ok { margin: 12px 0 0; font-size: 14px; font-weight: 700; }
 .want-thx { margin: 0; font-size: 18px; font-weight: 900; }
 .want-thx + .want-sub { margin-bottom: 0; }

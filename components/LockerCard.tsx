@@ -1,4 +1,5 @@
 'use client';
+import { askFirst } from './FirstPost';
 import { useEffect, useState } from 'react';
 import { goodsNow, type GoodsReport } from '@/lib/goods';
 import { LOCKER_OPTIONS, lockerShop, type Locker } from '@/lib/lockers';
@@ -32,7 +33,7 @@ export default function LockerCard({ eventId, floor, places, info, src, initial,
   }, [skew]);
 
   async function tap(shop: string, value: string) {
-    if (busy) return;
+    if (busy || !(await askFirst())) return;
     setBusy(true); setErr('');
     try {
       const r = (await (await fetch('/api/goods', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ eventId, shop, value }) })).json()) as { ok: boolean; error?: string; report?: GoodsReport };
