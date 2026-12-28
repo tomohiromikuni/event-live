@@ -87,8 +87,13 @@ export const VENUES = {
     toilet: '館内のトイレは、1階・2階・3階・地下2階などにあります。車いす・オストメイト対応、おむつ替えの場所も公式のフロアマップにのっています。' },
   suita: { venue: 'パナソニックスタジアム吹田', pref: '大阪府', city: '吹田市', address: '大阪府吹田市千里万博公園3-3', lat: 34.80261, lng: 135.53817, src: 'https://www.suitacityfootballstadium.jp/', parking: '', notice: '', toilet: '' },
   hiroshima: { venue: 'エディオンピースウイング広島', pref: '広島県', city: '広島市中区', address: '広島県広島市中区基町15-2-1', lat: 34.40156, lng: 132.45337, src: 'https://hiroshima-stadiumpark.jp/', parking: '', notice: '', toilet: '' },
+  // 2026-12-28 に追加（VTuber・2.5次元の公式日程から・lib/collect/fanCalendar.ts）。lat が 0 のものは、ページを作るときに住所から探す
+  garden: { venue: '東京ガーデンシアター', pref: '東京都', city: '江東区', address: '東京都江東区有明2-1-6', lat: 35.638543, lng: 139.792928, src: 'https://www.shopping-sumitomo-rd.com/tokyo_garden_theater/', parking: '', notice: '', toilet: '' },
+  messe: { venue: '幕張メッセ', pref: '千葉県', city: '千葉市美浜区', address: '千葉県千葉市美浜区中瀬2-1', lat: 35.64717, lng: 140.03413, src: 'https://www.m-messe.co.jp/', parking: '', notice: '', toilet: '' },
+  sundome: { venue: 'サンドーム福井', pref: '福井県', city: '越前市', address: '福井県越前市瓜生町5-1-1', lat: 0, lng: 0, src: '', parking: '', notice: '', toilet: '' },
+  skyexpo: { venue: 'Aichi Sky Expo（愛知県国際展示場）', pref: '愛知県', city: '常滑市', address: '愛知県常滑市セントレア5-10-1', lat: 0, lng: 0, src: '', parking: '', notice: '', toilet: '' },
 } satisfies Record<string, V>;
-export type E = { v: keyof typeof VENUES; slug: string; /** 同じ催しがもうあるかを見る言葉 */ like: string; name: string; what: string; from: string; to: string; time: string; genre?: 'sports' | 'music' | 'marche'; url?: string; parking?: string; notice?: string };
+export type E = { v: keyof typeof VENUES; slug: string; /** 同じ催しがもうあるかを見る言葉 */ like: string; name: string; what: string; from: string; to: string; time: string; genre?: 'sports' | 'music' | 'marche'; url?: string; parking?: string; notice?: string; pos?: [number, number] };
 const EVENTS: E[] = [
   { v: 'vantelin', slug: 'rizin-vantelin-dome', like: 'RIZIN', name: '超RIZIN.6 大晦日（バンテリンドーム ナゴヤ）', what: '超RIZIN.6', genre: 'sports', from: '2026-12-31', to: '2026-12-31', time: '11:00開場・13:00開始', url: 'https://www.nagoya-dome.co.jp/newstopics/event/2026/12/26-2176.php',
     parking: '会場の駐車場は8:00から入れます。入れるのは20:00まで。公式は電車・バスをすすめています。最寄りの駅はナゴヤドーム前矢田駅。', notice: '駐車場に入れるのは 8:00〜20:00（公式は電車・バスをすすめています）' },
@@ -229,7 +234,7 @@ export async function insertArenaEvent(q: Q, e: E): Promise<boolean> {
       parking_info, shuttle_info, traffic_info, toilet_info, crowd_info, ticket_info, notice, notice_src, notice_at, lat, lng, loc_src, loc_at, recurring, special, published, is_sample, created_at, updated_at)
     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'',$12,$13,'2026-12-27',$14,'','',$15,'','',$16,$17,$18,$19,$20,'manual',$21,0,1,1,0,$21,$21)
     ON CONFLICT (slug) DO NOTHING RETURNING id`, [e.slug, e.name, g.id, v.pref, v.city, v.venue, v.address, e.from, e.to, e.time, summary, e.url ?? v.src, e.url ?? v.src, e.parking ?? v.parking, v.toilet,
-    notice, notice ? (e.notice ? e.url ?? v.src : v.src) : '', now, v.lat, v.lng, now]);
+    notice, notice ? (e.notice ? e.url ?? v.src : v.src) : '', now, e.pos?.[0] ?? v.lat, e.pos?.[1] ?? v.lng, now]);
   if (row) await enableSimpleMode(q, row.id); // 地図・館内のトイレは定期実行が入れる（0円）
   return !!row;
 }

@@ -13,13 +13,13 @@ type Day = { date: string; act: string; time: string; genre: 'music' | 'sports' 
 type Src = { v: keyof typeof VENUES; slug: string; short: string; pages: (today: string) => string[]; parse: (lines: string[], url: string) => Day[] };
 
 /** 画面の文字だけを1行ずつ（コメント・スクリプトは外す） */
-const linesOf = (html: string) => html.replace(/<!--[\s\S]*?-->/g, '').replace(/<(script|style)[\s\S]*?<\/\1>/gi, '').replace(/<[^>]+>/g, '\n')
-  .replace(/&amp;/g, '&').replace(/&#0?39;|&rsquo;|&lsquo;/g, '’').replace(/&quot;/g, '"').replace(/&nbsp;/g, ' ').split('\n').map((x) => x.replace(/\s+/g, ' ').trim()).filter(Boolean);
+export const linesOf = (html: string) => html.replace(/<!--[\s\S]*?-->/g, '').replace(/<(script|style)[\s\S]*?<\/\1>/gi, '').replace(/<[^>]+>/g, '\n')
+  .replace(/&amp;/g, '&').replace(/&#0?39;|&rsquo;|&lsquo;/g, '’').replace(/&#0?38;/g, '&').replace(/&quot;/g, '"').replace(/&nbsp;/g, ' ').split('\n').map((x) => x.replace(/\s+/g, ' ').trim()).filter(Boolean);
 const months = (today: string, n: number) => Array.from({ length: n }, (_, i) => { const m = Number(today.slice(5, 7)) - 1 + i, y = Number(today.slice(0, 4)) + Math.floor(m / 12); return [y, (m % 12) + 1] as const; });
-const p2 = (n: number | string) => String(n).padStart(2, '0');
+export const p2 = (n: number | string) => String(n).padStart(2, '0');
 
 /** 検索されやすい名前に（公演の題名だけでは、だれの公演か分かりにくいもの） */
-const ALIAS: [RegExp, string][] = [[/Bruno Mars/i, 'ブルーノ・マーズ'], [/Prema World Tour|Fujii Kaze/i, '藤井風'], [/Maroon 5/i, 'マルーン5'], [/BON JOVI/i, 'ボン・ジョヴィ'], [/SAKANAQUARIUM/i, 'サカナクション'], [/Hey! ?Say! ?JUMP/i, 'Hey! Say! JUMP'],
+const ALIAS: [RegExp, string][] = [[/Bruno Mars/i, 'ブルーノ・マーズ'], [/Inui Toko/i, '戌亥とこ'], [/Prema World Tour|Fujii Kaze/i, '藤井風'], [/Maroon 5/i, 'マルーン5'], [/BON JOVI/i, 'ボン・ジョヴィ'], [/SAKANAQUARIUM/i, 'サカナクション'], [/Hey! ?Say! ?JUMP/i, 'Hey! Say! JUMP'],
   [/ラブライブ[!！]フェス/, 'ラブライブ！フェス'], [/Da-iCE/, 'Da-iCE'], [/MAZZEL/, 'MAZZEL'], [/LAPOSTA/, 'LAPOSTA'], [/ライスボウル/, 'ライスボウル アメフト日本選手権'], [/WRESTLE KINGDOM/, '新日本プロレス WRESTLE KINGDOM'], [/井上尚弥/, '井上尚弥 世界タイトルマッチ']];
 export function actName(title: string): string {
   const a = ALIAS.find(([re]) => re.test(title));
@@ -90,7 +90,7 @@ const SOURCES: Src[] = [
     } },
 ];
 
-const md = (d: string) => `${Number(d.slice(5, 7))}/${Number(d.slice(8))}`;
+export const md = (d: string) => `${Number(d.slice(5, 7))}/${Number(d.slice(8))}`;
 /** 同じ公演の続いた日を1つに（2日までの空きは休演日） */
 export function groupDays(days: Day[]): { act: string; genre: Day['genre']; from: string; to: string; time: string }[] {
   const by = new Map<string, Day[]>();
@@ -123,7 +123,7 @@ export function parseJfa(ls: string[], year: number): { date: string; cup: strin
   return out;
 }
 
-async function save(q: Q, e: E): Promise<'new' | 'fixed' | ''> {
+export async function save(q: Q, e: E): Promise<'new' | 'fixed' | ''> {
   const v = VENUES[e.v];
   if (e.genre === 'sports' && !SPORTS_ONLY.has(e.slug)) return '';
   const [mine] = await q<{ id: number; time_text: string; start_date: string; end_date: string; summary: string }>('SELECT id, time_text, start_date, end_date, summary FROM events WHERE slug = $1', [e.slug]);
@@ -136,6 +136,12 @@ async function save(q: Q, e: E): Promise<'new' | 'fixed' | ''> {
   // 同じ会場・同じ日のページ（手で足したもの・自動収集のもの）があれば作らない
   const [same] = await q("SELECT id FROM events WHERE prefecture = $1 AND start_date <= $3 AND end_date >= $2 AND is_sample = 0 AND published = 1 AND venue_name ~ $4 LIMIT 1", [v.pref, e.from, e.to, e.like]);
   if (same) return '';
+  if (!v.lat && !e.pos) { // 位置をまだ持っていない会場：住所・会場名から探す（0円）。分からなければ次の日にもう一度
+    const { locateVenue } = await import('../venueLocate');
+    const hit = await locateVenue({ prefecture: v.pref, city: v.city, venue_name: v.venue, address: v.address, official_url: '', source_url: '' }).catch(() => null);
+    if (!hit) return '';
+    e = { ...e, pos: hit.pos };
+  }
   return (await insertArenaEvent(q, e)) ? 'new' : '';
 }
 

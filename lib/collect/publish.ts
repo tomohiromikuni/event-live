@@ -77,7 +77,7 @@ const TOUR_RE = /\bTOUR\b(?!\s*DE\b)/i;
 const HALL_RE = /(ドーム|アリーナ|ホール|劇場|会館|文化センター|DOME|ARENA|HALL)/i;
 const SHOW_RE = /(コンサート|ライブ|LIVE|公演|リサイタル|CONCERT|KONZERT)/i;
 /** 全国の大型ライブの会場（運営者の判断 2026-12-28：ドーム・武道館などの大型ライブは最重要で載せる＝前の「屋内の公演は載せない」より優先）。小さなホール・劇場は今までどおり載せない */
-export const BIG_LIVE_RE = /東京ドーム(?!シティ|ホテル)|Kanadevia Hall|TOKYO DOME CITY HALL|京セラドーム|バンテリンドーム|PayPayドーム|札幌ドーム|プレミストドーム|ベルーナドーム|日本武道館|(さいたまスーパー|GMO)アリーナ|Kアリーナ|横浜アリーナ|ぴあアリーナ|有明アリーナ|TOYOTA ARENA|ららアリーナ|代々木第[一1]|大阪城ホール|IGアリーナ|GLION ARENA|マリンメッセ福岡|真駒内.*アリーナ|セキスイハイムスーパーアリーナ|ガイシホール|神戸ワールド記念ホール|広島グリーンアリーナ|幕張メッセ|国立競技場|日産スタジアム|味の素スタジアム|エコパアリーナ|沖縄(サントリー)?アリーナ/i;
+export const BIG_LIVE_RE = /東京ドーム(?!シティ|ホテル)|Kanadevia Hall|東京ガーデンシアター|サンドーム福井|TOKYO DOME CITY HALL|京セラドーム|バンテリンドーム|PayPayドーム|札幌ドーム|プレミストドーム|ベルーナドーム|日本武道館|(さいたまスーパー|GMO)アリーナ|Kアリーナ|横浜アリーナ|ぴあアリーナ|有明アリーナ|TOYOTA ARENA|ららアリーナ|代々木第[一1]|大阪城ホール|IGアリーナ|GLION ARENA|マリンメッセ福岡|真駒内.*アリーナ|セキスイハイムスーパーアリーナ|ガイシホール|神戸ワールド記念ホール|広島グリーンアリーナ|幕張メッセ|国立競技場|日産スタジアム|味の素スタジアム|エコパアリーナ|沖縄(サントリー)?アリーナ/i;
 export const indoorConcert = (name: string, venue?: string | null) =>
   !BIG_LIVE_RE.test(`${venue ?? ''} ${name}`) && (INDOOR_RE.test(name) || TOUR_RE.test(name) || (SHOW_RE.test(name) && HALL_RE.test(`${venue ?? ''} ${name}`))) && !/(カウントダウン|COUNTDOWN|年越)/i.test(name);
 
