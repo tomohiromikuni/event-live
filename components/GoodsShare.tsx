@@ -4,7 +4,7 @@ import type { GoodsReport } from '@/lib/goods';
 import { GOODS_PEOPLE } from '@/lib/goods';
 import { goodsImage } from '@/lib/goodsImage';
 import { clockTime, levelColor } from '@/lib/freshness';
-import { composePost, lineShare, shareUrl, xIntent } from '@/lib/share';
+import { composePost, shareUrl, xIntent } from '@/lib/share';
 
 export type GoodsShareInfo = { event: string; base: string; path: string; tags: string[] };
 
@@ -40,7 +40,6 @@ export default function GoodsShare({ eventId, r, s }: { eventId: number; r: Good
       <div>
         <a className="x" href={xIntent(composePost(lines, url('x_live'), s.tags))} target="_blank" rel="noopener noreferrer" onClick={() => rec('x')}>𝕏 投稿</a>
         <button type="button" className="ig" disabled={!file} onClick={() => void insta()}>📷 インスタ</button>
-        <a className="ln" href={lineShare(composePost(lines, url('line_live'), s.tags, 1000))} target="_blank" rel="noopener noreferrer" onClick={() => rec('line')}>LINE</a>
       </div>
       <small className="gd-shn">{msg || 'インスタは、ストーリーズ用の画像ができます'}</small>
     </div>
