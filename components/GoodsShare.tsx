@@ -40,7 +40,7 @@ export default function GoodsShare({ eventId, r, s }: { eventId: number; r: Good
       <p>この情報を、X・インスタにも出しませんか？</p>
       <div>
         <a className="x" href={xIntent(composePost(lines, url('x_live'), s.tags))} target="_blank" rel="noopener noreferrer" onClick={() => rec('x')}>𝕏 投稿</a>
-        <button type="button" className="ig" disabled={!file} onClick={() => void insta()}>📷 インスタ</button>
+        <button type="button" className="ig" disabled={!file} onClick={() => void insta()}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="2.5" y="2.5" width="19" height="19" rx="5.5" /><circle cx="12" cy="12" r="4.4" /><circle cx="17.4" cy="6.6" r="1.3" fill="currentColor" stroke="none" /></svg>インスタ</button>
       </div>
       <small className="gd-shn">{msg || 'インスタは、ストーリーズ用の画像ができます'}</small>
     </div>

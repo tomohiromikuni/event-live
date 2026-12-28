@@ -2145,8 +2145,9 @@ html:not([lang="ja"]) .fb-tx small { font-size: 11px; white-space: nowrap; overf
 .gd-v small { display: block; font-size: 11.5px; color: #5b556e; margin-top: 3px; font-weight: 700; }
 .gd-v small strong { color: #dc2626; font-size: 13px; }
 .gd-q { font-size: 13px; font-weight: 700; color: #5b556e; margin: 4px 0 6px; }
-.gd-g { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.gd-g { display: grid; grid-template-columns: 1.25fr 1fr 1fr; gap: 6px; }
 .gd-g button, .gd-p button { border: 2px solid var(--ink); border-radius: 12px; min-height: 46px; padding: 4px; font: inherit; font-weight: 900; font-size: 14.5px; background: #fff; color: var(--ink); display: flex; align-items: center; justify-content: center; gap: 7px; cursor: pointer; }
+.gd-g button { font-size: clamp(12px, 3.5vw, 14px); gap: 5px; padding: 4px 2px; white-space: nowrap; }
 .gd-g button[aria-pressed='true'], .gd-p button[aria-pressed='true'] { background: #ffe08a; }
 .gd-g u { width: 11px; height: 11px; border-radius: 50%; flex: none; }
 .gd-p { background: #fff7d6; border-radius: 12px; padding: 10px; margin-top: 10px; }
@@ -2164,10 +2165,15 @@ html:not([lang="ja"]) .fb-tx small { font-size: 11px; white-space: nowrap; overf
 .gd-sh p { margin: 0 0 8px; font-weight: 900; font-size: 14px; }
 .gd-sh small { font-weight: 700; color: #5b556e; font-size: 11.5px; }
 .gd-sh div { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
-.gd-sh a, .gd-sh button { display: flex; align-items: center; justify-content: center; min-height: 46px; border: 2px solid var(--ink); border-radius: 10px; font: inherit; font-weight: 900; font-size: 13.5px; text-decoration: none; color: #fff; cursor: pointer; padding: 0; }
-.gd-sh .x { background: #0f1419; } .gd-sh .ig { background: #c13584; }
+.gd-sh a, .gd-sh button { display: flex; align-items: center; justify-content: center; min-height: 46px; border: 2px solid var(--ink); border-radius: 10px; font: inherit; font-weight: 900; font-size: 13.5px; text-decoration: none; color: #fff; cursor: pointer; padding: 0; gap: 7px; }
+.gd-sh .x { background: #0f1419; } .gd-sh .ig { background: linear-gradient(90deg, #7a35b8, #c1307d 55%, #cf3a4a); }
 .gd-shn { display: block; margin-top: 6px; }
-.gd-so { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin: 10px 0 0; font-size: 13px; }
-.gd-so b { color: #b91c1c; font-weight: 900; }
-.gd-so small { color: #5b556e; font-weight: 700; }
-.gd-so a { color: #1d4ed8; font-weight: 700; }
+.gd-so { border-top: 1.5px dashed #d9d3c4; margin-top: 12px; padding-top: 10px; }
+.gd-so div { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.gd-so p { margin: 0; display: grid; min-width: 0; }
+.gd-so b { font-weight: 900; font-size: 13.5px; }
+.gd-so small { color: #5b556e; font-weight: 700; font-size: 11.5px; }
+.gd-so small strong { color: #b91c1c; font-weight: 900; }
+.gd-so button { flex: none; display: flex; align-items: center; gap: 5px; border: 2px solid var(--ink); border-radius: 999px; min-height: 44px; padding: 4px 14px; font: inherit; font-weight: 900; font-size: 13px; background: #fff; color: var(--ink); cursor: pointer; }
+.gd-so button[aria-pressed='true'] { background: #ffe08a; }
+.gd-so a { display: inline-block; padding: 6px 0; font-size: 13px; color: #1d4ed8; font-weight: 700; }

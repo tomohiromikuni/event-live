@@ -69,16 +69,21 @@ export default function GoodsCard({ eventId, shops, initial, serverNow, open, li
         <p className="gd-q" role="status">{mine ? '✅ 投稿しました。ありがとうございます！' : 'いま見た状況をタップ'}</p>
         <div className="gd-g">
           {GOODS_OPTIONS.map((o) => <button key={o.value} type="button" disabled={busy} aria-pressed={mine?.value === o.value} onClick={() => void tap(shop, o.value)}><u style={{ background: levelColor(o.level) }} />{o.label}</button>)}
-          <button type="button" disabled={busy} aria-pressed={mine?.value === GOODS_SOLD.value} onClick={() => void tap(shop, GOODS_SOLD.value)}><span aria-hidden>🏷️</span>売り切れあり</button>
         </div>
-        {(() => {
-          const sold = goodsSold(list, shop);
-          return sold && <p className="gd-so"><b>🏷️ 売り切れの投稿 {sold.n}人</b><small>{relTime(sold.at, now)}</small><a href={xSearch} target="_blank" rel="noopener noreferrer">何が売り切れた？ Xで見る ↗</a></p>;
-        })()}
         {mine?.value === 'long' && (
           <div className="gd-p"><p>だいたい何人くらい？<small>（任意）</small></p>
             <div>{GOODS_PEOPLE.map((x) => <button key={x.value} type="button" disabled={busy} aria-pressed={mine.people === x.value} onClick={() => void people(x.value)}>{x.ask}</button>)}</div></div>
         )}
+        {(() => {
+          const sold = goodsSold(list, shop);
+          return (
+            <div className="gd-so">
+              <div><p><b>グッズの売り切れ</b><small>{sold ? <><strong>{sold.n}人が投稿</strong>・{relTime(sold.at, now)}</> : '見かけたら教えてください'}</small></p>
+                <button type="button" disabled={busy} aria-pressed={mine?.value === GOODS_SOLD.value} onClick={() => void tap(shop, GOODS_SOLD.value)}><span aria-hidden>🏷️</span>売り切れあり</button></div>
+              {sold && <a href={xSearch} target="_blank" rel="noopener noreferrer">何が売り切れた？ Xで見る ↗</a>}
+            </div>
+          );
+        })()}
         {mine && list.some((r) => r.id === mine.id) && <GoodsShare eventId={eventId} r={list.find((r) => r.id === mine.id)!} s={share} />}
         {err && at === shop && <p className="gd-err" role="alert">{err}</p>}
       </div>
