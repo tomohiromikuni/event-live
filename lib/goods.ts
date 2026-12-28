@@ -11,7 +11,7 @@ export const GOODS_OPTIONS = [
   { value: 'some', label: '少し並ぶ', level: 1 },
   { value: 'long', label: '長い列', level: 3 },
 ] as const;
-/** 「売り切れが出ている」（運営者の判断 2026-12-28）：何が売り切れたかは書かせず、X の検索に任せる。列の投稿とは別に数え、その日のあいだ出す */
+/** 「売り切れが出ている」（運営者の判断 2026-12-28）：何が売り切れたかは書かせず、公式の商品名（events.goods_items）があれば選んでもらう。無ければ X の検索に任せる。列の投稿とは別に数え、その日のあいだ出す */
 export const GOODS_SOLD = { value: 'soldout', label: '売り切れあり', level: 4 } as const;
 /** 「長い列」を押した人にだけ聞く、だいたいの人数（任意） */
 export const GOODS_PEOPLE = [{ value: 50, ask: '50人くらい', show: '約50人' }, { value: 100, ask: '100人くらい', show: '約100人' }, { value: 200, ask: '200人以上', show: '200人以上' }] as const;
@@ -20,6 +20,10 @@ export const MAX_SHOPS = 5;
 /** 公式で確かめられた売り場の名前（「／」区切り・5か所まで）。無ければ「グッズ売り場の列」1つだけ */
 export const goodsShops = (s?: string | null): string[] =>
   [...new Set((s ?? '').split(/[／\n]/).map((x) => x.replace(/\s+/g, ' ').trim()).filter((x) => x && x.length <= 24))].slice(0, MAX_SHOPS);
+
+/** 公式に載っている商品の名前（「／」区切り・30点まで） */
+export const goodsItems = (s?: string | null): string[] =>
+  [...new Set((s ?? '').split(/[／\n]/).map((x) => x.replace(/\s+/g, ' ').trim()).filter((x) => x && x.length <= 24))].slice(0, 30);
 
 type E = { name: string; genre_slug: string; venue_name: string | null; start_date: string; end_date: string; goods_on?: number; goods_shops?: string };
 const EXPO_RE = /(幕張メッセ|ビッグサイト|東京国際展示場|インテックス大阪|ポートメッセ|Sky ?Expo|パシフィコ横浜|マリンメッセ|ツインメッセ|北九州メッセ)/i;
@@ -51,7 +55,7 @@ export function goodsTags(e: { name: string; venue_name: string | null; hashtags
   return [...new Set([OFFICIAL_TAG, ...(own.some(Boolean) ? own : [cleanTag(n)])].filter((t): t is string => !!t))].slice(0, 4);
 }
 
-export type GoodsReport = { id: number; shop: string; value: string; label: string; level: number; people: number; created_at: number; who: string };
+export type GoodsReport = { item: string; id: number; shop: string; value: string; label: string; level: number; people: number; created_at: number; who: string };
 /** 売り場の「いまの列」。トイレと同じ多数決。1時間以上前のものは出さない。人数は「長い列」の人の中でいちばん多い答え（同じ数に割れたら出さない） */
 export function goodsNow(all: GoodsReport[], shop: string, now: number): (Consensus<GoodsReport> & { people: string }) | null {
   const list = all.filter((r) => r.shop === shop && r.value !== GOODS_SOLD.value);
@@ -70,4 +74,9 @@ export function goodsNow(all: GoodsReport[], shop: string, now: number): (Consen
 export function goodsSold(all: GoodsReport[], shop: string): { n: number; at: number } | null {
   const l = all.filter((r) => r.shop === shop && r.value === GOODS_SOLD.value);
   return l.length ? { n: new Set(l.map((r) => r.who)).size, at: Math.max(...l.map((r) => r.created_at)) } : null;
+}
+/** 商品ごとの売り切れ（教えてくれた人が多い順・今日の分）。1人だけのときは「かも」と弱めて出す */
+export function goodsSoldItems(all: GoodsReport[], shop: string, items: string[]): { item: string; n: number; at: number }[] {
+  return items.map((item) => { const l = all.filter((r) => r.shop === shop && r.item === item); return { item, n: new Set(l.map((r) => r.who)).size, at: Math.max(0, ...l.map((r) => r.created_at)) }; })
+    .filter((x) => x.n).sort((a, b) => b.n - a.n || b.at - a.at);
 }

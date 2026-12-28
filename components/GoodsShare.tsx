@@ -9,7 +9,7 @@ import { composePost, shareUrl, xIntent } from '@/lib/share';
 export type GoodsShareInfo = { event: string; base: string; path: string; tags: string[] };
 
 /** 投稿したあとに「この情報を X・インスタにも」（運営者の依頼 2026-12-28）。インスタは文を渡せないので、ストーリーズ用の画像を端末で作って渡す */
-export default function GoodsShare({ eventId, r, s }: { eventId: number; r: GoodsReport; s: GoodsShareInfo }) {
+export default function GoodsShare({ eventId, r, s, items }: { items: string[]; eventId: number; r: GoodsReport; s: GoodsShareInfo }) {
   const [file, setFile] = useState<File | null>(null);
   const [msg, setMsg] = useState('');
   const people = GOODS_PEOPLE.find((p) => p.value === r.people)?.show ?? '';
@@ -23,7 +23,7 @@ export default function GoodsShare({ eventId, r, s }: { eventId: number; r: Good
 
   const rec = (channel: string) => { fetch('/api/share', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ eventId, channel, context: 'live' }), keepalive: true }).catch(() => {}); };
   const sold = r.value === GOODS_SOLD.value;
-  const lines = [`【${s.event}】`, sold ? `グッズ、売り切れが出ています（${time}時点）` : `グッズ売り場の列、いま「${r.label}${people ? `・${people}` : ''}」です（${time}時点）`, r.shop ? `📍 ${r.shop}` : '', '現地のいまの様子はこちら'];
+  const lines = [`【${s.event}】`, sold ? `グッズ、売り切れが出ています（${time}時点）` : `グッズ売り場の列、いま「${r.label}${people ? `・${people}` : ''}」です（${time}時点）`, sold && items.length ? `売り切れ：${items.slice(0, 4).join('・')}${items.length > 4 ? ' など' : ''}` : '', r.shop ? `📍 ${r.shop}` : '', '現地のいまの様子はこちら'];
   const url = (ref: string) => shareUrl(s.base, s.path, ref);
   async function insta() {
     if (!file) return;

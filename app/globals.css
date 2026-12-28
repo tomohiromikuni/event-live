@@ -2169,11 +2169,23 @@ html:not([lang="ja"]) .fb-tx small { font-size: 11px; white-space: nowrap; overf
 .gd-sh .x { background: #0f1419; } .gd-sh .ig { background: linear-gradient(90deg, #7a35b8, #c1307d 55%, #cf3a4a); }
 .gd-shn { display: block; margin-top: 6px; }
 .gd-so { border-top: 1.5px dashed #d9d3c4; margin-top: 12px; padding-top: 10px; }
-.gd-so div { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.gd-so p { margin: 0; display: grid; min-width: 0; }
+.gd-so .gd-sr { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.gd-so .gd-sr p { margin: 0; display: grid; min-width: 0; }
 .gd-so b { font-weight: 900; font-size: 13.5px; }
 .gd-so small { color: #5b556e; font-weight: 700; font-size: 11.5px; }
 .gd-so small strong { color: #b91c1c; font-weight: 900; }
-.gd-so button { flex: none; display: flex; align-items: center; gap: 5px; border: 2px solid var(--ink); border-radius: 999px; min-height: 44px; padding: 4px 14px; font: inherit; font-weight: 900; font-size: 13px; background: #fff; color: var(--ink); cursor: pointer; }
+.gd-so .gd-sr button { flex: none; display: flex; align-items: center; gap: 5px; border: 2px solid var(--ink); border-radius: 999px; min-height: 44px; padding: 4px 14px; font: inherit; font-weight: 900; font-size: 13px; background: #fff; color: var(--ink); cursor: pointer; }
 .gd-so button[aria-pressed='true'] { background: #ffe08a; }
 .gd-so a { display: inline-block; padding: 6px 0; font-size: 13px; color: #1d4ed8; font-weight: 700; }
+.gd-it { background: #fff7d6; border-radius: 12px; padding: 10px; margin: 10px 0 4px; }
+.gd-it p { margin: 0 0 8px; font-weight: 900; font-size: 14.5px; }
+.gd-it p small { display: block; }
+.gd-it div { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 6px; }
+.gd-it button { border: 2px solid var(--ink); border-radius: 10px; min-height: 44px; padding: 4px; font: inherit; font-weight: 900; font-size: 13px; line-height: 1.25; background: #fff; color: var(--ink); cursor: pointer; }
+.gd-it button[aria-pressed='true'] { background: #ffe08a; }
+.gd-so .gd-it a { display: inline; padding: 0; font-size: inherit; }
+.gd-so ul { list-style: none; margin: 8px 0 0; padding: 0; }
+.gd-so li { display: flex; align-items: baseline; gap: 8px; padding: 6px 0; border-bottom: 1px solid #eee7d8; }
+.gd-so li span { flex: 1; min-width: 0; font-weight: 900; font-size: 14px; }
+.gd-so li b { color: #b91c1c; font-size: 13px; }
+.gd-so li b.w { color: #a34a08; }
