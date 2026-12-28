@@ -1,4 +1,5 @@
 'use server';
+import { goodsShops } from '@/lib/goods';
 import { autoMap, autoMapPending } from '@/lib/automap';
 import { importGuideMap } from '@/lib/guidemap';
 import { redirect } from 'next/navigation';
@@ -393,6 +394,24 @@ export async function setHiddenCatsAction(f: FormData) {
   await q('UPDATE events SET hide_cats = $2, updated_at = $3 WHERE id = $1', [id, hide.join(','), Date.now()]);
   revalidatePath('/', 'layout');
   redirect(`/admin/events/${id}?saved=1#official`);
+}
+
+/** グッズ売り場の列（2026-12-28）：出す／出さない／自動・売り場の名前・販売時間・案内のページ。手で直したものは自動の読み取りで書きかえない */
+export async function setGoodsAction(f: FormData) {
+  await requireAdmin();
+  const id = n(f, 'id'), on = s(f, 'goods_on'), url = s(f, 'goods_src').trim();
+  const shops = goodsShops(s(f, 'goods_shops')).join('／'), note = s(f, 'goods_note').trim().slice(0, 40);
+  const src = /^https?:\/\//.test(url) ? url : '';
+  await q('UPDATE events SET goods_on = $2, goods_shops = $3, goods_note = $4, goods_src = $5, goods_manual = $6 WHERE id = $1', [id, on === '1' ? 1 : on === '-1' ? -1 : 0, shops, note, src, shops || note || src ? 1 : 0]);
+  revalidatePath('/', 'layout');
+  redirect(`/admin/events/${id}?saved=1#goods`);
+}
+
+/** グッズ売り場の投稿を1件消す（公開ページに出さない） */
+export async function hideGoodsReport(f: FormData) {
+  await requireAdmin();
+  await q('UPDATE goods_reports SET hidden = 1 WHERE id = $1', [n(f, 'id')]);
+  redirect('/admin/m/posts');
 }
 
 /** Google に登録：今日の分が終わったあと、明日の分を先に出す（10件ずつ・その日だけ・運営者の依頼 2026-12） */

@@ -836,7 +836,10 @@ UPDATE events SET lat = 33.88961, lng = 130.88548, loc_src = 'manual', city = '�
   `ALTER TABLE events ADD COLUMN IF NOT EXISTS goods_note TEXT NOT NULL DEFAULT '';
    UPDATE events SET goods_shops = '北西階段下・特設テント', goods_note = '14:00〜販売予定', goods_src = 'https://theyellowmonkeysuper.jp/news/detail/12627' WHERE slug = 'yellow-monkey-budokan'`,
   // V125：公演の名前「メカラウロコ 37」を X のタグに（公式サイトで確認）
-  `UPDATE events SET hashtags = '#THEYELLOWMONKEY #メカラウロコ37' WHERE slug = 'yellow-monkey-budokan' AND hashtags = ''`];
+  `UPDATE events SET hashtags = '#THEYELLOWMONKEY #メカラウロコ37' WHERE slug = 'yellow-monkey-budokan' AND hashtags = ''`,
+  // V126：グッズ売り場を手で入れたか（自動の読み取りで書きかえない）
+  `ALTER TABLE events ADD COLUMN IF NOT EXISTS goods_manual INTEGER NOT NULL DEFAULT 0;
+   UPDATE events SET goods_manual = 1 WHERE goods_shops <> ''`];
 
 export type Param = string | number | null;
 /** SQL を実行して行を返す（プレースホルダは $1, $2 …） */

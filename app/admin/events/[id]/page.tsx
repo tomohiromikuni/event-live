@@ -6,7 +6,7 @@ import EventForm from '@/components/admin/EventForm';
 import MapEditor from '@/components/admin/MapEditor';
 import { formData } from '@/lib/admin-data';
 import { eventCategories, eventShapes, eventSpots, getEventById } from '@/lib/queries';
-import { autoMapFromOsm, deleteEvent, importGuideMapAction, setOfficialAction, setHiddenCatsAction, staffLinkAction, leadLinkAction } from '../../actions';
+import { autoMapFromOsm, deleteEvent, importGuideMapAction, setOfficialAction, setHiddenCatsAction, setGoodsAction, staffLinkAction, leadLinkAction } from '../../actions';
 import { hiddenCats } from '@/lib/hideCats';
 import StaffLinkPanel from '@/components/admin/StaffLinkPanel';
 import { leadToken, staffToken } from '@/lib/fieldStaff';
@@ -92,6 +92,18 @@ export default async function EditEvent({ params, searchParams }: { params: Prom
           )}
         </div>
       </div>
+      <form action={setGoodsAction} className="panel small" id="goods" style={{ margin: '8px 0', scrollMarginTop: 70 }}>
+        <input type="hidden" name="id" value={e.id} />
+        <strong>🛍️ グッズ売り場の列</strong>
+        <span className="muted">（来場者が列の長さを投稿できます。ライブ・フェス・展示場の催し・スタジアムなどのスポーツは自動で出ます。公式に書かれている売り場の名前と時間だけ入れてください）</span>
+        <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
+          <label>表示：<select name="goods_on" defaultValue={String(e.goods_on ?? 0)}><option value="0">自動</option><option value="1">出す</option><option value="-1">出さない</option></select></label>
+          <label>売り場の名前（1行に1つ・5か所まで・1つ24字まで。1か所か分からないときは空）<textarea name="goods_shops" rows={3} defaultValue={(e.goods_shops ?? '').split('／').join('\n')} style={{ width: '100%' }} /></label>
+          <label>販売時間（例：14:00〜販売予定）<input name="goods_note" maxLength={40} defaultValue={e.goods_note ?? ''} style={{ width: '100%' }} /></label>
+          <label>公式の案内のページ<input type="url" name="goods_src" defaultValue={e.goods_src ?? ''} placeholder="https://" style={{ width: '100%' }} /></label>
+          <div><button className="btn sm">保存</button></div>
+        </div>
+      </form>
       <SimpleModePanel eventId={e.id} simple={e.map_mode === 'simple'} items={spots.filter((sp) => sp.generic).map((sp) => sp.name)} hasMap={spots.some((sp) => !sp.generic) || shapes.length > 0} />
       <form action={autoMapFromOsm} className="small" style={{ margin: '8px 0', display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
         <input type="hidden" name="id" value={e.id} />

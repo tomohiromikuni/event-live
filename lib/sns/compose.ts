@@ -1,3 +1,4 @@
+import { hasGoods } from '../goods';
 import { withSex } from '../toiletSex';
 import { isDayOff } from '../holidays';
 import { spanDays, yearEndWindow } from '../priority';
@@ -23,11 +24,11 @@ export const KIND_LABEL: Record<SnsKind, string> = { pre: '前日案内', today:
 
 type Ev = {
   id: number; slug: string; name: string; prefecture: string; start_date: string; end_date: string; status: string; hashtags: string;
-  genre_slug: string; venue_name: string | null; hide_cats: string; time_text: string; notice: string; police?: number; parking_info: string; shuttle_info: string; traffic_info: string; toilet_info: string; food_info: string;
+  genre_slug: string; venue_name: string | null; hide_cats: string; time_text: string; notice: string; police?: number; goods_on?: number; goods_shops?: string; parking_info: string; shuttle_info: string; traffic_info: string; toilet_info: string; food_info: string;
 };
 export type Draft = { event_id: number; kind: SnsKind; text: string; dedupe_key: string; snapshot: string };
 
-const EV_SELECT = `SELECT e.id, e.slug, e.name, e.prefecture, e.start_date, e.end_date, e.status, e.hashtags, g.slug AS genre_slug, e.venue_name, e.hide_cats, e.time_text, e.notice, e.police,
+const EV_SELECT = `SELECT e.id, e.slug, e.name, e.prefecture, e.start_date, e.end_date, e.status, e.hashtags, g.slug AS genre_slug, e.venue_name, e.hide_cats, e.time_text, e.notice, e.police, e.goods_on, e.goods_shops,
   e.parking_info, e.shuttle_info, e.traffic_info, e.toilet_info, e.food_info
   FROM events e JOIN genres g ON g.id = e.genre_id WHERE e.published = 1 AND e.is_sample = 0`;
 
@@ -102,14 +103,15 @@ export function closedOn(time: string | null | undefined, day: string): boolean 
 }
 const FEST_MARK = '{"fest":1}'; // 下書きの印（中身は JSON として読まれる）
 export const FEST_DAILY = 6; // 1日に作る呼びかけの上限（ほかの案内の数には入れない・全体の40件には入れる）
-export function isFest(e: Pick<Ev, 'name' | 'genre_slug' | 'venue_name' | 'time_text' | 'start_date' | 'end_date'>, today: string): boolean {
+export function isFest(e: Pick<Ev, 'name' | 'genre_slug' | 'venue_name' | 'time_text' | 'start_date' | 'end_date' | 'goods_on' | 'goods_shops'>, today: string): boolean {
   const days = spanDays(e.start_date, e.end_date);
-  if (days < 2 || days > 8 || today < e.start_date || today > e.end_date) return false;
+  const goods = hasGoods({ ...e, venue_name: e.venue_name ?? '' }); // 1日だけのライブ・試合も、グッズの列の呼びかけを出す（2026-12-28）
+  if ((days < 2 && !goods) || days > 8 || today < e.start_date || today > e.end_date) return false;
   // 年越しの催しの元日は、明け方に終わっているので出さない
   if (today === e.end_date && today.slice(5) === '01-01') return false;
   // 期間の途中の休み（「12/28は休演日」など）は出さない
   if (closedOn(e.time_text, today)) return false;
-  return e.genre_slug === 'music' || FEST_RE.test(e.name) || EXPO_HALL_RE.test(e.venue_name ?? '');
+  return goods || FEST_RE.test(e.name) || EXPO_HALL_RE.test(e.venue_name ?? '');
 }
 /** X でそのまま通じる短いタグ（イベント名のタグは長くて使われないため）。無ければイベント名のタグ */
 const SHORT_TAG: [RegExp, string][] = [[/RADIO CRAZY/i, '#RADIOCRAZY'], [/コミックマーケット/, '#コミケ']];
@@ -117,16 +119,17 @@ const SHORT_TAG: [RegExp, string][] = [[/RADIO CRAZY/i, '#RADIOCRAZY'], [/コミ
 export function festText(e: Ev, today: string, n = 0) {
   const last = today === e.end_date;
   const wc = !hiddenCats(e.hide_cats).has('toilet');
-  const see = wc ? 'トイレの列' : '駐車場の空き';
-  const head = `【${e.name}｜${last ? '最終日' : '開催中'}】`;
+  const goods = hasGoods({ ...e, venue_name: e.venue_name ?? '' });
+  const see = goods ? (wc ? 'グッズ売り場・トイレの列' : 'グッズ売り場の列') : wc ? 'トイレの列' : '駐車場の空き';
+  const head = `【${e.name}｜${e.start_date === e.end_date ? '本日開催' : last ? '最終日' : '開催中'}】`;
   // 車で来られない・駐車場が無いと公式が案内しているものは、駐車場をすすめない
   const noCar = /(駐車場はありません|駐車場(は|が)?(ない|無い|なし|無し)|駐車場はなく|(車|バイク)[^／。]*(お断り|禁止|控え|遠慮|できません))/.test(`${e.notice}／${e.parking_info}`);
   // 毎日ちがう文（同じ文のくり返しは迷惑な投稿とみなされやすい）
   const v = [
     [`会場にいる方へ。${see}はどうですか？`, '「空いてる・混んでる」をワンタップで教えてください（登録不要）。', '次に来る人の助けになります。'],
-    [`いまの${see}、見えていたら教えてください。`, '選んで押すだけ・登録不要です。', '投稿は、会場まわりの地図にすぐ出ます。'],
+    [`いまの${see}、見えていたら教えてください。`, '選んで押すだけ・登録不要です。', goods ? '投稿は、イベントのページにすぐ出ます。' : '投稿は、会場まわりの地図にすぐ出ます。'],
     ['今日行く方へ。', `会場まわりの${[wc && 'トイレ', !noCar && '駐車場'].filter(Boolean).join('・') || '地図'}を地図で見られます。`, `着いたら、${see}をワンタップで教えてください（登録不要）。`],
-    [`${see}、来た人どうしで教え合いませんか？`, '地図から場所を選んで押すだけ。登録はいりません。'],
+    [`${see}、来た人どうしで教え合いませんか？`, goods ? '見た状況を選んで押すだけ。登録はいりません。' : '地図から場所を選んで押すだけ。登録はいりません。'],
   ][(Math.floor(Date.parse(today) / 86400_000) + n * 2) % 4];
   const cdj = e.name.match(/COUNTDOWN JAPAN\s*(\d\d)\/(\d\d)/i); // 毎年変わる：26/27 → #CDJ2627
   const tag = cdj ? `#CDJ${cdj[1]}${cdj[2]}` : SHORT_TAG.find(([re]) => re.test(e.name))?.[1];
@@ -141,6 +144,10 @@ function statusText(e: Ev) {
   ], link(e, 'x_auto'), tags(e, 'default'));
 }
 
+/** グッズ売り場の列の投稿も、現地の投稿として並べる（地点の番号は重ならないようにマイナス） */
+const GOODS_REPS = `UNION ALL SELECT -1 - ABS(hashtext(shop) % 1000000) AS spot_id, 'グッズ売り場' || CASE WHEN shop = '' THEN '' ELSE '（' || shop || '）' END, value,
+  CASE value WHEN 'none' THEN '並ばず買える' WHEN 'some' THEN '少し並ぶ' WHEN 'long' THEN '長い列' ELSE '販売していない' END,
+  CASE value WHEN 'none' THEN 0 WHEN 'some' THEN 1 WHEN 'long' THEN 3 ELSE 4 END, created_at, client_id, '' FROM goods_reports WHERE event_id = $1 AND hidden = 0 AND created_at >= $2`;
 type Rep = { spot_id: number; spot_name: string; value: string; label: string; level: number; created_at: number; client_id: string; sex: string };
 /** 地点ごとにまとめる（トイレは女性用と男性用を分ける＝lib/toiletSex.ts） */
 function groupReps(reps: Rep[]) {
@@ -251,7 +258,7 @@ export async function buildDrafts(opts: { liveMinUsers: number; liveGapMin: numb
       const strong = strongIds.has(e.id);
       if (left <= 0 && !strong) continue;
       const reps = await q<Rep>(`SELECT r.spot_id, s.name AS spot_name, r.value, r.label, r.level, r.created_at, r.client_id, r.sex FROM reports r JOIN spots s ON s.id = r.spot_id
-        WHERE s.source <> 'venue_off' AND r.event_id = $1 AND r.hidden = 0 AND r.created_at >= $2 ORDER BY r.created_at DESC`, [e.id, since]);
+        WHERE s.source <> 'venue_off' AND r.event_id = $1 AND r.hidden = 0 AND r.created_at >= $2 ${GOODS_REPS} ORDER BY created_at DESC`, [e.id, since]);
       if (new Set(reps.map((r) => r.client_id)).size < opts.liveMinUsers) continue; // 1人だけの投稿では発信しない
       const last = (await q<{ created_at: number; snapshot: string }>(`SELECT created_at, snapshot FROM sns_posts WHERE event_id = $1 AND kind = 'live'
         AND status IN ('draft', 'posted') ORDER BY created_at DESC LIMIT 1`, [e.id]))[0];
@@ -355,7 +362,7 @@ export async function manualLiveText(eventId: number, hours = 2): Promise<{ text
   const e = (await q<Ev>(`${EV_SELECT} AND e.id = $1`, [eventId]))[0];
   if (!e) return null;
   const reps = await q<Rep>(`SELECT r.spot_id, s.name AS spot_name, r.value, r.label, r.level, r.created_at, r.client_id, r.sex FROM reports r JOIN spots s ON s.id = r.spot_id
-    WHERE s.source <> 'venue_off' AND r.event_id = $1 AND r.hidden = 0 AND r.ip_hash <> 'seed' AND r.created_at >= $2 ORDER BY r.created_at DESC`, [eventId, Date.now() - hours * 3600_000]);
+    WHERE s.source <> 'venue_off' AND r.event_id = $1 AND r.hidden = 0 AND r.ip_hash <> 'seed' AND r.created_at >= $2 ${GOODS_REPS} ORDER BY created_at DESC`, [eventId, Date.now() - hours * 3600_000]);
   if (!reps.length) return null;
   const bySpot = groupReps(reps);
   const items: Rep[] = [];

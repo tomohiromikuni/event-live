@@ -8,6 +8,7 @@ import { gatherOfficialTexts } from './collect/enrich';
 import { fetchBinary } from './collect/web';
 import { newYearChecks, searchAgainWindow, tempDue } from './tempSchedule';
 import { createHash } from 'node:crypto';
+import { goodsShops, hasGoods } from './goods';
 import { cleanNotice } from './notice';
 import { getSetting, setSetting } from './collect/run';
 import { collectModel, extractorReady } from './collect/extract';
@@ -213,6 +214,14 @@ const SYSTEM = `あなたはイベントの公式ページから、イベント�
   入れないもの：ふだんの案内（「公共交通機関でお越しください」「混雑が予想されます」など）、出演者・催しの内容・グッズの宣伝、すでに終わった日のこと、去年のお知らせ、ほかのイベントのお知らせ。本文をそのまま写さない。推測しない。無ければ空文字。
 - notice_src は、そのお知らせが書かれていたページの URL（本文の【】の中の URL、または PDF の URL）。notice が空なら空文字。`;
 
+/** グッズ売り場の列を出すイベントだけ、同じ読み取りのついでに売り場の名前と販売時間も拾う（AI の呼び出しは増やさない・2026-12-28） */
+const GOODS_SCHEMA = { ...SCHEMA, required: [...SCHEMA.required, 'goods_shops', 'goods_time', 'goods_src'], properties: { ...SCHEMA.properties, goods_shops: { type: 'array', items: { type: 'string' } }, goods_time: { type: 'string' }, goods_src: { type: 'string' } } };
+const GOODS_SYSTEM = `
+- goods_shops は、今年のこのイベントの会場で、公式グッズを売る場所の名前（例：「北西階段下・特設テント」「2階 ロビー」）。本文に書かれているものだけ・1つ24字以内・最大5つ・会場名は付けない。飲食の売店・通信販売・ほかの会場・去年のものは入れない。推測しない。無ければ空配列。
+- goods_time は、そのグッズの会場での販売時間（例：「14:00〜販売予定」）。書かれている時刻だけ・30字以内。日によってちがう、分からない、無いときは空文字。
+- goods_src は、グッズの案内が書かれていたページの URL。無ければ空文字。`;
+const GOODS_WORDS = /(グッズ|物販|GOODS)/i;
+
 let client: Anthropic | null = null;
 const READ_VER = 'notice2';
 
@@ -257,26 +266,28 @@ export async function relocateTempItems(eventId: number): Promise<number> {
 }
 
 export async function importTempFacilities(eventId: number): Promise<string> {
-  const ev = await one<{ name: string; official_url: string; source_url: string; start_date: string; end_date: string; temp_at: number; temp_hash: string; final_day: string }>(
-    'SELECT name, official_url, source_url, start_date, end_date, temp_at, temp_hash, final_day FROM events WHERE id = $1', [eventId]);
+  const ev = await one<{ name: string; official_url: string; source_url: string; start_date: string; end_date: string; temp_at: number; temp_hash: string; final_day: string; genre_slug: string; venue_name: string; goods_on: number; goods_shops: string; goods_manual: number }>(
+    `SELECT e.name, e.official_url, e.source_url, e.start_date, e.end_date, e.temp_at, e.temp_hash, e.final_day, g.slug AS genre_slug, e.venue_name, e.goods_on, e.goods_shops, e.goods_manual
+     FROM events e JOIN genres g ON g.id = e.genre_id WHERE e.id = $1`, [eventId]);
   if (!ev || !extractorReady()) return '';
   // 調べるのは「集めたとき」と「開催の前日」だけ
   if (!tempDue(ev.start_date, Number(ev.temp_at), todayJST(), ev.final_day, ev.end_date)) return '';
   const { budgetYen } = await discoverSettings();
   if ((await monthSpend()) + 8 > budgetYen) return '';
   await q('UPDATE events SET temp_at = $1 WHERE id = $2', [Date.now(), eventId]);
-  const { items, hash, same, notice } = await readTempItems(ev.name, [ev.official_url, ev.source_url], [], ev.temp_hash);
+  const { items, hash, same, notice, goods } = await readTempItems(ev.name, [ev.official_url, ev.source_url], [], ev.temp_hash, !ev.goods_manual && hasGoods(ev));
   if (hash) await q('UPDATE events SET temp_hash = $1 WHERE id = $2', [hash, eventId]);
   if (same) return '公式サイトの臨時・仮設の案内：前と同じ内容（読み直しはしていません）';
   // 公式の大事なお知らせ（運営者の依頼 2026-12）：読んだときに無くなっていれば消す。公式サイトを読んだときだけ（Web 検索のページでは書き換えない）
   if (notice) await q('UPDATE events SET notice = $1, notice_src = $2, notice_at = $3 WHERE id = $4', [notice.text, notice.src, notice.text ? Date.now() : 0, eventId]);
+  if (goods) await q('UPDATE events SET goods_shops = $1, goods_note = $2, goods_src = $3 WHERE id = $4 AND goods_manual = 0', [goods.shops, goods.time, goods.src, eventId]);
   if (!items.length) return notice?.text ? `公式のお知らせ：${notice.text}` : '';
   const r = await saveTempItems(q, eventId, items, '公式サイト');
   return r.added ? `公式サイトから 仮設トイレ・臨時駐車場など ${r.added}件 を追加しました（地図に${r.onMap}件・一覧のみ${r.added - r.onMap}件）` : '';
 }
 
 /** ページ（とそこにリンクされたPDF）を robots.txt を守って読み、仮設トイレ・臨時駐車場・乗り場を抜き出す（保存はしない） */
-async function readTempItems(name: string, urls: string[], directPdfs: string[] = [], prevHash = ''): Promise<{ items: TempItem[]; hash: string; same: boolean; notice?: { text: string; src: string } }> {
+async function readTempItems(name: string, urls: string[], directPdfs: string[] = [], prevHash = '', wantGoods = false): Promise<{ items: TempItem[]; hash: string; same: boolean; notice?: { text: string; src: string }; goods?: { shops: string; time: string; src: string } }> {
   const got0 = urls.length ? await gatherOfficialTexts(urls) : { texts: [] as string[], pdfs: [] as string[] };
   const texts = got0.texts, pdfs = [...directPdfs, ...got0.pdfs];
   if (!texts.length && !directPdfs.length) return { items: [], hash: '', same: false };
@@ -290,30 +301,32 @@ async function readTempItems(name: string, urls: string[], directPdfs: string[] 
   }
   // 中身の指紋（ページの文章＋PDF）。前と同じなら AI に読ませない（費用0円）
   const h = createHash('sha256');
-  h.update(READ_VER); // お知らせの範囲を広げたので、同じページでも次の予定の日に1回だけ読み直す（2026-12）
+  h.update(wantGoods ? `${READ_VER}+goods` : READ_VER); // お知らせの範囲を広げたので、同じページでも次の予定の日に1回だけ読み直す（2026-12）
   for (const t of texts) h.update(t);
   for (const d of docs) h.update(d.source.data);
   const hash = h.digest('hex').slice(0, 32);
   if (prevHash && hash === prevHash) return { items: [], hash, same: true };
   // 臨時・駐車場・トイレ・バス・交通規制の言葉が1つも無ければ、AI には読ませない（0円。PDF はリンクの言葉で選んでいるので読む）
-  if (!docs.length && !texts.some((t) => TEMP_WORDS.test(t))) return { items: [], hash, same: false };
+  if (!docs.length && !texts.some((t) => TEMP_WORDS.test(t) || (wantGoods && GOODS_WORDS.test(t)))) return { items: [], hash, same: false };
   client ??= new Anthropic();
   const res = await client.beta.messages.create({
     model: collectModel(), max_tokens: 2000,
-    system: [{ type: 'text', text: SYSTEM, cache_control: { type: 'ephemeral' } }],
+    system: [{ type: 'text', text: wantGoods ? SYSTEM + GOODS_SYSTEM : SYSTEM, cache_control: { type: 'ephemeral' } }],
     messages: [{ role: 'user', content: [...docs, { type: 'text', text: `イベント名：${name}${docs.length ? `\n（上のPDF${docs.length}つは公式サイトにリンクされていた案内です。同じ基準で読んでください。PDFの URL は順に ${docUrls.map((u, i) => `PDF${i + 1}：${u}`).join('、')}）` : ''}\n\n${texts.join('\n\n').slice(0, 20_000)}` }] }],
-    output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA as unknown as Record<string, unknown> } },
+    output_config: { effort: 'low', format: { type: 'json_schema', schema: (wantGoods ? GOODS_SCHEMA : SCHEMA) as unknown as Record<string, unknown> } },
   } as Anthropic.Beta.Messages.MessageCreateParamsNonStreaming);
   const input = res.usage.input_tokens + (res.usage.cache_read_input_tokens ?? 0) + (res.usage.cache_creation_input_tokens ?? 0);
   await addSpend(costYen({ searches: 0, input, output: res.usage.output_tokens }));
   if (res.stop_reason === 'refusal') return { items: [], hash, same: false };
-  const got = JSON.parse(res.content.map((b) => (b.type === 'text' ? b.text : '')).join('')) as { items?: TempItem[]; notice?: string; notice_src?: string };
+  const got = JSON.parse(res.content.map((b) => (b.type === 'text' ? b.text : '')).join('')) as { items?: TempItem[]; notice?: string; notice_src?: string; goods_shops?: string[]; goods_time?: string; goods_src?: string };
   // 出典の URL は、実際に読んだページ・PDF のどれかだけ（AI が作った URL は使わない。合わなければ最初に読んだページ）
   const readUrls = [...texts.map((t) => t.match(/^【(https?:[^】]+)】/)?.[1] ?? '').filter(Boolean), ...docUrls];
   const fix = (u?: string) => (u && readUrls.includes(u.trim()) ? u.trim() : readUrls[0] ?? '');
   const noticeText = cleanNotice(got.notice ?? '');
   const notice = { text: noticeText, src: noticeText ? fix(got.notice_src) : '' };
-  return { items: (got.items ?? []).filter((x) => x && x.name?.trim() && x.is_place !== false).map((x) => ({ ...x, src: fix(x.src) })), hash, same: false, notice }; // AI が「場所ではない」としたものは入れない
+  const shops = goodsShops((got.goods_shops ?? []).join('／')).join('／'), time = (got.goods_time ?? '').trim();
+  const goods = wantGoods ? { shops, time: time.length <= 40 && /\d/.test(time) ? time : '', src: shops || time ? fix(got.goods_src) : '' } : undefined;
+  return { items: (got.items ?? []).filter((x) => x && x.name?.trim() && x.is_place !== false).map((x) => ({ ...x, src: fix(x.src) })), hash, same: false, notice, goods }; // AI が「場所ではない」としたものは入れない
 }
 
 /**

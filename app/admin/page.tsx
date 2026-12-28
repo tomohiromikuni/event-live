@@ -28,7 +28,7 @@ export default async function AdminHome() {
   const today = todayJST(), todayMs = Date.parse(`${today}T00:00:00+09:00`);
   const [v, posts, fresh, drafts, pending] = await Promise.all([
     one<{ views: number; visitors: number }>('SELECT COALESCE(SUM(views), 0)::int AS views, COALESCE(SUM(visitors), 0)::int AS visitors FROM event_views WHERE day = $1', [today]),
-    one<{ n: number }>("SELECT COUNT(*)::int AS n FROM reports WHERE hidden = 0 AND ip_hash <> 'seed' AND created_at >= $1", [todayMs]),
+    one<{ n: number }>("SELECT COUNT(*)::int AS n FROM (SELECT event_id, ip_hash, hidden, created_at FROM reports UNION ALL SELECT event_id, ip_hash, hidden, created_at FROM goods_reports) r WHERE hidden = 0 AND ip_hash <> 'seed' AND created_at >= $1", [todayMs]),
     one<{ n: number; pub: number; last: string | null }>(`SELECT COUNT(*) FILTER (WHERE created_at >= $1)::int AS n, COUNT(*) FILTER (WHERE created_at >= $1 AND published = 1)::int AS pub,
       MAX(created_at)::text AS last FROM events WHERE is_sample = 0`, [todayMs]),
     one<{ n: number }>("SELECT COUNT(*)::int AS n FROM sns_posts WHERE status = 'draft'").catch(() => ({ n: 0 })),
