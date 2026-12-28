@@ -34,7 +34,7 @@ const BY_WORD: [RegExp, string][] = [
   // 犬のイベントの「フェスタ」は音楽ではなくマルシェの写真に（2026-12）
   [/ドッグ ?(フェス|マルシェ|パーク)|わんこ|愛犬|マルシェ|フリマ|フリーマーケット|朝市|蚤の市|クラフト市|手づくり市|手作り市/, 'market'],
   [/グルメ|フード|ラーメン|肉フェス|餃子|カレー|屋台村|日本酒|ビール|オクトーバーフェスト/, 'food'],
-  [/音楽|ロック|ジャズ|music/i, 'music'], // 「フェス」だけでは音楽にしない（ランタンフェスティバル・ワンフェスにバンドの写真が出ていた・2026-12-28）,
+  [/音楽|ロック|ジャズ|music/i, 'music'], // 「フェス」だけでは音楽にしない（ランタンフェスティバル・ワンフェスにバンドの写真が出ていた・2026-12-28）
   [/祭|まつり|盆踊り|おどり|踊り|神輿|山車/, 'matsuri'],
   [/マラソン|野球|サッカー|スタジアム|駅伝|ラグビー|バスケ|グランプリ|GP|レース|サーキット|SUPER GT|モータースポーツ/, 'sports'],
 ];
@@ -43,10 +43,18 @@ const LIVE_NAME = /コンサート|ライブ|\bLIVE\b|ROCK FES|MUSIC FES/i;
 /** 言葉で決まらないときのジャンル */
 const BY_GENRE: Record<string, string> = { fireworks: 'fireworks', festival: 'matsuri', music: 'music', marche: 'market', food: 'food', sports: 'sports' };
 
-export function themeFor(e: { name: string; genre_slug?: string }): Theme | null {
+/** ライブの絵の色ちがい5色（ピンク・青・紫・オレンジ・緑）。イベントごとに決まった1色＝一覧とページで同じ色になる（運営者の依頼 2026-12-28） */
+const LIVE_KEYS = ['live', 'live2', 'live3', 'live4', 'live5'];
+function liveKey(seed: string): string {
+  let h = 2166136261;
+  for (let i = 0; i < seed.length; i++) h = Math.imul(h ^ seed.charCodeAt(i), 16777619) >>> 0;
+  return LIVE_KEYS[h % LIVE_KEYS.length];
+}
+
+export function themeFor(e: { name: string; genre_slug?: string; slug?: string }): Theme | null {
   const hit = BY_WORD.find(([re]) => re.test(e.name))?.[1];
   // ライブ・公演は全部ペンライトの客席の絵（運営者の依頼 2026-12-28「Liveにはライブのサムネ」）。屋内の「○○フェス」「感謝祭」も同じ
-  if ((e.genre_slug === 'music' || LIVE_NAME.test(e.name)) && (!hit || ['music', 'matsuri', 'sports'].includes(hit))) return THEMES.live;
+  if ((e.genre_slug === 'music' || LIVE_NAME.test(e.name)) && (!hit || ['music', 'matsuri', 'sports'].includes(hit))) return { ...THEMES.live, key: liveKey(e.slug || e.name) };
   if (hit) return THEMES[hit];
   const g = e.genre_slug ? BY_GENRE[e.genre_slug] : undefined;
   return g ? THEMES[g] : null;

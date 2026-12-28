@@ -26,12 +26,12 @@ export function StatusBadges({ e, lang = 'ja' }: { e: EventCardT; lang?: Lang })
 function thumbStyle(e: EventCardT, small = false) {
   // 画像は利用権限が確認できたもののみ登録する前提。無ければテーマ写真（イメージ・詳細ページと同じ）、それも無ければジャンルの配色。
   if (e.image_url) return { backgroundImage: `url(${small ? e.image_url.replace(/\/1200px-/, '/400px-') : e.image_url})`, backgroundSize: 'cover', backgroundPosition: 'center' };
-  const t = themeFor({ name: e.name, genre_slug: e.genre_slug });
+  const t = themeFor({ name: e.name, genre_slug: e.genre_slug, slug: e.slug });
   if (t) return { backgroundImage: `url(/themes/${small ? 'sm/' : ''}${t.key}.webp)`, backgroundSize: 'cover', backgroundPosition: 'center' };
   return { background: `linear-gradient(135deg, ${e.genre_color}33, ${e.genre_color}77)` };
 }
 /** 写真（登録した写真かテーマ写真）があるか。あればジャンルのアイコンは出さない */
-const hasPhoto = (e: EventCardT) => !!e.image_url || !!themeFor({ name: e.name, genre_slug: e.genre_slug });
+const hasPhoto = (e: EventCardT) => !!e.image_url || !!themeFor({ name: e.name, genre_slug: e.genre_slug, slug: e.slug });
 
 /** 地点ごとのいまの状況（トップの大きなカード用） */
 function LiveStatusList({ items, now }: { items: SpotStatus[]; now: number }) {

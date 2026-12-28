@@ -287,7 +287,7 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
     .map(([k, ...v]) => [k.trim(), v.join(':').trim()] as const);
 
   // 上部：テーマ写真（イベント名・ジャンルから自動）。時間は短いときだけ上に出し、細かい注意は開催概要へ
-  const theme = themeFor({ name: raw!.name, genre_slug: genre.slug });
+  const theme = themeFor({ name: raw!.name, genre_slug: genre.slug, slug: raw!.slug });
   const firstTime = (e.time_text || '').split(/[（(]/)[0].trim();
   const shortTime = firstTime.length <= 16 ? firstTime : '';
 
