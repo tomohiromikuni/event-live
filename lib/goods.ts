@@ -21,17 +21,21 @@ export const MAX_SHOPS = 5;
 export const goodsShops = (s?: string | null): string[] =>
   [...new Set((s ?? '').split(/[／\n]/).map((x) => x.replace(/\s+/g, ' ').trim()).filter((x) => x && x.length <= 24))].slice(0, MAX_SHOPS);
 
-/** 公式に載っている商品（「／」区切り・30点まで）。名前の最後の * は、サイズがある商品の印（画面には出さない） */
-export type GoodsItem = { name: string; sized: boolean };
+/** 公式に載っている商品（「／」区切り・30点まで）。名前の最後の * は、サイズがある商品、+ は種類（絵柄・人ごと）がある商品の印（画面には出さない） */
+export type GoodsItem = { name: string; sized: '' | 'size' | 'kind' };
 export function goodsItems(s?: string | null): GoodsItem[] {
   const m = new Map<string, GoodsItem>();
   for (const x of (s ?? '').split(/[／\n]/)) {
-    const name = x.replace(/[*＊]\s*$/, '').replace(/\s+/g, ' ').trim();
-    if (name && name.length <= 24 && !m.has(name)) m.set(name, { name, sized: /[*＊]\s*$/.test(x) });
+    const name = x.replace(/[*＊+＋]\s*$/, '').replace(/\s+/g, ' ').trim();
+    if (name && name.length <= 24 && !m.has(name)) m.set(name, { name, sized: /[*＊]\s*$/.test(x) ? 'size' : /[+＋]\s*$/.test(x) ? 'kind' : '' });
   }
   return [...m.values()].slice(0, 30);
 }
-export const GOODS_SIZES = [{ value: 'some', label: '一部サイズ' }, { value: 'all', label: '全サイズ' }] as const;
+export const GOODS_SIZES = [{ value: 'some', label: '一部サイズ', kind: '一部の種類', short: '一部' }, { value: 'all', label: '全サイズ', kind: '全種類', short: '全部' }] as const;
+/** 「一部サイズ」「一部の種類」など、商品に合わせた言い方 */
+export const partLabel = (v: string, sized: GoodsItem['sized']) => { const z = GOODS_SIZES.find((x) => x.value === v); return z ? (sized === 'kind' ? z.kind : z.label) : ''; };
+/** 印を付けた形にもどす（管理画面の保存用） */
+export const itemMark = (x: GoodsItem) => x.name + (x.sized === 'size' ? '*' : x.sized === 'kind' ? '+' : '');
 
 type E = { name: string; genre_slug: string; venue_name: string | null; start_date: string; end_date: string; goods_on?: number; goods_shops?: string };
 const EXPO_RE = /(幕張メッセ|ビッグサイト|東京国際展示場|インテックス大阪|ポートメッセ|Sky ?Expo|パシフィコ横浜|マリンメッセ|ツインメッセ|北九州メッセ)/i;
@@ -88,6 +92,6 @@ export function goodsSoldItems(all: GoodsReport[], shop: string, items: GoodsIte
   return items.map(({ name: item, sized }) => {
     const l = all.filter((r) => r.shop === shop && r.item === item), who = (size: string) => new Set(l.filter((r) => r.size === size).map((r) => r.who)).size;
     const n = new Set(l.map((r) => r.who)).size, a = who('all'), b = who('some');
-    return { item, n, at: Math.max(0, ...l.map((r) => r.created_at)), label: `${sized && a + b ? (a > b ? '全サイズ' : '一部サイズ') : ''}売り切れ${n > 1 ? '' : 'かも'}` };
+    return { item, n, at: Math.max(0, ...l.map((r) => r.created_at)), label: `${sized && a + b ? partLabel(a > b ? 'all' : 'some', sized) : ''}売り切れ${n > 1 ? '' : 'かも'}` };
   }).filter((x) => x.n).sort((a, b) => b.n - a.n || b.at - a.at);
 }

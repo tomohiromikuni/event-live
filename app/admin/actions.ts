@@ -1,5 +1,5 @@
 'use server';
-import { goodsItems, goodsShops } from '@/lib/goods';
+import { goodsItems, goodsShops, itemMark } from '@/lib/goods';
 import { autoMap, autoMapPending } from '@/lib/automap';
 import { importGuideMap } from '@/lib/guidemap';
 import { redirect } from 'next/navigation';
@@ -402,7 +402,7 @@ export async function setGoodsAction(f: FormData) {
   const id = n(f, 'id'), on = s(f, 'goods_on'), url = s(f, 'goods_src').trim();
   const shops = goodsShops(s(f, 'goods_shops')).join('／'), note = s(f, 'goods_note').trim().slice(0, 40);
   const src = /^https?:\/\//.test(url) ? url : '';
-  await q('UPDATE events SET goods_on = $2, goods_shops = $3, goods_note = $4, goods_src = $5, goods_manual = $6, goods_items = $7, goods_items_src = $8 WHERE id = $1', [id, on === '1' ? 1 : on === '-1' ? -1 : 0, shops, note, src, shops || note || src ? 1 : 0, goodsItems(s(f, 'goods_items')).map((x) => x.name + (x.sized ? '*' : '')).join('／'), /^https?:\/\//.test(s(f, 'goods_items_src').trim()) ? s(f, 'goods_items_src').trim() : '']);
+  await q('UPDATE events SET goods_on = $2, goods_shops = $3, goods_note = $4, goods_src = $5, goods_manual = $6, goods_items = $7, goods_items_src = $8 WHERE id = $1', [id, on === '1' ? 1 : on === '-1' ? -1 : 0, shops, note, src, shops || note || src ? 1 : 0, goodsItems(s(f, 'goods_items')).map(itemMark).join('／'), /^https?:\/\//.test(s(f, 'goods_items_src').trim()) ? s(f, 'goods_items_src').trim() : '']);
   revalidatePath('/', 'layout');
   redirect(`/admin/events/${id}?saved=1#goods`);
 }

@@ -858,7 +858,9 @@ UPDATE events SET lat = 33.88961, lng = 130.88548, loc_src = 'manual', city = '�
     await q("UPDATE events SET notice_src = 'https://www.tokyo-dome.co.jp/access/parking' WHERE slug IN ('starto-countdown-tokyo-dome', 'hey-say-jump-tokyo-dome')"); },
   // V131：カウントダウンのグッズ（東京ドームの売り場の分だけ・運営者が送った公式ページの画面の写真から・2026-12-28）
   `UPDATE events SET goods_shops = '東京ドーム', goods_note = '入場整理券の申込みあり（公式で確認を）', goods_src = 'https://starto.jp/s/p/live/10631?tab=goods', goods_manual = 1,
-     goods_items = 'Greetingうちわ／チケット風カード／スポーツタオル／キーホルダー', goods_items_src = 'https://starto.jp/s/p/live/10631?tab=goods' WHERE slug = 'starto-countdown-tokyo-dome'`];
+     goods_items = 'Greetingうちわ／チケット風カード／スポーツタオル／キーホルダー', goods_items_src = 'https://starto.jp/s/p/live/10631?tab=goods' WHERE slug = 'starto-countdown-tokyo-dome'`,
+  // V132：種類のある商品（名前の最後の +）は「一部の種類／全種類」（運営者の依頼 2026-12-28）
+  `UPDATE events SET goods_items = 'Greetingうちわ+／チケット風カード+／スポーツタオル／キーホルダー' WHERE slug = 'starto-countdown-tokyo-dome'`];
 
 export type Param = string | number | null;
 /** SQL を実行して行を返す（プレースホルダは $1, $2 …） */

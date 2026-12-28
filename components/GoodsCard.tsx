@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { GOODS_OPTIONS, GOODS_PEOPLE, GOODS_SIZES, GOODS_SOLD, goodsNow, goodsSold, goodsSoldItems, type GoodsItem, type GoodsReport } from '@/lib/goods';
+import { GOODS_OPTIONS, GOODS_PEOPLE, GOODS_SIZES, GOODS_SOLD, partLabel, goodsNow, goodsSold, goodsSoldItems, type GoodsItem, type GoodsReport } from '@/lib/goods';
 import GoodsShare, { type GoodsShareInfo } from './GoodsShare';
 import { levelColor, relTime } from '@/lib/freshness';
 
@@ -94,7 +94,7 @@ export default function GoodsCard({ eventId, shops, initial, serverNow, open, li
                 <button type="button" disabled={busy} aria-pressed={mine?.value === GOODS_SOLD.value} onClick={() => void tap(shop, GOODS_SOLD.value)}><span aria-hidden>🏷️</span>売り切れあり</button></div>
               {choosing && (
                 <div className="gd-it"><p>何が売り切れていましたか？<small>（いくつでも・もう一度押すと取り消し）</small></p>
-                  {items.filter((x) => x.sized).map((x) => <div key={x.name} className="gd-sz" role="group" aria-label={x.name}><b>{x.name}</b>{GOODS_SIZES.map((z) => <button key={z.value} type="button" disabled={busy} aria-pressed={picked[x.name] === z.value} onClick={() => void pick(x.name, z.value)}>{z.label}</button>)}</div>)}
+                  {items.filter((x) => x.sized).map((x) => <div key={x.name} className="gd-sz" role="group" aria-label={x.name}><b>{x.name}</b>{GOODS_SIZES.map((z) => <button key={z.value} type="button" disabled={busy} aria-pressed={picked[x.name] === z.value} onClick={() => void pick(x.name, z.value)}>{partLabel(z.value, x.sized)}</button>)}</div>)}
                   <div>{items.filter((x) => !x.sized).map((x) => <button key={x.name} type="button" disabled={busy} aria-pressed={x.name in picked} onClick={() => void pick(x.name)}>{x.name}</button>)}</div>
                   <small>商品名は{itemsLink ? <a href={itemsLink} target="_blank" rel="noopener noreferrer">公式の案内 ↗</a> : '公式の案内'}より</small></div>
               )}
@@ -103,7 +103,7 @@ export default function GoodsCard({ eventId, shops, initial, serverNow, open, li
             </div>
           );
         })()}
-        {mine && list.some((r) => r.id === mine.id) && <GoodsShare eventId={eventId} r={list.find((r) => r.id === mine.id)!} s={share} items={mine.value === GOODS_SOLD.value ? Object.entries(picked).map(([k, z]) => k + (z ? `（${GOODS_SIZES.find((x) => x.value === z)?.label}）` : '')) : []} />}
+        {mine && list.some((r) => r.id === mine.id) && <GoodsShare eventId={eventId} r={list.find((r) => r.id === mine.id)!} s={share} items={mine.value === GOODS_SOLD.value ? Object.entries(picked).map(([k, z]) => k + (z ? `（${partLabel(z, items.find((x) => x.name === k)?.sized ?? '')}）` : '')) : []} />}
         {err && at === shop && <p className="gd-err" role="alert">{err}</p>}
       </div>
     );
