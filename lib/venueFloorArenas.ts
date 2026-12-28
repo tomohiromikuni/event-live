@@ -8,12 +8,12 @@ import type { Floor, FloorToilet } from './venueFloor';
  * - 緯度経度は、会場の真ん中の位置と図の向きから計算した目安（館内図の外には出さない）
  */
 type Side = FloorToilet['side'];
-type Opt = Partial<Pick<FloorToilet, 'wc' | 'os' | 'baby' | 'babyW'>> & { only?: 'f' | 'm'; /** 多目的トイレだけの所 */ multi?: true; /** 男女共用・車いす対応の所 */ uni?: true; side?: Side; short?: string; shortEn?: string };
+type Opt = Partial<Pick<FloorToilet, 'wc' | 'os' | 'baby' | 'babyW'>> & { only?: 'f' | 'm'; /** 多目的トイレだけの所 */ multi?: true; /** 男女共用・車いす対応の所 */ uni?: true; /** 公式の「ユニバーサルトイレ」（車いす対応の「バリアフリートイレ」とは別の印） */ share?: true; side?: Side; short?: string; shortEn?: string };
 /** 階ごとの合わせ方：公式の図の (ox, oy) を、館内図の真ん中 (cx, cy) に置いて k 倍 */
 export type Fit = { ox: number; oy: number; k: number; /** この階だけ、館内図の1が何mかがちがうとき */ m?: number };
 type Venue = { key: string; cx: number; cy: number; lat: number; lng: number; /** 館内図の1が何mか */ m: number; /** 図の上の方角（北＝0・東＝90） */ up: number; fit: Record<number, Fit> };
 
-export const ARENA: Record<'vantelin' | 'yokoari' | 'karena' | 'osakajo' | 'escon' | 'ajinomoto' | 'bigsight' | 'ariake' | 'portmesse' | 'marinemesse' | 'kitamesse' | 'koshien' | 'hamasta' | 'ssa' | 'budokan', Venue> = {
+export const ARENA: Record<'vantelin' | 'yokoari' | 'karena' | 'osakajo' | 'escon' | 'ajinomoto' | 'bigsight' | 'ariake' | 'portmesse' | 'marinemesse' | 'kitamesse' | 'koshien' | 'hamasta' | 'ssa' | 'budokan' | 'toyota', Venue> = {
   vantelin: { key: 'vantelin', cx: 465, cy: 420, lat: 35.185955, lng: 136.947395, m: 0.377, up: 105, fit: { 2: { ox: 683, oy: 718, k: 300 / 593 }, 3: { ox: 661, oy: 695, k: 300 / 553 }, 4: { ox: 535, oy: 537, k: 300 / 477 }, 5: { ox: 709, oy: 673, k: 300 / 597 } } },
   yokoari: { key: 'yokoari', cx: 465, cy: 410, lat: 35.51227, lng: 139.62019, m: 0.194, up: 45, fit: { 1: { ox: 354, oy: 215, k: 0.95 }, 2: { ox: 1070, oy: 411, k: 0.95 }, 3: { ox: 353, oy: 1141, k: 0.95 } } },
   karena: { key: 'karena', cx: 465, cy: 330, lat: 35.46444, lng: 139.63056, m: 0.165, up: 60, fit: { 1: { ox: 345, oy: 285, k: 1.35 }, 3: { ox: 1045, oy: 285, k: 1.35 }, 4: { ox: 345, oy: 855, k: 1.35 }, 5: { ox: 1045, oy: 855, k: 1.35 }, 7: { ox: 345, oy: 1435, k: 1.35 } } },
@@ -32,13 +32,15 @@ export const ARENA: Record<'vantelin' | 'yokoari' | 'karena' | 'osakajo' | 'esco
   ssa: { key: 'ssa', cx: 465, cy: 370, lat: 35.895, lng: 139.6308, m: 0.3, up: 20, fit: { 1: { ox: 310, oy: 235, k: 1.4 }, 2: { ox: 310, oy: 249, k: 1.4 }, 3: { ox: 322, oy: 226, k: 1.4 }, 4: { ox: 324, oy: 215, k: 1.4 }, 5: { ox: 300, oy: 204, k: 1.4 } } },
   // 1階は客席の外の壁まで、2階は外の通路まで。建物は北から東へ約13度まわっている（地図データの外形）
   budokan: { key: 'budokan', cx: 465, cy: 365, lat: 35.693358, lng: 139.749872, m: 0.146, up: 13, fit: { 1: { ox: 556, oy: 1352, k: 0.528 }, 2: { ox: 553, oy: 1289, k: 0.652 } } },
+  // 図の下がメインゲート。向きは、まわりの街区の向き（地図データ）に合わせた目安
+  toyota: { key: 'toyota', cx: 465, cy: 365, lat: 35.626398, lng: 139.780572, m: 0.17, up: 326, fit: { 3: { ox: 900, oy: 604, k: 0.6 }, 4: { ox: 900, oy: 631, k: 0.6 }, 5: { ox: 900, oy: 645, k: 0.56 } } },
   marinemesse: { key: 'marinemesse', cx: 465, cy: 450, lat: 33.607263, lng: 130.402104, m: 0.186, up: 310, fit: { 1: { ox: 570, oy: 500, k: 0.85 }, 2: { ox: 575, oy: 527, k: 0.85 } } },
 };
 
 const maker = (v: Venue) => (id: string, floor: number, px: number, py: number, place: string, placeEn: string, short: string, shortEn: string, o: Opt = {}): FloorToilet => {
-  const { only, multi, uni, side, ...rest } = o, f = v.fit[floor], dx = (px - f.ox) * f.k, dy = (py - f.oy) * f.k, a = (v.up * Math.PI) / 180;
+  const { only, multi, uni, share, side, ...rest } = o, f = v.fit[floor], dx = (px - f.ox) * f.k, dy = (py - f.oy) * f.k, a = (v.up * Math.PI) / 180;
   const m = f.m ?? v.m, e = (dx * Math.cos(a) - dy * Math.sin(a)) * m, n = (-dx * Math.sin(a) - dy * Math.cos(a)) * m;
-  const kind = uni ? '男女共用・車いす対応' : multi ? '多目的' : only === 'f' ? '女子' : only === 'm' ? '男子' : '', kindEn = uni ? ' (all-gender / accessible)' : multi ? ' (accessible)' : only === 'f' ? " (women's)" : only === 'm' ? " (men's)" : '';
+  const kind = share ? 'ユニバーサル' : uni ? '男女共用・車いす対応' : multi ? '多目的' : only === 'f' ? '女子' : only === 'm' ? '男子' : '', kindEn = share ? ' (universal)' : uni ? ' (all-gender / accessible)' : multi ? ' (accessible)' : only === 'f' ? " (women's)" : only === 'm' ? " (men's)" : '';
   return { ext: `floor:${v.key}:${floor}-${id}`, floor, name: `${floor === 99 ? '' : `${floor}階 `}${place}の${kind}トイレ`, en: floor === 99 ? `${placeEn[0].toUpperCase()}${placeEn.slice(1)}${kindEn}` : `${floor}F, ${placeEn}${kindEn}`,
     short: only ? `${short}（${kind}）` : short, shortEn: only ? `${shortEn} (${only === 'f' ? 'W' : 'M'})` : shortEn,
     lat: Number((v.lat + n / 111000).toFixed(6)), lng: Number((v.lng + e / (111320 * Math.cos((v.lat * Math.PI) / 180))).toFixed(6)),
@@ -273,6 +275,23 @@ const budokan: FloorToilet[] = [
   bd('sm', 2, 457, 1732, '南ロビーの西側', 'South Lobby, west side', '南の西側', 'South W', { only: 'm', ...U }), bd('sf', 2, 649, 1732, '南ロビーの東側', 'South Lobby, east side', '南の東側', 'South E', { only: 'f', ...U }),
 ];
 
+/* ───── TOYOTA ARENA TOKYO（公式のフロアマップの3〜5階・2026-12-28 に確認）。スイートエリアの中は図にも無いので入れない ───── */
+const ty = maker(ARENA.toyota);
+const tg = (id: string, f: number, x: number, y: number, n: string, o: Opt = {}) => ty(id, f, x, y, `${n}番の近く`, `near ${n.replace('・', '/')}`, `${n}番`, n.replace('・', '/'), o);
+const toyota: FloorToilet[] = [
+  tg('u304', 3, 443, 455, '304・305', { share: true, ...R }), tg('u320', 3, 1357, 455, '319・320', { share: true, ...L }),
+  tg('f307', 3, 450, 775, '307・308', { only: 'f', ...R }), tg('f316', 3, 1350, 775, '316・317', { only: 'f', ...L }),
+  tg('m308', 3, 495, 858, '308・309', { only: 'm', ...L }), tg('m315', 3, 1305, 858, '315・316', { only: 'm', ...R }),
+  tg('w309', 3, 538, 922, '309', { multi: true, ...L }), tg('w315', 3, 1262, 922, '315', { multi: true, ...R }),
+  tg('f309', 3, 640, 958, '309・310', { only: 'f' }), tg('f314', 3, 1160, 958, '314・315', { only: 'f' }),
+  tg('m403', 4, 567, 190, '403・404', { only: 'm', ...U }), tg('m421', 4, 1233, 190, '420・421', { only: 'm', ...U }),
+  tg('f405', 4, 353, 400, '404・405', { only: 'f', ...L }), tg('f419', 4, 1447, 400, '419・420', { only: 'f', ...R }),
+  tg('w406', 4, 328, 572, '406', { multi: true, ...L }), tg('w418', 4, 1472, 572, '418', { multi: true, ...R }),
+  tg('m409', 4, 385, 922, '408・409', { only: 'm', ...L }), tg('f409', 4, 455, 1002, '409・410', { only: 'f', ...L }), tg('f415', 4, 1358, 990, '414・415', { only: 'f', ...R }),
+  tg('w414', 4, 1132, 1103, '413・414', { multi: true }), tg('m414', 4, 1202, 1088, '414', { only: 'm', ...R }),
+  ty('w', 5, 412, 1032, 'スカイラウンジの左の奥', 'left end of the Sky Lounge', 'ラウンジの奥', 'Lounge end', { multi: true, ...L }), ty('f', 5, 461, 1076, 'スカイラウンジの左', 'left of the Sky Lounge', 'ラウンジの左', 'Lounge left', { only: 'f', ...L }), ty('m', 5, 520, 1112, 'スカイラウンジの左・エレベーター寄り', 'left of the Sky Lounge, by the elevator', 'エレベーター寄り', 'By elevator', { only: 'm' }),
+];
+
 const day = '2026-12-26';
 export const ARENAS: Floor[] = [
   { key: 'vantelin', venue: 'バンテリンドーム', title: 'バンテリンドーム ナゴヤ', en: 'Vantelin Dome Nagoya', prefecture: '愛知県', src: 'https://www.nagoya-dome.co.jp/guidemap.php', guide: 'https://www.nagoya-dome.co.jp/guidemap.php', checked: day, w: 930, h: 800, levels: [2, 3, 4, 5], toilets: vantelin },
@@ -291,4 +310,5 @@ export const ARENAS: Floor[] = [
   { key: 'hamasta', venue: '横浜スタジアム', en: 'Yokohama Stadium', prefecture: '神奈川県', src: 'https://www.yokohama-stadium.co.jp/sta-map/', guide: 'https://www.yokohama-stadium.co.jp/sta-map/', checked: '2026-12-27', w: 960, h: 820, levels: [1, 2, 3, 4], toilets: hamasta },
   { key: 'ssa', venue: 'GMOアリーナさいたま', en: 'GMO Arena Saitama', prefecture: '埼玉県', src: 'https://arena.gmo/floor_map/stadium.html', guide: 'https://arena.gmo/floor_map/stadium.html', checked: '2026-12-27', w: 930, h: 760, levels: [1, 2, 3, 4, 5], toilets: ssa },
   { key: 'budokan', venue: '日本武道館', en: 'Nippon Budokan', prefecture: '東京都', src: 'https://www.nipponbudokan.or.jp/', guide: 'https://www.nipponbudokan.or.jp/', posted: 'https://trend-dogman.com/nipponbudokan/', checked: '2026-12-27', w: 930, h: 730, levels: [1, 2], toilets: budokan },
+  { key: 'toyota', venue: 'TOYOTA ARENA TOKYO', en: 'TOYOTA ARENA TOKYO', prefecture: '東京都', src: 'https://www.toyota-arena-tokyo.jp/about-the-arena/main-arena/floor-map/', guide: 'https://www.toyota-arena-tokyo.jp/about-the-arena/main-arena/floor-map/', checked: '2026-12-28', w: 930, h: 760, levels: [3, 4, 5], toilets: toyota },
 ];

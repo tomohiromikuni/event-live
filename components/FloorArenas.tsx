@@ -417,6 +417,30 @@ export function Budokan({ ja, level }: P) {
   );
 }
 
+/** TOYOTA ARENA TOKYO：3階（入口）・4階・5階（スカイラウンジ）。下がメインゲート */
+export function ToyotaArena({ ja, level }: P) {
+  const { t, X, Y, poly, k } = kit('toyota', level, ja);
+  const rr = (x0: number, y0: number, x1: number, y1: number, r: number, fill: string, o = 1) => <rect key={x0} x={X(x0)} y={Y(y0)} width={(x1 - x0) * k} height={(y1 - y0) * k} rx={r * k} fill={fill} stroke={INK} strokeWidth={2} strokeOpacity={o} />;
+  const nums = (g: [string, number, number][]) => g.map(([n, x, y]) => t(x, y, n, n, { s: 12 }));
+  const big = { s: 22, w: 900, c: INK }, gate = { s: 16, w: 900, c: INK };
+  if (level === 3) return <>
+    {rr(296, 101, 1504, 1107, 400, HALL)}{rr(405, 295, 1395, 1000, 290, SEAT)}{rr(655, 451, 1145, 758, 20, '#fff')}
+    {poly([[330, 362], [420, 240], [540, 150], [700, 103], [1100, 103], [1240, 135], [1338, 190], [1225, 345], [1100, 297], [700, 297], [580, 345], [508, 432]], '#fffdf5')}
+    {t(900, 200, 'スイートエリア', 'Suites', { s: 15 })}{t(900, 600, 'アリーナ', 'Arena', big)}{t(900, 1062, 'メインゲート', 'Main Gate', gate)}
+    {nums([['306', 530, 605], ['318', 1270, 605], ['311', 787, 900], ['312', 900, 900], ['313', 1013, 900]])}{t(1058, 972, '授乳室', 'Nursing', { s: 12 })}
+  </>;
+  if (level === 4) return <>
+    {rr(296, 128, 1504, 1134, 400, HALL)}{rr(416, 248, 1384, 1015, 300, SEAT)}{rr(506, 338, 1294, 924, 210, '#fff')}
+    {t(900, 630, 'アリーナ', 'Arena', big)}{t(900, 1085, 'メインゲートの上', 'Above Main Gate', { s: 14 })}
+    {nums([['402', 773, 290], ['401', 900, 290], ['422', 1027, 290], ['407', 455, 690], ['417', 1345, 690], ['411', 773, 970], ['412', 900, 970], ['413', 1027, 970]])}
+    {t(356, 700, '授乳室', 'Nursing', { s: 12 })}{t(1444, 700, '授乳室', 'Nursing', { s: 12 })}
+  </>;
+  return <>
+    {rr(258, 110, 1543, 1181, 430, '#fffdf5')}{rr(481, 333, 1320, 958, 215, '#fff')}{t(900, 645, 'アリーナ', 'Arena', big)}
+    {poly([[765, 1118], [1036, 1118], [1036, 1181], [765, 1181]], HALL)}{t(900, 1150, 'スカイラウンジ', 'Sky Lounge', { s: 14, w: 900, c: INK })}{t(665, 1075, 'エレベーター・階段', 'Elevator / stairs', { s: 12 })}
+  </>;
+}
+
 type Jump = { ja: string; en: string; at: [number, number, number, number]; level?: number };
 /** 行きたい所へ寄るボタン（場所は館内図の点） */
 export const ARENA_JUMPS: Record<string, Jump[]> = {
@@ -433,6 +457,7 @@ export const ARENA_JUMPS: Record<string, Jump[]> = {
   ajinomoto: [{ ja: 'バック', en: 'Back', at: [230, 60, 720, 330] }, { ja: 'メイン', en: 'Main', at: [200, 520, 740, 770] }, { ja: '北', en: 'North', at: [40, 170, 340, 640] }, { ja: '南', en: 'South', at: [590, 170, 890, 640] }],
   koshien: [{ ja: 'レフト側', en: 'Left field', at: [40, 20, 470, 330], level: 3 }, { ja: 'ライト側', en: 'Right field', at: [460, 20, 890, 330], level: 3 }, { ja: '3塁側', en: '3B side', at: [40, 310, 470, 780], level: 3 }, { ja: '1塁側', en: '1B side', at: [460, 310, 890, 780], level: 3 }],
   hamasta: [{ ja: '3塁側', en: '3B side', at: [140, 300, 470, 700], level: 2 }, { ja: '1塁側', en: '1B side', at: [430, 300, 760, 700], level: 2 }, { ja: 'ウィング席', en: 'Wing seats', at: [10, 60, 920, 520], level: 3 }, { ja: '外野', en: 'Outfield', at: [130, 60, 770, 330], level: 1 }],
+  toyota: [{ ja: '3階 左側', en: '3F left', at: [90, 220, 470, 640], level: 3 }, { ja: '3階 右側', en: '3F right', at: [460, 220, 840, 640], level: 3 }, { ja: '4階 上側', en: '4F top', at: [90, 40, 840, 380], level: 4 }, { ja: '4階 下側', en: '4F bottom', at: [90, 460, 840, 700], level: 4 }],
   budokan: [{ ja: '1階 北東', en: '1F NE', at: [500, 60, 900, 370], level: 1 }, { ja: '1階 南側', en: '1F south', at: [130, 360, 800, 720], level: 1 }, { ja: '2階 西・南', en: '2F W / S', at: [60, 220, 520, 720], level: 2 }, { ja: '2階 東・南', en: '2F E / S', at: [410, 220, 880, 720], level: 2 }],
   ssa: [{ ja: 'A・B側', en: 'Gates A/B', at: [350, 10, 890, 740], level: 2 }, { ja: '西側', en: 'West', at: [10, 100, 350, 640], level: 2 }, { ja: 'S1・S2側', en: 'Gates S1/S2', at: [520, 100, 910, 700], level: 1 }, { ja: 'Nゲート', en: 'Gate N', at: [30, 200, 360, 620], level: 4 }],
 };
