@@ -14,7 +14,7 @@ export async function goodsToAsk(): Promise<GoodsAsk[]> {
   const today = todayJST();
   return (await q<GoodsAsk>(`SELECT e.id, e.slug, e.name, e.venue_name, e.prefecture, e.start_date, e.end_date, g.slug AS genre_slug, e.goods_on, e.goods_shops, e.goods_find_n, e.goods_find_url, e.goods_src, e.goods_manual
     FROM events e JOIN genres g ON g.id = e.genre_id
-    WHERE e.published = 1 AND e.is_sample = 0 AND e.status = 'scheduled' AND e.goods_items = '' AND e.goods_ask_off = 0 AND e.end_date >= $1 AND e.start_date <= $2
+    WHERE e.published = 1 AND e.is_sample = 0 AND e.status = 'scheduled' AND (e.goods_items = '' OR e.goods_tip = 1) AND e.goods_ask_off = 0 AND e.end_date >= $1 AND e.start_date <= $2
       AND g.slug IN ('music', 'sports') AND (e.goods_find_n > 0 OR e.goods_manual = 1 OR e.start_date <= $3)
     ORDER BY e.start_date, e.id LIMIT 60`, [today, addDays(today, 10), addDays(today, 1)]))
     .filter((e) => hasGoods(e) && !isSoccer(e) && isHallGenre(e) && (floorOf(e) || hallNoFloor(e)));

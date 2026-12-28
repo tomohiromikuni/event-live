@@ -895,7 +895,11 @@ UPDATE events SET lat = 33.88961, lng = 130.88548, loc_src = 'manual', city = '�
   `UPDATE events SET goods_items = '■Tシャツ・タオル／Tシャツ【Black】- SUPERNOVA[S,M,L,XL]／Tシャツ【White】- 破[S,M,L,XL]／Tシャツ【Pink】- 破[S,M,L,XL]／スポーツタオル【Black】- SUPERNOVA／スポーツタオル【Yellow】- 破／■バッグ・防寒／トートバッグ【Black】- SUPERNOVA／トートバッグ【Natural】- 破／ミニショルダー／イヤーマフ／もこもこソックス【Brown】（M）／もこもこソックス【Navy】（L）／■小物／バッジ＆ステッカーセット／ポチ袋／マーカーチャームセット', goods_manual = 1, goods_pick = 0, updated_at = 1798466400002 WHERE slug = 'fukuyama-k-arena'`,
   // V140：NEW HORIZON FEST 2026 は会場では受け取りだけ（運営者の指示 2026-12-28）。サッカーのグッズは列だけなので、日本代表のページの説明から「売り切れ」を外す
   `UPDATE events SET goods_shops = '事前注文の受け取り', updated_at = 1798466400003 WHERE slug = 'new-horizon-fest-toyota-arena';
-   UPDATE events SET summary = REPLACE(summary, 'グッズの列・売り切れ', 'グッズの列'), updated_at = 1798466400003 WHERE name LIKE 'サッカー日本代表%' AND summary LIKE '%グッズの列・売り切れ%'`];
+   UPDATE events SET summary = REPLACE(summary, 'グッズの列・売り切れ', 'グッズの列'), updated_at = 1798466400003 WHERE name LIKE 'サッカー日本代表%' AND summary LIKE '%グッズの列・売り切れ%'`,
+  // V141：「売り切れあり」を押した人が書く商品名（運営が確かめてからのせる・lib/goodsTips.ts・運営者の依頼 2026-12-28）
+  `CREATE TABLE IF NOT EXISTS goods_tips (id SERIAL PRIMARY KEY, event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE, shop TEXT NOT NULL DEFAULT '', text TEXT NOT NULL, client_id TEXT NOT NULL, created_at BIGINT NOT NULL, done INTEGER NOT NULL DEFAULT 0);
+   CREATE INDEX IF NOT EXISTS goods_tips_at ON goods_tips (created_at);
+   ALTER TABLE events ADD COLUMN IF NOT EXISTS goods_tip INTEGER NOT NULL DEFAULT 0`];
 
 export type Param = string | number | null;
 /** SQL を実行して行を返す（プレースホルダは $1, $2 …） */

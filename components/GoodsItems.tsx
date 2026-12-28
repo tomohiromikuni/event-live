@@ -11,7 +11,7 @@ type Mine = Record<string, { value: string; size: string }>;
  * 商品ごとの「まだある／残りわずか／売り切れ」（運営者の依頼 2026-12-28・v23.80）。行を押すとボタンが開く。商品名は公式に載っているものだけ・写真は使わない。
  * 商品が多いとき（9点以上か分類あり）は分類ごとに折りたたみ、売り切れ・残りわずかはいちばん上にまとめる。開催日より前は一覧だけ。
  */
-export default function GoodsItems({ eventId, shops, items, link, pickOnly, initial, serverNow, open, share, past, toilet }: { eventId: number; shops: string[]; items: GoodsItem[]; link: string; pickOnly: boolean; initial: GoodsReport[]; serverNow: number; open: boolean; share: GoodsShareInfo; past: PastGoods | null; toilet: boolean }) {
+export default function GoodsItems({ eventId, shops, items, link, pickOnly, initial, serverNow, open, share, past, toilet, tip }: { /** 1＝来場者が書いた商品だけ・2＝公式の一覧に足した */ tip: number; eventId: number; shops: string[]; items: GoodsItem[]; link: string; pickOnly: boolean; initial: GoodsReport[]; serverNow: number; open: boolean; share: GoodsShareInfo; past: PastGoods | null; toilet: boolean }) {
   const [list, setList] = useState(initial);
   const [now, setNow] = useState(serverNow);
   const [skew] = useState(() => (typeof window === 'undefined' ? 0 : serverNow - Date.now()));
@@ -74,6 +74,17 @@ export default function GoodsItems({ eventId, shops, items, link, pickOnly, init
     if (s?.avail) return <span className="gd-v"><b className={s.avail.stale ? 'old' : undefined} style={s.avail.stale ? undefined : { background: levelColor(s.avail.level) }}>{s.avail.label}</b><small>{relTime(s.avail.at, now)}・{s.avail.n}人</small></span>;
     return <span className="gd-n">{open ? '投稿なし' : ''}</span>;
   };
+  /** 「私も確認しました」（運営者の依頼 2026-12-28）：ほかの人の売り切れ・残りわずかに、同じ内容で1人分を足す。2人になると「かも」が外れる */
+  const grouped = groups.length > 1 || !!groups[0]?.cat;
+  const me = (x: GoodsItem) => {
+    const s = st.get(x.name), sold = s?.sold, m = mine[key(x.name)];
+    const v = sold ? 'soldout' : s?.avail && !s.avail.stale && s.avail.level > 0 ? 'it_few' : '';
+    if (!open || !v) return null;
+    if (m?.value === v) return <span className="gi-me on">✅ 投稿ずみ</span>;
+    const names = sold?.opts.map((o) => o.name) ?? [];
+    const size = !sold || !x.sized ? '' : names.length ? (names.length === x.opts.length ? 'all' : x.opts.filter((o) => names.includes(o)).join(',')) : /^全/.test(sold.label) ? 'all' : 'some';
+    return <button type="button" className="gi-me" disabled={busy} aria-label={`${x.name}：私も確認しました`} onClick={() => void send(x.name, v, size)}>🙋 私も確認しました</button>;
+  };
   const row = (x: GoodsItem) => {
     const s = st.get(x.name), p = similarPast(x.name, past), m = mine[key(x.name)], on = at === x.name;
     const info = <span className="gi-n">{x.name}{!open && x.opts.length > 0 && <small>{x.opts.join('・')}</small>}{p && !s?.sold && <em>前回{p.item === x.name ? '' : `、似た商品（${p.item}）`}は {p.at}ごろ {p.label}の投稿</em>}</span>;
@@ -84,6 +95,7 @@ export default function GoodsItems({ eventId, shops, items, link, pickOnly, init
       <li key={x.name}>
         <button type="button" className="gi-r" aria-expanded={on} onClick={() => { setAt(on ? '' : x.name); setAsking(''); setErr(''); }}>{info}{pill(s)}<i aria-hidden>{on ? '▴' : '▾'}</i></button>
         {!!s?.sold?.opts.length && !/^全/.test(s.sold.label) && <p className="gi-o">{s.sold.opts.map((o) => <i key={o.name} className={o.n > 1 ? undefined : 'w'}>{o.name}{o.n > 1 ? '' : 'かも'}</i>)}</p>}
+        {!grouped && me(x)}
         {on && (
           <div className="gi-b">
             <p role="status">{m ? '✅ 投稿しました（もう一度押すと取り消し）' : 'いま見た状況をタップ'}</p>
@@ -104,7 +116,6 @@ export default function GoodsItems({ eventId, shops, items, link, pickOnly, init
   const hot = items.filter((x) => { const s = st.get(x.name); return s?.sold || (s?.avail && !s.avail.stale && s.avail.level > 0); })
     .sort((a, b) => { const t = (x: GoodsItem) => { const s = st.get(x.name)!; return s.sold?.first ?? s.avail!.at; }; return t(b) - t(a); });
   const soldMine = Object.entries(mine).filter(([k, m]) => m.value === 'soldout' && k.startsWith(`${shop}／`)).map(([k, m]) => { const n = k.slice(shop.length + 1); return n + (m.size ? `（${partLabel(m.size, items.find((x) => x.name === n)?.sized ?? '')}）` : ''); });
-  const grouped = groups.length > 1 || !!groups[0]?.cat;
   return (
     <section className="gd gi" id="goods-items" aria-labelledby="gi-h">
       <div className="gd-h"><h2 id="gi-h"><span aria-hidden>👕</span>商品ごとの在庫</h2><span className="gd-n">{pickOnly && 'おもな'}{items.length}点</span></div>
@@ -112,7 +123,7 @@ export default function GoodsItems({ eventId, shops, items, link, pickOnly, init
       {link && <a className="gi-l" href={link} target="_blank" rel="noopener noreferrer">🔗 公式のグッズのページを見る ↗</a>}
       {open && shops.length > 1 && <div className="gi-t" role="group" aria-label="売り場">{shops.map((s) => <button key={s} type="button" aria-pressed={shop === s} onClick={() => { setShop(s); setAt(''); setAsking(''); }}>{s}</button>)}</div>}
       {open && grouped && hot.length > 0 && (
-        <div className="gi-h"><h3>売り切れ・残りわずか</h3><ul>{(more ? hot : hot.slice(0, 5)).map((x) => <li key={x.name}><span>{x.name}</span>{pill(st.get(x.name))}</li>)}</ul>
+        <div className="gi-h"><h3>売り切れ・残りわずか</h3><ul>{(more ? hot : hot.slice(0, 5)).map((x) => <li key={x.name}><span>{x.name}</span>{pill(st.get(x.name))}{me(x)}</li>)}</ul>
           {hot.length > 5 && !more && <button type="button" className="gd-more" onClick={() => setMore(true)}>ほかの{hot.length - 5}点を見る ▾</button>}</div>
       )}
       {grouped ? groups.map((g, i) => {
@@ -121,7 +132,7 @@ export default function GoodsItems({ eventId, shops, items, link, pickOnly, init
       }) : <ul>{items.map(row)}</ul>}
       {last && <GoodsShare eventId={eventId} r={last} s={share} items={soldMine} />}
       {posted && toilet && <ToiletAsk />}
-      <p className="gd-f">商品名は公式の案内より{pickOnly && '（一部をのせています）'}。{open ? '在庫は来場者の投稿です。' : ''}</p>
+      <p className="gd-f">商品名は{tip === 1 ? '来場者の投稿' : tip ? '公式の案内と来場者の投稿' : '公式の案内'}より{pickOnly && '（一部をのせています）'}。{open ? '在庫は来場者の投稿です。' : ''}</p>
     </section>
   );
 }

@@ -1,10 +1,16 @@
 import { NextResponse } from 'next/server';
+import { postTip } from '@/lib/goodsTips';
 import { postGoods, postGoodsItem, setGoodsPeople } from '@/lib/goodsStore';
 
 /** グッズ売り場の列：{ eventId, shop, value } で投稿、{ id, people } で「長い列」のだいたいの人数を足す、{ eventId, shop, item, value, size } で商品ごとの在庫（value が空なら取り消し） */
 export async function POST(req: Request) {
   const b = (await req.json().catch(() => null)) as Record<string, unknown> | null;
   const clear = (id?: number) => { if (id) (globalThis as { __liveCache?: Map<number, unknown> }).__liveCache?.delete(id); }; // 次の自動更新ですぐ出るように
+  // 「売り切れあり」を押した人が書いた商品名（運営が確かめてからのせる）
+  if (b && Number.isInteger(b.id) && typeof b.tip === 'string') {
+    const r = await postTip(b.id as number, b.tip.slice(0, 200));
+    return NextResponse.json(r, { status: r.ok ? 201 : 400 });
+  }
   if (b && Number.isInteger(b.id) && typeof b.people === 'number') {
     const r = await setGoodsPeople(b.id as number, b.people);
     clear(r.event_id);

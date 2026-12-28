@@ -2,6 +2,7 @@
 import { askFirst } from './FirstPost';
 import { useEffect, useState } from 'react';
 import { GOODS_OPTIONS, peopleFor, GOODS_END, isPickup, PICKUP_NONE, GOODS_SOLD, goodsNow, goodsSold, similarPast, type GoodsItem, type GoodsReport, type PastGoods } from '@/lib/goods';
+import SoldWhat from './SoldWhat';
 import ToiletAsk from './ToiletAsk';
 import GoodsShare, { type GoodsShareInfo } from './GoodsShare';
 import { levelColor, relTime } from '@/lib/freshness';
@@ -18,6 +19,7 @@ export default function GoodsCard({ eventId, shops, initial, serverNow, open, li
   const [done, setDone] = useState<{ id: number; shop: string; value: string; people: number } | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  const [tips, setTips] = useState<string[]>([]); // 自分が書いた売り切れの商品名（X・インスタ用）
 
   useEffect(() => {
     const on = (ev: Event) => {
@@ -99,10 +101,11 @@ export default function GoodsCard({ eventId, shops, initial, serverNow, open, li
           const sold = goodsSold(list, shop);
           return (
             <div className="gd-so"><div className="gd-sr"><p><b>{items.length ? '一覧にない商品の売り切れ' : 'グッズの売り切れ'}</b><small>{sold ? <><strong>{sold.n}人が投稿</strong>・{relTime(sold.at, now)}</> : '見かけたら教えてください'}</small></p>
-              <button type="button" disabled={busy} aria-pressed={mine?.value === GOODS_SOLD.value} onClick={() => void tap(shop, GOODS_SOLD.value)}><span aria-hidden>🏷️</span>売り切れあり</button></div></div>
+              <button type="button" disabled={busy} aria-pressed={mine?.value === GOODS_SOLD.value} onClick={() => void tap(shop, GOODS_SOLD.value)}><span aria-hidden>🏷️</span>売り切れあり</button></div>
+              {mine?.value === GOODS_SOLD.value && <SoldWhat reportId={mine.id} onSent={(t) => setTips((l) => [...l, t])} />}</div>
           );
         })()}
-        {mine && list.some((r) => r.id === mine.id) && <GoodsShare eventId={eventId} r={list.find((r) => r.id === mine.id)!} s={share} items={[]} />}
+        {mine && list.some((r) => r.id === mine.id) && <GoodsShare eventId={eventId} r={list.find((r) => r.id === mine.id)!} s={share} items={mine.value === GOODS_SOLD.value ? tips : []} />}
         {mine && toilet && <ToiletAsk />}
         {err && at === shop && <p className="gd-err" role="alert">{err}</p>}
       </div>
