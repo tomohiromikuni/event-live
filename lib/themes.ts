@@ -39,7 +39,7 @@ const BY_WORD: [RegExp, string][] = [
   [/マラソン|野球|サッカー|スタジアム|駅伝|ラグビー|バスケ|グランプリ|GP|レース|サーキット|SUPER GT|モータースポーツ/, 'sports'],
 ];
 /** ジャンルが音楽でなくても、名前でライブと分かるもの（lib/venuePhoto.ts の LIVE と同じ言葉） */
-const LIVE_NAME = /コンサート|ライブ|\bLIVE\b|ROCK FES|MUSIC FES/i;
+export const LIVE_NAME = /コンサート|ライブ|\bLIVE\b|ROCK FES|MUSIC FES/i;
 /** 言葉で決まらないときのジャンル */
 const BY_GENRE: Record<string, string> = { fireworks: 'fireworks', festival: 'matsuri', music: 'music', marche: 'market', food: 'food', sports: 'sports' };
 

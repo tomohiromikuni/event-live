@@ -2160,7 +2160,45 @@ html:not([lang="ja"]) .fb-tx small { font-size: 11px; white-space: nowrap; overf
 .gd-err { color: #b91c1c; font-weight: 700; font-size: 13px; margin: 8px 0 0; }
 .gd-l { width: 100%; display: flex; align-items: center; gap: 8px; background: none; border: 0; border-top: 1.5px dashed #d9d3c4; padding: 8px 0; min-height: 58px; font: inherit; font-weight: 900; font-size: 15px; color: var(--ink); text-align: left; cursor: pointer; }
 .gd-l em { font-style: normal; flex: none; }
+.gd-l > em:nth-child(2) { margin-left: auto; }
 .gd-s .gd-in { padding-bottom: 12px; }
+.gd-l > span:first-child small { display: block; font-size: 11.5px; font-weight: 700; color: #5b556e; }
+.lk-i { margin: 0 0 6px; font-size: 12.5px; color: #5b556e; font-weight: 700; }
+.gd-pre a { color: #1d4ed8; font-weight: 700; }
+.lk .vf-mini { margin: 0 0 8px; }
+.lk-more { width: 100%; border: 0; border-top: 1.5px dashed #d9d3c4; background: none; min-height: 46px; font: inherit; font-weight: 900; font-size: 13.5px; color: #1d4ed8; cursor: pointer; }
+/* ライブ・スポーツのページ：館内のトイレは1行に折りたたむ（運営者の判断 2026-12-28） */
+.hall-t { width: 100%; display: flex; align-items: center; gap: 10px; background: #fff; border: 2.5px solid var(--ink); border-radius: 16px; box-shadow: 3px 4px 0 var(--ink); padding: 10px 14px; margin: 0 0 14px; min-height: 60px; font: inherit; color: var(--ink); text-align: left; cursor: pointer; }
+.hall-t > span:nth-child(2) { flex: 1; min-width: 0; } .hall-t b { display: block; font-size: 17px; font-weight: 900; } .hall-t small { font-size: 12px; font-weight: 700; color: #5b556e; }
+.hall-t i { font-size: 22px; font-style: normal; } .hall-t .gd-v b { font-size: 13px; }
+.hb-h.hb-two.hb-hall .hb-2 { font-size: clamp(13px, 4.35vw, 24px); white-space: nowrap; }
+/* グッズの一覧・前回の売り切れ・分類（v23.72：数が多くても見やすいように折りたたむ） */
+.gd-pre.in { margin: 0 0 4px; }
+.gd-cat, .gd-past { border-top: 1.5px dashed #d9d3c4; margin-top: 10px; }
+.gd-cat summary, .gd-past summary, .gd-gr summary { display: flex; align-items: center; gap: 8px; min-height: 46px; cursor: pointer; list-style: none; }
+.gd-cat summary::-webkit-details-marker, .gd-past summary::-webkit-details-marker, .gd-gr summary::-webkit-details-marker { display: none; }
+.gd-cat summary::after, .gd-past summary::after, .gd-gr summary::after { content: '▾'; margin-left: auto; }
+.gd-cat[open] > summary::after, .gd-past[open] > summary::after, .gd-gr[open] > summary::after { content: '▴'; }
+.gd-cat summary b, .gd-past summary b { font-size: 14.5px; font-weight: 900; }
+.gd-cat small, .gd-past small, .gd-gr small { font-size: 11.5px; font-weight: 700; color: #5b556e; }
+.gd-gr small strong { color: #b91c1c; }
+.gd-cat h3 { font-size: 12.5px; margin: 8px 0 2px; font-weight: 900; color: #5b556e; }
+.gd-cat ul, .gd-past ul { list-style: none; margin: 0 0 6px; padding: 0; }
+.gd-cat li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; padding: 6px 0; border-bottom: 1px solid #eee7d8; font-size: 14px; font-weight: 700; }
+.gd-cat li em { flex-basis: 100%; font-style: normal; font-size: 12px; color: #9a3412; }
+.gd-cat a { color: #1d4ed8; }
+.gd-past { background: #fff7ed; border: 1.5px solid #fdba74; border-radius: 12px; padding: 0 12px 8px; }
+.gd-past summary { flex-wrap: wrap; gap: 0 8px; padding: 6px 0; position: relative; padding-right: 18px; } .gd-past summary::after { position: absolute; right: 0; }
+.gd-past li { display: grid; grid-template-columns: 1fr auto; gap: 0 10px; padding: 6px 0; border-top: 1px solid #fde3c4; font-size: 14px; font-weight: 700; }
+.gd-past li > span small { display: block; } .gd-past li b { font-weight: 900; color: #9a3412; text-align: right; } .gd-past li > small { grid-column: 1 / -1; text-align: right; }
+.gd-past p { margin: 4px 0; font-size: 13px; font-weight: 700; }
+.gd-it .gd-gr { background: #fff; border-radius: 10px; padding: 0 10px; margin-bottom: 6px; } .gd-it .gd-gr[open] { padding-bottom: 6px; }
+.gd-so .gd-it .gd-op { display: block; margin-bottom: 10px; } .gd-so .gd-it .gd-op > b { display: block; margin-bottom: 4px; } .gd-so .gd-it .gd-op > div { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
+.gd-op button { min-width: 48px; padding: 4px 10px !important; } .gd-op button.all { border-style: dashed; }
+.gd-so .gd-it .gd-flat { display: block; margin: 0; }
+.gd-so li p { flex-basis: 100%; margin: 4px 0 0; display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
+.gd-so li i { font-style: normal; font-size: 12px; font-weight: 900; background: #b91c1c; color: #fff; border-radius: 6px; padding: 1px 8px; } .gd-so li i.w { background: #fff; color: #9a3412; box-shadow: inset 0 0 0 1.5px #c2703a; }
+.gd-more { width: 100%; border: 0; background: none; min-height: 42px; font: inherit; font-weight: 900; font-size: 13px; color: #1d4ed8; cursor: pointer; }
 .gd-f { font-size: 12px; margin: 9px 0 0; color: #5b556e; }
 .gd-f a { color: #1d4ed8; font-weight: 700; }
 .gd-sh { border-top: 1.5px dashed #d9d3c4; margin-top: 12px; padding-top: 10px; }

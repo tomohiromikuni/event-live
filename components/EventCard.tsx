@@ -1,3 +1,4 @@
+import { isHallGenre } from '@/lib/hall';
 import Link from 'next/link';
 import { fmtRange, isOngoing } from '@/lib/dates';
 import KindIcon from '@/components/Icon';
@@ -85,8 +86,13 @@ const POST_SHOW_MS = 24 * 3600_000;
  * 「このページで何が分かるか」の小さな札（日本語版のみ・実データだけ）：
  * 公式の臨時駐車場・仮設トイレ・シャトル乗り場（オレンジ）、載っている駐車場・トイレの数、直近の現地投稿。
  */
-function FactChips({ f, now }: { f: CardFacts; now: number }) {
+function FactChips({ f, now, hall }: { f: CardFacts; now: number; /** ライブ・スポーツの会場の中だけのページ（駐車場は出さない） */ hall?: boolean }) {
   const chips: { cls: string; text: string }[] = [];
+  if (hall) {
+    if (f.last && now - f.last < POST_SHOW_MS) chips.push({ cls: 'live', text: `● 現地投稿 ${relTime(f.last, now)}` });
+    chips.push({ cls: '', text: 'グッズ・トイレ・館内図' });
+    return <span className="fact-chips">{chips.map((c, i) => <span key={i} className={`fact-chip ${c.cls}`}>{c.text}</span>)}</span>;
+  }
   if (f.last && now - f.last < POST_SHOW_MS) chips.push({ cls: 'live', text: `● 現地投稿 ${relTime(f.last, now)}` });
   if (f.tempParking) chips.push({ cls: 'temp', text: `臨時駐車場 ${f.tempParking}か所` });
   if (f.tempToilet) chips.push({ cls: 'temp', text: `仮設トイレ ${f.tempToilet}か所` });
@@ -112,7 +118,7 @@ export function EventItem({ e, lang = 'ja', post, facts, now = 0 }: { e: EventCa
         {post ? (
           <span className={`sub post-state ${post.last ? 'has' : ''}`}>{post.last ? <>● 現地投稿あり・最終投稿 {post.ago}</> : '現地投稿なし'}</span>
         ) : e.live_count && !facts ? <span className="sub live-count">直近1時間で {e.live_count}件の投稿</span> : null}
-        {facts && !en && <FactChips f={facts} now={now} />}
+        {facts && !en && <FactChips f={facts} now={now} hall={facts.inside && isHallGenre(e)} />}
       </span>
     </Link>
   );

@@ -433,7 +433,7 @@ export function usePanZoom(w: number, h: number, onWhole: (v: boolean) => void, 
 }
 
 /** 施設の画面の上に出す小さな館内図：押したトイレのまわりと、その場所（まちがえて別のトイレを開いていないか一目で分かるように） */
-export function FloorMini({ floor, toilet, lang }: { floor: Floor; toilet: FloorToilet; lang: Lang }) {
+export function FloorMini({ floor, toilet, lang }: { floor: Floor; toilet: Pick<FloorToilet, 'floor' | 'x' | 'y' | 'name' | 'en'>; lang: Lang }) {
   const Draw = DRAW[floor.key], ja = lang === 'ja', W = 330, H = 176;
   const x = Math.min(floor.w - W, Math.max(0, toilet.x - W / 2)), y = Math.min(floor.h - H, Math.max(0, toilet.y - H / 2));
   return (

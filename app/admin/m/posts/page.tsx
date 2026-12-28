@@ -1,3 +1,5 @@
+import { isLockerShop, LOCKER_OPTIONS, lockerName } from '@/lib/lockers';
+import { floorOf } from '@/lib/hall';
 import { q } from '@/lib/db';
 import { todayJST } from '@/lib/dates';
 import { GOODS_OPTIONS, GOODS_PEOPLE, GOODS_SIZES, GOODS_SOLD } from '@/lib/goods';
@@ -17,7 +19,7 @@ const hm = (ms: number) => new Date(Number(ms)).toLocaleTimeString('ja-JP', { ti
  */
 export default async function MobilePosts() {
   const todayMs = Date.parse(`${todayJST()}T00:00:00+09:00`);
-  const evs = await q<{ id: number; slug: string; name: string; n: number; last: number }>(`SELECT e.id, e.slug, e.name, COUNT(*)::int AS n, MAX(r.created_at) AS last
+  const evs = await q<{ id: number; slug: string; name: string; venue_name: string; prefecture: string; n: number; last: number }>(`SELECT e.id, e.slug, e.name, e.venue_name, e.prefecture, COUNT(*)::int AS n, MAX(r.created_at) AS last
     FROM (SELECT event_id, ip_hash, hidden, created_at FROM reports UNION ALL SELECT event_id, ip_hash, hidden, created_at FROM goods_reports WHERE item = '') r JOIN events e ON e.id = r.event_id WHERE r.hidden = 0 AND r.ip_hash <> 'seed' AND r.created_at >= $1
     GROUP BY e.id ORDER BY last DESC LIMIT 30`, [todayMs]);
   const list = await Promise.all(evs.map(async (e) => ({
@@ -38,8 +40,8 @@ export default async function MobilePosts() {
           <p className="am-iname">{e.name}</p>
           <p className="am-sub">{e.n}件・最後 {hm(e.last)}</p>
           <ul className="am-reps">{e.reps.map((r, i) => <li key={i}><span>{withSex(r.spot, r.sex)}</span><b>{r.label}</b><small>{hm(r.created_at)}</small></li>)}
-            {e.goods.map((r) => <li key={`g${r.id}`} className="am-rep-g"><span>🛍️ {r.shop || 'グッズ売り場'}</span><b>{[...GOODS_OPTIONS, GOODS_SOLD].find((o) => o.value === r.value)?.label}{r.item && `：${r.item}`}{r.size && `（${GOODS_SIZES.find((z) => z.value === r.size)?.short}）`}{r.people ? `・${GOODS_PEOPLE.find((x) => x.value === r.people)?.show}` : ''}</b><small>{hm(r.created_at)}</small>
-              <form action={hideGoodsReport}><input type="hidden" name="id" value={r.id} /><button className="am-xmini am-mini-ghost" aria-label="このグッズの投稿を消す">×</button></form></li>)}</ul>
+            {e.goods.map((r) => <li key={`g${r.id}`} className="am-rep-g"><span>{isLockerShop(r.shop) ? `🔐 ロッカー ${lockerName(floorOf(e)?.key, r.shop)}` : `🛍️ ${r.shop || 'グッズ売り場'}`}</span><b>{[...GOODS_OPTIONS, GOODS_SOLD, ...LOCKER_OPTIONS].find((o) => o.value === r.value)?.label}{r.item && `：${r.item}`}{r.size && `（${GOODS_SIZES.find((z) => z.value === r.size)?.short ?? r.size.split(',').join('・')}）`}{r.people ? `・${GOODS_PEOPLE.find((x) => x.value === r.people)?.show}` : ''}</b><small>{hm(r.created_at)}</small>
+              <form action={hideGoodsReport}><input type="hidden" name="id" value={r.id} /><button className="am-xmini am-mini-ghost" aria-label="この投稿を消す">×</button></form></li>)}</ul>
           {e.x ? (<>
             <details className="am-xprev"><summary>X に出す文面を見る ▼</summary><p className="am-live-text">{e.x.text}</p></details>
             <a href={xIntent(e.x.text)} target="_blank" rel="noopener" className="am-btn am-btn-x">X で投稿する</a>

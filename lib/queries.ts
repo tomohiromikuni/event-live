@@ -81,7 +81,7 @@ function searchEventsBy(p: SearchParams, words: string[], loose: boolean): Promi
 }
 
 /** カード・タイトル用の「このページで分かること」：載っている駐車場・トイレの数（臨時・仮設は別に）と最新の投稿の時刻 */
-export type CardFacts = { parking: number; toilet: number; shuttle: number; tempParking: number; tempToilet: number; tempShuttle: number; last: number | null };
+export type CardFacts = { /** 館内図のある会場 */ inside?: boolean; parking: number; toilet: number; shuttle: number; tempParking: number; tempToilet: number; tempShuttle: number; last: number | null };
 export const EMPTY_FACTS: CardFacts = { parking: 0, toilet: 0, shuttle: 0, tempParking: 0, tempToilet: 0, tempShuttle: 0, last: null };
 export async function cardFacts(eventIds: number[]): Promise<Map<number, CardFacts>> {
   const out = new Map<number, CardFacts>();
@@ -102,7 +102,7 @@ export async function cardFacts(eventIds: number[]): Promise<Map<number, CardFac
   const rep = new Set(reported.map((r) => r.spot_id));
   for (const id of ids) {
     for (const sp of dedupeSpots(rows.filter((r) => r.event_id === id), rep) as (Spot & { cat_slug: string })[]) {
-      if (floorInside(sp)) continue; // 館内図だけのトイレ
+      if (floorInside(sp)) { get(id).inside = true; continue; } // 館内図だけのトイレ
       const f = get(id);
       const k = sp.cat_slug as 'parking' | 'toilet' | 'shuttle';
       f[k] += 1;

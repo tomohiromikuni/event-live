@@ -62,6 +62,8 @@ type Props = {
   overview?: React.ReactNode;
   /** 表示しない種類（主催者の要望で駐車場だけにする等・'toilet' 'shuttle'） */
   hide?: string[];
+  /** ライブ・スポーツの「会場の中だけ」のページ（lib/hall.ts）：館内のトイレは1行に折りたたみ・会場の外は出さない */
+  hall?: boolean;
   /** 公認ページの現地スタッフの入力（地点ごとの最新・3時間以内） */
   staff?: Record<number, StaffNow>;
   /** 主催者のお知らせ（今日は中止・終了）で投稿を止めている */
@@ -305,12 +307,14 @@ export default function EventLive(p: Props) {
   const indoor = !p.simple && !hiddenSet.has('toilet') && p.spots.some((s) => s.source === 'venue' && !!floorToilet(s.ext_id));
   const tab = tabRaw; // 館内図のある会場では、折りたたみ「会場の外を見る」の中の切り替え（駐車場・バス・外のトイレ）
   const [parkOpen, setParkOpen] = useState(false);
+  const [toiletOpen, setToiletOpen] = useState(false); // hall のとき：館内のトイレを開いているか
   const tabsRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const fromHash = () => {
       const h = decodeURIComponent(location.hash.replace(/^#(topic-)?/, ''));
       if (tabIds.includes(h) && !(indoor && h === 'toilet')) { tabChosen.current = true; setTab(h); }
-      if (indoor && h !== 'toilet' && tabIds.includes(h)) { setParkOpen(true); setTimeout(() => document.getElementById('around')?.scrollIntoView({ block: 'start' }), 120); }
+      if (p.hall && h === 'toilet') setToiletOpen(true);
+      if (indoor && !p.hall && h !== 'toilet' && tabIds.includes(h)) { setParkOpen(true); setTimeout(() => document.getElementById('around')?.scrollIntoView({ block: 'start' }), 120); }
     };
     fromHash();
     window.addEventListener('hashchange', fromHash);
@@ -880,7 +884,7 @@ export default function EventLive(p: Props) {
       {/* ページのいちばん上の「最終更新 ○分前」「⚠️ ○分前の情報」は出さない（運営者の判断 2026-12：タブ・地図の札に何分前を出すようにしたため重なる）。
           投稿の受付外（開催前など）の理由だけ出す */}
       {nowSlot && !p.postable && newest && createPortal(<div className="now-bar"><span className="nb-sub one-line">{t(p.postBlockedReason)}</span></div>, nowSlot)}
-      {!newest && !p.postable && (p.stopped ? <p className="nb-how">{p.postBlockedReason}</p> :
+      {!newest && !p.postable && (p.stopped || !p.hall) && (p.stopped ? <p className="nb-how">{p.postBlockedReason}</p> :
         <p className="nb-how">👥 {t('当日は、来場者の「空いてる・混んでる」がここに出ます。いまは地図で駐車場・トイレの場所を確認できます')}</p>
       )}
 
@@ -951,11 +955,23 @@ export default function EventLive(p: Props) {
       {!indoor && tab === 'toilet' && sexTabs}
       {indoor && floor ? (
         <>
-          <div className="topic-card map-card indoor-card" id="inside" style={{ scrollMarginTop: 70 }}>
+          {p.hall && (() => {
+            // いま分かっている混み具合（30分以内の投稿の、いちばん新しいもの）を1行に
+            const r = p.spots.filter((s) => s.source === 'venue').map((s) => latestBySpot.get(s.id)).filter((x): x is Report => !!x && freshness(x.created_at, now) === 'fresh').sort((a, b) => b.created_at - a.created_at)[0];
+            const n = p.spots.filter((s) => s.source === 'venue').length;
+            return (
+              <button type="button" className="hall-t" aria-expanded={toiletOpen} aria-controls="inside" onClick={() => setToiletOpen(!toiletOpen)}>
+                <i aria-hidden>🚻</i><span><b>館内のトイレ</b><small>{r ? `${floorTitle(p.spots.find((s) => s.id === r.spot_id)?.name ?? '')}` : `${n}か所・館内図で見る`}</small></span>
+                {r && <span className="gd-v"><b style={{ background: levelColor(r.level) }}>{lab(r.label)}</b><small>{rel(r.created_at, now)}</small></span>}<em aria-hidden style={{ fontStyle: 'normal' }}>{toiletOpen ? '▴' : '▾'}</em>
+              </button>
+            );
+          })()}
+          {(!p.hall || toiletOpen) && <div className="topic-card map-card indoor-card" id="inside" style={{ scrollMarginTop: 70 }}>
             <VenueFloor floor={floor} pins={floorPins} lang={lang} ask={sexAsk} kind={floorKind} onKind={setFloorKind} onPick={setSelected} onBig={() => { setFloorMove(''); setFloorOpen(true); }} />
-          </div>
-          {TOPICS.filter((x) => x.id === 'toilet').map((x) => topicCard(x))}
-          <details className="topic-card around-card" id="around" open={parkOpen} onToggle={(e) => setParkOpen(e.currentTarget.open)} style={{ scrollMarginTop: 70 }}>
+          </div>}
+          {/* 閉じているときも一覧は HTML に残す（検索エンジンのため） */}
+          <div hidden={p.hall && !toiletOpen}>{TOPICS.filter((x) => x.id === 'toilet').map((x) => topicCard(x))}</div>
+          {!p.hall && <details className="topic-card around-card" id="around" open={parkOpen} onToggle={(e) => setParkOpen(e.currentTarget.open)} style={{ scrollMarginTop: 70 }}>
             <summary><span aria-hidden>🗺️</span><b>{t('会場の外を見る')}</b>
               <small>{outTopics.map((x) => (x.id === 'shuttle' ? t('バス') : t(x.title))).join(lang === 'ja' ? '・' : ' / ')}</small></summary>
             {outTopics.length > 1 && (
@@ -966,7 +982,7 @@ export default function EventLive(p: Props) {
             {tab === 'toilet' && sexTabs}
             {parkOpen && mapCard}
             {outTopics.map((x) => topicCard(x, true))}
-          </details>
+          </details>}
         </>
       ) : <>{mapCard}{TOPICS.map((x) => topicCard(x))}</>}
 

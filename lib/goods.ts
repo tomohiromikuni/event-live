@@ -21,21 +21,52 @@ export const MAX_SHOPS = 5;
 export const goodsShops = (s?: string | null): string[] =>
   [...new Set((s ?? '').split(/[／\n]/).map((x) => x.replace(/\s+/g, ' ').trim()).filter((x) => x && x.length <= 24))].slice(0, MAX_SHOPS);
 
-/** 公式に載っている商品（「／」区切り・30点まで）。名前の最後の * は、サイズがある商品、+ は種類（絵柄・人ごと）がある商品の印（画面には出さない） */
-export type GoodsItem = { name: string; sized: '' | 'size' | 'kind' };
+/**
+ * 公式に載っている商品（「／」か改行の区切り・80点まで）。書き方（運営者の依頼 2026-12-28・v23.72「種類はなるべく細かく・サイズも・見づらくならないように整理」）：
+ * 「■ウェア」＝そこから下の分類／「Tシャツ（黒）[S,M,L,XL]」＝サイズや種類が公式で分かる商品（1つずつ選べる）／最後の * は中身の分からないサイズ、+ は種類がある商品
+ */
+export type GoodsItem = { name: string; sized: '' | 'size' | 'kind'; opts: string[]; cat: string };
+export const MAX_ITEMS = 80;
+const SIZE_RE = /^(\d?[SMLX]{1,4}|\d*XL|F|FREE|フリー|キッズ.*|\d{2,3}(cm)?)$/i;
 export function goodsItems(s?: string | null): GoodsItem[] {
   const m = new Map<string, GoodsItem>();
+  let cat = '';
   for (const x of (s ?? '').split(/[／\n]/)) {
-    const name = x.replace(/[*＊+＋]\s*$/, '').replace(/\s+/g, ' ').trim();
-    if (name && name.length <= 24 && !m.has(name)) m.set(name, { name, sized: /[*＊]\s*$/.test(x) ? 'size' : /[+＋]\s*$/.test(x) ? 'kind' : '' });
+    if (/^\s*■/.test(x)) { cat = x.replace(/^\s*■/, '').trim().slice(0, 12); continue; }
+    const br = /[[［]([^\]］]*)[\]］]\s*$/.exec(x);
+    const opts = br ? [...new Set(br[1].split(/[,，、]/).map((o) => o.trim()).filter((o) => o && o.length <= 16 && o !== 'some' && o !== 'all'))].slice(0, 24) : [];
+    const name = (br ? x.slice(0, br.index) : x).replace(/[*＊+＋]\s*$/, '').replace(/\s+/g, ' ').trim();
+    if (!name || name.length > 32 || m.has(name)) continue;
+    m.set(name, { name, cat, opts, sized: opts.length ? (opts.every((o) => SIZE_RE.test(o)) ? 'size' : 'kind') : /[*＊]\s*$/.test(x) ? 'size' : /[+＋]\s*$/.test(x) ? 'kind' : '' });
   }
-  return [...m.values()].slice(0, 30);
+  return [...m.values()].slice(0, MAX_ITEMS);
 }
 export const GOODS_SIZES = [{ value: 'some', label: '一部サイズ', kind: '一部の種類', short: '一部' }, { value: 'all', label: '全サイズ', kind: '全種類', short: '全部' }] as const;
-/** 「一部サイズ」「一部の種類」など、商品に合わせた言い方 */
-export const partLabel = (v: string, sized: GoodsItem['sized']) => { const z = GOODS_SIZES.find((x) => x.value === v); return z ? (sized === 'kind' ? z.kind : z.label) : ''; };
-/** 印を付けた形にもどす（管理画面の保存用） */
-export const itemMark = (x: GoodsItem) => x.name + (x.sized === 'size' ? '*' : x.sized === 'kind' ? '+' : '');
+/** 「一部サイズ」「一部の種類」・サイズの名前（「S・M」）など、商品に合わせた言い方 */
+export const partLabel = (v: string, sized: GoodsItem['sized']) => { const z = GOODS_SIZES.find((x) => x.value === v); return z ? (sized === 'kind' ? z.kind : z.label) : v.split(',').join('・'); };
+/** 保存する形にもどす（管理画面用・分類も残す） */
+export function goodsItemsText(items: GoodsItem[]): string {
+  let cat = '';
+  return items.flatMap((x) => { const head = x.cat !== cat ? [`■${(cat = x.cat)}`] : []; return [...head, x.name + (x.opts.length ? `[${x.opts.join(',')}]` : x.sized === 'size' ? '*' : x.sized === 'kind' ? '+' : '')]; }).join('／');
+}
+/** 商品の種類（似た商品を見つける・分類の無い長い一覧をまとめるときに使う）。分からなければ '' */
+const TYPES: [RegExp, string, string][] = [
+  [/ロンT|ロングスリーブ|長袖/, 'ロンT', 'ウェア'], [/Tシャツ|T-?shirt|\bTee\b/i, 'Tシャツ', 'ウェア'], [/パーカー|フーディ|hoodie/i, 'パーカー', 'ウェア'], [/スウェット|トレーナー|クルーネック/, 'スウェット', 'ウェア'],
+  [/ジャケット|ブルゾン|コーチジャケ|ジャージ/, 'ジャケット', 'ウェア'], [/ユニフォーム|レプリカ/, 'ユニフォーム', 'ウェア'], [/キャップ|ハット|ニット帽|ビーニー/, '帽子', 'ウェア'], [/靴下|ソックス/, 'ソックス', 'ウェア'],
+  [/マフラー(?!タオル)/, 'マフラー', 'タオル・防寒'], [/タオル/, 'タオル', 'タオル・防寒'], [/ブランケット/, 'ブランケット', 'タオル・防寒'],
+  [/ペンライト|ライトスティック|サイリウム|リングライト/, 'ペンライト', '応援グッズ'], [/うちわ/, 'うちわ', '応援グッズ'], [/リストバンド|ラバーバンド|シリコンバンド/, 'リストバンド', '応援グッズ'],
+  [/パンフレット|プログラム|写真集|フォトブック/, 'パンフレット', '本・カード'], [/トレカ|トレーディング|カード/, 'カード', '本・カード'], [/ポスター/, 'ポスター', '本・カード'], [/フォトセット|ブロマイド|生写真|ポストカード/, '写真', '本・カード'], [/ファイル/, 'クリアファイル', '本・カード'],
+  [/アクリルスタンド|アクスタ/, 'アクリルスタンド', '小物'], [/キーホルダー|キーリング|チャーム/, 'キーホルダー', '小物'], [/ステッカー|シール/, 'ステッカー', '小物'], [/缶バッジ|バッジ|ピンズ/, 'バッジ', '小物'], [/ポーチ/, 'ポーチ', '小物'], [/トート|バッグ|サコッシュ|巾着/, 'バッグ', '小物'],
+  [/ぬいぐるみ|マスコット/, 'ぬいぐるみ', '小物'], [/タンブラー|ボトル|マグ|グラス|枡/, 'カップ・ボトル', '小物'], [/ケース/, 'ケース', '小物'],
+];
+export const goodsType = (name: string) => TYPES.find(([re]) => re.test(name))?.[1] ?? '';
+/** 見やすいように分類ごとにまとめる（公式の分類があればそれ・無ければ商品の種類から）。8点までは分けない */
+export function goodsGroups(items: GoodsItem[]): { cat: string; items: GoodsItem[] }[] {
+  if (items.length <= 8 && !items.some((x) => x.cat)) return [{ cat: '', items }];
+  const m = new Map<string, GoodsItem[]>();
+  for (const x of items) { const c = x.cat || (TYPES.find(([re]) => re.test(x.name))?.[2] ?? 'そのほか'); m.set(c, [...(m.get(c) ?? []), x]); }
+  return [...m].map(([cat, l]) => ({ cat, items: l })).sort((a, b) => Number(a.cat === 'そのほか') - Number(b.cat === 'そのほか'));
+}
 
 type E = { name: string; genre_slug: string; venue_name: string | null; start_date: string; end_date: string; goods_on?: number; goods_shops?: string };
 const EXPO_RE = /(幕張メッセ|ビッグサイト|東京国際展示場|インテックス大阪|ポートメッセ|Sky ?Expo|パシフィコ横浜|マリンメッセ|ツインメッセ|北九州メッセ)/i;
@@ -87,11 +118,33 @@ export function goodsSold(all: GoodsReport[], shop: string): { n: number; at: nu
   const l = all.filter((r) => r.shop === shop && r.value === GOODS_SOLD.value);
   return l.length ? { n: new Set(l.map((r) => r.who)).size, at: Math.max(...l.map((r) => r.created_at)) } : null;
 }
-/** 商品ごとの売り切れ（教えてくれた人が多い順・今日の分）。1人だけのときは「かも」と弱めて出す。サイズは多いほう（同じ数なら「一部」） */
-export function goodsSoldItems(all: GoodsReport[], shop: string, items: GoodsItem[]): { item: string; n: number; at: number; label: string }[] {
-  return items.map(({ name: item, sized }) => {
-    const l = all.filter((r) => r.shop === shop && r.item === item), who = (size: string) => new Set(l.filter((r) => r.size === size).map((r) => r.who)).size;
-    const n = new Set(l.map((r) => r.who)).size, a = who('all'), b = who('some');
-    return { item, n, at: Math.max(0, ...l.map((r) => r.created_at)), label: `${sized && a + b ? partLabel(a > b ? 'all' : 'some', sized) : ''}売り切れ${n > 1 ? '' : 'かも'}` };
+export type SoldItem = { item: string; n: number; at: number; label: string; opts: { name: string; n: number }[] };
+/**
+ * 商品ごとの売り切れ（教えてくれた人が多い順・今日の分）。1人だけのときは「かも」と弱めて出す。
+ * サイズ・種類の名前が分かる商品は、どれが売り切れか（opts）も。分からない商品は多いほう（同じ数なら「一部」）
+ */
+export function goodsSoldItems(all: GoodsReport[], shop: string | null, items: GoodsItem[]): SoldItem[] {
+  return items.map(({ name: item, sized, opts: names }) => {
+    const l = all.filter((r) => (shop === null || r.shop === shop) && r.item === item), who = (f: (r: GoodsReport) => boolean) => new Set(l.filter(f).map((r) => r.who)).size;
+    const n = who(() => true), at = Math.max(0, ...l.map((r) => r.created_at));
+    const opts = names.map((o) => ({ name: o, n: who((r) => r.size === 'all' || r.size.split(',').includes(o)) })).filter((o) => o.n);
+    const a = who((r) => r.size === 'all'), b = who((r) => r.size === 'some');
+    const part = opts.length ? (opts.length === names.length && opts.every((o) => o.n > 1 || n === 1) ? 'all' : 'some') : a + b ? (a > b ? 'all' : 'some') : '';
+    return { item, n, at, opts, label: `${sized && part ? partLabel(part, sized) : ''}売り切れ${(opts.length ? opts.some((o) => o.n > 1) : n > 1) ? '' : 'かも'}` };
   }).filter((x) => x.n).sort((a, b) => b.n - a.n || b.at - a.at);
+}
+
+/** 前回（同じ出演者の別の公演・同じ催しの前の日）の売り切れ。items は最初に売り切れの投稿があった時刻の早い順 */
+export type PastGoods = { date: string; venue: string; same: boolean; items: { item: string; at: string; label: string; n: number }[]; long: string };
+/** 似た商品（名前が同じか、同じ種類＝Tシャツどうしなど）の前回の売り切れ */
+export const similarPast = (name: string, past: PastGoods | null) => past?.items.find((x) => x.item === name) ?? (goodsType(name) ? past?.items.find((x) => goodsType(x.item) === goodsType(name)) : undefined);
+const VENUE_WORD = /\S*(ドーム|アリーナ|武道館|スタジアム|ホール|メッセ|シアター|競技場|国技館|体育館|城ホール|公会堂|ビッグサイト|インテックス)\S*/g;
+/** 同じ出演者・同じ催しの公演か（ツアーの別会場・去年の公演）。会場名・年・回数・「公演」「ツアー」を外して比べる */
+const actKey = (name: string) => name.replace(/「[^」]*」|（[^）]*）|\([^)]*\)|第\d+回|vol\.?\s*\d+|20\d\d/gi, ' ').replace(VENUE_WORD, ' ').replace(/(ライブ)?(ツアー|公演)|\b(LIVE|TOUR|CONCERT)\b/gi, ' ').normalize('NFKC').replace(/\s+/g, ' ').trim().toLowerCase();
+export function sameAct(a: string, b: string): boolean {
+  const [x, y] = [actKey(a), actKey(b)].sort((p, q) => p.length - q.length);
+  if (!x) return false;
+  if (x === y) return true;
+  // 「福山雅治」と「福山雅治 冬の大感謝祭」：短いほうが、長いほうの頭の言葉とぴったり同じ
+  return x.length >= 3 && y.startsWith(`${x} `) && !/^(the|starto|年越し|カウントダウン|全国.*)$/.test(x);
 }
