@@ -7,7 +7,7 @@ import { levelColor, relTime } from '@/lib/freshness';
  * グッズ売り場の列（案A・運営者の判断 2026-12-28）。ボタンは開催日だけ・それより前は1行だけ。地図には出さない。
  * 売り場が複数あると公式で分かったときは、名前ごとの行（押した行だけボタンが開く）。
  */
-export default function GoodsCard({ eventId, shops, initial, serverNow, open, link }: { eventId: number; shops: string[]; initial: GoodsReport[]; serverNow: number; open: boolean; link: string }) {
+export default function GoodsCard({ eventId, shops, initial, serverNow, open, link, note }: { note: string; eventId: number; shops: string[]; initial: GoodsReport[]; serverNow: number; open: boolean; link: string }) {
   const [list, setList] = useState(initial);
   const [now, setNow] = useState(serverNow);
   const [skew] = useState(() => (typeof window === 'undefined' ? 0 : serverNow - Date.now()));
@@ -52,7 +52,7 @@ export default function GoodsCard({ eventId, shops, initial, serverNow, open, li
   }
 
   if (!open) return (
-    <section className="gd gd-pre" aria-label="グッズ売り場の列"><b><span aria-hidden>🛍️</span> グッズ売り場の列</b><span>当日、列の様子がここに出ます</span></section>
+    <section className="gd gd-pre" aria-label="グッズ売り場の列"><b><span aria-hidden>🛍️</span> グッズ売り場の列</b><span>{note ? `🕒 ${note}・` : ''}当日、列の様子がここに出ます</span></section>
   );
 
   const state = (shop: string) => {
@@ -80,14 +80,14 @@ export default function GoodsCard({ eventId, shops, initial, serverNow, open, li
   return (
     <section className="gd" aria-labelledby="gd-h">
       <div className="gd-h"><h2 id="gd-h"><span aria-hidden>🛍️</span>グッズ売り場の列</h2>{shops.length > 1 ? <span className="gd-n">{shops.length}か所</span> : state(shops[0] ?? '')}</div>
-      {shops.length === 1 && <p className="gd-one">{shops[0]}</p>}
+      {(shops.length === 1 || note) && <p className="gd-one">{shops.length === 1 && <span>📍 {shops[0]}</span>}{note && <span>🕒 {note}</span>}</p>}
       {shops.length > 1 ? shops.map((s) => (
         <div key={s} className="gd-s">
           <button type="button" className="gd-l" aria-expanded={at === s} onClick={() => { setAt(at === s ? '' : s); setErr(''); }}><span>{s}</span>{state(s)}<em aria-hidden>{at === s ? '▴' : '▾'}</em></button>
           {at === s && buttons(s)}
         </div>
       )) : buttons(shops[0] ?? '')}
-      <p className="gd-f">売り場の場所・販売時間は {link ? <a href={link} target="_blank" rel="noopener noreferrer">公式サイトで ↗</a> : '公式の案内でご確認ください'}</p>
+      <p className="gd-f">{shops.length || note ? '公式の案内より。変わることがあります：' : '売り場の場所・販売時間は '}{link ? <a href={link} target="_blank" rel="noopener noreferrer">公式サイトで ↗</a> : '公式の案内でご確認ください'}</p>
     </section>
   );
 }
