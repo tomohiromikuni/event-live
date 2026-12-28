@@ -42,6 +42,8 @@ export async function POST(req: Request) {
     await q('DELETE FROM event_view_seen WHERE day < $1', [addDays(day, -2)]);
     await q('DELETE FROM view_sources WHERE day < $1', [addDays(day, -14)]);
     await q('DELETE FROM event_view_sources WHERE day < $1', [addDays(day, -14)]); // 直近1週間（と前の週との比べ）が見られれば足りる
+    await q('DELETE FROM want_limits WHERE day < $1', [addDays(day, -1)]);
+    await q('DELETE FROM wants WHERE created_at < $1', [Date.now() - 365 * 86400e3]); // 知りたい情報の答えは1年で消す（プライバシーポリシー）
   }
   return NextResponse.json({ ok: true, counted: true });
 }

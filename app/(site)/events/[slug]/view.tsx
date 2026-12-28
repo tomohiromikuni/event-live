@@ -21,6 +21,8 @@ import type { EventCard } from '@/lib/types';
 import { noticeItems } from '@/lib/notice';
 import { siteUrl } from '@/lib/site';
 import ShareBlock from '@/components/ShareBlock';
+import WantBlock from '@/components/WantBlock';
+import { wantsFor } from '@/lib/wantOptions';
 import BowIllust from '@/components/BowIllust';
 import OrganizerCard from '@/components/OrganizerCard';
 import { FavButton } from '@/components/Favorites';
@@ -469,6 +471,9 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
           <span className="gab-thx">ご協力よろしくお願いいたします</span>
         </a>
       )}
+
+      {/* 知りたい情報を聞く（運営者の判断 2026-12-28・日本語版のみ・答えは管理ページだけ） */}
+      {lang === 'ja' && !e.is_sample && !!e.published && <WantBlock eventId={e.id} options={wantsFor({ name: e.name, big: isBigVenue(e.venue_name) })} />}
 
       {!e.is_sample && e.published && (
         <ShareBlock eventId={e.id} tag={talkTag} url={shareUrl(base, eventPath, 'copy')}

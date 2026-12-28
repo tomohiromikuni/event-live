@@ -820,7 +820,11 @@ UPDATE events SET lat = 33.88961, lng = 130.88548, loc_src = 'manual', city = '�
    UPDATE events SET toilet_info = '館内のトイレは、1階の北東・南東・南西と、2階の西・東・南のロビー。車いす対応は1階の北東です（館内に掲示の案内図）。' || toilet_info, updated_at = 1798329600000
      WHERE venue_name LIKE '%日本武道館%' AND toilet_info LIKE '入場前のトイレは、中道場棟%'`,
   // V121：ぴあアリーナMM・GLION ARENA KOBE・IGアリーナ・両国国技館の館内図と、近い大型の催し・花園の高校ラグビー（運営者の依頼 2026-12-28「ほかの施設は？直近イベントあればだす」）
-  async (q) => { const { addArenas2027 } = await import('./addArenas2027'); await addArenas2027(q, ['pia', 'glion', 'igarena', 'kokugikan', 'hanazono']); }];
+  async (q) => { const { addArenas2027 } = await import('./addArenas2027'); await addArenas2027(q, ['pia', 'glion', 'igarena', 'kokugikan', 'hanazono']); },
+  // V122：「ほかに何が知りたいですか？」の答え（運営者の判断 2026-12-28）。だれが答えたかは持たない。want_limits は大量送信の防止だけ（翌日以降に消す）
+  `CREATE TABLE IF NOT EXISTS wants (id SERIAL PRIMARY KEY, event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE, rid TEXT NOT NULL UNIQUE, picks TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '', edits INTEGER NOT NULL DEFAULT 0, created_at BIGINT NOT NULL);
+   CREATE INDEX IF NOT EXISTS wants_at ON wants (created_at);
+   CREATE TABLE IF NOT EXISTS want_limits (day TEXT NOT NULL, ip_hash TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, ip_hash))`];
 
 export type Param = string | number | null;
 /** SQL を実行して行を返す（プレースホルダは $1, $2 …） */

@@ -21,6 +21,7 @@ export default function AdminNav({ flags, removals, inquiries, candidates = 0, l
   const more: Item[] = [
     { href: '/admin/candidates', label: '収集した候補', count: candidates, match: (p) => p.startsWith('/admin/candidates') },
     { href: '/admin/reports', label: '来場者の投稿', count: flags, match: (p) => p.startsWith('/admin/reports') },
+    { href: '/admin/m/wants', label: '知りたい情報', match: (p) => p.startsWith('/admin/m/wants') },
     { href: '/admin/searches', label: '検索ワード', match: (p) => p.startsWith('/admin/searches') },
     { href: '/admin/sns', label: 'SNS・シェア', match: (p) => p === '/admin/sns' },
     { href: '/admin/import', label: '下書きを貼り付け', match: (p) => p.startsWith('/admin/import') },

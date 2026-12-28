@@ -84,6 +84,7 @@ export default async function AdminMobile() {
   const num = (n: number) => n.toLocaleString('ja-JP');
   const lastLine = lastCollect.length > 110 ? `${lastCollect.slice(0, 110)}…` : lastCollect;
 
+  const wants = (await q<{ n: number }>('SELECT COUNT(*)::int AS n FROM wants WHERE created_at >= $1 AND (picks <> \'\' OR note <> \'\')', [Date.now() - 7 * 86400e3]).catch(() => [{ n: 0 }]))[0]?.n ?? 0;
   const gsc = await indexRequestState().catch(() => null);
   return (
     <div className="admin-m">
@@ -172,6 +173,10 @@ export default async function AdminMobile() {
       <section className="am-card">
         <a href="/admin/m/inbox" className="am-row am-tap"><span className="am-label">✉️ 問い合わせ<small>未対応</small></span><b className={counts.inquiries ? 'am-alert' : ''}>{counts.inquiries}<small>件</small> ›</b></a>
         <a href="/admin/m/inbox?k=removal" className="am-row am-tap"><span className="am-label">🗑 削除依頼<small>未対応</small></span><b className={counts.removals ? 'am-alert' : ''}>{counts.removals}<small>件</small> ›</b></a>
+      </section>
+
+      <section className="am-card">
+        <a href="/admin/m/wants" className="am-row am-tap"><span className="am-label">💡 知りたい情報<small>今週</small></span><b>{wants}<small>人</small> ›</b></a>
       </section>
 
       <FloorSwitch mobile />
