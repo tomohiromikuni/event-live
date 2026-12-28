@@ -70,7 +70,7 @@ function Original({ o, src }: { o: FloorOriginal; src: string }) {
 }
 
 export default function FloorCompare({ floor, originals }: { floor: Floor; originals: FloorOriginal[] }) {
-  const [level, setLevel] = useState(floor.levels[0]), [sel, setSel] = useState<number | null>(null), [nth, setNth] = useState(0);
+  const [level, setLevel] = useState(floor.first ?? floor.levels[0]), [sel, setSel] = useState<number | null>(null), [nth, setNth] = useState(0);
   const change = useCallback((n: number) => { setLevel(n); setSel(null); setNth(0); }, []);
   const pins: FloorPin[] = floor.toilets.map((t, i) => ({
     id: i + 1, x: t.x, y: t.y, side: t.side, level: t.floor, title: t.name, label: t.short, sex: floorSex(t),

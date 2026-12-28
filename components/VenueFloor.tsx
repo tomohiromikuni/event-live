@@ -475,7 +475,7 @@ export default function VenueFloor({ floor, pins: every, lang, kind: given, onKi
   const Draw = DRAW[floor.key];
   const ja = lang === 'ja';
   const [, mo, d] = floor.checked.split('-').map(Number);
-  const [level, setLevel] = useState(() => floor.levels.find((n) => !given || every.some((p) => p.level === n && floorFit(p.sex ?? '', given))) ?? floor.levels[0]);
+  const [level, setLevel] = useState(() => (floor.first ? [floor.first, ...floor.levels] : floor.levels).find((n) => !given || every.some((p) => p.level === n && floorFit(p.sex ?? '', given))) ?? floor.first ?? floor.levels[0]);
   const [own, setOwn] = useState<FloorSex>(onLevel ? '' : 'f');
   const kind = given ?? own;
   const pins = every.filter((p) => floorFit(p.sex ?? '', kind));

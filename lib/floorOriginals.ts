@@ -22,7 +22,8 @@ export const FLOOR_ORIGINALS: Record<string, FloorOriginal[]> = {
   intex: [],
   // 日本武道館は公式サイトに図が無い（館内に掲示の案内図をもとにした）
   budokan: [],
-  paypay: [{ url: 'https://www.softbankhawks.co.jp/media/sites/7/stadium/shop_map.jpg' }],
+  // 公式のデジタルマップは自動の読み取りを断っているので、図は出さずリンクだけ
+  paypay: [],
   // 住所の最後の文字は、公式サイトが図を差し替えると変わる
   toyota: ([[3, '33d7735d'], [4, '76b18bfa'], [5, '4264683d']] as const).map(([n, h]) => ({ url: `https://www.toyota-arena-tokyo.jp/_next/static/media/img_floormap_${n}f.${h}.jpg`, levels: [n] })),
   sapporo: [{ url: `${SP}map-soccer-1f.jpg`, levels: [1] }, { url: `${SP}map-soccer-2f.jpg`, levels: [2] }, { url: `${SP}map-3f4f.jpg`, levels: [3] }, { url: `${SP}map-b2f.jpg`, levels: [-2] }],

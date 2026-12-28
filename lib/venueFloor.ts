@@ -39,7 +39,7 @@ export type FloorToilet = {
   /** 館内図の中の位置（px）と、名前を書く向き（なし＝下） */
   x: number; y: number; side?: 'up' | 'left' | 'right';
 };
-export type Floor = { key: string; /** 会場名にこの言葉が入っているイベントに出す */ venue: string; /** 画面に出す名前（venue とちがうとき） */ title?: string; en: string; prefecture: string; src: string; guide: string; /** 公式サイトに図が無く、館内に掲示の案内図から数えた会場。その写真が載っているページ（管理画面の見くらべだけで使う） */ posted?: string; checked: string; w: number; h: number; levels: number[]; toilets: FloorToilet[] };
+export type Floor = { key: string; /** 会場名にこの言葉が入っているイベントに出す */ venue: string; /** 画面に出す名前（venue とちがうとき） */ title?: string; en: string; prefecture: string; src: string; guide: string; /** 公式サイトに図が無く、館内に掲示の案内図から数えた会場。その写真が載っているページ（管理画面の見くらべだけで使う） */ posted?: string; checked: string; w: number; h: number; levels: number[]; /** 最初に見せる階（書かなければ levels の先頭） */ first?: number; toilets: FloorToilet[] };
 
 /**
  * 幕張メッセ：公式の施設ガイド（PDF）で、どの建物のどの辺り・何階にあるかを数えた（2026-12-26・全41か所）。
