@@ -2248,10 +2248,6 @@ button.gi-r { cursor: pointer; } .gi-r > i { font-style: normal; flex: none; }
 .admin-m .am-reps li.am-rep-g span { grid-area: 2 / 1; font-size: 12px; line-height: 1.4; opacity: .75; }
 .admin-m .am-reps li.am-rep-g small { grid-area: 1 / 2 / 3 / 3; }
 .am-who { display: inline-block; font-style: normal; font-weight: 900; font-size: 11.5px; line-height: 1.6; color: #fff; border-radius: 99px; padding: 0 8px; margin-right: 6px; white-space: nowrap; }
-.am-ask { border-top: 1px dashed var(--border); padding: 10px 0; } .am-ask .am-sub { margin: 2px 0 8px; } .am-ask .soon { color: var(--danger); }
-.am-ask-h { display: flex; gap: 8px; align-items: flex-start; } .am-ask-h b { flex: 1; min-width: 0; font-size: 14.5px; line-height: 1.45; overflow-wrap: anywhere; } .am-ask-h form { margin: 0; }
-.am-ask-b { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .am-ask-b a { display: flex; align-items: center; justify-content: center; min-height: 42px; border: 2px solid var(--ink); border-radius: 12px; background: #fff; color: var(--ink); font-size: 13px; font-weight: 800; text-decoration: none; }
-.am-ask-more summary { padding: 10px 0; font-size: 13.5px; font-weight: 800; cursor: pointer; }
 .am-whos { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 6px 0; font-size: 12.5px; font-weight: 700; } .am-whos .am-who { margin-right: 4px; }
 .admin-m .am-reps li.am-rep-g form { grid-area: 1 / 3 / 3 / 4; margin: 0; }
 

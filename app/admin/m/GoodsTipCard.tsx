@@ -23,7 +23,7 @@ export default async function GoodsTipCard() {
   if (!list.length) return null;
   return (
     <section className="am-card">
-      <div className="am-xhead"><span className="am-label">🏷️ 売り切れの商品名が届いています</span><span className="am-xcount">{list.length}件</span></div>
+      <div className="am-xhead"><span className="am-label">🏷️ 売り切れの商品名</span><span className="am-xcount">{list.length}件</span></div>
       <p className="am-sub">「のせる」を押すと、イベントのページの商品の一覧に出ます。名前は直せます（一覧と同じ名前にすると、同じ商品として数えます）。</p>
       {list.map((t) => (
         <form key={t.id} action={approve} className="am-tip">
