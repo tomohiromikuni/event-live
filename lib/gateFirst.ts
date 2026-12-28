@@ -35,6 +35,9 @@ export function showTimes(text: string, day: string): { open: number[]; start: n
   return { open: open.sort((p, q) => p - q), start: start.sort((p, q) => p - q), shows: /開演/.test(t) };
 }
 
+/** 「販売は終わっていた」のボタンを出しはじめる時刻＝その日の最初の開演（ライブ・スポーツだけ・無ければ 0） */
+export const goodsEndFrom = (e: { time_text?: string | null; venue_name?: string | null; genre_slug: string }, day: string) => (e.genre_slug === 'music' || e.genre_slug === 'sports' ? gateWindows(e, day)[0][1] : 0);
+
 /** 「入場の列」を先に出す時間帯（[はじめ, おわり] のミリ秒） */
 export function gateWindows(e: { time_text?: string | null; venue_name?: string | null }, day: string): [number, number][] {
   const { open, start, shows } = showTimes(e.time_text ?? '', day), at = (m: number) => Date.parse(`${day}T00:00:00+09:00`) + m * 60_000;

@@ -2199,6 +2199,7 @@ html:not([lang="ja"]) .fb-tx small { font-size: 11px; white-space: nowrap; overf
 .gd-sh a, .gd-sh button { display: flex; align-items: center; justify-content: center; min-height: 46px; border: 2px solid var(--ink); border-radius: 10px; font: inherit; font-weight: 900; font-size: 13.5px; text-decoration: none; color: #fff; cursor: pointer; padding: 0; gap: 7px; }
 .gd-sh .x { background: #0f1419; } .gd-sh .ig { background: linear-gradient(90deg, #7a35b8, #c1307d 55%, #cf3a4a); }
 .gd-shn { display: block; margin-top: 6px; }
+.gd-end { width: 100%; margin-top: 6px; border: 2px dashed #a8a2b8; border-radius: 12px; min-height: 44px; background: #fff; color: #5b556e; font: inherit; font-weight: 900; font-size: 13.5px; cursor: pointer; } .gd-end[aria-pressed='true'] { background: #ffe08a; color: var(--ink); border: 2px solid var(--ink); }
 .gd-ta { display: flex; align-items: center; gap: 8px; background: #e6f6f4; border-radius: 12px; padding: 10px; margin-top: 12px; }
 .gd-ta span { font-size: 22px; } .gd-ta p { flex: 1; margin: 0; font-size: 13px; font-weight: 700; line-height: 1.45; }
 .gd-ta button { flex: none; border: 2px solid var(--ink); border-radius: 999px; min-height: 44px; padding: 4px 12px; background: #fff; color: var(--ink); font: inherit; font-weight: 900; font-size: 13px; cursor: pointer; }

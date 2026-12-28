@@ -28,7 +28,7 @@ import LockerCard from '@/components/LockerCard';
 import { hallPage, isHallGenre, lockersOf } from '@/lib/hall';
 import GoodsItems from '@/components/GoodsItems';
 import LiveOrder from '@/components/LiveOrder';
-import { gateWindows } from '@/lib/gateFirst';
+import { gateWindows, goodsEndFrom } from '@/lib/gateFirst';
 import QueueCard from '@/components/QueueCard';
 import { QUEUES, queueFor } from '@/lib/queues';
 import WantBlock from '@/components/WantBlock';
@@ -487,7 +487,7 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
       <LiveOrder hall={hall} serverNow={nowMs} windows={queue === 'gate' && ongoing ? gateWindows(e, today) : []}
         gate={goods && queue && <QueueCard kind={queue} eventId={e.id} initial={goods} serverNow={nowMs} open={postable} share={{ event: e.name, base, path: eventPath, tags: goodsTags(e), scale: scaleOf(e) }} />}
         goods={<>
-        {goods && goodsOn && <GoodsCard past={past} eventId={e.id} items={items} toilet={toiletOk} pickOnly={!!e.goods_pick} shops={goodsShops(e.goods_shops)} note={e.goods_note ?? ''} share={{ event: e.name, base, path: eventPath, tags: goodsTags(e), scale: scaleOf(e) }} initial={goods} serverNow={nowMs} open={postable} link={/^https?:/.test(e.goods_src ?? '') ? e.goods_src! : e.official_url} />}
+        {goods && goodsOn && <GoodsCard endFrom={ongoing ? goodsEndFrom({ ...e, genre_slug: genre.slug }, today) : 0} past={past} eventId={e.id} items={items} toilet={toiletOk} pickOnly={!!e.goods_pick} shops={goodsShops(e.goods_shops)} note={e.goods_note ?? ''} share={{ event: e.name, base, path: eventPath, tags: goodsTags(e), scale: scaleOf(e) }} initial={goods} serverNow={nowMs} open={postable} link={/^https?:/.test(e.goods_src ?? '') ? e.goods_src! : e.official_url} />}
         {/* 商品ごとの「まだある・残りわずか・売り切れ」（運営者の依頼 2026-12-28・公式の商品名があるものだけ） */}
         {goods && goodsOn && items.length > 0 && <GoodsItems eventId={e.id} shops={goodsShops(e.goods_shops)} items={items} link={[e.goods_items_src, e.goods_src].find((u) => /^https?:/.test(u ?? '')) ?? ''} pickOnly={!!e.goods_pick} past={past} toilet={toiletOk} share={{ event: e.name, base, path: eventPath, tags: goodsTags(e), scale: scaleOf(e) }} initial={goods} serverNow={nowMs} open={postable} />}
         </>}

@@ -4,15 +4,16 @@ import { isOngoing, todayJST } from './dates';
 import { currentNotices, stopsToday } from './orgNotice';
 import { getOrCreateClientId, ipHash, LIMITS, waitText } from './posting';
 import { currentClientId } from './contrib';
-import { GOODS_OPTIONS, peopleFor, scaleOf, GOODS_SIZES, GOODS_SOLD, ITEM_OPTIONS, goodsItems, goodsShops, goodsSoldItems, hasGoods, sameAct, type GoodsItem, type GoodsReport, type PastGoods } from './goods';
+import { GOODS_OPTIONS, peopleFor, scaleOf, GOODS_SIZES, GOODS_SOLD, GOODS_END, ITEM_OPTIONS, goodsItems, goodsShops, goodsSoldItems, hasGoods, sameAct, type GoodsItem, type GoodsReport, type PastGoods } from './goods';
 import { isLockerShop, LOCKER_OPTIONS, lockerShop } from './lockers';
 import { lockersOf } from './hall';
+import { goodsEndFrom } from './gateFirst';
 import { isQueueShop, queueFor, queueOf, QUEUES } from './queues';
 
 const SALT = process.env.IP_HASH_SALT || process.env.ADMIN_SECRET || 'evenow-who';
 const row = `id, shop, value, item, size, people, created_at, substr(md5(client_id || $3), 1, 10) AS who`;
 const full = (r: Omit<GoodsReport, 'label' | 'level'>): GoodsReport => {
-  const o = (r.item ? ITEM_OPTIONS : [...GOODS_OPTIONS, GOODS_SOLD, ...LOCKER_OPTIONS]).find((x) => x.value === r.value) ?? GOODS_OPTIONS[0];
+  const o = (r.item ? ITEM_OPTIONS : [...GOODS_OPTIONS, GOODS_SOLD, GOODS_END, ...LOCKER_OPTIONS]).find((x) => x.value === r.value) ?? GOODS_OPTIONS[0];
   return { ...r, created_at: Number(r.created_at), label: (o.value === 'none' && queueOf(r.shop)?.none) || o.label, level: o.level };
 };
 
@@ -24,8 +25,8 @@ export async function recentGoods(eventId: number): Promise<GoodsReport[]> {
 }
 
 type Res = { ok: true; report?: GoodsReport; removed?: number } | { ok: false; error: string };
-const event = (id: number) => one<{ name: string; genre_slug: string; venue_name: string; start_date: string; end_date: string; status: string; goods_on: number; goods_shops: string; goods_items: string; prefecture: string }>(
-  `SELECT e.name, g.slug AS genre_slug, e.venue_name, e.start_date, e.end_date, e.status, e.goods_on, e.goods_shops, e.goods_items, e.prefecture
+const event = (id: number) => one<{ name: string; genre_slug: string; venue_name: string; start_date: string; end_date: string; status: string; goods_on: number; goods_shops: string; goods_items: string; prefecture: string; time_text: string }>(
+  `SELECT e.name, g.slug AS genre_slug, e.venue_name, e.start_date, e.end_date, e.status, e.goods_on, e.goods_shops, e.goods_items, e.prefecture, e.time_text
    FROM events e JOIN genres g ON g.id = e.genre_id WHERE e.id = $1 AND e.published = 1`, [id]);
 /** いま投稿できないときの理由（中止・開催日でない・主催者が今日は中止／終了） */
 const closed = async (eventId: number, e: { status: string; start_date: string; end_date: string }) => e.status !== 'scheduled' ? 'このイベントは中止・延期のため投稿できません'
@@ -39,12 +40,13 @@ export async function postGoods(eventId: number, shop: string, value: string): P
   const locker = isLockerShop(shop);
   // 入場の列・参拝の列（shop は「q:gate」「q:pray」・そのイベントに出しているほうだけ）
   const queue = isQueueShop(shop), qk = e && queue ? queueFor(e) : null;
-  const opt = (locker ? LOCKER_OPTIONS : queue ? GOODS_OPTIONS : [...GOODS_OPTIONS, GOODS_SOLD]).find((o) => o.value === value);
+  const opt = (locker ? LOCKER_OPTIONS : queue ? GOODS_OPTIONS : [...GOODS_OPTIONS, GOODS_SOLD, GOODS_END]).find((o) => o.value === value);
   if (!e || !opt || (locker ? !lockersOf(e)?.places.some((p) => lockerShop(p.k) === shop) : queue ? !qk || QUEUES[qk].shop !== shop : !hasGoods(e))) return { ok: false, error: '投稿できませんでした' };
   const shops = goodsShops(e.goods_shops);
   if (locker || queue) { /* 場所は上で確かめた */ } else if (shops.length ? !shops.includes(shop) : shop !== '') return { ok: false, error: '売り場の案内が変わりました。ページを読み直してください' };
   const why = await closed(eventId, e);
   if (why) return { ok: false, error: why };
+  if (value === GOODS_END.value) { const from = goodsEndFrom(e, todayJST()); if (!from || Date.now() < from) return { ok: false, error: '「販売は終わっていた」は、始まってから押せます' }; }
   const cid = await getOrCreateClientId(), iph = await ipHash(), now = Date.now();
   // 売り切れは1人1日1回（もう押していれば、その投稿を返すだけ）
   if (value === GOODS_SOLD.value) {

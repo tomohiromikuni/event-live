@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import type { GoodsReport } from '@/lib/goods';
-import { GOODS_SOLD, peopleShow, type Scale } from '@/lib/goods';
+import { GOODS_END, GOODS_SOLD, peopleShow, type Scale } from '@/lib/goods';
 import { goodsImage } from '@/lib/goodsImage';
 import { clockTime, levelColor } from '@/lib/freshness';
 import { composePost, shareUrl, xIntent } from '@/lib/share';
@@ -17,13 +17,13 @@ export default function GoodsShare({ eventId, r, s, items, queue }: { queue?: { 
   // 押した瞬間に共有の画面を開けるように（iPhone は待つと開けない）、先に作っておく
   useEffect(() => {
     let on = true;
-    goodsImage({ icon: queue?.icon ?? '🛍️', title: queue?.title ?? (r.value === GOODS_SOLD.value ? 'グッズ売り場' : 'グッズ売り場の列'), event: s.event, shop: queue ? '' : r.shop, label: r.label, color: levelColor(r.level), people, time }).then((f) => { if (on) setFile(f); }).catch(() => {});
+    goodsImage({ icon: queue?.icon ?? '🛍️', title: queue?.title ?? (r.value === GOODS_SOLD.value || r.value === GOODS_END.value ? 'グッズ売り場' : 'グッズ売り場の列'), event: s.event, shop: queue ? '' : r.shop, label: r.label, color: levelColor(r.level), people, time }).then((f) => { if (on) setFile(f); }).catch(() => {});
     return () => { on = false; };
   }, [s.event, r.value, r.shop, r.label, r.level, people, time, queue?.icon, queue?.title]);
 
   const rec = (channel: string) => { fetch('/api/share', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ eventId, channel, context: 'live' }), keepalive: true }).catch(() => {}); };
   const sold = r.value === GOODS_SOLD.value;
-  const lines = [`【${s.event}】`, sold ? `グッズ、売り切れが出ています（${time}時点）` : `${queue?.title ?? 'グッズ売り場の列'}、いま「${r.label}${people ? `・${people}` : ''}」です（${time}時点）`, sold && items.length ? `売り切れ：${items.slice(0, 4).join('・')}${items.length > 4 ? ' など' : ''}` : '', r.shop && !queue ? `📍 ${r.shop}` : '', '現地のいまの様子はこちら'];
+  const lines = [`【${s.event}】`, r.value === GOODS_END.value ? `グッズ売り場、販売は終わっていました（${time}時点）` : sold ? `グッズ、売り切れが出ています（${time}時点）` : `${queue?.title ?? 'グッズ売り場の列'}、いま「${r.label}${people ? `・${people}` : ''}」です（${time}時点）`, sold && items.length ? `売り切れ：${items.slice(0, 4).join('・')}${items.length > 4 ? ' など' : ''}` : '', r.shop && !queue ? `📍 ${r.shop}` : '', '現地のいまの様子はこちら'];
   const url = (ref: string) => shareUrl(s.base, s.path, ref);
   async function insta() {
     if (!file) return;

@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { GOODS_OPTIONS, peopleFor, GOODS_SOLD, goodsNow, goodsSold, similarPast, type GoodsItem, type GoodsReport, type PastGoods } from '@/lib/goods';
+import { GOODS_OPTIONS, peopleFor, GOODS_END, GOODS_SOLD, goodsNow, goodsSold, similarPast, type GoodsItem, type GoodsReport, type PastGoods } from '@/lib/goods';
 import ToiletAsk from './ToiletAsk';
 import GoodsShare, { type GoodsShareInfo } from './GoodsShare';
 import { levelColor, relTime } from '@/lib/freshness';
@@ -9,7 +9,7 @@ import { levelColor, relTime } from '@/lib/freshness';
  * グッズ売り場の列（案A・運営者の判断 2026-12-28）。ボタンは開催日だけ・それより前は1行だけ。地図には出さない。
  * 売り場が複数あると公式で分かったときは、名前ごとの行（押した行だけボタンが開く）。
  */
-export default function GoodsCard({ eventId, shops, initial, serverNow, open, link, note, share, pickOnly, items, past, toilet }: { toilet: boolean; past: PastGoods | null; items: GoodsItem[]; pickOnly: boolean; note: string; share: GoodsShareInfo; eventId: number; shops: string[]; initial: GoodsReport[]; serverNow: number; open: boolean; link: string }) {
+export default function GoodsCard({ eventId, shops, initial, serverNow, open, link, note, share, pickOnly, items, past, toilet, endFrom }: { endFrom: number; toilet: boolean; past: PastGoods | null; items: GoodsItem[]; pickOnly: boolean; note: string; share: GoodsShareInfo; eventId: number; shops: string[]; initial: GoodsReport[]; serverNow: number; open: boolean; link: string }) {
   const [list, setList] = useState(initial);
   const [now, setNow] = useState(serverNow);
   const [skew] = useState(() => (typeof window === 'undefined' ? 0 : serverNow - Date.now()));
@@ -74,7 +74,10 @@ export default function GoodsCard({ eventId, shops, initial, serverNow, open, li
   const state = (shop: string) => {
     const c = goodsNow(list, shop, now, share.scale);
     if (!c) return <span className="gd-n">まだ投稿なし</span>;
-    return <span className="gd-v">{c.stale ? <b className="old">⚠️ {c.report.label}</b> : <b style={{ background: levelColor(c.report.level) }}>{c.report.label}</b>}
+    // 「販売は終わっていた」は、2人以上なら「販売終了」・1人だけなら「販売終了かも」
+    const end = c.report.value === GOODS_END.value, n = end ? new Set(list.filter((r) => r.shop === shop && !r.item && r.value === GOODS_END.value && now - r.created_at < 3600_000).map((r) => r.who)).size : 0;
+    const label = end ? `販売終了${n > 1 ? '' : 'かも'}` : c.report.label;
+    return <span className="gd-v">{c.stale ? <b className="old">⚠️ {label}</b> : <b style={{ background: levelColor(c.report.level) }}>{label}</b>}
       <small>{c.people && <strong>{c.people}</strong>}{c.people && '・'}{relTime(c.report.created_at, now)}</small></span>;
   };
   const buttons = (shop: string) => {
@@ -85,6 +88,7 @@ export default function GoodsCard({ eventId, shops, initial, serverNow, open, li
         <div className="gd-g">
           {GOODS_OPTIONS.map((o) => <button key={o.value} type="button" disabled={busy} aria-pressed={mine?.value === o.value} onClick={() => void tap(shop, o.value)}><u style={{ background: levelColor(o.level) }} />{o.label}</button>)}
         </div>
+        {endFrom > 0 && now >= endFrom && <button type="button" className="gd-end" disabled={busy} aria-pressed={mine?.value === GOODS_END.value} onClick={() => void tap(shop, GOODS_END.value)}>{GOODS_END.label}</button>}
         {mine?.value === 'long' && (
           <div className="gd-p"><p>だいたい何人くらい？<small>（任意）</small></p>
             <div>{peopleFor('', share.scale).map((x) => <button key={x.value} type="button" disabled={busy} aria-pressed={mine.people === x.value} onClick={() => void people(x.value)}>{x.ask}</button>)}</div></div>
