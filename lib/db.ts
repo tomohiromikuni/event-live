@@ -870,7 +870,12 @@ UPDATE events SET lat = 33.88961, lng = 130.88548, loc_src = 'manual', city = '�
    UPDATE events SET notice_keep = '東京ドーム駐車場は23:00まで（24時間なのはラクーア駐車場・年末の営業は公式で確認を）／終演後は規制退場。水道橋駅が混むため、秋葉原駅・飯田橋駅も使ってほしいと公式が案内',
      notice_src = 'https://www.tokyo-dome.co.jp/notice/20261224' WHERE slug = 'starto-countdown-tokyo-dome';
    UPDATE events SET notice_keep = '駐車場はとても混み合います（公式は電車・バスをすすめています）', notice_src = 'https://www.tokyo-dome.co.jp/access/parking' WHERE slug = 'hey-say-jump-tokyo-dome';
-   UPDATE events SET notice = notice_keep, notice_at = 1798441200000 WHERE slug IN ('starto-countdown-tokyo-dome', 'hey-say-jump-tokyo-dome')`];
+   UPDATE events SET notice = notice_keep, notice_at = 1798441200000 WHERE slug IN ('starto-countdown-tokyo-dome', 'hey-say-jump-tokyo-dome')`,
+  // V134：ライブは全部ライブの絵に（会場の写真を外す）・音楽ではない催しのジャンルを直す（運営者の依頼 2026-12-28）
+  `UPDATE events SET genre_id = (SELECT id FROM genres WHERE slug = 'marche'), updated_at = 1798444800000 WHERE (name LIKE '%クリエーターズマーケット%' OR name LIKE '%わんにゃんドーム%') AND EXISTS (SELECT 1 FROM genres WHERE slug = 'marche');
+   UPDATE events SET genre_id = (SELECT id FROM genres WHERE slug = 'sports'), updated_at = 1798444800000 WHERE name LIKE '%トリコロールフェスタ%' AND EXISTS (SELECT 1 FROM genres WHERE slug = 'sports');
+   UPDATE events SET image_url = '', image_credit = '', image_page = '', photo_season = 1, updated_at = 1798444800000
+     WHERE image_page LIKE '%/wiki/File:%' AND (name ~* 'コンサート|ライブ|\\mLIVE\\M|ROCK FES|MUSIC FES' OR genre_id IN (SELECT id FROM genres WHERE slug = 'music'))`];
 
 export type Param = string | number | null;
 /** SQL を実行して行を返す（プレースホルダは $1, $2 …） */

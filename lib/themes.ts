@@ -26,7 +26,7 @@ export const THEMES: Record<string, Theme> = {
 /** 名前の言葉（上から順に調べる。「雪まつり」は祭りより先に雪、など） */
 const BY_WORD: [RegExp, string][] = [
   [/花火|hanabi/i, 'fireworks'],
-  [/イルミ|クリスマス|christmas|ライトアップ|ルミナリエ|光の|ウインターライツ|ウィンターライツ|winter ?lights|illumination/i, 'illumination'],
+  [/イルミ|クリスマス|christmas|ライトアップ|ルミナリエ|ランタン|光の|ウインターライツ|ウィンターライツ|winter ?lights|illumination/i, 'illumination'],
   [/雪|スノー|氷(?!川)|冬まつり|冬祭/, 'snow'],
   [/(桜|さくら|サクラ)(まつり|祭|フェス|の宴|ライトアップ)|花見|夜桜|観桜|千本桜|梅まつり|梅祭/, 'sakura'],
   [/紅葉|もみじ|モミジ/, 'autumn'],
@@ -34,17 +34,19 @@ const BY_WORD: [RegExp, string][] = [
   // 犬のイベントの「フェスタ」は音楽ではなくマルシェの写真に（2026-12）
   [/ドッグ ?(フェス|マルシェ|パーク)|わんこ|愛犬|マルシェ|フリマ|フリーマーケット|朝市|蚤の市|クラフト市|手づくり市|手作り市/, 'market'],
   [/グルメ|フード|ラーメン|肉フェス|餃子|カレー|屋台村|日本酒|ビール|オクトーバーフェスト/, 'food'],
-  [/フェス|ライブ|音楽|ロック|ジャズ|music/i, 'music'],
+  [/音楽|ロック|ジャズ|music/i, 'music'], // 「フェス」だけでは音楽にしない（ランタンフェスティバル・ワンフェスにバンドの写真が出ていた・2026-12-28）,
   [/祭|まつり|盆踊り|おどり|踊り|神輿|山車/, 'matsuri'],
   [/マラソン|野球|サッカー|スタジアム|駅伝|ラグビー|バスケ|グランプリ|GP|レース|サーキット|SUPER GT|モータースポーツ/, 'sports'],
 ];
+/** ジャンルが音楽でなくても、名前でライブと分かるもの（lib/venuePhoto.ts の LIVE と同じ言葉） */
+const LIVE_NAME = /コンサート|ライブ|\bLIVE\b|ROCK FES|MUSIC FES/i;
 /** 言葉で決まらないときのジャンル */
 const BY_GENRE: Record<string, string> = { fireworks: 'fireworks', festival: 'matsuri', music: 'music', marche: 'market', food: 'food', sports: 'sports' };
 
 export function themeFor(e: { name: string; genre_slug?: string }): Theme | null {
   const hit = BY_WORD.find(([re]) => re.test(e.name))?.[1];
-  // 会場でのライブ・公演はペンライトの客席の絵（運営者の依頼 2026-12-28：野球やバンドの写真が出ていた）。フェスは音楽の写真のまま
-  if (e.genre_slug === 'music' && (!hit || hit === 'music' || hit === 'sports') && !/フェス|\bFES/i.test(e.name)) return THEMES.live;
+  // ライブ・公演は全部ペンライトの客席の絵（運営者の依頼 2026-12-28「Liveにはライブのサムネ」）。屋内の「○○フェス」「感謝祭」も同じ
+  if ((e.genre_slug === 'music' || LIVE_NAME.test(e.name)) && (!hit || ['music', 'matsuri', 'sports'].includes(hit))) return THEMES.live;
   if (hit) return THEMES[hit];
   const g = e.genre_slug ? BY_GENRE[e.genre_slug] : undefined;
   return g ? THEMES[g] : null;
