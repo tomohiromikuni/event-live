@@ -42,7 +42,7 @@ const JOBS: { key: string; everyMin: number; run: () => Promise<unknown> }[] = [
   { key: 'portal', everyMin: 15, run: () => portalStep() },
   { key: 'police', everyMin: 30, run: () => policeStep() }, // 直前（1週間前〜当日）の公式サイト・PDFの読み直し
   { key: 'police_search', everyMin: 30, run: () => policeSearchStep() }, // 警察のお知らせにだけ載っているイベントの公式サイトを探して掲載へ（1件・約5円）
-  { key: 'live_calendar', everyMin: 24 * 60, run: () => liveCalendarStep() }, // ドーム・武道館の公演とサッカー日本代表戦を公式カレンダーから（0円・2026-12-28）
+  { key: 'live_cal2', everyMin: 24 * 60, run: () => liveCalendarStep() }, // ドーム・武道館の公演とサッカー日本代表戦を公式カレンダーから（0円・2026-12-28）
   { key: 'goods_find', everyMin: 30, run: () => goodsFindStep() }, // 公式のグッズの商品名（1件 約5〜10円・この機能の月の上限600円）
   { key: 'translate', everyMin: 30, run: () => translatePending(3) },
   { key: 'osm_retry', everyMin: 60, run: () => retryOsmPending(1) },
