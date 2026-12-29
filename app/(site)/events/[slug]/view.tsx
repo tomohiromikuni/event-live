@@ -514,7 +514,7 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
       )}
 
       {/* 知りたい情報を聞く（運営者の判断 2026-12-28・日本語版のみ・答えは管理ページだけ） */}
-      {lang === 'ja' && !e.is_sample && !!e.published && <WantBlock eventId={e.id} options={wantsFor({ name: e.name, big: isBigVenue(e.venue_name), sports: genre.slug === 'sports' && isBigVenue(e.venue_name), live: isHallGenre(hallE) }).filter((w) => !(goods && goodsOn && w === 'goods') && !(goods && lockers && w === 'locker') && !(goods && w === queue))} />}
+      {lang === 'ja' && !e.is_sample && !!e.published && <WantBlock eventId={e.id} options={wantsFor({ name: e.name, big: isBigVenue(e.venue_name), sports: genre.slug === 'sports', live: isHallGenre(hallE) }).filter((w) => !(goods && goodsOn && w === 'goods') && !(goods && lockers && w === 'locker') && !(goods && w === queue))} />}
 
       {!e.is_sample && e.published && (
         <ShareBlock eventId={e.id} tag={talkTag} url={shareUrl(base, eventPath, 'copy')}
