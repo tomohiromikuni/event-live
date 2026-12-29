@@ -459,6 +459,8 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
           <span className="on-label">⚠️ 公式のお知らせ{e.notice_at ? `（${new Date(Number(e.notice_at) + 9 * 3600_000).toISOString().slice(5, 10).replace('-', '/').replace(/^0/, '')} 確認）` : ''}</span>
           {noticeItems(e.notice).slice(0, -1).map((x) => <span key={x}>・{x}</span>)}
           <span>{noticeItems(e.notice).length > 1 ? '・' : ''}{noticeItems(e.notice).at(-1)}{(e.notice_src || e.official_url) && <> <a href={e.notice_src || e.official_url} target="_blank" rel="noopener noreferrer">公式で見る ↗</a></>}</span>
+          {/* 混みやすい時間も同じ枠に（公式の案内は1つに・運営者の依頼 2026-12-29） */}
+          {e.crowd_info?.trim() && <span className="on-crowd"><b>⏰ 混みやすい時間</b>{e.crowd_info}</span>}
         </p>
       )}
       {!isEn && myViews >= MIN_VIEWS_TO_SHOW && (
@@ -467,8 +469,8 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
           <span>このイベントでのあなたの投稿が、これまで<strong>のべ{myViews.toLocaleString()}人</strong>が見ました。ありがとうございます！<small>（あなたにだけ表示）</small></span>
         </a>
       )}
-      {/* 主催者が書いている混みやすい時間（公式の案内だけ・推測しない・日本語版のみ） */}
-      {!isEn && e.crowd_info?.trim() && (
+      {/* お知らせが無いときだけ、混みやすい時間を独立した枠で（公式の案内だけ・推測しない・日本語版のみ） */}
+      {!isEn && !e.notice?.trim() && e.crowd_info?.trim() && (
         <p className="crowd-official"><span className="co-label">⏰ 混みやすい時間（公式の案内）</span><span>{e.crowd_info}</span></p>
       )}
       {prev && (
@@ -489,7 +491,7 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
       <LiveOrder hall={hall} serverNow={nowMs} windows={queue !== 'gate' ? [] : ongoing ? gateWindows(e, today) : [[0, 9e15]] /* 前の日までも入場の列が先（運営者の依頼 2026-12-28） */}
         gate={goods && queue && <QueueCard kind={queue} eventId={e.id} initial={goods} serverNow={nowMs} open={postable} share={{ event: e.name, base, path: eventPath, tags: goodsTags(e), scale: scaleOf(e) }} />}
         goods={<>
-        {goods && goodsOn && <GoodsCard lineOnly={lineOnly} endFrom={ongoing ? goodsEndFrom({ ...e, genre_slug: genre.slug }, today) : 0} past={past} eventId={e.id} items={items} toilet={toiletOk} pickOnly={!!e.goods_pick} tip={Number(e.goods_tip ?? 0)} itemsLink={[e.goods_items_src, e.goods_src].find((u) => /^https?:/.test(u ?? '')) ?? ''} shops={goodsShops(e.goods_shops)} note={e.goods_note ?? ''} share={{ event: e.name, base, path: eventPath, tags: goodsTags(e), scale: scaleOf(e) }} initial={goods} serverNow={nowMs} open={postable} link={/^https?:/.test(e.goods_src ?? '') ? e.goods_src! : e.official_url} />}
+        {goods && goodsOn && <GoodsCard lineOnly={lineOnly} endFrom={ongoing ? goodsEndFrom({ ...e, genre_slug: genre.slug }, today) : 0} past={past} eventId={e.id} items={items} toilet={toiletOk} pickOnly={!!e.goods_pick} tip={Number(e.goods_tip ?? 0)} itemsLink={[e.goods_items_src, e.goods_src].find((u) => /^https?:/.test(u ?? '')) ?? ''} shops={goodsShops(e.goods_shops)} note={e.goods_note ?? ''} share={{ event: e.name, base, path: eventPath, tags: goodsTags(e), scale: scaleOf(e) }} initial={goods} serverNow={nowMs} open={postable} link={[e.goods_src, e.goods_items_src].find((u) => /^https?:\/\/[^/]+\/./.test(u ?? '') && u !== e.official_url) ?? ''} />}
         </>}
         locker={goods && !!lockers?.places.length && <LockerCard eventId={e.id} floor={lockers.floor} places={lockers.places} info={lockers.info} src={lockers.src} initial={goods} serverNow={nowMs} open={postable} />}
         live={<EventLive hall={hall} goodsOnly={goodsOnly} eventId={e.id} eventSlug={e.slug} eventName={e.name} canvas={{ w: e.map_w, h: e.map_h }} geo={e.map_mode === 'geo'} simple={e.map_mode === 'simple'} center={e.lat || e.lng ? [e.lat, e.lng] : undefined} venueLevel={venueLevel} venuePrev={raw?.loc_src === 'prev'} venueName={goodVenueName(e.venue_name) && e.venue_name.length <= 20 ? e.venue_name : undefined} areaName={areas[0] ? (areas[0] === cityShort(e.city) ? e.city : areas[0]) : undefined} categories={categories} spots={spots} shapes={shapes}
@@ -512,7 +514,7 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
       )}
 
       {/* 知りたい情報を聞く（運営者の判断 2026-12-28・日本語版のみ・答えは管理ページだけ） */}
-      {lang === 'ja' && !e.is_sample && !!e.published && <WantBlock eventId={e.id} options={wantsFor({ name: e.name, big: isBigVenue(e.venue_name) }).filter((w) => !(goods && goodsOn && w === 'goods') && !(goods && lockers && w === 'locker') && !(goods && w === queue))} />}
+      {lang === 'ja' && !e.is_sample && !!e.published && <WantBlock eventId={e.id} options={wantsFor({ name: e.name, big: isBigVenue(e.venue_name), sports: genre.slug === 'sports' && isBigVenue(e.venue_name), live: isHallGenre(hallE) }).filter((w) => !(goods && goodsOn && w === 'goods') && !(goods && lockers && w === 'locker') && !(goods && w === queue))} />}
 
       {!e.is_sample && e.published && (
         <ShareBlock eventId={e.id} tag={talkTag} url={shareUrl(base, eventPath, 'copy')}

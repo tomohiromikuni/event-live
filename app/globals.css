@@ -1864,6 +1864,7 @@ html:has(.admin-m), html:has(.admin-m) body, html:has(.event-page), html:has(.ev
 /* 公式の大事なお知らせ（写真の下・2026-12） */
 .official-notice { display: flex; flex-direction: column; gap: 2px; margin: 14px 0 10px; padding: 9px 12px; border-radius: 12px; background: #fff7ed; border: 2px solid #ea580c; font-size: 14px; font-weight: 700; line-height: 1.55; }
 .official-notice .on-label { font-size: 12px; font-weight: 900; color: #c2410c; }
+.official-notice .on-crowd { margin-top: 6px; padding-top: 7px; border-top: 1.5px dashed #fdba74; font-size: 13px; } .official-notice .on-crowd b { display: block; font-size: 12px; font-weight: 900; color: #c2410c; }
 .official-notice a { color: #c2410c; text-decoration: underline; white-space: nowrap; }
 @media (prefers-color-scheme: dark) { .official-notice { background: #431407; border-color: #9a3412; color: #fed7aa; } .official-notice a, .official-notice .on-label { color: #fdba74; } }
 

@@ -122,7 +122,8 @@ export default function GoodsCard({ eventId, shops, initial, serverNow, open, li
         </div>
       )) : <>{buttons(shops[0] ?? '')}{soldPart(shops[0] ?? '')}</>}
       {before}
-      <p className="gd-f">{shops.length || note ? '場所・時間は変わることがあります。' : '売り場の場所・販売時間は '}{link ? <a href={link} target="_blank" rel="noopener noreferrer">{shops.length || note ? '公式の案内 ↗' : '公式サイトで ↗'}</a> : '公式の案内でご確認ください'}</p>
+      {/* リンクはグッズのページが分かるときだけ（会場のトップでは役に立たない・運営者の依頼 2026-12-29） */}
+      {(link || shops.length > 0 || note) && <p className="gd-f">{shops.length || note ? '場所・時間は変わることがあります。' : ''}{link && <a href={link} target="_blank" rel="noopener noreferrer">公式のグッズの案内 ↗</a>}</p>}
     </section>
   );
 }
