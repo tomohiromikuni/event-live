@@ -26,6 +26,10 @@ export const FLOOR_ORIGINALS: Record<string, FloorOriginal[]> = {
   tdome: [],
   // 公式のデジタルマップは自動の読み取りを断っているので、図は出さずリンクだけ
   paypay: [],
+  // 花園の公式サイトも自動の読み取りを断っている（運営者が送った画面から作った）
+  hanazono: [],
+  skyexpo: [{ url: 'https://www.aichiskyexpo.com/wp-content/uploads/2025/09/floamap.jpg', levels: [1] }],
+  gardent: [2, 3, 4, 5].map((n) => ({ url: `https://www.shopping-sumitomo-rd.com/tokyo_garden_theater/wp-content/themes/event-hole/images/visitor/floor/floor_${n}f.webp`, levels: [n] })),
   pia: [1, 2, 3, 4].map((n) => ({ url: `https://pia-arena-mm.jp/assets/images/floor/floor_img0${n}_pc.jpg`, levels: [n] })),
   glion: ([[1, 1], [2, 2], [5, 3]] as const).map(([n, pdf]) => ({ url: 'https://www.totteikobe.jp/pdf/map/map_floor.pdf', pdf, via: true, levels: [n] })),
   igarena: [1, 2, 4].map((n) => ({ url: `https://www.ig-arena.jp/assets/img/floor/floor-${n}f-map.png`, levels: [n] })),

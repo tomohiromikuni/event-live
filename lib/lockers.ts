@@ -42,6 +42,10 @@ export const LOCKERS: Record<string, LockerVenue> = {
     l('n46', 'N46付近のトイレの前', '小10個', [99, 52, 330]), l('n49', 'N49付近のトイレの前', '小10個', [99, 52, 467]), l('s20', 'S20付近のトイレの前', '小10個', [99, 874, 467]), l('s23', 'S23付近のトイレの前', '小10個', [99, 876, 330])] },
   kokugikan: { src: 'https://www.sumo.or.jp/pdf/honbasho/kansen/tokyo/kannai_map.pdf', info: '大相撲のときは、1階にクロークもあります（有料）', places: [l('e', '1階 東側（東2の近く）', '', [1, 95, 378]), l('w', '1階 西側（西2の近く）', '', [1, 820, 378])] },
   marinemesse: { src: 'https://www.marinemesse.or.jp/messe/facilities', info: '料金は公式の案内で', places: [l('l', '1階 エントランスロビー（入口から見て左）', '', [1, 272, 772]), l('r', '1階 エントランスロビー（入口から見て右）', '', [1, 692, 772])] },
+  skyexpo: { src: 'https://www.aichiskyexpo.com/visitors/floormap/', info: '料金は公式の案内で', places: [
+    l('b', '展示ホールBの手前', '', [1, 103, 354]), l('e', '展示ホールEの手前', '', [1, 694, 354]), l('f', '展示ホールFの手前', '', [1, 829, 390]), l('a1', '展示ホールAの角（通路の側）', '', [1, 314, 432]), l('shop', 'ショップの横', '', [1, 403, 438]), l('a2', '展示ホールAの横・総合案内の近く', '', [1, 330, 517]), l('main', '展示ホールAの横・メインエントランスの近く', '', [1, 331, 663])] },
+  gardent: { src: 'https://www.shopping-sumitomo-rd.com/tokyo_garden_theater/visitor/floor/', info: '料金は公式の案内で', places: [
+    l('2f', '2階 右側・男子トイレの近く', '', [2, 718, 391]), l('3f', '3階 モール側（バルコニーゲートの外）', '', [3, 805, 280]), l('4f', '4階 右側のいちばん外', '', [4, 887, 256]), l('5f', '5階 右側のいちばん外', '', [5, 811, 169])] },
   budokan: { src: 'https://www.nipponbudokan.or.jp/qa/', info: '', places: [] },
   kokuritsu: { src: 'https://jns-e.com/guide/', info: '手荷物の預かりもありません', places: [] },
   koshien: { src: 'https://koshien.hanshin.co.jp/qa/answer01.html', info: '手荷物の預かりもありません', places: [] },

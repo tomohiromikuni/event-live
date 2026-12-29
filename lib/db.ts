@@ -899,7 +899,10 @@ UPDATE events SET lat = 33.88961, lng = 130.88548, loc_src = 'manual', city = '�
   // V141：「売り切れあり」を押した人が書く商品名（運営が確かめてからのせる・lib/goodsTips.ts・運営者の依頼 2026-12-28）
   `CREATE TABLE IF NOT EXISTS goods_tips (id SERIAL PRIMARY KEY, event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE, shop TEXT NOT NULL DEFAULT '', text TEXT NOT NULL, client_id TEXT NOT NULL, created_at BIGINT NOT NULL, done INTEGER NOT NULL DEFAULT 0);
    CREATE INDEX IF NOT EXISTS goods_tips_at ON goods_tips (created_at);
-   ALTER TABLE events ADD COLUMN IF NOT EXISTS goods_tip INTEGER NOT NULL DEFAULT 0`];
+   ALTER TABLE events ADD COLUMN IF NOT EXISTS goods_tip INTEGER NOT NULL DEFAULT 0`,
+  // V142：Aichi Sky Expo・東京ガーデンシアター・花園ラグビー場の館内図（運営者の依頼 2026-12-29）
+  async (q) => { const { syncVenueFloors } = await import('./venueFloor'); await syncVenueFloors(q); },
+];
 
 export type Param = string | number | null;
 /** SQL を実行して行を返す（プレースホルダは $1, $2 …） */

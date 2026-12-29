@@ -13,7 +13,13 @@ type Opt = Partial<Pick<FloorToilet, 'wc' | 'os' | 'baby' | 'babyW'>> & { only?:
 export type Fit = { ox: number; oy: number; k: number; /** この階だけ、館内図の1が何mかがちがうとき */ m?: number };
 type Venue = { key: string; cx: number; cy: number; lat: number; lng: number; /** 館内図の1が何mか */ m: number; /** 図の上の方角（北＝0・東＝90） */ up: number; fit: Record<number, Fit> };
 
-export const ARENA: Record<'vantelin' | 'yokoari' | 'karena' | 'osakajo' | 'escon' | 'ajinomoto' | 'bigsight' | 'ariake' | 'portmesse' | 'marinemesse' | 'kitamesse' | 'koshien' | 'hamasta' | 'ssa' | 'budokan' | 'toyota' | 'paypay' | 'pia' | 'glion' | 'igarena' | 'kokugikan' | 'tdome', Venue> = {
+export const ARENA: Record<'vantelin' | 'yokoari' | 'karena' | 'osakajo' | 'escon' | 'ajinomoto' | 'bigsight' | 'ariake' | 'portmesse' | 'marinemesse' | 'kitamesse' | 'koshien' | 'hamasta' | 'ssa' | 'budokan' | 'toyota' | 'paypay' | 'pia' | 'glion' | 'igarena' | 'kokugikan' | 'tdome' | 'skyexpo' | 'gardent' | 'hanazono', Venue> = {
+  // 図の上が東（搬入口の側）・下がメインエントランス
+  skyexpo: { key: 'skyexpo', cx: 465, cy: 380, lat: 34.852894, lng: 136.821213, m: 0.47, up: 90, fit: { 1: { ox: 626, oy: 625, k: 0.8 } } },
+  // 図の上がステージ。方角は確かめられないので、緯度経度は会場の真ん中へ寄せる（m を小さく）
+  gardent: { key: 'gardent', cx: 465, cy: 320, lat: 35.638543, lng: 139.792928, m: 0.06, up: 0, fit: { 2: { ox: 1055, oy: 570, k: 0.68 }, 3: { ox: 1040, oy: 560, k: 0.68 }, 4: { ox: 1055, oy: 555, k: 0.68 }, 5: { ox: 1050, oy: 560, k: 0.68 } } },
+  // 公式の図は階ごとにスタンドを外へずらして描いてあるので、グラウンドのまわりの位置へもどした（hz）
+  hanazono: { key: 'hanazono', cx: 465, cy: 385, lat: 34.669327, lng: 135.626569, m: 0.06, up: 0, fit: Object.fromEntries([1, 2, 3].map((n) => [n, { ox: 528, oy: 1008, k: 1.6 }])) },
   vantelin: { key: 'vantelin', cx: 465, cy: 420, lat: 35.185955, lng: 136.947395, m: 0.377, up: 105, fit: { 2: { ox: 683, oy: 718, k: 300 / 593 }, 3: { ox: 661, oy: 695, k: 300 / 553 }, 4: { ox: 535, oy: 537, k: 300 / 477 }, 5: { ox: 709, oy: 673, k: 300 / 597 } } },
   yokoari: { key: 'yokoari', cx: 465, cy: 410, lat: 35.51227, lng: 139.62019, m: 0.194, up: 45, fit: { 1: { ox: 354, oy: 215, k: 0.95 }, 2: { ox: 1070, oy: 411, k: 0.95 }, 3: { ox: 353, oy: 1141, k: 0.95 } } },
   karena: { key: 'karena', cx: 465, cy: 330, lat: 35.46444, lng: 139.63056, m: 0.165, up: 60, fit: { 1: { ox: 345, oy: 285, k: 1.35 }, 3: { ox: 1045, oy: 285, k: 1.35 }, 4: { ox: 345, oy: 855, k: 1.35 }, 5: { ox: 1045, oy: 855, k: 1.35 }, 7: { ox: 345, oy: 1435, k: 1.35 } } },
@@ -404,7 +410,45 @@ const tdome: FloorToilet[] = [
   td('lf', 4, 169, '3塁側の外野寄り', '3rd base side, toward the outfield', '3塁側', '3B side', { ...FO, ...L }), tg2('41m', 4, 150, 41, { ...MO, ...L }), tg2('41w', 4, 122, 41, { ...AO, ...L }), tn('8f', 4, 109, '8', FO), tg2('40m', 4, 63, 40, MO), td('rf', 4, 26, '1塁側の外野寄り', '1st base side, toward the outfield', '1塁側', '1B side', { ...FO, ...R }), td('rm', 4, 13, '1塁側の外野寄り', '1st base side, toward the outfield', '1塁側', '1B side', { ...MO, ...R }),
 ];
 
+/* ───── Aichi Sky Expo（公式のフロアマップ。「ベビーチェア」はおむつ替え台ではないので書かない） ───── */
+const sk = maker(ARENA.skyexpo);
+const skyexpo: FloorToilet[] = [
+  ...([['B', 188], ['C', 394], ['D', 609], ['E', 812], ['F', 1017]] as const).map(([n, x]) => sk(`${n.toLowerCase()}2`, 1, x, 240, `展示ホール${n}の奥（搬入口の側）`, `far end of Hall ${n} (loading side)`, `ホール${n} 奥`, `Hall ${n} far`, WO)),
+  ...([['B', 122], ['C', 470], ['D', 673], ['E', 799], ['F', 1126]] as const).map(([n, x]) => sk(`${n.toLowerCase()}1`, 1, x, 624, `展示ホール${n}の手前（通路の側）`, `corridor side of Hall ${n}`, `ホール${n} 手前`, `Hall ${n} front`, n === 'D' ? W : WO)),
+  sk('a', 1, 330, 694, '展示ホールAの通路の側', 'corridor side of Hall A', 'ホールA', 'Hall A', WO), sk('m1', 1, 556, 842, '会議室の奥（フードコートの側）', 'conference rooms, food court side', '会議室 奥', 'Conf. far', { ...WO, ...R }), sk('m2', 1, 556, 957, '会議室の手前（メインエントランスの側）', 'conference rooms, main entrance side', '会議室 手前', 'Conf. front', { ...WO, ...R }),
+];
+
+/* ───── 東京ガーデンシアター（公式のフロアマップ。男女の分け方は公演によって変わることがある＝公式） ───── */
+const gt = maker(ARENA.gardent);
+const gside = (id: string, f: number, s: 'l' | 'r', w: number[], m: number[], a: number[]) => {
+  const p = s === 'l' ? 'ステージに向かって左側' : 'ステージに向かって右側', e = s === 'l' ? 'left side, facing the stage' : 'right side, facing the stage', n = s === 'l' ? '左側' : '右側', c = s === 'l' ? 'Left' : 'Right';
+  return [gt(`${id}w`, f, w[0], w[1], p, e, n, c, { ...F, ...U }), gt(`${id}m`, f, m[0], m[1], p, e, n, c, { ...M, side: s === 'l' ? 'right' : 'left' }), gt(`${id}a`, f, a[0], a[1], p, e, '多機能', 'Accessible', { multi: true })];
+};
+const gardent: FloorToilet[] = [
+  ...gside('r', 2, 'r', [1490, 861], [1486, 605], [1498, 749]), ...gside('l', 3, 'l', [572, 479], [647, 535], [588, 643]),
+  ...gside('l', 4, 'l', [540, 347], [604, 438], [538, 558]), ...gside('r', 4, 'r', [1531, 345], [1567, 438], [1555, 524]),
+  ...gside('l', 5, 'l', [577, 304], [648, 396], [570, 385]), ...gside('r', 5, 'r', [1455, 293], [1493, 377], [1467, 460]),
+];
+
+/* ───── 花園ラグビー場 第1グラウンド（公式の図・運営者が画面を送ってくれたもの 2026-12-29）─────
+   1階の西側の奥（選手のロッカーの並び）にある2か所は、来場者が入れるか分からないので入れない */
+const hzM = maker(ARENA.hanazono);
+const hz = (id: string, f: number, x: number, y: number, n: string, en: string, o: Opt = {}) => hzM(id, f, x, y, n, en, o.multi ? '多目的' : n, o.multi ? 'Accessible' : en, o);
+const SW = ['南スタンドの下・西寄り', 'under the South Stand, west end'] as const, SE = ['南スタンドの下・東寄り', 'under the South Stand, east end'] as const, NS = ['北スタンドの下', 'under the North Stand'] as const;
+const hanazono: FloorToilet[] = [
+  hz('n1', 1, 485, 818, ...NS, { ...M, side: 'up' }), hz('nw', 1, 535, 818, ...NS, { ...F, side: 'up' }), hz('n2', 1, 604, 818, ...NS, { ...M, ...R }), hz('na', 1, 578, 818, ...NS, { multi: true, side: 'up' }),
+  hz('e1', 1, 651, 900, '東スタンドの下・北寄り', 'under the East Stand, north end', { ...F, ...R }), hz('e2', 1, 651, 1061, '東スタンドの下・南寄り', 'under the East Stand, south end', { ...M, ...R }),
+  hz('sm', 1, 398, 1178, ...SW, { ...M, ...L }), hz('swa', 1, 422, 1196, ...SW, { multi: true }), hz('sf', 1, 664, 1174, ...SE, { ...F, ...R }), hz('sea', 1, 642, 1194, ...SE, { multi: true }),
+  hz('n2a', 2, 507, 803, '北スタンド・North 2の近く', 'North Stand, near North 2', { multi: true, side: 'up' }),
+  hz('w2f', 2, 410, 965, '西スタンド・West 3とWest 4のあいだ', 'West Stand, between West 3 and 4', { ...F, side: 'up' }), hz('w2a', 2, 387, 965, '西スタンド・West 3とWest 4のあいだ', 'West Stand, between West 3 and 4', { multi: true, ...L }),
+  hz('w2m', 2, 410, 1033, '西スタンド・West 2の近く', 'West Stand, near West 2', M), hz('w2b', 2, 387, 1033, '西スタンド・West 2の近く', 'West Stand, near West 2', { multi: true, ...L }),
+  hz('w3f', 3, 410, 959, '西スタンド・West 8の近く', 'West Stand, near West 8', { ...F, side: 'up' }), hz('w3m', 3, 410, 1061, '西スタンド・West 6とWest 7のあいだ', 'West Stand, between West 6 and 7', M), hz('w3a', 3, 377, 1000, '西スタンド・エレベーターの近く', 'West Stand, near the elevator', { multi: true, ...L }),
+];
+
 export const ARENAS: Floor[] = [
+  { key: 'skyexpo', venue: 'Aichi Sky Expo', en: 'Aichi Sky Expo', prefecture: '愛知県', src: 'https://www.aichiskyexpo.com/visitors/floormap/', guide: 'https://www.aichiskyexpo.com/visitors/floormap/', checked: '2026-12-29', w: 930, h: 760, levels: [1], toilets: skyexpo },
+  { key: 'gardent', venue: 'ガーデンシアター', title: '東京ガーデンシアター', en: 'Tokyo Garden Theater', prefecture: '東京都', src: 'https://www.shopping-sumitomo-rd.com/tokyo_garden_theater/visitor/floor/', guide: 'https://www.shopping-sumitomo-rd.com/tokyo_garden_theater/visitor/floor/', checked: '2026-12-29', w: 930, h: 640, levels: [2, 3, 4, 5], toilets: gardent },
+  { key: 'hanazono', venue: '花園ラグビー場', title: '花園ラグビー場 第1グラウンド', en: 'Hanazono Rugby Stadium (Main Ground)', prefecture: '大阪府', src: 'https://hanazono-rugby-hos.com/', guide: 'https://hanazono-rugby-hos.com/', checked: '2026-12-29', w: 930, h: 770, levels: [1, 2, 3], toilets: hanazono },
   { key: 'tdome', venue: '東京ドーム', en: 'Tokyo Dome', prefecture: '東京都', src: 'https://www.tokyo-dome.co.jp/dome/', guide: 'https://www.tokyo-dome.co.jp/dome/', posted: '運営者が送った写真', checked: '2026-12-28', w: 930, h: 800, levels: [1, 2, 98, 3, 4], first: 2, toilets: tdome },
   { key: 'vantelin', venue: 'バンテリンドーム', title: 'バンテリンドーム ナゴヤ', en: 'Vantelin Dome Nagoya', prefecture: '愛知県', src: 'https://www.nagoya-dome.co.jp/guidemap.php', guide: 'https://www.nagoya-dome.co.jp/guidemap.php', checked: day, w: 930, h: 800, levels: [2, 3, 4, 5], toilets: vantelin },
   { key: 'yokoari', venue: '横浜アリーナ', en: 'Yokohama Arena', prefecture: '神奈川県', src: 'https://www.yokohama-arena.co.jp/floormap/2f.html', guide: 'https://www.yokohama-arena.co.jp/floormap/2f.html', checked: day, w: 930, h: 800, levels: [1, 2, 3], toilets: yokoari },

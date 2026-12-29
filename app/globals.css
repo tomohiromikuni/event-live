@@ -2212,7 +2212,7 @@ html:not([lang="ja"]) .fb-tx small { font-size: 11px; white-space: nowrap; overf
 .gd-ta { display: flex; align-items: center; gap: 8px; background: #e6f6f4; border-radius: 12px; padding: 10px; margin-top: 12px; }
 .gd-ta span { font-size: 22px; } .gd-ta p { flex: 1; margin: 0; font-size: 13px; font-weight: 700; line-height: 1.45; }
 .gd-ta button { flex: none; border: 2px solid var(--ink); border-radius: 999px; min-height: 44px; padding: 4px 12px; background: #fff; color: var(--ink); font: inherit; font-weight: 900; font-size: 13px; cursor: pointer; }
-/* 商品ごとの在庫 */
+/* グッズの売り切れ（商品を選ぶ・報告の一覧） */
 .gi ul { list-style: none; margin: 0; padding: 0; }
 .gi li { border-top: 1px solid #eee7d8; }
 .gi-q { margin: 0 0 8px; font-size: 13px; font-weight: 700; color: #5b556e; }

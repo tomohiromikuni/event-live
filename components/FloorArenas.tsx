@@ -544,6 +544,59 @@ export function GlionArena({ ja, level }: P) {
   </>;
 }
 
+/** Aichi Sky Expo：上が搬入口の側・下がメインエントランス */
+export function SkyExpo({ ja, level }: P) {
+  const { t, box } = kit('skyexpo', level, ja), g = { s: 20, w: 900, c: INK };
+  return <>
+    {box(108, 218, 1145, 658, '#fffdf5')}{box(178, 658, 665, 1006, '#fffdf5')}
+    {(['B', 'C', 'D', 'E', 'F'] as const).map((n, i) => { const x = 108 + i * 207.4; return <g key={n}>{box(x, 262, x + 207.4, 601, HALL)}{t(x + 104, 420, `展示ホール${n}`, `Hall ${n}`, { s: 17, w: 900, c: INK })}</g>; })}
+    {box(178, 732, 435, 1006, HALL)}{t(306, 870, '展示ホールA', 'Hall A', g)}
+    {box(519, 690, 665, 801, '#fff')}{t(592, 742, 'フードコート', 'Food court')}{box(519, 824, 665, 1006, '#fff')}{t(604, 895, '授乳室', 'Nursing', { s: 12 })}{t(592, 920, '会議室', 'Conference')}
+    {t(330, 641, '通路', 'Corridor', { s: 12, c: PALE })}{t(490, 1035, '▲ メインエントランス', '▲ Main entrance', { s: 15, w: 900, c: INK })}{t(626, 206, '（搬入口の側）', '(loading side)', { s: 12, c: PALE })}
+    {t(740, 690, '▲ 出入口', '▲ Entrance', { s: 12 })}{t(890, 690, '▲ 出入口', '▲ Entrance', { s: 12 })}{t(1000, 690, '▲ 出入口', '▲ Entrance', { s: 12 })}
+  </>;
+}
+
+/** 東京ガーデンシアター：上がステージ */
+export function GardenTheater({ ja, level }: P) {
+  const { t, poly, box } = kit('gardent', level, ja), g = { s: 18, w: 900, c: INK };
+  const change = (x: number, y: number) => t(x, y, '公演によって、男女の分け方が変わることがあります（公式）', 'Men / women split may change by show (official)', { s: 12, c: PALE });
+  if (level === 2) return <>
+    {poly([[590, 190], [1545, 190], [1545, 925], [632, 922]], HALL)}{poly([[830, 360], [1262, 360], [1262, 640], [1100, 725], [990, 725], [830, 640]], SEAT)}{box(830, 235, 1262, 360, '#fff')}
+    {t(1046, 300, 'ステージ', 'Stage', g)}{t(1046, 530, 'アリーナ席', 'Arena seats', g)}{t(1030, 825, 'ホワイエ', 'Foyer', { s: 14 })}{t(1385, 935 - 60, 'アリーナゲート', 'Arena Gate', { s: 13, w: 900, c: INK })}{t(700, 826, '売店', 'Shop', { s: 12 })}{change(1040, 970)}
+  </>;
+  if (level === 3) return <>
+    {poly([[500, 170], [1450, 170], [1450, 920], [555, 955]], HALL)}{box(1508, 425, 1572, 582, '#fff')}
+    {poly([[786, 190], [1186, 190], [1186, 440], [1296, 470], [1296, 740], [1150, 880], [820, 880], [686, 740], [686, 470], [786, 440]], SEAT)}{poly([[786, 190], [1186, 190], [1186, 430], [1150, 600], [1090, 690], [880, 690], [820, 600], [786, 430]], '#fff', { so: 0.4 })}
+    {t(986, 260, 'ステージ側', 'Stage side', g)}{t(986, 790, 'バルコニー1', 'Balcony 1', g)}{t(1375, 480, 'バルコニーゲート', 'Balcony Gate', { s: 12, w: 900, c: INK })}{t(1380, 720, 'ホワイエ', 'Foyer', { s: 13 })}{t(682, 602, '授乳室', 'Nursing', { s: 11, a: 'end' })}{t(1540, 612, 'ロッカー（モール側）', 'Lockers (mall side)', { s: 11, c: PALE })}{change(1000, 985)}
+  </>;
+  const five = level === 5, c = five ? 1040 : 1046;
+  return <>
+    {poly(five ? [[528, 160], [1590, 160], [1560, 860], [582, 955]] : [[506, 160], [1642, 160], [1690, 950], [440, 920]], HALL)}
+    {poly([[c - 246, 185], [c + 246, 185], [c + 246, 310], [c + 330, 350], [c + 330, 690], [c + 170, 880], [c - 170, 880], [c - 330, 690], [c - 330, 350], [c - 246, 310]], SEAT)}{poly([[c - 246, 185], [c + 246, 185], [c + 246, 560], [c + 140, 700], [c - 140, 700], [c - 246, 560]], '#fff', { so: 0.4 })}
+    {t(c, 260, 'ステージ側', 'Stage side', g)}{t(c, 795, five ? 'バルコニー3' : 'バルコニー2', five ? 'Balcony 3' : 'Balcony 2', g)}{change(1040, 985)}
+  </>;
+}
+
+/** 花園ラグビー場 第1グラウンド：上が北・下が入口 */
+export function Hanazono({ ja, level }: P) {
+  const { t, poly, box } = kit('hanazono', level, ja), g = { s: 15, w: 900, c: INK };
+  const field = <>{box(440, 840, 632, 1133, FIELD, 14)}{t(536, 985, 'グラウンド', 'Pitch', { s: 22, w: 900, c: INK })}</>;
+  if (level === 1) return <>
+    {poly([[372, 840], [664, 840], [664, 1112], [690, 1130], [676, 1175], [640, 1206], [432, 1206], [394, 1184], [372, 1130]], HALL)}{poly([[444, 804], [634, 804], [622, 834], [456, 834]], HALL)}{field}
+    {t(405, 990, '西スタンド', 'West Stand', { s: 13 })}{t(648, 985, '東', 'East', g)}{t(536, 1160, '南スタンドの下', 'Under South Stand', g)}{t(536, 1228, '▲ 入口', '▲ Entrance', g)}
+  </>;
+  if (level === 2) return <>
+    {field}{poly([[444, 790], [634, 790], [622, 836], [456, 836]], HALL)}{poly([[450, 816], [628, 816], [622, 836], [456, 836]], SEAT)}{t(536, 831, 'North 1　 2　 3　 4', 'North 1  2  3  4', { s: 12 })}{t(575, 808, '授乳室', 'Nursing', { s: 11 })}
+    {box(372, 840, 438, 1112, HALL, 2)}{box(424, 840, 438, 1112, SEAT, 2)}{box(634, 848, 686, 1112, SEAT, 2)}{t(660, 985, '東スタンド', 'East Stand', { s: 13 })}{t(398, 860, '西スタンド', 'West Stand', { s: 12 })}
+    {poly([[400, 1137], [690, 1137], [676, 1178], [640, 1210], [432, 1210], [394, 1170]], HALL)}{poly([[440, 1137], [690, 1137], [676, 1172], [640, 1188], [460, 1188]], SEAT)}{t(540, 1168, '南スタンド', 'South Stand', g)}
+  </>;
+  return <>
+    {field}{poly([[384, 845], [438, 845], [438, 1112], [364, 1112], [364, 1014], [352, 974], [364, 972], [364, 892], [384, 892]], HALL)}{box(424, 845, 438, 1112, SEAT, 2)}{t(394, 1098, '西スタンド', 'West Stand', { s: 11 })}
+    {box(464, 1160, 610, 1200, SEAT, 2)}{t(537, 1183, '南スタンド（トイレは1階）', 'South Stand (toilets on 1F)', { s: 13 })}
+  </>;
+}
+
 /** IGアリーナ：上がサブアリーナ・右上が名城公園駅の側 */
 export function IgArena({ ja, level }: P) {
   const { t, poly } = kit('igarena', level, ja);
@@ -593,6 +646,9 @@ export function Kokugikan({ ja, level }: P) {
 type Jump = { ja: string; en: string; at: [number, number, number, number]; level?: number };
 /** 行きたい所へ寄るボタン（場所は館内図の点） */
 export const ARENA_JUMPS: Record<string, Jump[]> = {
+  skyexpo: [{ ja: 'ホールB・C', en: 'Halls B-C', at: [20, 60, 400, 440] }, { ja: 'ホールD〜F', en: 'Halls D-F', at: [370, 60, 910, 440] }, { ja: 'ホールA・会議室', en: 'Hall A / Conference', at: [90, 400, 520, 700] }],
+  gardent: [{ ja: '2階', en: '2F', at: [560, 280, 900, 600], level: 2 }, { ja: '3階', en: '3F', at: [60, 200, 400, 500], level: 3 }, { ja: '4階 左', en: '4F left', at: [30, 130, 370, 420], level: 4 }, { ja: '4階 右', en: '4F right', at: [580, 130, 920, 420], level: 4 }],
+  hanazono: [{ ja: '南（入口側）', en: 'South', at: [180, 560, 750, 750], level: 1 }, { ja: '北', en: 'North', at: [280, 20, 720, 220], level: 1 }, { ja: '東', en: 'East', at: [480, 130, 800, 620], level: 1 }, { ja: '西 2階', en: 'West 2F', at: [120, 180, 450, 580], level: 2 }],
   vantelin: [{ ja: '外野側', en: 'Outfield', at: [165, 90, 765, 380] }, { ja: 'ネット裏側', en: 'Home side', at: [165, 460, 765, 760] }, { ja: '3塁側', en: '3B side', at: [120, 180, 440, 680] }, { ja: '1塁側', en: '1B side', at: [490, 180, 810, 680] }],
   yokoari: [{ ja: '北・東', en: 'North / East', at: [130, 60, 800, 330], level: 2 }, { ja: '西・南', en: 'West / South', at: [130, 480, 800, 760], level: 2 }, { ja: '1階', en: '1F', at: [120, 380, 810, 760], level: 1 }],
   karena: [{ ja: '左側', en: 'Left', at: [70, 130, 480, 620] }, { ja: '右側', en: 'Right', at: [450, 130, 860, 620] }],
