@@ -138,19 +138,38 @@ export function goodsTags(e: { name: string; venue_name: string | null; hashtags
 
 export type GoodsReport = { item: string; size: string; id: number; shop: string; value: string; label: string; level: number; people: number; created_at: number; who: string };
 /** 売り場の「いまの列」。トイレと同じ多数決。1時間以上前のものは出さない。人数は「長い列」の人の中でいちばん多い答え（同じ数に割れたら出さない） */
-export function goodsNow(all: GoodsReport[], shop: string, now: number, scale: Scale = 'S'): (Consensus<GoodsReport> & { people: string }) | null {
+export type LineNow = Consensus<GoodsReport> & { people: string; /** そのままの人数（次の人の「いまも」「さらに伸びた」で使う） */ peopleN: number; /** 30分以内に「さらに伸びた」 */ up: boolean; /** 「長い列」が続いている時間（10分以上のとき） */ lasting: string; /** いちばん新しい「長い列」のあとに、空いているほうの投稿（まだ少数） */ less: GoodsReport | null };
+/** 列の投稿の size に入れる印：「さらに伸びた」「いまも長い列」（運営者の依頼 2026-12-29。列の投稿では、ほかに size を使わない） */
+export const LINE_UP = 'up', LINE_SAME = 'same';
+/** 「さらに伸びた」の人数：いまの1つ上（いちばん上ならそのまま・分からなければ 0） */
+export const nextPeople = (shop: string, scale: Scale, n: number) => { const l = peopleFor(shop, scale); return n ? l.find((p) => p.value > n)?.value ?? n : 0; };
+export function goodsNow(all: GoodsReport[], shop: string, now: number, scale: Scale = 'S'): LineNow | null {
   const list = all.filter((r) => r.shop === shop && !r.item && r.value !== GOODS_SOLD.value);
   const c = consensus(list, now);
   if (!c || ageMinutes(c.report.created_at, now) >= 60) return null;
-  let people = '';
+  let peopleN = 0, up = false, lasting = '', less: GoodsReport | null = null;
   if (c.report.value === 'long') {
     const last = new Map<string, GoodsReport>();
     for (const r of [...list].sort((a, b) => a.created_at - b.created_at)) if (ageMinutes(r.created_at, now) < (c.stale ? 60 : 30)) last.set(r.who, r);
-    const vals = [...last.values()].filter((r) => r.value === 'long' && r.people > 0).map((r) => r.people);
+    const long = [...last.values()].filter((r) => r.value === 'long');
+    // 「さらに伸びた」のあとは、それより前の人数は数えない
+    const upAt = Math.max(0, ...long.filter((r) => r.size === LINE_UP).map((r) => r.created_at));
+    up = upAt > 0 && !c.stale;
+    const vals = long.filter((r) => r.people > 0 && r.created_at >= upAt).map((r) => r.people);
     const n = [...new Set(vals)].map((v) => ({ v, n: vals.filter((x) => x === v).length })).sort((a, b) => b.n - a.n);
-    if (n.length && n[0].n > (n[1]?.n ?? 0)) people = peopleShow(shop, scale, n[0].v);
+    if (n.length && n[0].n > (n[1]?.n ?? 0)) peopleN = n[0].v;
+    // 続いている時間：いちばん新しい「長い列」から、ほかの答えか1時間の空きが出るまでさかのぼる（投稿は90分前までしか持っていないので、長いものは「1時間以上」）
+    let from = c.report.created_at;
+    for (const r of [...list].sort((a, b) => b.created_at - a.created_at)) {
+      if (r.created_at > from) { if (r.value !== 'long') break; continue; }
+      if (r.value !== 'long' || from - r.created_at > 3600_000) break;
+      from = r.created_at;
+    }
+    if (!c.stale) less = [...last.values()].filter((r) => (r.value === 'none' || r.value === 'some') && r.created_at > c.report.created_at).sort((a, b) => b.created_at - a.created_at)[0] ?? null;
+    const m = Math.floor((c.report.created_at - from) / 60_000);
+    if (!c.stale && m >= 10) lasting = m >= 60 ? '1時間以上' : `約${Math.floor(m / 5) * 5}分`;
   }
-  return { ...c, people };
+  return { ...c, people: peopleN ? peopleShow(shop, scale, peopleN) : '', peopleN, up, lasting, less };
 }
 /** 売り切れが出ていると教えてくれた人数と、最後の時刻（商品を選んだ人も入れる） */
 export function goodsSold(all: GoodsReport[], shop: string): { n: number; at: number } | null {

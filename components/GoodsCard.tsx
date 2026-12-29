@@ -2,11 +2,12 @@
 import { askFirst } from './FirstPost';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { GOODS_OPTIONS, peopleFor, GOODS_END, isPickup, PICKUP_NONE, goodsNow, similarPast, type GoodsItem, type GoodsReport, type PastGoods } from '@/lib/goods';
+import { GOODS_OPTIONS, peopleFor, GOODS_END, isPickup, PICKUP_NONE, goodsNow, similarPast, type GoodsItem, type GoodsReport, type LineNow, type PastGoods } from '@/lib/goods';
 import GoodsSold from './GoodsSold';
 import ToiletAsk from './ToiletAsk';
 import GoodsShare, { type GoodsShareInfo } from './GoodsShare';
 import { levelColor, relTime } from '@/lib/freshness';
+import { ASK_AGAIN, isHot, LineBand, LineFollow } from './LineState';
 
 /**
  * グッズ売り場の列（案A・運営者の判断 2026-12-28）。ボタンは開催日だけ・それより前は1行だけ。地図には出さない。
@@ -18,7 +19,7 @@ export default function GoodsCard({ eventId, shops, initial, serverNow, open, li
   const [now, setNow] = useState(serverNow);
   const [skew] = useState(() => (typeof window === 'undefined' ? 0 : serverNow - Date.now()));
   const [at, setAt] = useState(shops[0] ?? '');
-  const [done, setDone] = useState<{ id: number; shop: string; value: string; people: number } | null>(null);
+  const [done, setDone] = useState<{ id: number; shop: string; value: string; people: number; at: number } | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
 
@@ -43,12 +44,12 @@ export default function GoodsCard({ eventId, shops, initial, serverNow, open, li
     const r = await fetch('/api/goods', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     return (await r.json()) as { ok: boolean; error?: string; report?: GoodsReport };
   };
-  async function tap(shop: string, value: string) {
+  async function tap(shop: string, value: string, trend = '') {
     if (busy || !(await askFirst())) return;
     setBusy(true); setErr('');
     try {
-      const r = await send({ eventId, shop, value });
-      if (r.ok && r.report) { setList((l) => [r.report!, ...l.filter((x) => x.id !== r.report!.id)]); setNow(Date.now() + skew); setDone({ id: r.report.id, shop, value, people: 0 }); } else setErr(r.error ?? '投稿できませんでした');
+      const r = await send({ eventId, shop, value, trend });
+      if (r.ok && r.report) { setList((l) => [r.report!, ...l.filter((x) => x.id !== r.report!.id)]); setNow(Date.now() + skew); setDone({ id: r.report.id, shop, value, people: r.report.people, at: r.report.created_at }); } else setErr(r.error ?? '投稿できませんでした');
     } catch { setErr('電波が弱く、送れませんでした。もう一度押してください'); }
     setBusy(false);
   }
@@ -81,23 +82,29 @@ export default function GoodsCard({ eventId, shops, initial, serverNow, open, li
     <section className="gd" aria-label={title}><p className="gd-pre in"><b><span aria-hidden>🛍️</span> {title}</b><span>{note ? `🕒 ${note}・` : ''}当日、{lineOnly || title === 'グッズ受け取りの列' ? '列' : '列と売り切れ'}の様子がここに出ます</span></p>{items.length > 0 && itemsLink && <p className="gd-f"><a href={itemsLink} target="_blank" rel="noopener noreferrer">公式のグッズのページ ↗</a></p>}{before}</section>
   );
 
-  const state = (shop: string) => {
-    const c = goodsNow(list, shop, now, share.scale);
-    if (!c) return <span className="gd-n">まだ投稿なし</span>;
+  const cur = (shop: string) => goodsNow(list, shop, now, share.scale);
     // 「販売は終わっていた」は、2人以上なら「販売終了」・1人だけなら「販売終了かも」
+  const labelOf = (shop: string, c: LineNow) => {
     const end = c.report.value === GOODS_END.value, n = end ? new Set(list.filter((r) => r.shop === shop && !r.item && r.value === GOODS_END.value && now - r.created_at < 3600_000).map((r) => r.who)).size : 0;
-    const label = end ? `販売終了${n > 1 ? '' : 'かも'}` : c.report.label;
+    return end ? `販売終了${n > 1 ? '' : 'かも'}` : c.report.label;
+  };
+  const state = (shop: string) => {
+    const c = cur(shop);
+    if (!c) return <span className="gd-n">まだ投稿なし</span>;
+    const label = labelOf(shop, c);
     return <span className="gd-v">{c.stale ? <b className="old">⚠️ {label}</b> : <b style={{ background: levelColor(c.report.level) }}>{label}</b>}
-      <small>{c.people && <strong>{c.people}</strong>}{c.people && '・'}{relTime(c.report.created_at, now)}</small></span>;
+      <small>{c.up && '📈 '}{c.people && <strong>{c.people}</strong>}{c.people && '・'}{relTime(c.report.created_at, now)}</small></span>;
   };
   const buttons = (shop: string) => {
-    const mine = done?.shop === shop ? done : null;
+    const mine = done?.shop === shop && now - done.at < ASK_AGAIN ? done : null; // 5分たったら、また続きを聞く
     return (
       <div className="gd-in">
+        {!mine && cur(shop)?.report.value === 'long' ? <LineFollow busy={busy} none={isPickup(shop) ? PICKUP_NONE : GOODS_OPTIONS[0].label} onTap={(v, t) => void tap(shop, v, t)} /> : <>
         <p className="gd-q" role="status">{mine ? '✅ 投稿しました。ありがとうございます！' : 'いま見た状況をタップ'}</p>
         <div className="gd-g">
           {GOODS_OPTIONS.map((o) => <button key={o.value} type="button" disabled={busy} aria-pressed={mine?.value === o.value} onClick={() => void tap(shop, o.value)}><u style={{ background: levelColor(o.level) }} />{o.value === 'none' && isPickup(shop) ? PICKUP_NONE : o.label}</button>)}
         </div>
+        </>}
         {endFrom > 0 && !lineOnly && !isPickup(shop) && now >= endFrom && <button type="button" className="gd-end" disabled={busy} aria-pressed={mine?.value === GOODS_END.value} onClick={() => void tap(shop, GOODS_END.value)}>{GOODS_END.label}</button>}
         {mine?.value === 'long' && (
           <div className="gd-p"><p>だいたい何人くらい？<small>（任意）</small></p>
@@ -109,13 +116,14 @@ export default function GoodsCard({ eventId, shops, initial, serverNow, open, li
       </div>
     );
   };
+  const one = shops.length < 2 ? cur(shops[0] ?? '') : null; // 売り場が1つなら、カードの上の帯に。複数なら行ごと（長い列の行だけ赤く）
   const soldPart = (shop: string) => !lineOnly && !isPickup(shop) && <GoodsSold eventId={eventId} shop={shop} items={items} link={itemsLink} tip={tip} pickOnly={pickOnly} list={list} setList={setList} now={now} active={shops.length < 2 || at === shop} share={share} toilet={toilet} onPosted={() => setSoldPosted(true)} />;
   return (
-    <section className="gd" aria-labelledby="gd-h">
-      <div className="gd-h"><h2 id="gd-h"><span aria-hidden>🛍️</span>{title}</h2>{shops.length > 1 ? <span className="gd-n">{shops.length}か所</span> : state(shops[0] ?? '')}</div>
+    <section className={`gd${isHot(one) ? ' hot' : ''}`} aria-labelledby="gd-h">
+      {one ? <LineBand id="gd-h" icon="🛍️" title={title} c={one} label={labelOf(shops[0] ?? '', one)} now={now} /> : <div className="gd-h"><h2 id="gd-h"><span aria-hidden>🛍️</span>{title}</h2>{shops.length > 1 ? <span className="gd-n">{shops.length}か所</span> : <span className="gd-n">まだ投稿なし</span>}</div>}
       {(shops.length === 1 || note) && <p className="gd-one">{shops.length === 1 && <span>📍 {shops[0]}</span>}{note && <span>🕒 {note}</span>}</p>}
       {shops.length > 1 ? shops.map((s) => (
-        <div key={s} className="gd-s">
+        <div key={s} className={`gd-s${isHot(cur(s)) ? ' hot' : ''}`}>
           <button type="button" className="gd-l" aria-expanded={at === s} onClick={() => { setAt(at === s ? '' : s); setErr(''); }}><span>{s}</span>{state(s)}<em aria-hidden>{at === s ? '▴' : '▾'}</em></button>
           {at === s && buttons(s)}
           {soldPart(s)}

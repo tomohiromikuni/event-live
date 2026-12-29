@@ -4,7 +4,7 @@ import { isOngoing, todayJST } from './dates';
 import { currentNotices, stopsToday } from './orgNotice';
 import { getOrCreateClientId, ipHash, LIMITS, waitText } from './posting';
 import { currentClientId } from './contrib';
-import { GOODS_BAD, GOODS_OPTIONS, peopleFor, scaleOf, GOODS_SIZES, GOODS_SOLD, GOODS_END, isPickup, isSoccer, PICKUP_NONE, ITEM_OPTIONS, goodsItems, goodsShops, goodsSoldItems, hasGoods, sameAct, type GoodsItem, type GoodsReport, type PastGoods } from './goods';
+import { GOODS_BAD, GOODS_OPTIONS, peopleFor, scaleOf, GOODS_SIZES, GOODS_SOLD, GOODS_END, isPickup, isSoccer, PICKUP_NONE, ITEM_OPTIONS, goodsItems, goodsShops, goodsSoldItems, hasGoods, sameAct, type GoodsItem, type GoodsReport, type PastGoods, goodsNow, LINE_UP, LINE_SAME, nextPeople } from './goods';
 import { isLockerShop, LOCKER_OPTIONS, lockerShop } from './lockers';
 import { lockersOf } from './hall';
 import { voteBad } from './goodsTips';
@@ -35,7 +35,7 @@ const closed = async (eventId: number, e: { status: string; start_date: string; 
   : stopsToday(await currentNotices(eventId)) ? '主催者のお知らせ（今日は中止・終了）が出ているため、投稿できません' : '';
 
 /** 列の投稿。決まりはトイレ・駐車場と同じ（同じ売り場は1分に1回・短時間の大量投稿は止める） */
-export async function postGoods(eventId: number, shop: string, value: string): Promise<Res> {
+export async function postGoods(eventId: number, shop: string, value: string, trend = ''): Promise<Res> {
   const e = await event(eventId);
   // コインロッカーの空き（shop は「lk:場所」・会場の公式の案内にある場所だけ）
   const locker = isLockerShop(shop);
@@ -60,7 +60,13 @@ export async function postGoods(eventId: number, shop: string, value: string): P
   const n = await one<{ c: number; i: number }>("SELECT COUNT(*) FILTER (WHERE client_id = $1)::int AS c, COUNT(*) FILTER (WHERE ip_hash = $2)::int AS i FROM goods_reports WHERE created_at >= $3 AND item = '' AND (client_id = $1 OR ip_hash = $2)",
     [cid, iph, now - LIMITS.perClientWindowMin * 60_000]);
   if ((n?.c ?? 0) >= LIMITS.perClientMax || (n?.i ?? 0) >= LIMITS.perIpMax) return { ok: false, error: '短時間の投稿が多すぎます。少し待ってから押してください' };
-  const r = await one<GoodsReport>(`INSERT INTO goods_reports (event_id, shop, value, client_id, ip_hash, created_at) VALUES ($1, $2, $4, $5, $6, $7) RETURNING ${row}`, [eventId, shop, SALT, value, cid, iph, now]);
+  // 「いまも長い列」「さらに伸びた」：いまの人数を引きつぐ・1つ上げる（いまも「長い列」が出ているときだけ）
+  let size = '', people = 0;
+  if (value === 'long' && !locker && (trend === LINE_UP || trend === LINE_SAME)) {
+    const c = goodsNow(await recentGoods(eventId), shop, now, scaleOf(e));
+    if (c?.report.value === 'long') { size = trend; people = trend === LINE_UP ? nextPeople(shop, scaleOf(e), c.peopleN) : c.peopleN; }
+  }
+  const r = await one<GoodsReport>(`INSERT INTO goods_reports (event_id, shop, value, client_id, ip_hash, created_at, size, people) VALUES ($1, $2, $4, $5, $6, $7, $8, $9) RETURNING ${row}`, [eventId, shop, SALT, value, cid, iph, now, size, people]);
   return { ok: true, report: full(r!) };
 }
 

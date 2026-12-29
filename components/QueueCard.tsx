@@ -3,7 +3,8 @@ import { askFirst } from './FirstPost';
 import { useEffect, useState } from 'react';
 import { goodsNow, peopleFor, type GoodsReport } from '@/lib/goods';
 import { QUEUES, queueOptions, type QueueKind } from '@/lib/queues';
-import { levelColor, relTime } from '@/lib/freshness';
+import { levelColor } from '@/lib/freshness';
+import { ASK_AGAIN, isHot, LineBand, LineFollow } from './LineState';
 import GoodsShare, { type GoodsShareInfo } from './GoodsShare';
 
 /** 入場の列・参拝の列（運営者の依頼 2026-12-28）。グッズの列と同じ見た目・同じしくみ。「長い列」の人にだけ、だいたいの人数も聞く（選択肢は会場の規模で変わる＝peopleFor） */
@@ -12,7 +13,7 @@ export default function QueueCard({ kind, eventId, initial, serverNow, open, sha
   const [list, setList] = useState(initial);
   const [now, setNow] = useState(serverNow);
   const [skew] = useState(() => (typeof window === 'undefined' ? 0 : serverNow - Date.now()));
-  const [done, setDone] = useState<{ id: number; value: string; people: number } | null>(null);
+  const [posted, setDone] = useState<{ id: number; value: string; people: number; at: number } | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   useEffect(() => {
@@ -26,6 +27,7 @@ export default function QueueCard({ kind, eventId, initial, serverNow, open, sha
     return () => { removeEventListener('evenow:goods', on); clearInterval(t); };
   }, [skew]);
 
+  const done = posted && now - posted.at < ASK_AGAIN ? posted : null; // 5分たったら、また続きを聞く
   const send = async (body: object, fail: string, ok: (r: { report?: GoodsReport }) => void) => {
     if (busy || !(await askFirst())) return;
     setBusy(true); setErr('');
@@ -35,18 +37,20 @@ export default function QueueCard({ kind, eventId, initial, serverNow, open, sha
     } catch { setErr('電波が弱く、送れませんでした。もう一度押してください'); }
     setBusy(false);
   };
-  const tap = (value: string) => send({ eventId, shop: Q.shop, value }, '投稿できませんでした', (r) => { if (!r.report) return; setList((l) => [r.report!, ...l.filter((x) => x.id !== r.report!.id)]); setNow(Date.now() + skew); setDone({ id: r.report.id, value, people: 0 }); });
+  const tap = (value: string, trend = '') => send({ eventId, shop: Q.shop, value, trend }, '投稿できませんでした', (r) => { if (!r.report) return; setList((l) => [r.report!, ...l.filter((x) => x.id !== r.report!.id)]); setNow(Date.now() + skew); setDone({ id: r.report.id, value, people: r.report.people, at: r.report.created_at }); });
   const people = (n: number) => done && send({ id: done.id, people: n }, '人数を送れませんでした（投稿はできています）', () => { setDone({ ...done, people: n }); setList((l) => l.map((x) => (x.id === done.id ? { ...x, people: n } : x))); });
 
   if (!open) return <section className="gd" aria-label={Q.title}><p className="gd-pre in"><b><span aria-hidden>{Q.icon}</span> {Q.title}</b><span>当日、列の様子がここに出ます</span></p></section>;
   const c = goodsNow(list, Q.shop, now, share.scale), mine = done && list.find((r) => r.id === done.id);
   return (
-    <section className="gd" aria-labelledby={`q-${kind}`}>
-      <div className="gd-h"><h2 id={`q-${kind}`}><span aria-hidden>{Q.icon}</span>{Q.title}</h2>
-        {c ? <span className="gd-v">{c.stale ? <b className="old">⚠️ {c.report.label}</b> : <b style={{ background: levelColor(c.report.level) }}>{c.report.label}</b>}<small>{c.people && <strong>{c.people}</strong>}{c.people && '・'}{relTime(c.report.created_at, now)}</small></span> : <span className="gd-n">まだ投稿なし</span>}</div>
+    <section className={`gd${isHot(c) ? ' hot' : ''}`} aria-labelledby={`q-${kind}`}>
+      {c ? <LineBand id={`q-${kind}`} icon={Q.icon} title={Q.title} c={c} label={c.report.label} now={now} /> :
+      <div className="gd-h"><h2 id={`q-${kind}`}><span aria-hidden>{Q.icon}</span>{Q.title}</h2><span className="gd-n">まだ投稿なし</span></div>}
       <div className="gd-in">
+        {!done && c?.report.value === 'long' ? <LineFollow busy={busy} none={Q.none} onTap={(v, t) => void tap(v, t)} /> : <>
         <p className="gd-q" role="status">{done ? '✅ 投稿しました。ありがとうございます！' : 'いま見た状況をタップ'}</p>
         <div className="gd-g">{queueOptions(kind).map((o) => <button key={o.value} type="button" disabled={busy} aria-pressed={done?.value === o.value} onClick={() => void tap(o.value)}><u style={{ background: levelColor(o.level) }} />{o.label}</button>)}</div>
+        </>}
         {done?.value === 'long' && (
           <div className="gd-p"><p>だいたい何人くらい？<small>（任意）</small></p>
             <div>{peopleFor(Q.shop, share.scale).map((x) => <button key={x.value} type="button" disabled={busy} aria-pressed={done.people === x.value} onClick={() => void people(x.value)}>{x.ask}</button>)}</div></div>
