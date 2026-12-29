@@ -90,7 +90,7 @@ export async function pastGoods(e: { id: number; name: string; start_date: strin
   return items.length ? { date, venue: ev.venue_name, same: ev.id === e.id, items, long: top && top[1].size > 1 ? `${top[0]}時台` : '' } : null;
 }
 
-/** 商品ごとの在庫（まだある・残りわずか・売り切れ）。公式の商品名だけ・1人1日1つの答え（押し直すと書きかえ・value が空なら取り消し） */
+/** 商品ごとの売り切れ・誤った情報。公式の商品名だけ・1人1日1つの答え（押し直すと書きかえ・value が空なら取り消し） */
 export async function postGoodsItem(eventId: number, shop: string, item: string, value: string, size: string): Promise<Res> {
   const r = await saveItem(eventId, shop, item, value, size);
   return r.ok && value === GOODS_BAD.value && await voteBad(eventId, shop, item) ? { ...r, gone: true } : r;
@@ -98,7 +98,7 @@ export async function postGoodsItem(eventId: number, shop: string, item: string,
 async function saveItem(eventId: number, shop: string, item: string, value: string, size: string): Promise<Res> {
   const e = await event(eventId), it = e && goodsItems(e.goods_items).find((x) => x.name === item), shops = goodsShops(e?.goods_shops);
   if (!e || !it || !hasGoods(e) || isSoccer(e) || (shops.length ? !shops.includes(shop) : shop !== '')) return { ok: false, error: '商品の一覧が変わりました。ページを読み直してください' };
-  if (value && (![...ITEM_OPTIONS, GOODS_BAD].some((o) => o.value === value) || (value === GOODS_SOLD.value ? !sizeOk(it, size) : size !== ''))) return { ok: false, error: '投稿できませんでした' };
+  if (value && (![GOODS_SOLD, GOODS_BAD].some((o) => o.value === value) || (value === GOODS_SOLD.value ? !sizeOk(it, size) : size !== ''))) return { ok: false, error: '投稿できませんでした' };
   const why = await closed(eventId, e);
   if (why) return { ok: false, error: why };
   const cid = await getOrCreateClientId(), iph = await ipHash(), now = Date.now();
@@ -117,6 +117,12 @@ async function saveItem(eventId: number, shop: string, item: string, value: stri
   if ((n?.c ?? 0) >= LIMITS.perClientMax * 3 || (n?.i ?? 0) >= LIMITS.perIpMax * 5) return { ok: false, error: '短時間の投稿が多すぎます。少し待ってから押してください' };
   const r = await one<GoodsReport>(`INSERT INTO goods_reports (event_id, shop, value, item, size, client_id, ip_hash, created_at) VALUES ($1, $2, $4, $5, $6, $7, $8, $9) RETURNING ${row}`, [eventId, shop, SALT, value, item, size, cid, iph, now]);
   return { ok: true, report: full(r!) };
+}
+
+/** 自分の、今日のその商品の投稿（名前を書いて足したあと、画面にすぐ出すため） */
+export async function myItem(eventId: number, shop: string, item: string, cid: string): Promise<GoodsReport | undefined> {
+  const r = await one<GoodsReport>(`SELECT ${row} FROM goods_reports WHERE client_id = $1 AND event_id = $2 AND shop = $4 AND item = $5 AND created_at >= $6 AND hidden = 0 ORDER BY id DESC LIMIT 1`, [cid, eventId, SALT, shop, item, dayStart()]);
+  return r && full(r);
 }
 
 /** 「長い列」の人数（任意）：いま投稿した本人だけ・10分以内 */

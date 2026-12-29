@@ -2239,8 +2239,8 @@ button.gi-r { cursor: pointer; } .gi-r > i { font-style: normal; flex: none; }
 .gd-so small { color: #5b556e; font-weight: 700; font-size: 11.5px; }
 .gd-so small strong { color: #b91c1c; font-weight: 900; }
 .gd-so .gd-sr button { flex: none; display: flex; align-items: center; gap: 5px; border: 2px solid var(--ink); border-radius: 999px; min-height: 44px; padding: 4px 14px; font: inherit; font-weight: 900; font-size: 13px; background: #fff; color: var(--ink); cursor: pointer; }
-.gd-so button[aria-pressed='true'] { background: #ffe08a; }
-.gd-so a { display: inline-block; padding: 6px 0; font-size: 13px; color: #1d4ed8; font-weight: 700; }
+.gd-so .gd-sr button[aria-expanded='true'] { background: #ffe08a; }
+.gd-so .gd-f a { display: inline-block; padding: 6px 0; font-size: 13px; color: #1d4ed8; font-weight: 700; }
 
 /* 今日の投稿（スマホの管理ページ）：グッズは状況を上・売り場の名前を下の小さな行に（長い名前が縦につぶれないように・2026-12-28） */
 .admin-m .am-reps li.am-rep-g { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 2px 10px; align-items: center; }
@@ -2264,3 +2264,11 @@ button.gi-r { cursor: pointer; } .gi-r > i { font-style: normal; flex: none; }
 .gi-me.on { border: 0; background: none; min-height: 0; padding: 4px 0; color: #15803d; }
 .gi-me.bad { border-color: #b9b3a6; color: #5b556e; font-weight: 700; } .gi-me.bad[aria-pressed='true'] { background: #e5e2da; border-color: var(--ink); color: var(--ink); }
 .gi-gone { margin: 10px 0 0; padding: 10px; border-radius: 12px; background: #f1efe9; font-size: 13px; font-weight: 700; }
+.gi-p { margin-top: 10px; padding: 10px; border-radius: 12px; background: #fff7dc; }
+.gi-p .gi-q { margin: 0 0 4px; color: var(--ink); font-weight: 900; font-size: 14px; } .gi-p .gi-q small { display: block; }
+.gi-p .gi-r > i { font-size: 20px; width: 22px; text-align: center; } .gi-p .gi-r[aria-pressed='true'] { background: #ffe08a; border-radius: 8px; }
+.gi-p .gi-g summary { min-height: 46px; } .gi-p .gi-s { padding-bottom: 10px; }
+.gi-p .gd-w { margin-top: 8px; padding: 8px 0 0; background: none; border-top: 1.5px dashed #d9d3c4; border-radius: 0; } .gi-p .gd-w:first-child { border: 0; margin: 0; padding: 0; }
+.gd-so .gi-any { width: 100%; min-height: 44px; margin-top: 8px; border: 2px solid #b9b3a6; border-radius: 10px; background: #fff; color: #5b556e; font: inherit; font-weight: 700; font-size: 13px; } .gi-any:disabled { color: #15803d; }
+.gi-h { margin-top: 12px; } .gi-h ul { list-style: none; margin: 0; padding: 0; } .gi-h li + li { border-top: 1px solid #f6d9d5; } .gi-h li > span:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; } .gi-h .gi-o { width: 100%; margin: 0; }
+.gi-h .gd-v b { white-space: nowrap; font-size: 12.5px; padding: 3px 10px; } .gi-h .gd-v b.out { background: #b91c1c; } .gi-h .gd-v b.may { background: #fff; color: #9a3412; box-shadow: inset 0 0 0 1.5px #c2703a; }

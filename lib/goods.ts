@@ -18,7 +18,7 @@ export const GOODS_END = { value: 'ended', label: '販売は終わっていた',
 /** 事前に注文したグッズの受け取りの列（運営者の依頼 2026-12-28）：売り場の名前に「受け取り」があれば、買う列とは別の言い方にする */
 export const isPickup = (shop: string) => /受け?取/.test(shop);
 export const PICKUP_NONE = 'すぐ受け取れる';
-/** 商品ごとの在庫（運営者の依頼 2026-12-28・v23.80）。goods_reports の item に商品名を入れる＝列の投稿とは混ぜない */
+/** 商品ごとの投稿：goods_reports の item に商品名を入れる＝列の投稿とは混ぜない。いま受け付けるのは売り切れだけ（まだある・残りわずかは v23.94 でやめた＝前の投稿を管理ページで読むために残す） */
 export const ITEM_OPTIONS = [
   { value: 'it_in', label: 'まだある', level: 0 },
   { value: 'it_few', label: '残りわずか', level: 1 },
@@ -152,9 +152,9 @@ export function goodsNow(all: GoodsReport[], shop: string, now: number, scale: S
   }
   return { ...c, people };
 }
-/** 売り切れが出ていると教えてくれた人数と、最後の時刻 */
+/** 売り切れが出ていると教えてくれた人数と、最後の時刻（商品を選んだ人も入れる） */
 export function goodsSold(all: GoodsReport[], shop: string): { n: number; at: number } | null {
-  const l = all.filter((r) => r.shop === shop && !r.item && r.value === GOODS_SOLD.value);
+  const l = all.filter((r) => r.shop === shop && r.value === GOODS_SOLD.value);
   return l.length ? { n: new Set(l.map((r) => r.who)).size, at: Math.max(...l.map((r) => r.created_at)) } : null;
 }
 export type SoldItem = { item: string; n: number; at: number; label: string; opts: { name: string; n: number }[] };
@@ -173,19 +173,10 @@ export function goodsSoldItems(all: GoodsReport[], shop: string | null, items: G
   }).filter((x) => x.n).sort((a, b) => b.n - a.n || b.at - a.at);
 }
 
-/**
- * 商品1つの「いま」。売り切れは今日のあいだ出し、あとから同じ人数以上の「まだある」が来たら外す（再入荷・見まちがい）。一部のサイズだけの売り切れは外さない。
- * 「まだある・残りわずか」は3時間まで・1時間を過ぎたら薄く
- */
-export type ItemState = { sold?: SoldItem & { first: number }; avail?: { label: string; level: number; at: number; n: number; stale: boolean } };
-export function itemState(all: GoodsReport[], shop: string, it: GoodsItem, now: number): ItemState {
-  const rows = all.filter((r) => r.shop === shop && r.item === it.name), s = goodsSoldItems(rows, shop, [it])[0];
-  const av = rows.filter((r) => r.value !== GOODS_SOLD.value && r.value !== GOODS_BAD.value && ageMinutes(r.created_at, now) < 180).sort((a, b) => b.created_at - a.created_at);
-  const newer = s ? av.filter((r) => r.created_at > s.at) : av, part = !!s && /^一部/.test(s.label);
-  if (s && (part || newer.length < s.n)) return { sold: { ...s, first: Math.min(...rows.filter((r) => r.value === GOODS_SOLD.value).map((r) => r.created_at)) } };
-  if (!newer.length) return {};
-  const top = newer[0];
-  return { avail: { label: top.label, level: top.level, at: top.created_at, n: new Set(newer.filter((r) => r.value === top.value).map((r) => r.who)).size, stale: ageMinutes(top.created_at, now) >= 60 } };
+/** 商品1つの売り切れ（今日のあいだ）。first＝最初に見つけた時刻。間違いは「👎 誤った情報」で消える */
+export function itemSold(all: GoodsReport[], shop: string, it: GoodsItem): (SoldItem & { first: number }) | null {
+  const s = goodsSoldItems(all, shop, [it])[0];
+  return s ? { ...s, first: Math.min(...all.filter((r) => r.shop === shop && r.item === it.name && r.value === GOODS_SOLD.value).map((r) => r.created_at)) } : null;
 }
 
 /** 前回（同じ出演者の別の公演・同じ催しの前の日）の売り切れ。items は最初に売り切れの投稿があった時刻の早い順 */

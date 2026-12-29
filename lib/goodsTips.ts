@@ -6,7 +6,8 @@ import { currentClientId } from './contrib';
 import { checkNote } from './noticeOptions';
 import { collectModel, extractorReady } from './collect/extract';
 import { addSpend, costYen, discoverSettings, monthSpend } from './collect/discover';
-import { GOODS_BAD, GOODS_SOLD, goodsItems, goodsType, MAX_ITEMS } from './goods';
+import { GOODS_BAD, GOODS_SOLD, goodsItems, goodsType, MAX_ITEMS, type GoodsReport } from './goods';
+import { myItem } from './goodsStore';
 
 /**
  * 「なんの商品か教えてください」（運営者の依頼 2026-12-28・v23.92「勝手にのせてよい・不適切なものは自動で投稿できないように・誤った情報は何件か来たら消える」）。
@@ -49,7 +50,7 @@ async function judge(event: string, text: string, names: string[]): Promise<{ ok
 }
 
 const dayStart = () => Date.parse(`${todayJST()}T00:00:00+09:00`);
-type Res = { ok: boolean; error?: string; name?: string; event_id?: number };
+type Res = { ok: boolean; error?: string; name?: string; event_id?: number; report?: GoodsReport };
 export async function postTip(reportId: number, raw: string): Promise<Res> {
   const c = checkNote(raw), text = clean(c.note);
   if (c.error && !/字まで/.test(c.error)) return { ok: false, error: c.error };
@@ -75,7 +76,7 @@ export async function postTip(reportId: number, raw: string): Promise<Res> {
   if (!it?.opts.length) await q(`INSERT INTO goods_reports (event_id, shop, value, item, size, client_id, ip_hash, created_at)
     SELECT $1, $2, $3, $4, $5, $6, $7, $8 WHERE NOT EXISTS (SELECT 1 FROM goods_reports WHERE event_id = $1 AND shop = $2 AND item = $4 AND client_id = $6 AND created_at >= $9)`,
     [r.event_id, r.shop, GOODS_SOLD.value, v.name, it?.sized ? 'some' : '', cid, r.ip_hash, now, from]);
-  return { ok: true, name: v.name, event_id: r.event_id };
+  return { ok: true, name: v.name, event_id: r.event_id, report: await myItem(r.event_id, r.shop, v.name, cid) };
 }
 
 /** 商品の一覧の最後に足す（同時に書かれても消えないよう、読んだときのままなら書く） */
