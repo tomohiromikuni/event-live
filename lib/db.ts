@@ -902,6 +902,8 @@ UPDATE events SET lat = 33.88961, lng = 130.88548, loc_src = 'manual', city = '�
    ALTER TABLE events ADD COLUMN IF NOT EXISTS goods_tip INTEGER NOT NULL DEFAULT 0`,
   // V142：Aichi Sky Expo・東京ガーデンシアター・花園ラグビー場の館内図（運営者の依頼 2026-12-29）
   async (q) => { const { syncVenueFloors } = await import('./venueFloor'); await syncVenueFloors(q); },
+  // V143：花園ラグビー場の館内図ができたので、古い「トイレの場所は、まだ確認できていません」を直す（2026-12-29）
+  `UPDATE events SET toilet_info = replace(toilet_info, '場内のトイレの場所は、まだ確認できていません。', '第1グラウンドのトイレは、1階・2階・3階にあります（公式の図）。'), updated_at = 1798505000000 WHERE venue_name LIKE '%花園ラグビー場%' AND toilet_info LIKE '%まだ確認できていません%'`,
 ];
 
 export type Param = string | number | null;

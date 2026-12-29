@@ -11,7 +11,9 @@ type E = { name: string; venue_name?: string | null; prefecture: string; genre_s
 const NOT_IN = /けやきひろば|TOIRO|東京ドーム(シティ|ホテル)/;
 /** そのイベントの会場の館内図（lib/venueFloor.ts の syncVenueFloors と同じ決まり） */
 export const floorOf = (e: E): Floor | undefined => (e.venue_name && !NOT_IN.test(e.venue_name) ? FLOORS.find((f) => f.prefecture === e.prefecture && e.venue_name!.includes(f.venue)) : undefined);
-export const isHallGenre = (e: E) => e.genre_slug === 'music' || e.genre_slug === 'sports' || LIVE_NAME.test(e.name);
+/** 車で来る人が多い会場：館内図は出すが、「会場の外を見る」（駐車場・バス・外のトイレ）も残す（運営者の了承 2026-12-29・花園ラグビー場） */
+const BY_CAR = /花園ラグビー場/;
+export const isHallGenre = (e: E) => !BY_CAR.test(e.venue_name ?? '') && (e.genre_slug === 'music' || e.genre_slug === 'sports' || LIVE_NAME.test(e.name));
 /** 館内図の無い大きな会場のライブ・試合（京セラドーム・パナソニックスタジアム吹田など）：グッズの列だけのページにする。サーキット・ラグビー場・屋外の音楽フェスは今までどおり */
 export const hallNoFloor = (e: E) => !floorOf(e) && isHallGenre(e) && !NOT_IN.test(e.venue_name ?? '') && /ドーム|アリーナ|スタジアム|武道館|国技館|城ホール|ピースウイング|Kanadevia Hall|ガーデンシアター|Sky Expo/.test(e.venue_name ?? '') && !/マラソン|駅伝|花火|(?<!乱舞)祭/.test(e.name) && !/サーキット|スピードウェイ|公園|広場|周辺/.test(e.venue_name ?? '');
 export const lockersOf = (e: E) => { const f = floorOf(e); return f && LOCKERS[f.key] ? { floor: f, ...LOCKERS[f.key] } : undefined; };
