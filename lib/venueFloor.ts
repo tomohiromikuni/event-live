@@ -187,6 +187,13 @@ export const FT = {
   sub: w('トイレ {n}か所・混み具合', '{n} toilets · how busy they are', '{n}处厕所・拥挤情况', '{n}處廁所・擁擠情況', '화장실 {n}곳 · 혼잡도', '{n} nhà vệ sinh · tình trạng đông'),
   title: w('の館内トイレ', ' toilets', ' 馆内厕所', ' 館內廁所', ' 실내 화장실', ' – nhà vệ sinh'),
   num: w('使っていないホール・階のトイレは使えません。当日は会場の案内に従ってください。', 'Toilets in halls or floors not in use are closed. Please follow the signs at the venue.', '未使用的展厅、楼层的厕所无法使用，请以现场指引为准。', '未使用的展廳、樓層的廁所無法使用，請以現場指引為準。', '사용하지 않는 홀·층의 화장실은 이용할 수 없습니다. 현장 안내를 따라 주세요.', 'Nhà vệ sinh ở hội trường/tầng không dùng sẽ đóng. Hãy theo chỉ dẫn tại chỗ.'),
+  // 館内図の上の呼びかけ（黄色い帯・2行）と、投稿の無いトイレの「列は？」（運営者の判断 2026-12-29：ただのトイレマップに見えないように）
+  share: w('トイレの列を、みんなで共有しよう！', 'Let’s share the toilet lines!', '一起分享厕所的排队情况吧！', '一起分享廁所的排隊情況吧！', '화장실 줄, 함께 공유해요!', 'Cùng chia sẻ tình trạng xếp hàng nhà vệ sinh!'),
+  shareHow: w('使ったトイレを押して、混み具合を選ぶだけ', 'Tap the toilet you used and pick how busy it is', '点击用过的厕所，选择拥挤程度即可', '點擊用過的廁所，選擇擁擠程度即可', '이용한 화장실을 눌러 혼잡도를 고르기만 하면 돼요', 'Chỉ cần chạm nhà vệ sinh bạn vừa dùng và chọn mức độ đông'),
+  shareNow: w('この3時間の投稿 {n}件・最新 {t}', '{n} reports in the last 3 hours · latest {t}', '近3小时{n}条上报・最新 {t}', '近3小時{n}則回報・最新 {t}', '최근 3시간 제보 {n}건 · 최신 {t}', '{n} báo cáo trong 3 giờ qua · mới nhất {t}'),
+  shareSoon: w('当日、トイレの列の様子が出ます', 'Toilet lines will appear here on the day', '活动当天这里会显示厕所排队情况', '活動當天這裡會顯示廁所排隊情況', '당일 여기에 화장실 줄 상황이 표시됩니다', 'Vào ngày diễn ra, tình trạng xếp hàng sẽ hiện ở đây'),
+  shareSoonHow: w('いまは場所を確認できます', 'For now, check where they are', '现在可以先查看位置', '現在可以先查看位置', '지금은 위치를 확인할 수 있어요', 'Hiện tại bạn có thể xem vị trí'),
+  askLine: w('列は？', 'Line?', '排队？', '排隊？', '줄은?', 'Đông?'),
   zoom: w('トイレを押すと投稿・2本指で大きく', 'Tap a toilet to report · pinch to zoom', '点击厕所上报・双指放大', '點擊廁所回報・雙指放大', '화장실을 눌러 제보 · 두 손가락으로 확대', 'Chạm nhà vệ sinh để báo · chụm để phóng to'),
   wc: w('車いす', 'Wheelchair', '轮椅', '輪椅', '휠체어', 'Xe lăn'),
   os: w('オストメイト', 'Ostomate', '造口人士', '造口人士', '장루', 'Hậu môn nhân tạo'),

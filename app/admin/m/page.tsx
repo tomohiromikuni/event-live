@@ -11,7 +11,7 @@ import { tickText } from '@/lib/tickText';
 import { revalidatePath } from 'next/cache';
 import { requireAdmin } from '@/lib/admin';
 import { XPostLink } from '@/components/admin/XPostLink';
-import { isPushDay, KIND_LABEL, type SnsKind } from '@/lib/sns/compose';
+import { gatePlan, isPushDay, KIND_LABEL, type SnsKind } from '@/lib/sns/compose';
 import { BubbleMark } from '@/components/Logo';
 import { GscSummary, indexRequestState, SC_HOME } from '../IndexRequests';
 import MIndexList from './MIndexRow';
@@ -79,7 +79,10 @@ export default async function AdminMobile() {
     WHERE p.status = 'draft' AND p.kind = 'live' ORDER BY p.created_at DESC LIMIT 5`).catch(() => []);
   // 本日の X 投稿（当日案内・前日案内・中止など＝現地の投稿以外の下書き。運営者の依頼 2026-12：閲覧数の上に）
   const xDrafts = await q<{ id: number; text: string; name: string; kind: SnsKind }>(`SELECT p.id, p.text, e.name, p.kind FROM sns_posts p JOIN events e ON e.id = p.event_id
-    WHERE p.status = 'draft' AND p.kind <> 'live' ORDER BY CASE p.kind WHEN 'status' THEN 0 WHEN 'today' THEN 1 ELSE 2 END, p.created_at, p.id LIMIT 60`).catch(() => []);
+    WHERE p.status = 'draft' AND p.kind <> 'live' ORDER BY CASE p.kind WHEN 'status' THEN 0 WHEN 'gate' THEN 1 WHEN 'today' THEN 2 ELSE 3 END, p.created_at, p.id LIMIT 60`).catch(() => []);
+  // これからできる「入場1時間前」の投稿（いつ見ればよいか分かるように・2026-12-29）
+  const gates = (await gatePlan(today).catch(() => [])).filter((g) => g.at - Date.now() > 75 * 60_000);
+  const hm = (t: number) => new Date(t + 9 * 3600e3).toISOString().slice(11, 16).replace(/^0/, '');
   const xPosted = (await q<{ n: number }>("SELECT COUNT(*)::int AS n FROM sns_posts WHERE status = 'posted' AND posted_at >= $1", [todayMs]).catch(() => [{ n: 0 }]))[0]?.n ?? 0;
   const num = (n: number) => n.toLocaleString('ja-JP');
   const lastLine = lastCollect.length > 110 ? `${lastCollect.slice(0, 110)}…` : lastCollect;
@@ -112,6 +115,7 @@ export default async function AdminMobile() {
         <div className="am-xhead"><span className="am-label">📣 本日の投稿（X）</span><span className="am-xcount">{xDrafts.length ? `${xDrafts.length}件` : 'なし'}{xPosted > 0 && <small>・済 {xPosted}</small>}</span></div>
         {xDrafts.length === 0 && <p className="am-sub">朝6時・夕方15時ごろに自動でできます</p>}
         {(isPushDay(today) || xDrafts.length > 10) && <p className="am-sub">X の無料アカウントは1日50件までです。30分に4〜5件ずつがおすすめです{isPushDay(today) ? '（今日は朝6時・昼11時・夕方15時に増えます）' : ''}</p>}
+        {gates.length > 0 && <details className="am-gates"><summary>⏰ 入場1時間前の投稿：つぎは {hm(gates[0].at - 60 * 60e3)}ごろ（のこり{gates.length}件）</summary><ul>{gates.map((g) => <li key={g.e.id}><b>{hm(g.at - 60 * 60e3)}ごろ</b> {g.e.name}</li>)}</ul></details>}
         {xDrafts.map((d) => (
           <div key={d.id} className="am-xrow">
             <details className="am-xd">

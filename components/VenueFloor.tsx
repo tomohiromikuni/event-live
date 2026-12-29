@@ -471,7 +471,7 @@ export const FloorOnly = ({ kind, n, lang, free, onClear }: { kind: FloorSex; n:
   <p className="vf-only on"><span>{FT[kind === 'f' ? 'onlyF' : kind === 'm' ? 'onlyM' : 'onlyU'][lang].replace('{n}', String(n))}</span>{free && <small>{FT.free[lang]}</small>}{onClear && <button type="button" onClick={onClear}>{FT.clear[lang]}</button>}</p>
 );
 
-export default function VenueFloor({ floor, pins: every, lang, kind: given, onKind, onPick, onClose, onBig, onLevel, ask = false }: { /** まだ女性用・男性用を選んでいない端末：タブの上で1行聞く（画面をふさがない） */ ask?: boolean; /** 絞り込み（ページの一覧とそろえるとき） */ kind?: FloorSex; onKind?: (k: FloorSex) => void; floor: Floor; pins: FloorPin[]; lang: Lang; onPick: (id: number) => void; /** 下から出る画面のとき */ onClose?: () => void; /** ページの中に出すとき（「大きく」を押した） */ onBig?: () => void; /** 管理画面の見くらべ：階が変わったら知らせる（題・注意書きは出さない） */ onLevel?: (n: number) => void }) {
+export default function VenueFloor({ floor, pins: every, lang, kind: given, onKind, onPick, onClose, onBig, onLevel, ask = false, share, noTitle = false }: { /** 図の上の呼びかけ（黄色い帯・2行）。main＝1行目・sub＝2行目 */ share?: { main: string; sub: string }; /** 上に同じ題の行があるとき */ noTitle?: boolean; /** まだ女性用・男性用を選んでいない端末：タブの上で1行聞く（画面をふさがない） */ ask?: boolean; /** 絞り込み（ページの一覧とそろえるとき） */ kind?: FloorSex; onKind?: (k: FloorSex) => void; floor: Floor; pins: FloorPin[]; lang: Lang; onPick: (id: number) => void; /** 下から出る画面のとき */ onClose?: () => void; /** ページの中に出すとき（「大きく」を押した） */ onBig?: () => void; /** 管理画面の見くらべ：階が変わったら知らせる（題・注意書きは出さない） */ onLevel?: (n: number) => void }) {
   const Draw = DRAW[floor.key];
   const ja = lang === 'ja';
   const [, mo, d] = floor.checked.split('-').map(Number);
@@ -488,6 +488,15 @@ export default function VenueFloor({ floor, pins: every, lang, kind: given, onKi
     if (left.length && !left.some((p) => p.level === level || p.level === 0)) setLevel(floor.levels.find((n) => left.some((p) => p.level === n)) ?? level);
   };
   const lv = (n: number) => floorLabel(n, ja);
+  // 全体を見ているとき、「列は？」がほかの札・トイレの印と重なる所は出さない。9か所以上の階は、札だらけになるので1つも出さない（どちらも寄ると出る）
+  const shown = pins.filter((p) => p.level === level || p.level === 0);
+  const tight = new Set<number>(), put: { x: number; y: number; w: number }[] = [], k = Math.min(320 / floor.w, 330 / floor.h);
+  const asks = (p: FloorPin) => p.html.includes('mk-badge ask');
+  for (const p of [...shown.filter((x) => !asks(x)), ...shown.filter(asks)]) {
+    if (!p.html.includes('mk-badge')) continue;
+    const x = p.x * k, y = p.y * k, w = asks(p) ? 36 : 60;
+    if (asks(p) && (shown.length > 8 || put.some((o) => Math.abs(o.x - x) < (o.w + w) / 2 && Math.abs(o.y - y) < 24) || shown.some((o) => o !== p && Math.abs(o.x * k - x) < 24 && y - o.y * k > 4 && y - o.y * k < 28))) tight.add(p.id); else put.push({ x, y, w });
+  }
   // 女性用・男性用のタブはどの会場にも出す（公式の図で分かれていなくても・運営者の判断 2026-12-27）。♿ は多目的・共用だけの所がある会場だけ。見くらべの画面は、分かれている種類だけ・もう一度押すと全部
   const has = (k: FloorSex) => floor.toilets.some((x) => floorSex(x) === k), split = has('f') || has('m');
   const kinds = (['f', 'm', 'u'] as FloorSex[]).filter((k) => (k !== 'u' && !onLevel) || has(k));
@@ -495,7 +504,8 @@ export default function VenueFloor({ floor, pins: every, lang, kind: given, onKi
   return (
     <>
       {onClose && <div className="sheet-xbar"><button type="button" className="sheet-x" aria-label={ja ? '閉じる' : 'Close'} onClick={onClose}>✕</button></div>}
-      {!onLevel && <h3 className="vf-title">{ja ? (floor.title ?? floor.venue) : floor.en}{FT.title[lang]}</h3>}
+      {!onLevel && !noTitle && <h3 className="vf-title">{ja ? (floor.title ?? floor.venue) : floor.en}{FT.title[lang]}</h3>}
+      {share && <p className="vf-share"><b>{share.main}</b><small>{share.sub}</small></p>}
       <div className={`vf-lv${floor.levels.length > 4 ? " many" : ""}`} role="group" aria-label={ja ? '階' : 'Floor'}>
         {floor.levels.map((n) => (
           <button key={n} type="button" className={level === n ? 'on' : ''} aria-pressed={level === n} onClick={() => setLevel(n)}>
@@ -516,8 +526,8 @@ export default function VenueFloor({ floor, pins: every, lang, kind: given, onKi
         <div className="vf-scroll" ref={pz.box} role="group" aria-label={ja ? '館内図' : 'Floor map'}>
           <div className="vf-canvas whole" ref={pz.canvas} style={{ '--w': `${floor.w}px`, '--h': `${floor.h}px` } as CSSProperties}>
             <svg viewBox={`0 0 ${floor.w} ${floor.h}`} aria-hidden="true">{Draw && <Draw ja={ja} level={level} />}</svg>
-            {pins.filter((p) => p.level === level || p.level === 0).map((p) => (
-              <button key={p.id} type="button" data-id={p.id} className={`vf-pin ${p.side ?? ''}`} style={{ '--x': `${p.x}px`, '--y': `${p.y}px` } as CSSProperties} aria-label={p.title} onClick={() => onPick(p.id)}>
+            {shown.map((p) => (
+              <button key={p.id} type="button" data-id={p.id} className={`vf-pin ${p.side ?? ''}${tight.has(p.id) ? ' tight' : ''}`} style={{ '--x': `${p.x}px`, '--y': `${p.y}px` } as CSSProperties} aria-label={p.title} onClick={() => onPick(p.id)}>
                 <span dangerouslySetInnerHTML={{ __html: p.html }} /><em>{p.label}</em>
               </button>
             ))}

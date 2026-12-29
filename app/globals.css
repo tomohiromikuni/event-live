@@ -1954,6 +1954,14 @@ html:has(.admin-m), html:has(.admin-m) body, html:has(.event-page), html:has(.ev
 .vf-canvas.whole { cursor: zoom-in; }
 .vf-canvas.whole .vf-pin > em, .vf-canvas.whole .vf-pin .mk-time { display: none; }
 .vf-canvas.whole .vf-pin .mk .mk-badge { font-size: 20px; line-height: 26px; top: -30px; }
+/* 館内図の上の呼びかけ（2行）と「列は？」の札（運営者の判断 2026-12-29） */
+.vf-share { margin: 0 0 11px; padding: 9px 6px; background: #ffd23f; border: 3px solid var(--ink); border-radius: 16px; text-align: center; color: var(--ink); }
+.vf-share b { display: block; font-size: clamp(13px, 4.25vw, 19px); font-weight: 900; line-height: 1.4; text-wrap: balance; }
+.vf-share small { display: block; margin-top: 2px; font-size: clamp(11.5px, 3.35vw, 14px); font-weight: 700; line-height: 1.4; }
+.vf-pin .mk .mk-badge { white-space: nowrap; }
+.vf-pin .mk .mk-badge.ask { background: #fff; color: var(--ink); border: 1.5px dashed var(--ink); line-height: 12px; }
+.vf-canvas.whole .vf-pin .mk .mk-badge.ask { border-width: 2.5px; line-height: 22px; }
+.vf-canvas.whole .vf-pin.tight .mk .mk-badge.ask { display: none; }
 .vf-whole { position: absolute; right: 8px; top: 8px; border: 2px solid var(--ink); border-radius: 999px; background: #fff; color: var(--ink); font-family: inherit; font-size: 12.5px; font-weight: 900; padding: 6px 11px; box-shadow: 0 2px 0 var(--ink); cursor: pointer; }
 .vf-note { margin: 7px 2px 0; font-size: 11.5px; line-height: 1.45; color: #4b4560; font-weight: 700; }
 .vf-note.small { margin-top: 2px; font-size: 11.5px; }
@@ -2272,3 +2280,4 @@ button.gi-r { cursor: pointer; } .gi-r > i { font-style: normal; flex: none; }
 .gd-so .gi-any { width: 100%; min-height: 44px; margin-top: 8px; border: 2px solid #b9b3a6; border-radius: 10px; background: #fff; color: #5b556e; font: inherit; font-weight: 700; font-size: 13px; } .gi-any:disabled { color: #15803d; }
 .gi-h { margin-top: 12px; } .gi-h ul { list-style: none; margin: 0; padding: 0; } .gi-h li + li { border-top: 1px solid #f6d9d5; } .gi-h li > span:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; } .gi-h .gi-o { width: 100%; margin: 0; }
 .gi-h .gd-v b { white-space: nowrap; font-size: 12.5px; padding: 3px 10px; } .gi-h .gd-v b.out { background: #b91c1c; } .gi-h .gd-v b.may { background: #fff; color: #9a3412; box-shadow: inset 0 0 0 1.5px #c2703a; }
+.am-gates { margin: 4px 0 8px; font-size: 13px; font-weight: 700; line-height: 1.5; } .am-gates summary { cursor: pointer; padding: 6px 0; } .am-gates ul { margin: 2px 0 0; padding: 0; list-style: none; } .am-gates li { padding: 3px 0; }

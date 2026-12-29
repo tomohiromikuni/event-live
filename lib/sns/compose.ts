@@ -1,4 +1,6 @@
-import { hasGoods } from '../goods';
+import { goodsShops, goodsTags, hasGoods, isPickup } from '../goods';
+import { queueFor } from '../queues';
+import { showTimes } from '../gateFirst';
 import { floorOf } from '../hall';
 import { isLockerShop, lockerName } from '../lockers';
 import { withSex } from '../toiletSex';
@@ -21,8 +23,8 @@ import { BIG_EVENT_SQL } from '../tempFacilities';
  * 種類：pre（前日案内）／ today（当日案内）／ live（現地の投稿）／ status（中止・延期）
  * 同じ下書きは二度作らない（dedupe_key がDBで一意）。取り消した下書きも同じキーで残るので、作り直されない。
  */
-export type SnsKind = 'pre' | 'today' | 'live' | 'status' | 'new'; // new＝ページを作ったお知らせ（2日で取り消し・2026-12）
-export const KIND_LABEL: Record<SnsKind, string> = { pre: '前日案内', today: '当日案内', live: '現地の投稿', status: '中止・延期', new: 'ページのお知らせ' };
+export type SnsKind = 'pre' | 'today' | 'live' | 'status' | 'new' | 'gate'; // gate＝ライブ・試合の入場の1時間前（2026-12-29）。 new＝ページを作ったお知らせ（2日で取り消し・2026-12）
+export const KIND_LABEL: Record<SnsKind, string> = { pre: '前日案内', today: '当日案内', live: '現地の投稿', status: '中止・延期', new: 'ページのお知らせ', gate: '入場1時間前' };
 
 type Ev = {
   id: number; slug: string; name: string; prefecture: string; start_date: string; end_date: string; status: string; hashtags: string;
@@ -136,6 +138,40 @@ export function festText(e: Ev, today: string, n = 0) {
   const cdj = e.name.match(/COUNTDOWN JAPAN\s*(\d\d)\/(\d\d)/i); // 毎年変わる：26/27 → #CDJ2627
   const tag = cdj ? `#CDJ${cdj[1]}${cdj[2]}` : SHORT_TAG.find(([re]) => re.test(e.name))?.[1];
   return post([head, ...v], link(e, 'x_auto'), tag ? [OFFICIAL_TAG, tag] : tags(e, 'today').slice(0, 2));
+}
+
+/**
+ * ライブ・試合の「入場の1時間前」の案内（運営者の依頼 2026-12-29）：入場の列とグッズの列がわかる、という内容。
+ * 開場の時刻は公式の開催時間に書かれているときだけ文に出す。開演だけのときは、開演の1時間前を入場の目安として作る時刻だけに使う。
+ * 時刻が分からない日は作らない。朝10時より前の入場は、朝の呼びかけと続けて同じ内容になるので作らない。
+ */
+export const GATE_DAILY = 8;
+export function gateTime(e: Pick<Ev, 'name' | 'genre_slug' | 'venue_name' | 'time_text' | 'start_date' | 'end_date'>, day: string): { at: number; open: string } | null {
+  if (!['music', 'sports'].includes(e.genre_slug) || queueFor(e) !== 'gate' || day < e.start_date || day > e.end_date || closedOn(e.time_text, day)) return null;
+  const { open, start } = showTimes(e.time_text ?? '', day);
+  const m = open[0] !== undefined && (start[0] === undefined || open[0] <= start[0]) ? open[0] : start[0] !== undefined ? start[0] - 60 : undefined;
+  if (m === undefined || m < 600) return null;
+  return { at: Date.parse(`${day}T00:00:00+09:00`) + m * 60_000, open: m === open[0] ? `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}` : '' };
+}
+export function gateText(e: Ev, today: string, open: string, n = 0) {
+  const goods = hasGoods({ ...e, venue_name: e.venue_name ?? '' }), shops = goodsShops(e.goods_shops);
+  const see = `入場の列${goods ? (shops.length && shops.every(isPickup) ? '・グッズ受け取りの列' : '・グッズの列') : ''}`;
+  const v = [
+    [`${see}の「いま」が、来場者の投稿でわかります。`, '着いたら、並び具合をワンタップで教えてください（登録不要）。'],
+    ['これから会場に向かう方へ。', `${see}を、来た人どうしで教え合うページです。`, '見て、押すだけ。登録はいりません。'],
+    [`${see}、いまどのくらい？`, '並んでいる方は「少し並ぶ・長い列」を押すだけで共有できます（登録不要）。'],
+  ][(Math.floor(Date.parse(today) / 86400_000) + n) % 3];
+  const cdj = e.name.match(/COUNTDOWN JAPAN\s*(\d\d)\/(\d\d)/i);
+  const tag = cdj ? `#CDJ${cdj[1]}${cdj[2]}` : SHORT_TAG.find(([re]) => re.test(e.name))?.[1];
+  return post([`【${e.name}｜${open ? `本日 ${open}開場` : '本日開催'}】`, ...v], link(e, 'x_auto'), tag ? [OFFICIAL_TAG, tag] : goodsTags({ ...e, venue_name: e.venue_name ?? '' }).slice(0, 3));
+}
+/** 今日の「入場の1時間前」の予定（スマホの管理ページに、いつできるかを出す） */
+export async function gatePlan(today = todayJST()): Promise<{ e: Ev; at: number; open: string }[]> {
+  const rows = await q<Ev>(`${EV_SELECT} AND e.status = 'scheduled' AND ${notStopped('$1')} AND e.start_date <= $1 AND e.end_date >= $1`, [today]);
+  const list = rows.flatMap((e) => { const g = gateTime(e, today); return g ? [{ e, ...g }] : []; });
+  if (list.length <= GATE_DAILY) return list.sort((a, b) => a.at - b.at);
+  const top = new Set((await scoreEvents(list.map((x) => x.e))).slice(0, GATE_DAILY).map((x) => x.e.id)); // 多い日は、大きいもの・よく見られているものから
+  return list.filter((x) => top.has(x.e.id)).sort((a, b) => a.at - b.at);
 }
 
 function statusText(e: Ev) {
@@ -273,6 +309,14 @@ export async function buildDrafts(opts: { liveMinUsers: number; liveGapMin: numb
         snapshot: JSON.stringify({ content: l.content, newest: l.newest, count: l.count }) });
       if (!strong) left--;
     }
+  }
+
+  // ライブ・試合：入場の1時間前（定期実行が15分ごとなので、75分前から作る。ほかの案内の数には入れない）
+  let gn = 0;
+  for (const { e, at, open } of await gatePlan(today)) {
+    const left = at - Date.now();
+    if (left <= 75 * 60_000 && left > 0) out.push({ event_id: e.id, kind: 'gate', text: gateText(e, today, open, gn), dedupe_key: `gate:${e.id}:${today}`, snapshot: '' });
+    gn++;
   }
 
   // フェス・大きな展示場の催し：開催中は毎朝1回、投稿の呼びかけ（7日に1回の決まりは使わない）

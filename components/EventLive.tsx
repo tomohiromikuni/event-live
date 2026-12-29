@@ -50,6 +50,8 @@ type Props = {
   initialReports: Report[];
   serverNow: number;
   postable: boolean;
+  /** 予定どおりで、まだ始まっていない（投稿は当日から） */
+  soon?: boolean;
   postBlockedReason: string;
   /** 公式情報（管理者が情報元で確認した内容）。カードの「公式情報」に出す。空なら「未確認」 */
   official?: { parking?: string; shuttle?: string; traffic?: string; toilet?: string; food?: string };
@@ -468,11 +470,16 @@ export default function EventLive(p: Props) {
   const floorPins: FloorPin[] = floorSpots.map((s) => {
     const x = floorToilet(s.ext_id)!, r = latestBySpot.get(s.id);
     const old = r && freshness(r.created_at, now) === 'stale';
-    const badge = !r || (old && ageMinutes(r.created_at, now) >= 60) ? '' : old ? `<span class="mk-badge old">⚠️ ${escapeHtml(rel(r.created_at, now))}</span>`
+    const badge = !r || (old && ageMinutes(r.created_at, now) >= 60) ? (p.postable ? `<span class="mk-badge ask">${escapeHtml(FT.askLine[lang])}</span>` : '') : old ? `<span class="mk-badge old">⚠️ ${escapeHtml(rel(r.created_at, now))}</span>`
       : `<span class="mk-badge" style="background:${levelColor(r.level)}">${escapeHtml(lab(r.label))}<em class="mk-time">${escapeHtml(rel(r.created_at, now))}</em></span>`;
     return { id: s.id, x: x.x, y: x.y, side: x.side, level: x.floor, sex: floorSex(x), title: nm(s.name), label: lang === 'ja' ? x.short : x.shortEn,
       html: `<span class="mk${old ? ' stale' : ''} s-${floorSex(x) || floorKind}" style="border-color:${levelColor(r?.level)}">${floorIcon(floorSex(x) || floorKind)}${badge}</span>` };
   });
+  // 館内図の上の呼びかけ（運営者の判断 2026-12-29）。中止・延期・「今日は終了」の日は出さない。投稿の数は手元にある分＝3時間以内（lib/freshness.ts の FEED_HOURS）
+  const floorIds = new Set(floorSpots.map((s) => s.id)), floorReports = reports.filter((r) => floorIds.has(r.spot_id));
+  const floorLast = floorReports.reduce((m, r) => Math.max(m, r.created_at), 0);
+  const floorShare = p.postable ? { main: FT.share[lang], sub: floorLast ? FT.shareNow[lang].replace('{n}', String(floorReports.length)).replace('{t}', rel(floorLast, now)) : FT.shareHow[lang] }
+    : p.soon ? { main: FT.shareSoon[lang], sub: FT.shareSoonHow[lang] } : undefined;
   const openFloor = () => {
     if (!venueDive(document.getElementById('map'), 'in', () => { setFloorMove('dive'); setFloorOpen(true); })) { setFloorMove(''); setFloorOpen(true); }
   };
@@ -974,13 +981,13 @@ export default function EventLive(p: Props) {
             const n = p.spots.filter((s) => s.source === 'venue').length;
             return (
               <button type="button" className="hall-t" aria-expanded={toiletOpen} aria-controls="inside" onClick={() => setToiletOpen(!toiletOpen)}>
-                <i aria-hidden>🚻</i><span><b>館内のトイレ</b><small>{r ? `${floorTitle(p.spots.find((s) => s.id === r.spot_id)?.name ?? '')}` : `${n}か所・館内図で見る`}</small></span>
+                <i aria-hidden>🚻</i><span><b>{p.postable ? 'いまのトイレの列' : '館内のトイレ'}</b><small>{r ? `${floorTitle(p.spots.find((s) => s.id === r.spot_id)?.name ?? '')}` : !p.postable ? `${n}か所・館内図で見る${p.soon ? '・当日は列の様子も' : ''}` : floorLast ? `最新の投稿 ${rel(floorLast, now)}・いまの様子は？` : 'まだ投稿なし・最初の1人になりませんか？'}</small></span>
                 {r && <span className="gd-v"><b style={{ background: levelColor(r.level) }}>{lab(r.label)}</b><small>{rel(r.created_at, now)}</small></span>}<em aria-hidden style={{ fontStyle: 'normal' }}>{toiletOpen ? '▴' : '▾'}</em>
               </button>
             );
           })()}
           {(!p.hall || toiletOpen) && <div className="topic-card map-card indoor-card" id="inside" style={{ scrollMarginTop: 70 }}>
-            <VenueFloor floor={floor} pins={floorPins} lang={lang} ask={sexAsk} kind={floorKind} onKind={setFloorKind} onPick={setSelected} onBig={() => { setFloorMove(''); setFloorOpen(true); }} />
+            <VenueFloor floor={floor} pins={floorPins} lang={lang} ask={sexAsk} kind={floorKind} onKind={setFloorKind} onPick={setSelected} share={floorShare} noTitle={p.hall && !!floorShare} onBig={() => { setFloorMove(''); setFloorOpen(true); }} />
           </div>}
           {/* 閉じているときも一覧は HTML に残す（検索エンジンのため） */}
           <div hidden={p.hall && !toiletOpen}>{TOPICS.filter((x) => x.id === 'toilet').map((x) => topicCard(x))}</div>
