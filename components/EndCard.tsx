@@ -10,7 +10,7 @@ const md = (d: string) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
  * 終わる時間（運営者の依頼 2026-12-31・lib/showEnd.ts）：始まる前・公演中は1枚の小さな枠（公式の終演時刻 → 前回の投稿 → 未確認）、
  * 帰りの時間帯は「何時ごろ終わりましたか？」。推測の時刻は書かない（「同じ長さなら」は、2人以上の投稿があった前回だけ）。
  */
-export default function EndCard({ eventId, event, word, shows, past, list, now, asking }: { eventId: number; event: string; word: '公演' | '試合'; shows: Show[]; past: PastEnd | null; list: GoodsReport[]; now: number; /** 帰りの時間帯（投稿できる） */ asking: boolean }) {
+export default function EndCard({ eventId, event, word, shows, past, radar, list, now, asking }: { eventId: number; event: string; word: '公演' | '試合'; shows: Show[]; past: PastEnd | null; /** 同じ出演者の過去の終演時刻（外部の非公式サイト・lib/endLink.ts） */ radar?: { name: string; url: string }; list: GoodsReport[]; now: number; /** 帰りの時間帯（投稿できる） */ asking: boolean }) {
   const [busy, setBusy] = useState(false), [err, setErr] = useState(''), [mine, setMine] = useState<GoodsReport | null>(null), [thanks, setThanks] = useState(false), [fix, setFix] = useState(false), [pick, setPick] = useState(0);
   const all = mine ? [mine, ...list.filter((r) => r.id !== mine.id && !(r.shop === mine.shop && r.who === mine.who && endAt(r) > shows[0].start && r.created_at <= mine.created_at))] : list;
   const fin = word === '公演' ? '終演' : '試合終了', multi = shows.length > 1;
@@ -48,6 +48,7 @@ export default function EndCard({ eventId, event, word, shows, past, list, now, 
       })}
       {pastLine}
       {!ask && rows.every((x) => !x.got && !x.s.official) && <p className="ed-p">{p ? '来場者の投稿です。日によって変わります' : `公式の${fin}時刻は未確認です。終わるころ、来場者の投稿で出ます`}</p>}
+      {radar && !ask && rows.some((x) => !x.got) && <a className="ed-x" href={radar.url} target="_blank" rel="noopener noreferrer"><span><b>{radar.name}の過去の終演時刻を見る</b><small>ファン向けサイト「終演レーダー」（非公式）へ</small></span><i aria-hidden>↗</i></a>}
       {ask && <div className="ed-a">
         <p className="ed-q">{mine ? '時刻を直す' : base ? `${hmOf(base)}ごろで合っていますか？` : `${word}が終わったのは、何時ごろ？`}</p>
         {!mine && base > 0 && <p className="ed-p">ちがうときは、時刻を直してください</p>}

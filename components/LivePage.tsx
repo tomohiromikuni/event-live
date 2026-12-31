@@ -22,7 +22,7 @@ const NAME: Record<Exclude<Key, 'live' | 'home'>, [string, string]> = { gate: ['
  * 開催時間が分からない公演は段階の帯を出さない（並びだけ）。部品は段階が変わっても作り直さない（同じ key・同じ入れ子）。
  */
 export default function LivePage({ info, steps, rest, word, places, shops, lockers, serverNow, initial, items, ends }: {
-  /** 終わる時間（始まる時刻が分かる公演だけ） */ ends?: { eventId: number; event: string; shows: Show[]; past: PastEnd | null };
+  /** 終わる時間（始まる時刻が分かる公演だけ） */ ends?: { eventId: number; event: string; shows: Show[]; past: PastEnd | null; radar?: { name: string; url: string } };
   info: PhaseInfo; /** 段階の帯を出すか（開催時間が分かるときだけ） */ steps: boolean; /** 期間の途中の、公演の無い日の一言 */ rest?: string; word: '公演' | '試合'; /** 「出口と駅」など */ places: string;
   shops: string[]; lockers: number; serverNow: number; initial: GoodsReport[]; items: Partial<Record<Key, ReactNode>> & { /** トイレが無いページ（館内図の無い会場） */ bare?: boolean };
 }) {

@@ -34,6 +34,7 @@ import { homeShops, homeWindows, homeWindowsOf, showsOf, isOn, isOver, restDay, 
 import QueueCard from '@/components/QueueCard';
 import { QUEUES, queueFor } from '@/lib/queues';
 import { seatLink } from '@/lib/seatView';
+import { endLink } from '@/lib/endLink';
 import LivePage from '@/components/LivePage';
 import HallHero from '@/components/HallHero';
 import { phaseAt, type PhaseInfo } from '@/lib/livePhase';
@@ -531,7 +532,7 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
         pins={pins} lang={lang} spotNames={en?.spots} staff={staffNow} officialUrl={e.official_url} officialX={e.official_x ?? ''} area={`${e.prefecture}${e.city ?? ''}`} />;
         // ライブ・試合のページ：いま使うものだけ大きく（v25.5）
         if (hall) return <LivePage info={phase} steps={homeOn || homeSoon || showTimes(e.time_text ?? '', today).start.length > 0} rest={rest ? `きょうは公演がありません。次は ${md(rest.next)} です` : undefined} word={genre.slug === 'sports' ? '試合' : '公演'} places={homeShops(raw!).some((s) => s.startsWith('q:st:')) ? '駅と出口' : '会場の出口'}
-          shops={goodsShops(e.goods_shops)} lockers={lockers?.places.length ?? 0} serverNow={nowMs} initial={goods ?? []} ends={{ eventId: e.id, event: e.name, shows: endShows, past: endPast }} items={{ home: homeCard || null, gate: gateCard || null, goods: goodsCard || null, locker: lockerCard || null, live: main, bare: goodsOnly }} />;
+          shops={goodsShops(e.goods_shops)} lockers={lockers?.places.length ?? 0} serverNow={nowMs} initial={goods ?? []} ends={{ eventId: e.id, event: e.name, shows: endShows, past: endPast, radar: genre.slug === 'sports' ? undefined : endLink(raw!.name) }} items={{ home: homeCard || null, gate: gateCard || null, goods: goodsCard || null, locker: lockerCard || null, live: main, bare: goodsOnly }} />;
         return <>{homeCard}<LiveOrder serverNow={nowMs} windows={queue !== 'gate' ? [] : ongoing ? gateWindows(e, today) : [[0, 9e15]] /* 前の日までも入場の列が先（運営者の依頼 2026-12-28） */} gate={gateCard} goods={goodsCard} locker={lockerCard} live={main} /></>;
       })()}
 
