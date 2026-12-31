@@ -3,6 +3,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { goodsNow, type GoodsReport } from '@/lib/goods';
 import { LiveMain } from '@/lib/liveMain';
 import { levelColor, relTime } from '@/lib/freshness';
+import EndCard from './EndCard';
+import type { PastEnd, Show } from '@/lib/showEnd';
 import { homeNow, PHASE_EVENT, phaseAt, type Phase, type PhaseInfo } from '@/lib/livePhase';
 
 type Key = 'home' | 'gate' | 'goods' | 'live' | 'locker';
@@ -19,7 +21,8 @@ const NAME: Record<Exclude<Key, 'live' | 'home'>, [string, string]> = { gate: ['
  * 段階（入場前 → 公演中 → 帰り）は時刻で自動で変わる。開いたままの画面でも変えるが、押している途中・下のほうを読んでいるときは動かさず、画面の下に知らせを出す。
  * 開催時間が分からない公演は段階の帯を出さない（並びだけ）。部品は段階が変わっても作り直さない（同じ key・同じ入れ子）。
  */
-export default function LivePage({ info, steps, rest, word, places, shops, lockers, serverNow, initial, items }: {
+export default function LivePage({ info, steps, rest, word, places, shops, lockers, serverNow, initial, items, ends }: {
+  /** 終わる時間（始まる時刻が分かる公演だけ） */ ends?: { eventId: number; event: string; shows: Show[]; past: PastEnd | null };
   info: PhaseInfo; /** 段階の帯を出すか（開催時間が分かるときだけ） */ steps: boolean; /** 期間の途中の、公演の無い日の一言 */ rest?: string; word: '公演' | '試合'; /** 「出口と駅」など */ places: string;
   shops: string[]; lockers: number; serverNow: number; initial: GoodsReport[]; items: Partial<Record<Key, ReactNode>> & { /** トイレが無いページ（館内図の無い会場） */ bare?: boolean };
 }) {
@@ -70,6 +73,7 @@ export default function LivePage({ info, steps, rest, word, places, shops, locke
       {v === 'home' && (homeNow(now, info)
         ? <div className="lv-sw" role="status"><b><span aria-hidden>🚶</span> 帰りの情報に切り替わりました</b><p>{places}の混み具合を、みんなで知らせ合えます</p></div>
         : !later && <p className="lv-nx"><span aria-hidden>🚶</span> 帰りの混雑の投稿は終わりました</p>)}
+      {ends && ends.shows.length > 0 && <EndCard {...ends} word={word} list={list} now={now} asking={info.on && phase === 'home' && v === 'home' && homeNow(now, info)} />}
       {all.map((k) => {
         const mode = big.includes(k) ? 'big' : row.includes(k) ? 'row' : k === 'live' ? 'bare' : 'off', i = row.indexOf(k), fold = mode === 'row' && k !== 'live';
         return (

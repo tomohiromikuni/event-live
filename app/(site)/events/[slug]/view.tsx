@@ -24,13 +24,13 @@ import { siteUrl } from '@/lib/site';
 import ShareBlock from '@/components/ShareBlock';
 import GoodsCard from '@/components/GoodsCard';
 import { goodsItems, goodsShops, isPickup, isSoccer, goodsWord, goodsTags, scaleOf, hasGoods } from '@/lib/goods';
-import { pastGoods, recentGoods } from '@/lib/goodsStore';
+import { pastEnds, pastGoods, recentGoods } from '@/lib/goodsStore';
 import LockerCard from '@/components/LockerCard';
 import { floorOf, hallPage, isHallGenre, lockersOf } from '@/lib/hall';
 import LiveOrder from '@/components/LiveOrder';
 import { gateWindows, goodsEndFrom, showTimes } from '@/lib/gateFirst';
 import HomeCard from '@/components/HomeCard';
-import { homeShops, homeWindows, homeWindowsOf, isOn, isOver, restDay, showDay } from '@/lib/homeward';
+import { homeShops, homeWindows, homeWindowsOf, showsOf, isOn, isOver, restDay, showDay } from '@/lib/homeward';
 import QueueCard from '@/components/QueueCard';
 import { QUEUES, queueFor } from '@/lib/queues';
 import { seatLink } from '@/lib/seatView';
@@ -324,6 +324,8 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
   const items = lineOnly ? [] : goodsItems(e.goods_items);
   const toiletOk = !goodsOnly && !hide.has('toilet') && spots.some((s) => categories.find((c) => c.id === s.category_id)?.slug === 'toilet'); // グッズを投稿した人に、トイレの列もお願いする
   const past = goods && goodsOn && !lineOnly ? await pastGoods({ id: e.id, name: raw!.name, start_date: e.start_date }).catch(() => null) : null; // 前回の公演の売り切れ
+  // 終わる時間（ライブ・試合で、始まる時刻が分かる日だけ・lib/showEnd.ts）
+  const endShows = hall && goods ? showsOf(raw!, homeDay) : [], endPast = endShows.length ? await pastEnds({ id: e.id, name: raw!.name }, homeDay).catch(() => null) : null;
   const blocked = isEn
     ? (e.status === 'canceled' ? tx('This event is canceled.') : e.status === 'postponed' ? tx('This event is postponed.') : !ongoing ? tx('Reports open during the event ({d})', { d: fmt(e.start_date, e.end_date) }) : stopped ? noticeForeign(stopped, today, lang).title : '')
     : e.status === 'canceled' ? 'このイベントは中止のため、投稿を受け付けていません。'
@@ -360,7 +362,7 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
   // 開催エリアの言葉（名前の頭の地名・近くの駅・市区町村）。「大曲 臨時駐車場」のように地名で調べた人にも当たるように（運営者の依頼 2026-12）
   const areas = isEn ? [] : areaWords(e, stationArea(spots, venueLevel !== 'none' && (e.lat || e.lng) ? [e.lat, e.lng] : null));
   const areaLabel = areas[0] ? (areas[0] === cityShort(e.city) ? e.city : `${areas[0]}${e.city && !areas[0].includes(cityShort(e.city)) ? `（${e.city}）` : ''}`) : '';
-  const faq = !isEn && !e.is_sample ? (hall ? hallFaq(e, { goods: goodsOn, lockers, toilets: spots.filter((s) => s.source === 'venue').length }) : eventFaq(e, outer, categories, summary, hide, areaLabel)) : [];
+  const faq = !isEn && !e.is_sample ? (hall ? hallFaq(e, { ends: endShows, past: endPast, sports: genre.slug === 'sports', goods: goodsOn, lockers, toilets: spots.filter((s) => s.source === 'venue').length }) : eventFaq(e, outer, categories, summary, hide, areaLabel)) : [];
   if (faq.length && queue) faq.push({ q: `${e.name}の${QUEUES[queue].title}・待ち具合はわかりますか？`, a: `開催日に、来場者が投稿した${QUEUES[queue].title}（${QUEUES[queue].none}・少し並ぶ・長い列）を、このページで確認できます。投稿がまだ無いときは出ません。` });
   const placeName = goodVenueName(e.venue_name) ? e.venue_name : `${e.prefecture}${e.city}`;
   const ldDesc = hall ? `${e.name}（${fmtRange(e.start_date, e.end_date)}・${e.venue_name}）の${[gWord || (queue === 'gate' && '入場の列'), lockers?.places.length && 'コインロッカーの場所と空き', !goodsOnly && '館内のトイレ'].filter(Boolean).join('、')}がわかる、来場者の投稿のページ。` : `${e.name}（${fmtRange(e.start_date, e.end_date)}・${e.prefecture}${e.city}）の駐車場・トイレ${hasShuttle ? '・シャトルバス' : ''}の場所と、来場者が投稿する当日の混雑状況。`;
@@ -529,7 +531,7 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
         pins={pins} lang={lang} spotNames={en?.spots} staff={staffNow} officialUrl={e.official_url} officialX={e.official_x ?? ''} area={`${e.prefecture}${e.city ?? ''}`} />;
         // ライブ・試合のページ：いま使うものだけ大きく（v25.5）
         if (hall) return <LivePage info={phase} steps={homeOn || homeSoon || showTimes(e.time_text ?? '', today).start.length > 0} rest={rest ? `きょうは公演がありません。次は ${md(rest.next)} です` : undefined} word={genre.slug === 'sports' ? '試合' : '公演'} places={homeShops(raw!).some((s) => s.startsWith('q:st:')) ? '駅と出口' : '会場の出口'}
-          shops={goodsShops(e.goods_shops)} lockers={lockers?.places.length ?? 0} serverNow={nowMs} initial={goods ?? []} items={{ home: homeCard || null, gate: gateCard || null, goods: goodsCard || null, locker: lockerCard || null, live: main, bare: goodsOnly }} />;
+          shops={goodsShops(e.goods_shops)} lockers={lockers?.places.length ?? 0} serverNow={nowMs} initial={goods ?? []} ends={{ eventId: e.id, event: e.name, shows: endShows, past: endPast }} items={{ home: homeCard || null, gate: gateCard || null, goods: goodsCard || null, locker: lockerCard || null, live: main, bare: goodsOnly }} />;
         return <>{homeCard}<LiveOrder serverNow={nowMs} windows={queue !== 'gate' ? [] : ongoing ? gateWindows(e, today) : [[0, 9e15]] /* 前の日までも入場の列が先（運営者の依頼 2026-12-28） */} gate={gateCard} goods={goodsCard} locker={lockerCard} live={main} /></>;
       })()}
 

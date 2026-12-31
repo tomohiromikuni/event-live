@@ -3,6 +3,7 @@ import { noShow, showTimes } from './gateFirst';
 import { floorOf, hallPage } from './hall';
 import { EXITS } from './venueExits';
 import { EXPO_RE, isIndoorShow } from './goods';
+import type { Show } from './showEnd';
 import { exShop, OUT_SHOP, stShop } from './homeShop';
 
 /**
@@ -42,6 +43,13 @@ export function homeWindowsOf(e: E, day: string): [number, number][] {
   // 大晦日の年越しライブは、早い時間に始まっても0時までは「公演中」
   if (day.endsWith('12-31') && st.length && /COUNTDOWN|カウントダウン|年越し/i.test(e.name)) { const a = Math.max(at(st[st.length - 1]) + after * H, at(1440)); return [[a, a + 3 * H]]; }
   return st.map((m, i) => [at(m) + after * H, Math.min(at(m) + (after + (long ? 6 : 3)) * H, st[i + 1] === undefined ? Infinity : at(st[i + 1]))] as [number, number]).filter(([a, b]) => a < b);
+}
+/** その日の公演（始まる時刻・次の開演・公式の終演）。始まる時刻が分からない日・展示場の催しは空（終わる時間を出さない・lib/showEnd.ts） */
+export function showsOf(e: E, day: string): Show[] {
+  if (!hallPage(e) || day < e.start_date || day > e.end_date) return [];
+  const { start, end, shows } = showTimes(e.time_text ?? '', day), at = (m: number) => Date.parse(`${day}T00:00:00+09:00`) + m * 60_000;
+  const st = shows ? start : start.slice(-1);
+  return st.map((m, i) => { const nx = st[i + 1] ?? m + 14 * 60, o = end.find((x) => x > m && x <= nx); return { start: at(m), next: at(nx), official: o === undefined ? 0 : at(o) }; });
 }
 /** 昨日の公演（終わりが0時をすぎるもの）と今日の公演 */
 export const homeWindows = (e: E, now = Date.now()): [number, number][] => (homeShops(e).length ? [addDays(todayJST(now), -1), todayJST(now)].flatMap((d) => homeWindowsOf(e, d)).filter(([, b]) => b > now) : []);

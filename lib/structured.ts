@@ -1,3 +1,4 @@
+import { hmOf, lengthOf, type PastEnd, type Show } from './showEnd';
 import { isPickup, isSoccer } from './goods';
 import { distM } from './fromMe';
 import { cleanNote } from './noteClean';
@@ -96,9 +97,14 @@ export function eventFaq(ev: FaqEv, spots: Spot[], cats: Category[], summary: { 
 }
 
 /** ライブ・スポーツの「会場の中だけ」のページのよくある質問（載っているデータだけ・lib/hall.ts） */
-export function hallFaq(ev: FaqEv & { goods_shops?: string; goods_note?: string }, o: { goods: boolean; lockers?: { floor: { venue: string; title?: string }; places: { name: string }[]; info: string }; toilets: number }): Faq[] {
+export function hallFaq(ev: FaqEv & { goods_shops?: string; goods_note?: string }, o: { ends?: Show[]; past?: PastEnd | null; sports?: boolean; goods: boolean; lockers?: { floor: { venue: string; title?: string }; places: { name: string }[]; info: string }; toilets: number }): Faq[] {
   const n = ev.name, v = ev.venue_name || '会場', out: Faq[] = [];
   out.push({ q: `${n}の会場・場所はどこですか？`, a: `会場は${v}（${ev.address?.trim() ? clip(ev.address, 60) : `${ev.prefecture ?? ''}${ev.city ?? ''}`}）です。` });
+  // 終わる時間：公式の時刻か、2人以上の投稿があった前回だけ（推測は書かない）
+  if (o.ends?.length) {
+    const fin = o.sports ? '試合終了' : '終演', of = o.ends.filter((s) => s.official), ps = o.past?.shows.filter((x) => x.n > 1) ?? [], day = (d: string) => `${Number(d.slice(5, 7))}月${Number(d.slice(8, 10))}日`;
+    out.push({ q: `${n}は何時に終わりますか？`, a: `${o.ends.map((s) => hmOf(s.start)).join('と')}に始まります。${of.length ? `公式の案内では、${of.map((s) => hmOf(s.official)).join('と')}に${fin}の予定です。` : `公式の${fin}時刻は確認できていません。`}${ps.length ? `${o.past!.same ? '' : `前回（${o.past!.venue}）の`}${day(o.past!.date)}は、来場者の投稿では${ps.map((x) => `${hmOf(x.end)}ごろ（${lengthOf(x.mins)}）`).join('と')}に${fin}でした。` : ''}終わるころ、来場者の投稿でこのページに出ます。` });
+  }
   const shops = (ev.goods_shops ?? '').split(/[／\n]/).map((x) => x.trim()).filter(Boolean);
   if (o.goods && shops.length > 0 && shops.every(isPickup)) {
     out.push({ q: `${n}のグッズ受け取りの列はわかりますか？`, a: `${ev.goods_note ? `${clip(ev.goods_note, 60)}。` : ''}開催日に、来場者が投稿した受け取りの列（すぐ受け取れる・少し並ぶ・長い列）を、このページで確認できます。投稿がまだ無いときは出ません。` });

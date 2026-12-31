@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { postTip } from '@/lib/goodsTips';
-import { postGoods, postGoodsItem, setGoodsPeople } from '@/lib/goodsStore';
+import { postEnd, postGoods, postGoodsItem, setGoodsPeople } from '@/lib/goodsStore';
 
 /** グッズ売り場の列：{ eventId, shop, value } で投稿、（trend が same＝いまも長い列・up＝さらに伸びた・down＝少し減った。up に選んだ人数・分からないなら 0）、{ id, people } で「長い列」のだいたいの人数を足す、{ eventId, shop, item, value, size } で商品の売り切れ・誤った情報（value が空なら取り消し） */
 export async function POST(req: Request) {
@@ -19,6 +19,12 @@ export async function POST(req: Request) {
   }
   if (b && Number.isInteger(b.eventId) && typeof b.item === 'string' && typeof b.shop === 'string' && typeof b.value === 'string') {
     const r = await postGoodsItem(b.eventId as number, b.shop, b.item, b.value, typeof b.size === 'string' ? b.size : '');
+    if (r.ok) clear(b.eventId as number);
+    return NextResponse.json(r, { status: r.ok ? 201 : 429 });
+  }
+  // 終わった時刻（ended＝何分前）
+  if (b && Number.isInteger(b.eventId) && typeof b.ended === 'number') {
+    const r = await postEnd(b.eventId as number, b.ended);
     if (r.ok) clear(b.eventId as number);
     return NextResponse.json(r, { status: r.ok ? 201 : 429 });
   }
