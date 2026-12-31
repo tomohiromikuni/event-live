@@ -103,13 +103,28 @@ function topics(e: Ev) {
 
 /** 車で来られない・駐車場が無いと公式が案内しているもの（駐車場をすすめない） */
 export const noCar = (e: Pick<Ev, 'notice' | 'parking_info'>) => /(駐車場はありません|駐車場(は|が)?(ない|無い|なし|無し)|駐車場はなく|(車|バイク)[^／。]*(お断り|禁止|控え|遠慮|できません))/.test(`${e.notice}／${e.parking_info}`);
+/** 初詣の2行目（「本日開催！」はおかしいので、日に合わせた言い方に・2026-12-31） */
+function hatsuLine(on: string, tomorrow: boolean): string {
+  const d = on.slice(5);
+  if (d === '01-01') return tomorrow ? 'いよいよ明日は元日！' : 'あけましておめでとうございます！';
+  if (d === '12-31') return tomorrow ? '明日は大晦日！' : '今日は大晦日！';
+  return d === '01-02' || d === '01-03' ? `${tomorrow ? '明日' : '今日'}は1月${Number(d.slice(3))}日、三が日！` : '初詣はこれから！';
+}
+/** 花火・祭りなど1日だけの催し：開催時間の文が「19:30〜」のように1つの時刻で始まるときだけ「本日19:30から！」 */
+function fromLine(e: Ev, on: string, word: '本日' | '明日', nowMs = Date.now()): string {
+  const s = showTimes(e.time_text ?? '', on), m = s.start[0];
+  const lead = (e.time_text ?? '').normalize('NFKC').trim().match(/^(\d{1,2}):(\d{2})\s*(?:[〜～~\-－ー]|から|$)/);
+  if (e.start_date !== e.end_date || s.shows || s.open.length || s.start.length !== 1 || !lead || Number(lead[1]) * 60 + Number(lead[2]) !== m || Date.parse(`${on}T00:00:00+09:00`) + m * 60_000 <= nowMs) return whenLine(e, on, word, nowMs);
+  return `${word}${lead[1]}:${lead[2]}から！`;
+}
 /** ふつうのイベント（花火・祭り・初詣など）の案内。n＝その日の何件目か */
 function guideText(e: Ev, ctx: 'tomorrow' | 'today', day: string, n: number) {
   const pray = queueFor(e) === 'pray', wc = !hiddenCats(e.hide_cats).has('toilet');
-  const see = [pray && '参拝の列', !noCar(e) && '駐車場', wc && 'トイレ'].filter(Boolean).join('・').replace(/^$/, '会場まわり') + 'の混雑状況';
-  const tm = ctx === 'tomorrow';
-  return together(e, turn(day, n, 6), { when: whenLine(e, tm ? addDays(day, 1) : day, tm ? '明日' : '本日'), see, tell: '着いたら', who: pray ? '参拝者' : undefined, tags: tags(e, ctx),
-    to: pray ? (tm ? '明日、参拝に行く方へ。' : 'これから参拝に行く方へ。') : tm ? '明日、会場に行く方へ。' : 'これから会場に行く方へ。' });
+  const what = [pray && '参拝列', !noCar(e) && '駐車場', wc && 'トイレ'].filter(Boolean) as string[];
+  const see = (what.length > 2 ? `${what[0]}や${what.slice(1).join('・')}` : what.join('や') || '会場まわり') + 'の混雑状況';
+  const tm = ctx === 'tomorrow', on = tm ? addDays(day, 1) : day, hatsu = /初詣/.test(e.name), go = hatsu ? '初詣' : pray ? '参拝' : '会場';
+  return together(e, turn(day, n, 6), { when: hatsu ? hatsuLine(on, tm) : fromLine(e, on, tm ? '明日' : '本日'), see, tell: '着いたら', who: pray ? '参拝者' : undefined, tags: tags(e, ctx),
+    to: `${tm ? '明日、' : 'これから'}${go}に行く方へ。` });
 }
 
 /**
@@ -443,7 +458,7 @@ export async function buildDrafts(opts: { liveMinUsers: number; liveGapMin: numb
 }
 
 /** 文の書き方を変えたら上げる：まだ出していない今日の案内の下書きを、新しい文に1回だけ書きかえる */
-const WORD_VER = '5';
+const WORD_VER = '6';
 export async function rewordDrafts(): Promise<number> {
   const { getSetting, setSetting } = await import('../collect/run');
   if ((await getSetting('x_word_ver', '')) === WORD_VER) return 0;
