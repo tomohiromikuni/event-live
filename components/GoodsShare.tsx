@@ -23,7 +23,7 @@ export default function GoodsShare({ eventId, r, s, items, queue }: { queue?: { 
 
   const rec = (channel: string) => { fetch('/api/share', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ eventId, channel, context: 'live' }), keepalive: true }).catch(() => {}); };
   const sold = r.value === GOODS_SOLD.value;
-  const lines = [`【${s.event}】`, r.value === GOODS_END.value ? `グッズ売り場、販売は終わっていました（${time}時点）` : sold ? `グッズ、売り切れが出ています（${time}時点）` : `${queue?.title ?? (isPickup(r.shop) ? 'グッズ受け取りの列' : 'グッズ売り場の列')}、いま「${r.label}${people ? `・${people}` : ''}」です（${time}時点）`, sold && items.length ? `売り切れ：${items.slice(0, 4).join('・')}${items.length > 4 ? ' など' : ''}` : '', r.shop && !queue ? `📍 ${r.shop}` : '', '現地のいまの様子はこちら'];
+  const lines = [`【${s.event}】`, r.value === GOODS_END.value ? `グッズ売り場、販売は終わっていました（${time}時点）` : sold ? `グッズ、売り切れが出ています（${time}時点）` : `${queue?.title ?? (isPickup(r.shop) ? 'グッズ受け取りの列' : 'グッズ売り場の列')}、いま「${r.label}${people ? `・${people}` : ''}」です（${time}時点）`, sold && items.length ? `売り切れ：${items.slice(0, 4).join('・')}${items.length > 4 ? ' など' : ''}` : '', r.shop && !queue ? `📍 ${r.shop}` : '', '参加者どうしで知らせ合うページはこちら'];
   const url = (ref: string) => shareUrl(s.base, s.path, ref);
   async function insta() {
     if (!file) return;

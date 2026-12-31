@@ -55,56 +55,34 @@ function topics(e: Ev) {
   return [e.parking_info && '駐車場', e.shuttle_info && 'シャトルバス', e.traffic_info && '交通規制', e.toilet_info && 'トイレ'].filter(Boolean) as string[];
 }
 
+/** 車で来られない・駐車場が無いと公式が案内しているもの（駐車場をすすめない） */
+const noCar = (e: Ev) => /(駐車場はありません|駐車場(は|が)?(ない|無い|なし|無し)|駐車場はなく|(車|バイク)[^／。]*(お断り|禁止|控え|遠慮|できません))/.test(`${e.notice}／${e.parking_info}`);
+/** その日の何番目かで文を変える番号。次の日は1つずれる */
+const turn = (day: string, n: number, len: number) => (Math.floor(Date.parse(day) / 86400_000) + n) % len;
+
 /**
- * 初詣の案内（前日・当日）。同じ文をくり返すと X で迷惑な投稿とみなされやすいので、イベントごとに書き方を変える（2026-12）。
- * 書くのは載っている情報だけ
+ * X の案内の文（運営者の依頼 2026-12-31「参加者同士で知らせ合うサイト、を押し出す」）。どの種類の下書きも、これを使う。
+ * 何のサイトかを必ず先に書く（長い名前のときは composePost が後ろの行から削るため）。同じ文の連投を避けて6通り
  */
-const isHatsumode = (e: Ev) => /初詣/.test(e.name);
-const md = (d: string) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
-function hatsumodeText(e: Ev, ctx: 'tomorrow' | 'today') {
-  const t = topics(e).join('・');
-  const when = `📅 ${md(e.start_date)}${e.end_date !== e.start_date ? `〜${md(e.end_date)}` : ''}・${e.prefecture}`;
+function togetherLines(see: string, i: number, o: { who?: string; extra?: string } = {}): string[] {
+  const who = o.who ?? '参加者';
   const v = [
-    ['初詣に行く前に、' + (t ? `${t}の情報をチェック。` : '周辺の地図をチェック。'), '現地の混み具合は、来場者の投稿で確認できます。'],
-    [t ? `初詣の${t}の情報をまとめました。` : '初詣の会場周辺の情報を地図にまとめました。', '現地に着いたら「空いてる・混んでる」をワンタップで教えてください。'],
-    ['初詣に車で行く予定の方へ。', t ? `${t}の情報はこちら。` : '会場周辺の地図はこちら。'],
-    [t ? `${t}、行く前に確認しておくと安心です。` : '行く前に、会場周辺の地図を確認しておくと安心です。', '混雑の様子も来場者の投稿でわかります。'],
-  ][(e.id + (ctx === 'today' ? 1 : 0)) % 4]; // 前日と当日で同じ文にしない
-  return post([`【${e.name}】`, when, ...v], link(e, 'x_auto'), tags(e, ctx));
+    [`${who}どうしで、${see}の「いま」を知らせ合うサイトです。`, '見て、押すだけ。登録はいりません。'],
+    [`${see}を、${who}どうしで知らせ合えます。`, '着いたら、ワンタップで教えてください（登録不要）。'],
+    ['いま会場にいる人が、これから行く人に知らせる。', `${see}を、${who}どうしで共有するサイトです（登録不要）。`],
+    [`${see}、${who}みんなで知らせ合いませんか？`, '選んで押すだけ・登録不要です。'],
+    [`${who}どうしの知らせ合いサイトです（非公式）。`, `${see}がわかり、自分でも知らせられます。`],
+    [`${see}は、行った人がいちばん知っています。`, `${who}どうしで知らせ合うサイトです（登録不要）。`],
+  ][i % 6];
+  return [...v, o.extra ?? ''];
 }
-
-function preText(e: Ev) {
-  if (isHatsumode(e)) return hatsumodeText(e, 'tomorrow');
-  const t = topics(e);
-  return post([
-    `【${e.name}】`,
-    'いよいよ明日開催！',
-    t.length ? `${t.join('・')}などの情報をまとめています。` : '',
-    '当日は来場者が投稿する現地の混雑情報も確認できます。',
-  ], link(e, 'x_auto'), tags(e, 'tomorrow'));
-}
-
-function todayText(e: Ev, ongoing = false) {
-  if (isHatsumode(e)) return hatsumodeText(e, 'today');
-  const t = topics(e);
-  return post([
-    `【${e.name}｜${ongoing ? '開催中' : '本日開催'}】`,
-    t.length ? `${t.join('・')}の情報と、現地の混雑状況はこちら。` : '現地の混雑状況はこちら。',
-    '参加予定の方は事前にご確認ください。',
-  ], link(e, 'x_auto'), tags(e, 'today'));
-}
-
-/** 大晦日の当日案内：件数が多いので、文を4通りに変える（同じ文のくり返しは迷惑な投稿とみなされやすい） */
-function eveText(e: Ev, today: string, n: number) {
-  if (isHatsumode(e)) return hatsumodeText(e, 'today');
+/** ふつうのイベント（花火・祭り・初詣など）の案内。n＝その日の何件目か */
+function guideText(e: Ev, ctx: 'tomorrow' | 'today', day: string, n: number) {
+  const pray = queueFor(e) === 'pray', wc = !hiddenCats(e.hide_cats).has('toilet');
+  const see = [pray && '参拝の列', !noCar(e) && '駐車場', wc && 'トイレ'].filter(Boolean).join('・').replace(/^$/, '会場まわり') + 'の混み具合';
   const t = topics(e).join('・');
-  const v = [
-    [t ? `${t}の情報を地図にまとめています。` : '会場まわりの地図はこちら。', '現地の混み具合は、来場者の投稿でわかります。'],
-    ['これから行く方へ。', t ? `${t}、出かける前に確認しておくと安心です。` : '会場まわりの地図を、出かける前に確認しておくと安心です。'],
-    ['大晦日のおでかけに。', t ? `${t}の情報はこちら。` : '会場まわりの情報はこちら。', '着いたら「空いてる・混んでる」をワンタップで教えてください（登録不要）。'],
-    ['現地にいる方、混み具合はどうですか？', '選んで押すだけで共有できます（登録不要）。', t ? `${t}の情報ものせています。` : ''],
-  ][n % 4];
-  return post([`【${e.name}｜${e.start_date < today ? '開催中' : '本日開催'}】`, ...v], link(e, 'x_auto'), tags(e, 'today'));
+  const when = ctx === 'tomorrow' ? '明日開催' : e.start_date < day ? '開催中' : '本日開催';
+  return post([`【${e.name}｜${when}】`, ...togetherLines(see, turn(day, n, 6), { who: pray ? '参拝する人' : '参加者', extra: t && `${t}の公式の案内ものせています。` })], link(e, 'x_auto'), tags(e, ctx));
 }
 
 /**
@@ -139,15 +117,7 @@ export function festText(e: Ev, today: string, n = 0) {
   const goods = hasGoods({ ...e, venue_name: e.venue_name ?? '' });
   const see = goods ? (wc ? 'グッズ売り場・トイレの列' : 'グッズ売り場の列') : wc ? 'トイレの列' : '駐車場の空き';
   const head = `【${e.name}｜${e.start_date === e.end_date ? '本日開催' : last ? '最終日' : '開催中'}】`;
-  // 車で来られない・駐車場が無いと公式が案内しているものは、駐車場をすすめない
-  const noCar = /(駐車場はありません|駐車場(は|が)?(ない|無い|なし|無し)|駐車場はなく|(車|バイク)[^／。]*(お断り|禁止|控え|遠慮|できません))/.test(`${e.notice}／${e.parking_info}`);
-  // 毎日ちがう文（同じ文のくり返しは迷惑な投稿とみなされやすい）
-  const v = [
-    [`会場にいる方へ。${see}はどうですか？`, '「空いてる・混んでる」をワンタップで教えてください（登録不要）。', '次に来る人の助けになります。'],
-    [`いまの${see}、見えていたら教えてください。`, '選んで押すだけ・登録不要です。', goods ? '投稿は、イベントのページにすぐ出ます。' : '投稿は、会場まわりの地図にすぐ出ます。'],
-    ['今日行く方へ。', `会場まわりの${[wc && 'トイレ', !noCar && '駐車場'].filter(Boolean).join('・') || '地図'}を地図で見られます。`, `着いたら、${see}をワンタップで教えてください（登録不要）。`],
-    [`${see}、来た人どうしで教え合いませんか？`, goods ? '見た状況を選んで押すだけ。登録はいりません。' : '地図から場所を選んで押すだけ。登録はいりません。'],
-  ][(Math.floor(Date.parse(today) / 86400_000) + n * 2) % 4];
+  const v = togetherLines(see, turn(today, n * 2, 6));
   const cdj = e.name.match(/COUNTDOWN JAPAN\s*(\d\d)\/(\d\d)/i); // 毎年変わる：26/27 → #CDJ2627
   const tag = cdj ? `#CDJ${cdj[1]}${cdj[2]}` : SHORT_TAG.find(([re]) => re.test(e.name))?.[1];
   return post([head, ...v], link(e, 'x_auto'), tag ? [OFFICIAL_TAG, tag] : tags(e, 'today').slice(0, 2));
@@ -169,11 +139,7 @@ export function gateTime(e: Pick<Ev, 'name' | 'genre_slug' | 'venue_name' | 'tim
 export function gateText(e: Ev, today: string, open: string, n = 0) {
   const goods = hasGoods({ ...e, venue_name: e.venue_name ?? '' }), shops = goodsShops(e.goods_shops);
   const see = `入場の列${goods ? (shops.length && shops.every(isPickup) ? '・グッズ受け取りの列' : '・グッズの列') : ''}`;
-  const v = [
-    [`${see}の「いま」が、来場者の投稿でわかります。`, '着いたら、並び具合をワンタップで教えてください（登録不要）。'],
-    ['これから会場に向かう方へ。', `${see}を、来た人どうしで教え合うページです。`, '見て、押すだけ。登録はいりません。'],
-    [`${see}、いまどのくらい？`, '並んでいる方は「少し並ぶ・長い列」を押すだけで共有できます（登録不要）。'],
-  ][(Math.floor(Date.parse(today) / 86400_000) + n) % 3];
+  const v = togetherLines(see, turn(today, n, 6));
   const cdj = e.name.match(/COUNTDOWN JAPAN\s*(\d\d)\/(\d\d)/i);
   const tag = cdj ? `#CDJ${cdj[1]}${cdj[2]}` : SHORT_TAG.find(([re]) => re.test(e.name))?.[1];
   return post([`【${e.name}｜${open ? `本日 ${open}開場` : '本日開催'}】`, ...v], link(e, 'x_auto'), tag ? [OFFICIAL_TAG, tag] : goodsTags({ ...e, venue_name: e.venue_name ?? '' }).slice(0, 3));
@@ -221,7 +187,7 @@ function liveText(e: Ev, reps: Rep[]) {
   const newest = items[0].created_at;
   const lines = [
     `【${e.name}｜現地の投稿 ${clockTime(newest)}時点】`,
-    `直近${FRESH_MIN}分で${reps.length}件（来場者の投稿・公式発表ではありません）`,
+    `参加者どうしの知らせ合い・${reps.length}件（公式発表ではありません）`,
     ...items.map((r) => `・${r.spot_name}：${r.label}（${clockTime(r.created_at)}）`),
   ];
   // 長すぎるときは composePost が後ろ（古い投稿）の行から削る
@@ -358,7 +324,7 @@ export async function buildDrafts(opts: { liveMinUsers: number; liveGapMin: numb
     let n = 0;
     for (const { e } of await scoreEvents(all.filter((x) => !had.has(x.id) && !done.has(x.id) && !dup(x)))) {
       const fest = isFest(e, today);
-      out.push({ event_id: e.id, kind: 'today', text: queueFor({ ...e, venue_name: e.venue_name ?? '' }) === 'gate' ? gateText(e, today, '', n) : fest ? festText(e, today, n) : eveText(e, today, n), dedupe_key: `today:${e.id}:${today}`, snapshot: fest ? FEST_MARK : '' });
+      out.push({ event_id: e.id, kind: 'today', text: queueFor({ ...e, venue_name: e.venue_name ?? '' }) === 'gate' ? gateText(e, today, '', n) : fest ? festText(e, today, n) : guideText(e, 'today', today, n), dedupe_key: `today:${e.id}:${today}`, snapshot: fest ? FEST_MARK : '' });
       n++;
     }
     return out;
@@ -378,7 +344,7 @@ export async function buildDrafts(opts: { liveMinUsers: number; liveGapMin: numb
       if (room <= 0) break;
       const key = nowIds.has(e.id) ? `today:${e.id}:${today}` : `pre:${e.id}:${e.start_date}`;
       if (had.has(key)) continue;
-      out.push({ event_id: e.id, kind: nowIds.has(e.id) ? 'today' : 'pre', text: nowIds.has(e.id) ? todayText(e, e.start_date < today) : preText(e), dedupe_key: key, snapshot: '' });
+      out.push({ event_id: e.id, kind: nowIds.has(e.id) ? 'today' : 'pre', text: guideText(e, nowIds.has(e.id) ? 'today' : 'tomorrow', today, out.length), dedupe_key: key, snapshot: '' });
       room--;
     }
     return out;
@@ -395,7 +361,7 @@ export async function buildDrafts(opts: { liveMinUsers: number; liveGapMin: numb
       for (const { e, strong } of (await scoreEvents(cands))) {
         if (capLeft <= 5) break; // 夕方の前日案内に5件残す
         if (!strong && room <= 0) continue;
-        out.push({ event_id: e.id, kind: 'today', text: todayText(e, e.start_date < today), dedupe_key: `today:${e.id}:${today}`, snapshot: '' });
+        out.push({ event_id: e.id, kind: 'today', text: guideText(e, 'today', today, out.length), dedupe_key: `today:${e.id}:${today}`, snapshot: '' });
         capLeft--;
         if (!strong) { left--; room--; }
       }
@@ -410,12 +376,33 @@ export async function buildDrafts(opts: { liveMinUsers: number; liveGapMin: numb
       if (capLeft <= 0) break;
       if (had.has(`pre:${e.id}:${e.start_date}`)) continue; // もう作ってあるもの
       if (!strong && left <= 0) continue;
-      out.push({ event_id: e.id, kind: 'pre', text: preText(e), dedupe_key: `pre:${e.id}:${e.start_date}`, snapshot: '' });
+      out.push({ event_id: e.id, kind: 'pre', text: guideText(e, 'tomorrow', today, out.length), dedupe_key: `pre:${e.id}:${e.start_date}`, snapshot: '' });
       capLeft--;
       if (!strong) left--;
     }
   }
   return out;
+}
+
+/** 文の書き方を変えたら上げる：まだ出していない今日の案内の下書きを、新しい文に1回だけ書きかえる */
+const WORD_VER = '2';
+export async function rewordDrafts(): Promise<number> {
+  const { getSetting, setSetting } = await import('../collect/run');
+  if ((await getSetting('x_word_ver', '')) === WORD_VER) return 0;
+  const today = todayJST();
+  const rows = await q<{ id: number; event_id: number; kind: string }>("SELECT id, event_id, kind FROM sns_posts WHERE status = 'draft' AND kind IN ('pre', 'today', 'gate') AND created_at >= $1 ORDER BY id", [Date.parse(`${today}T00:00:00+09:00`)]);
+  let n = 0;
+  for (const r of rows) {
+    const e = (await q<Ev>(`${EV_SELECT} AND e.id = $1`, [r.event_id]))[0];
+    if (!e) continue;
+    const text = r.kind === 'pre' ? guideText(e, 'tomorrow', today, n)
+      : r.kind === 'gate' || queueFor(e) === 'gate' ? gateText(e, today, r.kind === 'gate' ? gateTime(e, today)?.open ?? '' : '', n)
+        : isFest(e, today) ? festText(e, today, n) : guideText(e, 'today', today, n);
+    await q("UPDATE sns_posts SET text = $1, updated_at = $2 WHERE id = $3 AND status = 'draft'", [text, Date.now(), r.id]);
+    n++;
+  }
+  await setSetting('x_word_ver', WORD_VER);
+  return n;
 }
 
 /** 下書きを保存する。すでに同じキーがあれば何もしない。作った件数を返す */
@@ -454,7 +441,7 @@ export async function manualLiveText(eventId: number, hours = 2): Promise<{ text
   items.sort((a, b) => Number(b.created_at) - Number(a.created_at));
   const lines = [
     `【${e.name}｜現地の投稿 ${clockTime(Number(items[0].created_at))}時点】`,
-    `来場者の投稿${reps.length}件より（公式発表ではありません）`,
+    `参加者どうしの知らせ合い・${reps.length}件（公式発表ではありません）`,
     ...items.map((r) => `・${r.spot_name}：${r.label}（${clockTime(Number(r.created_at))}）`),
   ];
   return { text: post(lines, link(e, 'x_manual_live'), tags(e, 'live')), count: reps.length };

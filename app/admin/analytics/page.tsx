@@ -96,7 +96,7 @@ export default async function Analytics({ searchParams }: { searchParams: Promis
   const looked = new Map(lookups.map((l) => [l.query, l]));
   const SITE = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.evenow.jp';
   const askText = (r: { name: string; slug: string; hashtags: string | null }) =>
-    `#イベナウ ${eventTag(r) ?? ''}\n${r.name}に来ている方、駐車場・トイレの混み具合をワンタップで教えてください（登録不要）\n${SITE}/events/${r.slug}?ref=x`;
+    `#イベナウ ${eventTag(r) ?? ''}\n${r.name}の駐車場・トイレの混み具合を、参加者どうしで知らせ合いませんか？ ワンタップ・登録不要です\n${SITE}/events/${r.slug}?ref=x`;
   const diff = (now: number, before: number) => (before ? `${now >= before ? '+' : ''}${Math.round(((now - before) / before) * 100)}%` : '');
   const Stat = ({ label, value, sub }: { label: string; value: number; sub?: string }) => (
     <div><div className="muted small">{label}</div><div style={{ fontSize: 26, fontWeight: 800 }}>{value.toLocaleString()}</div>{sub && <div className="muted small">{sub}</div>}</div>

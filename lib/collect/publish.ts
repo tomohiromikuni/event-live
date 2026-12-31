@@ -2,6 +2,7 @@ import 'server-only';
 import { BIG_EVENT_SQL } from '../tempFacilities';
 import { one, q, tx, type Q } from '../db';
 import { todayJST } from '../dates';
+import { sameAct } from '../goods';
 import { finalDayOf } from '../tempSchedule';
 import { isLongRun } from '../priority';
 import { PREFECTURES } from '../prefectures';
@@ -144,6 +145,16 @@ export async function hasUsefulInfo(eventId: number): Promise<boolean> {
   return true;
 }
 
+/** 同じ都道府県・同じ会場・日が重なる・同じ出演者（同じ催し）のページが、もう公開されているか */
+export async function sameShowOut(eventId: number): Promise<boolean> {
+  const e = await one<{ name: string; venue_name: string | null; prefecture: string; start_date: string; end_date: string }>('SELECT name, venue_name, prefecture, start_date, end_date FROM events WHERE id = $1', [eventId]);
+  const key = (v: string | null) => (v ?? '').normalize('NFKC').replace(/[\s・（）()]/g, '').toLowerCase();
+  const v = key(e?.venue_name ?? '');
+  if (!e || v.length < 3) return false;
+  const list = await q<{ name: string; venue_name: string | null }>('SELECT name, venue_name FROM events WHERE published = 1 AND is_sample = 0 AND id <> $1 AND prefecture = $2 AND start_date <= $4 AND end_date >= $3', [eventId, e.prefecture, e.start_date, e.end_date]);
+  return list.some((x) => { const w = key(x.venue_name); return w.length >= 3 && (w.includes(v) || v.includes(w)) && sameAct(x.name, e.name); });
+}
+
 /** 自動で作ったイベントの公開・非公開を、載せられる情報の有無で決める（自動作成したもので、まだ終わっていないものだけ） */
 export async function settleAutoPublish(eventId: number): Promise<'published' | 'hidden' | null> {
   const ev = await one<{ auto_published: number; published: number; start_date: string; end_date: string; name: string; venue_name: string | null }>('SELECT auto_published, published, start_date, end_date, name, venue_name FROM events WHERE id = $1', [eventId]);
@@ -151,6 +162,8 @@ export async function settleAutoPublish(eventId: number): Promise<'published' | 
   // 掲載しない種類（展示・講座・小さな地域の行事など）は、情報があっても公開しない
   // 期間の長いもの（31日超・初詣の期間を除く）も公開しない（運営者の判断 2026-12）
   const ok = !notTarget(ev.name, ev.venue_name) && !isLongRun(ev.start_date, ev.end_date) && await hasUsefulInfo(eventId);
+  // 同じ公演のページがもう公開されていれば出さない（2026-12-31：会場の予定表から作ったページと二重になっていた）
+  if (ok && !ev.published && await sameShowOut(eventId)) return null;
   if (ok && !ev.published) { await q('UPDATE events SET published = 1, updated_at = $1 WHERE id = $2', [Date.now(), eventId]); return 'published'; }
   if (!ok && ev.published) { await q('UPDATE events SET published = 0, updated_at = $1 WHERE id = $2', [Date.now(), eventId]); return 'hidden'; }
   return null;

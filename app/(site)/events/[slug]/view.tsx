@@ -286,7 +286,7 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
     : `${e.start_date.slice(0, 4) !== thisYear ? `${e.start_date.slice(0, 4)}年 ` : ''}${md(e.start_date)}${e.end_date !== e.start_date ? `〜${md(e.end_date)}` : ''}`;
   const shareLines = isEn
     ? [e.name, `📅 ${fmt(e.start_date, e.end_date)}`, `📍 ${place}${lang === 'en' ? ', Japan' : ''}`, tx('Live parking & toilet status at the venue')]
-    : [e.name, `📅 ${fmtRange(e.start_date, e.end_date)}`, `📍 ${e.prefecture}${e.city}`, hall ? `${[gWord || (queue === 'gate' && '入場の列'), lockers?.places.length && 'コインロッカー', !goodsOnly && 'トイレ'].filter(Boolean).join('・')}の「今」をチェック！` : 'トイレ・駐車場の混雑や待ち時間をチェック！'];
+    : [e.name, `📅 ${fmtRange(e.start_date, e.end_date)}`, `📍 ${e.prefecture}${e.city}`, hall ? `${[gWord || (queue === 'gate' && '入場の列'), lockers?.places.length && 'コインロッカー', !goodsOnly && 'トイレ'].filter(Boolean).join('・')}の「今」を、参加者どうしで知らせ合うサイト` : 'トイレ・駐車場の混み具合を、参加者どうしで知らせ合うサイト'];
   const eventPath = `${prefix}/events/${e.slug}`;
   const liveTags = hashtagsFor({ ...raw!, genre_slug: genre.slug }, 'live');
   const talkTag = eventTag(raw!); // X で会話するときのイベント名のタグ

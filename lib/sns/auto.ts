@@ -1,6 +1,6 @@
 import 'server-only';
 import { q } from '../db';
-import { buildDrafts, saveDrafts } from './compose';
+import { buildDrafts, rewordDrafts, saveDrafts } from './compose';
 import { tryPost } from './post';
 import { snsSettings } from './settings';
 import { xReady } from './x';
@@ -28,6 +28,7 @@ export async function runSnsCron() {
   await q(`UPDATE sns_posts SET status = 'canceled', updated_at = $1 WHERE status = 'draft' AND (
       (kind IN ('pre', 'today') AND created_at < $2) OR (kind = 'live' AND created_at < $3) OR (kind = 'status' AND created_at < $4) OR (kind = 'new' AND created_at < $5) OR (kind = 'gate' AND created_at < $6))`,
     [now, dayStart, now - 3600_000, now - 7 * 86400_000, now - 2 * 86400_000, now - 90 * 60_000]).catch(() => {});
+  await rewordDrafts();
   const created = await saveDrafts(await buildDrafts(s));
   if (!s.autoPost) return { created, posted: 0, note: '自動投稿はOFF（下書きまで）' };
   if (!xReady()) return { created, posted: 0, note: 'X の認証情報が未設定' };

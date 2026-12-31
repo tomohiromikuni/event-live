@@ -913,6 +913,12 @@ UPDATE events SET lat = 33.88961, lng = 130.88548, loc_src = 'manual', city = '�
     await q("UPDATE events SET time_text = '1/10 17:00開演、1/11 17:00開演、1/12 16:00開演', updated_at = $1 WHERE slug = 'kyocera-dome-20270110' AND time_text LIKE '%1/11は休演日%'", [now]);
     await q("DELETE FROM app_settings WHERE key = 'tick_last_live_cal2'"); // ほかの祝日の公演も、次の定期実行ですぐ直す
   },
+  // V145：京セラドームの Snow Man・Hey! Say! JUMP も、同じ公演のページが2つあったので1つに（運営者の了承 2026-12-31）
+  async (q) => {
+    const { mergeEvents } = await import('./mergeEvents');
+    await mergeEvents(q, 'ev-mxqgupiofmt', 'kyocera-dome-20270104');
+    await mergeEvents(q, 'ev-mxqgupjtxd0', 'kyocera-dome-20270110');
+  },
 ];
 
 export type Param = string | number | null;
