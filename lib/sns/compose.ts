@@ -15,8 +15,8 @@ import { q } from '../db';
 import { addDays, todayJST } from '../dates';
 import { FRESH_MIN, clockTime } from '../freshness';
 import { cleanTag, hashtagsFor, OFFICIAL_TAG } from '../hashtags';
-import { liveTags } from '../liveTags';
-import { composePost } from '../share';
+import { cutVenue, liveTags } from '../liveTags';
+import { composePost, xLength } from '../share';
 import { consensus } from '../consensus';
 import { siteUrl } from '../site';
 import { hiddenCats } from '../hideCats';
@@ -51,13 +51,50 @@ function tags(e: Ev, ctx: 'tomorrow' | 'today' | 'live' | 'default') {
   return [OFFICIAL_TAG, ...(nameTag ? [nameTag] : []), ...rest].filter((t, i, a) => a.indexOf(t) === i).slice(0, 3);
 }
 const link = (e: Ev, ref: string) => `${siteUrl()}/events/${e.slug}?ref=${ref}`;
-/** 下書きの長さの上限（X の無料アカウントの上限 280＝日本語なら約140字。名前やタグで超えないよう余裕を持たせる） */
-export const DRAFT_LIMIT = 240;
-const post = (lines: string[], url: string, t: string[]) => {
-  const x = composePost(lines, url, t, DRAFT_LIMIT);
-  // 名前がとても長いときは「〜の方へ。」を外して、何のページかと呼びかけの行を残す
-  return lines[1]?.endsWith('方へ。') && lines.slice(2, 4).some((l) => l && !x.includes(l)) ? composePost([lines[0], ...lines.slice(2)], url, t, DRAFT_LIMIT) : x;
-};
+/** 下書きの長さの上限（X の無料アカウントの上限は 280。全角2・URL 23 で数える） */
+export const DRAFT_LIMIT = 278;
+const post = (lines: string[], url: string, t: string[]) => composePost(lines, url, t, 240);
+
+/** 見出し：【名前｜会場】（名前の中の会場名・「公演」は外してくり返さない。会場が分からない・長い・名前に入っているときは名前だけ） */
+export function headOf(e: Pick<Ev, 'name' | 'venue_name'>): string {
+  const full = (e.venue_name ?? '').trim(), v = full.replace(/\s*（[^）]*）.*$/, '').replace(/\s*第\d展示館$/, '').trim();
+  if (!v) return `【${e.name}】`;
+  const same = (x: string) => x.length >= 3 && (full.includes(x) || x.includes(v));
+  let n = e.name.replace(/\s*（([^）]+)）\s*$/, (m, x: string) => (same(x) ? '' : m));
+  const c = cutVenue(n.replace(/公演$/, '').trim());
+  const tail = n.match(/^(.+?)[ 　]([^ 　]+(?:[ 　](?:Hall|TOKYO|KOBE|ARENA))*)公演$/);
+  if (/公演$/.test(n) && n.replace(/公演$/, '').trim().endsWith(v)) n = n.replace(/公演$/, '').trim().slice(0, -v.length).trim();
+  else if (/公演$/.test(n) && c !== n.replace(/公演$/, '').trim()) n = c;
+  else if (tail && same(tail[2])) n = tail[1];
+  n = n.trim() || e.name;
+  return n.includes(v) || v.length > 16 || /[、・]|ほか|各所|周辺/.test(v) ? `【${e.name}】` : `【${n}｜${v}】`;
+}
+/** 「本日21:45開演！」：公式の開催時間に「開演」があり、まだ始まっていないときだけ時刻を書く。開場も分かれば一緒に */
+function whenLine(e: Ev, day: string, word: '本日' | '明日', nowMs = Date.now()): string {
+  const s = showTimes(e.time_text ?? '', day), t0 = Date.parse(`${day}T00:00:00+09:00`), f = (m: number) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
+  const ahead = (m: number) => t0 + m * 60_000 > nowMs, start = s.start.filter(ahead), open = s.open.filter(ahead);
+  if (!s.shows || !start.length || start.length > 3) return word === '本日' && e.start_date < day ? '開催中！' : `${word}開催！`;
+  return `${word}${start.length === 1 && open.length === 1 && open[0] < start[0] ? `${f(open[0])}開場・` : ''}${start.map(f).join('・')}開演！`;
+}
+/** その日の何番目かで文を変える番号。次の日は1つずれる */
+const turn = (day: string, n: number, len: number) => (Math.floor(Date.parse(day) / 86400_000) + n) % len;
+
+/**
+ * X の案内の文（運営者の見本・2026-12-31・v27.6）。どの種類の下書きも、これを使う：
+ * 【名前｜会場】／（空行）本日○時開演！／（空行）だれに向けた文か・何ができるか／（空行）呼びかけ／URL・タグ。
+ * 同じ文が続かないよう6通り。長いときは、タグを全部残せる短い言い方 → タグを3つに → 「〜方へ。」を外す、の順で収める。
+ */
+function together(e: Ev, i: number, o: { when: string; to: string; see: string; tell: string; who?: string; tags: string[] }): string {
+  const who = o.who ?? '参加者';
+  const long = [`${o.see}など、${who}同士でリアルタイムに情報を共有できます！`, `${o.see.replace(/の混雑状況$/, '')}の「いま」を、${who}同士でリアルタイムに共有できます！`, `${o.see}がリアルタイムにわかる、${who}同士の共有ページです！`][i % 3];
+  const short = `${o.see}を、${who}同士で共有できます！`;
+  const call = i % 2 ? `${o.tell}、次の人に教えてあげよう！` : '現地の状況を投稿して、みんなで共有しよう！';
+  const url = link(e, 'x_auto'), head = headOf(e), all = o.tags.length;
+  const make = (body: string, to: string, call: string, n: number) => `${head}\n\n${o.when}\n\n${to ? `${to}\n` : ''}${body}\n\n${call}\n${url}\n${o.tags.slice(0, n).join(' ')}`;
+  const c2 = i % 2 ? call : 'みんなで共有しよう！';
+  const tries = [...(i % 2 ? [] : [make(long, o.to, '現地の状況を投稿して、みんなで情報を共有しよう！', all)]), make(long, o.to, call, all), make(short, o.to, call, all), make(short, o.to, call, 3), make(short, o.to, c2, 3), make(short, '', c2, 3), make(short, '', c2, 2)];
+  return tries.find((x) => xLength(x) <= DRAFT_LIMIT) ?? composePost([head, o.when, short, c2], url, o.tags.slice(0, 2), DRAFT_LIMIT);
+}
 
 /** 公式情報があるものだけを「まとめています」と書く（無いものを書くと誤解させるため） */
 function topics(e: Ev) {
@@ -66,26 +103,13 @@ function topics(e: Ev) {
 
 /** 車で来られない・駐車場が無いと公式が案内しているもの（駐車場をすすめない） */
 export const noCar = (e: Pick<Ev, 'notice' | 'parking_info'>) => /(駐車場はありません|駐車場(は|が)?(ない|無い|なし|無し)|駐車場はなく|(車|バイク)[^／。]*(お断り|禁止|控え|遠慮|できません))/.test(`${e.notice}／${e.parking_info}`);
-/** その日の何番目かで文を変える番号。次の日は1つずれる */
-const turn = (day: string, n: number, len: number) => (Math.floor(Date.parse(day) / 86400_000) + n) % len;
-
-/**
- * X の案内の文（運営者が選んだ書き方・2026-12-31・v27.4）。どの種類の下書きも、これを使う：
- * ①だれに向けた文か ②何がわかるページか ③呼びかけ＝「参加者みんなで共有しよう！」と「並んだら、次の人に教えてあげよう！」を交互に（②は3通り＝合わせて6通り）。
- * who＝だれみんなで、when＝いつ教えるか
- */
-function togetherLines(see: string, i: number, o: { to?: string; who?: string; when?: string; extra?: string } = {}): string[] {
-  const share = `${o.who ?? '参加者'}みんなで共有しよう！`, tell = `${o.when ?? '並んだら'}、次の人に教えてあげよう！`;
-  const now = `${see}の「いま」がわかります。`, page = `${see}がわかるページです。`, here = `${see}は、ここで見られます。`;
-  return [o.to ?? 'これから会場に向かう方へ。', ...[[now, share], [page, tell], [here, share], [now, tell], [page, share], [here, tell]][i % 6], o.extra ?? ''];
-}
 /** ふつうのイベント（花火・祭り・初詣など）の案内。n＝その日の何件目か */
 function guideText(e: Ev, ctx: 'tomorrow' | 'today', day: string, n: number) {
   const pray = queueFor(e) === 'pray', wc = !hiddenCats(e.hide_cats).has('toilet');
-  const see = [pray && '参拝の列', !noCar(e) && '駐車場', wc && 'トイレ'].filter(Boolean).join('・').replace(/^$/, '会場まわり') + 'の混み具合';
-  const t = topics(e).join('・');
-  const when = ctx === 'tomorrow' ? '明日開催' : e.start_date < day ? '開催中' : '本日開催';
-  return post([`【${e.name}｜${when}】`, ...togetherLines(see, turn(day, n, 6), { to: pray ? (ctx === 'tomorrow' ? '明日、参拝に行く方へ。' : 'これから参拝に行く方へ。') : ctx === 'tomorrow' ? '明日、会場に行く方へ。' : undefined, who: pray ? '参拝する' : undefined, when: '着いたら', extra: t && `${t}の公式の案内ものせています。` })], link(e, 'x_auto'), tags(e, ctx));
+  const see = [pray && '参拝の列', !noCar(e) && '駐車場', wc && 'トイレ'].filter(Boolean).join('・').replace(/^$/, '会場まわり') + 'の混雑状況';
+  const tm = ctx === 'tomorrow';
+  return together(e, turn(day, n, 6), { when: whenLine(e, tm ? addDays(day, 1) : day, tm ? '明日' : '本日'), see, tell: '着いたら', who: pray ? '参拝者' : undefined, tags: tags(e, ctx),
+    to: pray ? (tm ? '明日、参拝に行く方へ。' : 'これから参拝に行く方へ。') : tm ? '明日、会場に行く方へ。' : 'これから会場に行く方へ。' });
 }
 
 /**
@@ -118,12 +142,12 @@ export function festText(e: Ev, today: string, n = 0) {
   const last = today === e.end_date;
   const wc = !hiddenCats(e.hide_cats).has('toilet');
   const goods = hasGoods({ ...e, venue_name: e.venue_name ?? '' });
-  const see = goods ? (wc ? 'グッズ売り場・トイレの列' : 'グッズ売り場の列') : wc ? 'トイレの列' : '駐車場の空き';
-  const head = `【${e.name}｜${e.start_date === e.end_date ? '本日開催' : last ? '最終日' : '開催中'}】`;
-  const v = togetherLines(see, turn(today, n * 2, 6));
+  const see = (goods ? (wc ? 'グッズ列やトイレ列' : 'グッズ列') : wc ? 'トイレ列' : '駐車場') + 'の混雑状況';
   const cdj = e.name.match(/COUNTDOWN JAPAN\s*(\d\d)\/(\d\d)/i); // 毎年変わる：26/27 → #CDJ2627
   const tag = cdj ? `#CDJ${cdj[1]}${cdj[2]}` : SHORT_TAG.find(([re]) => re.test(e.name))?.[1];
-  return post([head, ...v], link(e, 'x_auto'), tag ? [OFFICIAL_TAG, tag] : liveTags(e.name).length ? tags(e, 'today') : tags(e, 'today').slice(0, 2));
+  const w = whenLine(e, today, '本日');
+  return together(e, turn(today, n * 2 + (n % 2), 6), { when: last && w === '開催中！' ? '本日最終日！' : w, to: 'これから会場に行く方へ。', see, tell: '並んだら',
+    tags: tag ? [OFFICIAL_TAG, tag] : liveTags(e.name).length ? tags(e, 'today') : tags(e, 'today').slice(0, 2) });
 }
 
 /**
@@ -141,11 +165,11 @@ export function gateTime(e: Pick<Ev, 'name' | 'genre_slug' | 'venue_name' | 'tim
 }
 export function gateText(e: Ev, today: string, open: string, n = 0) {
   const goods = hasGoods({ ...e, venue_name: e.venue_name ?? '' }), shops = goodsShops(e.goods_shops);
-  const see = `入場の列${goods ? (shops.length && shops.every(isPickup) ? '・グッズ受け取りの列' : '・グッズの列') : ''}`;
-  const v = togetherLines(see, turn(today, n, 6));
+  const see = `入場列${goods ? (shops.length && shops.every(isPickup) ? 'やグッズ受け取り列' : 'やグッズ列') : ''}の混雑状況`;
   const cdj = e.name.match(/COUNTDOWN JAPAN\s*(\d\d)\/(\d\d)/i);
   const tag = cdj ? `#CDJ${cdj[1]}${cdj[2]}` : SHORT_TAG.find(([re]) => re.test(e.name))?.[1];
-  return post([`【${e.name}｜${open ? `本日 ${open}開場` : '本日開催'}】`, ...v], link(e, 'x_auto'), tag ? [OFFICIAL_TAG, tag] : goodsTags({ ...e, venue_name: e.venue_name ?? '' }));
+  const w = whenLine(e, today, '本日');
+  return together(e, turn(today, n, 6), { when: open && !/開演/.test(w) ? `本日${open}開場！` : w, to: 'これから会場に行く方へ。', see, tell: '並んだら', tags: tag ? [OFFICIAL_TAG, tag] : goodsTags({ ...e, venue_name: e.venue_name ?? '' }) });
 }
 /** 今日の「入場の1時間前」の予定（スマホの管理ページに、いつできるかを出す） */
 export async function gatePlan(today = todayJST()): Promise<{ e: Ev; at: number; open: string }[]> {
@@ -163,9 +187,8 @@ export async function gatePlan(today = todayJST()): Promise<{ e: Ev; at: number;
 export const HOME_DAILY = 8;
 export function homeText(e: Ev, day: string, n = 0) {
   const st = homeShops({ ...e, venue_name: e.venue_name ?? '' }).filter((s) => s.startsWith('q:st:')).map((s) => s.slice(5));
-  const see = `${st.length ? `${st.join('・')}と` : ''}会場の出口の混雑`;
-  const v = togetherLines(see, turn(day, n, 6), { to: 'これから帰る方へ。', when: '先に出たら' });
-  return post([`【${e.name}｜帰りの混雑】`, ...v], link(e, 'x_auto'), goodsTags({ ...e, venue_name: e.venue_name ?? '' }));
+  const see = `${st.length ? `${st.join('・')}や` : ''}会場の出口の混雑状況`;
+  return together(e, turn(day, n, 6), { when: '帰りの混雑情報はこちら！', to: 'これから帰る方へ。', see, tell: '先に出たら', tags: goodsTags({ ...e, venue_name: e.venue_name ?? '' }) });
 }
 /** 「終わるころ」の予定（at＝ページが「帰り」に切り替わる時刻）。昨日始まって0時をすぎるものも */
 export async function homePlan(today = todayJST()): Promise<{ e: Ev; at: number; day: string }[]> {
@@ -420,7 +443,7 @@ export async function buildDrafts(opts: { liveMinUsers: number; liveGapMin: numb
 }
 
 /** 文の書き方を変えたら上げる：まだ出していない今日の案内の下書きを、新しい文に1回だけ書きかえる */
-const WORD_VER = '4';
+const WORD_VER = '5';
 export async function rewordDrafts(): Promise<number> {
   const { getSetting, setSetting } = await import('../collect/run');
   if ((await getSetting('x_word_ver', '')) === WORD_VER) return 0;
@@ -544,8 +567,8 @@ function againText(e: Ev, today: string, nowMs: number, off: Set<string>): ((n: 
     if (p === 'home') return homeNow(nowMs, info) ? (n) => homeText(e, today, n) : null;
     const g = gateTime(e, today); // 開場をすぎたら「○時開場」とは書かない
     if (p !== 'show') return (n) => gateText(e, today, g && g.at > nowMs ? g.open : '', n);
-    const f = floorOf(v), see = [f && !off.has(f.key) && 'トイレの列', hasGoods(v) && 'グッズの列'].filter(Boolean).join('と') || '会場の混み具合';
-    return (n) => post([`【${e.name}｜${e.genre_slug === 'sports' ? '試合中' : '公演中'}】`, ...togetherLines(see, turn(today, n, 6), { to: 'いま会場にいる方へ。' })], link(e, 'x_auto'), goodsTags(v));
+    const f = floorOf(v), see = ([f && !off.has(f.key) && 'トイレ列', hasGoods(v) && 'グッズ列'].filter(Boolean).join('や') || '会場') + 'の混雑状況';
+    return (n) => together(e, turn(today, n, 6), { when: `ただいま${e.genre_slug === 'sports' ? '試合中' : '公演中'}！`, to: 'いま会場にいる方へ。', see, tell: '並んだら', tags: goodsTags(v) });
   }
   if (end.length && nowMs > Date.parse(`${today}T00:00:00+09:00`) + Math.max(...end) * 60_000) return null;
   return isFest(e, today) ? (n) => festText(e, today, n) : (n) => guideText(e, 'today', today, n);
