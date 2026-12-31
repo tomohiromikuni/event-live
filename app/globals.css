@@ -1500,6 +1500,8 @@ details.tc-off[open] > summary { margin-bottom: 4px; }
 /* 一覧の行：状況の札の下に小さく「何分前」（投稿があっても行の高さを変えない・2026-12） */
 .tc-st { display: flex; flex-direction: column; align-items: center; gap: 2px; flex-shrink: 0; }
 .tc-st .tc-ago { font-size: 11px; font-weight: 800; color: #5b5470; white-space: nowrap; }
+.tc-st.last { align-items: flex-end; gap: 0; color: #5b556e; line-height: 1.3; }
+.tc-st.last b { font-size: 13px; font-weight: 700; } .tc-st.last small { font-size: 11px; font-weight: 700; white-space: nowrap; }
 .tc-st .tc-ago.old { color: #c2410c; }
 /* 毎年開催の終了ページ：前回の駐車場・トイレ（参考・2026-12） */
 .ended-prev h2 { font-size: 18px; margin: 0 0 6px; }

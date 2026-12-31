@@ -8,7 +8,7 @@ import dynamic from 'next/dynamic';
 import { createPortal } from 'react-dom';
 import KindIcon from '@/components/Icon';
 import { iconHtml } from '@/lib/icons';
-import { ageMinutes, clockTime, FRESH_MIN, freshness, levelColor, relTime } from '@/lib/freshness';
+import { ageMinutes, clockTime, FEED_HOURS, FRESH_MIN, LAST_HOURS, freshness, levelColor, relTime } from '@/lib/freshness';
 import { fixedSex, sexSees, withSex, type VoteSex } from '@/lib/toiletSex';
 import { consensus, consensusNote, type Consensus } from '@/lib/consensus';
 import { makeT, makeTx, relTimeL, trAuto, trLabel, type Lang, type T } from '@/lib/i18n';
@@ -414,6 +414,17 @@ export default function EventLive(p: Props) {
   const setToiletSex = (v: 'female' | 'male') => { setToiletSexState(v); setSexAsk(false); try { localStorage.setItem('evenow_toilet_sex', v); } catch { /* 覚えられなくてもよい */ } };
   const statusBySpot = toiletSex === 'male' ? statusM : statusF;
   const latestBySpot = useMemo(() => new Map([...statusBySpot].map(([id, c]) => [id, c.report])), [statusBySpot]);
+  /** 1時間をすぎたトイレの「最後の投稿」（選んでいる女性用／男性用のほう）。いまの状況には使わず、薄い字で出す（グッズの列と同じ・運営者の依頼 2026-12-31） */
+  const lastToilet = useMemo(() => {
+    const m = new Map<number, Report>();
+    for (const r of reports) {
+      const s = spotById.get(r.spot_id);
+      if (!s || catById.get(s.category_id)?.slug !== 'toilet' || now - r.created_at >= LAST_HOURS * 3600_000 || !(sexSees(r.sex, toiletSex === 'male' ? 'm' : 'f') || hasFixedSex(s))) continue;
+      if ((m.get(s.id)?.created_at ?? 0) < r.created_at) m.set(s.id, r);
+    }
+    for (const [id, r] of m) if (ageMinutes(r.created_at, now) < 60) m.delete(id);
+    return m;
+  }, [reports, now, spotById, catById, toiletSex]);
 
   // 公開マップは簡易表示：施設は決まった種類だけ、エリアは四角に簡略化、線は出さない（lib/shapes.ts）
   // 屋台・飲食のエリアも地図に出さない（屋台は扱わない）
@@ -480,9 +491,9 @@ export default function EventLive(p: Props) {
       html: `<span class="mk${old ? ' stale' : ''} s-${floorSex(x) || floorKind}" style="border-color:${levelColor(r?.level)}">${floorIcon(floorSex(x) || floorKind)}${badge}</span>` };
   });
   // 館内図の上の呼びかけ（運営者の判断 2026-12-29）。中止・延期・「今日は終了」の日は出さない。投稿の数は手元にある分＝3時間以内（lib/freshness.ts の FEED_HOURS）
-  const floorIds = new Set(floorSpots.map((s) => s.id)), floorReports = reports.filter((r) => floorIds.has(r.spot_id));
-  const floorLast = floorReports.reduce((m, r) => Math.max(m, r.created_at), 0);
-  const floorShare = p.postable ? { main: FT.share[lang], sub: floorLast ? FT.shareNow[lang].replace('{n}', String(floorReports.length)).replace('{t}', rel(floorLast, now)) : FT.shareHow[lang] }
+  const floorIds = new Set(floorSpots.map((s) => s.id)), floorAll = reports.filter((r) => floorIds.has(r.spot_id)), floorReports = floorAll.filter((r) => now - r.created_at < FEED_HOURS * 3600_000);
+  const floorLast = floorAll.reduce((m, r) => Math.max(m, r.created_at), 0);
+  const floorShare = p.postable ? { main: FT.share[lang], sub: floorReports.length ? FT.shareNow[lang].replace('{n}', String(floorReports.length)).replace('{t}', rel(floorLast, now)) : FT.shareHow[lang] }
     : p.soon ? { main: FT.shareSoon[lang], sub: FT.shareSoonHow[lang] } : undefined;
   const openFloor = () => {
     if (!venueDive(document.getElementById('map'), 'in', () => { setFloorMove('dive'); setFloorOpen(true); })) { setFloorMove(''); setFloorOpen(true); }
@@ -631,17 +642,19 @@ export default function EventLive(p: Props) {
   const selCat = sel ? catById.get(sel.category_id) : undefined;
   const selFloor = sel?.source === 'venue' ? floorToilet(sel.ext_id) : undefined; // 館内図のトイレ
   const selSplit = !!sel && selCat?.slug === 'toilet' && fixedSex(sel) === null; // 女性用と男性用の両方があるトイレ
-  const selLatest = sel ? latestBySpot.get(sel.id) : undefined;
+  const selLast = sel ? lastToilet.get(sel.id) : undefined; // 1時間をすぎた最後の投稿（トイレ）
+  const selLatest = sel ? selLast ?? latestBySpot.get(sel.id) : undefined;
   const selPosts = sel ? reports.filter((r) => r.spot_id === sel.id && (sexSees(r.sex, toiletSex === 'male' ? 'm' : 'f') || hasFixedSex(sel))).slice(0, 5) : [];
   const fresh = reports.filter((r) => spotById.has(r.spot_id) && freshness(r.created_at, now) === 'fresh');
   const newest = reports.find((r) => spotById.has(r.spot_id));
 
   /** 状況のピル（投稿なし・古い情報も同じ見た目で） */
   const pill = (latest: Report | undefined) => latest
-    ? <span className={`status-pill ${freshness(latest.created_at, now) === 'stale' ? 'stale' : ''}`} style={{ background: levelColor(latest.level) }}>{latest.label}</span>
+    ? <span className={`status-pill ${freshness(latest.created_at, now) !== 'fresh' ? 'stale' : ''}`} style={{ background: levelColor(latest.level) }}>{latest.label}</span>
     : <span className="status-pill none">{t('投稿なし')}</span>;
   const when = (s: Spot, latest: Report | undefined) => {
     const c = statusBySpot.get(s.id);
+    if (latest && lastToilet.get(s.id) === latest) return <>{FT.lastPost[lang]} {rel(latest.created_at, now)}</>;
     if (!latest || !c) return '';
     // 何分前かを太字で目立たせる（古い情報はオレンジ＋⚠️）
     if (c.stale) return lang !== 'ja' ? <strong className="ago old">{makeTx(lang)('⚠️ from {t}', { t: rel(latest.created_at, now) })}</strong> : <><strong className="ago old">⚠️ {rel(latest.created_at, now)}</strong>の情報</>;
@@ -759,10 +772,11 @@ export default function EventLive(p: Props) {
         const official = p.official?.[tp.id]?.trim() ?? '';
         if (hiddenSet.has(tp.id) || (!spots.length && !official && !tp.always)) return null;
         const cat = p.categories.find((c) => (tp.cats as readonly string[]).includes(c.slug));
+        const postAt = (s: Spot) => (latestBySpot.get(s.id) ?? lastToilet.get(s.id))?.created_at ?? 0;
         // 並び：投稿がある場所（新しい順）→ 投稿がない場所（登録順）。多いときは3か所まで出して残りは畳む
         // 現在地があれば、自分から近い順（位置が分からないものは最後）
         const all = !inside && (me || distBase) ? [...spots].sort((a, b) => distOf(a) - distOf(b) || a.sort - b.sort)
-          : [...spots].sort((a, b) => (latestBySpot.get(b.id)?.created_at ?? 0) - (latestBySpot.get(a.id)?.created_at ?? 0) || a.sort - b.sort);
+          : [...spots].sort((a, b) => (postAt(b) - postAt(a)) || a.sort - b.sort);
         // 案T3（運営者の判断・2026-11）：公式の臨時・仮設を一番上にまとめて全部出し、その下に「ふだんの〜」（近い順・多ければ畳む）
         const temps = all.filter(isTemp);
         const sorted = all.filter((s) => !isTemp(s) && (!inside || floorFit(floorSex(floorToilet(s.ext_id) ?? { name: '' }), floorKind)));
@@ -783,19 +797,19 @@ export default function EventLive(p: Props) {
         const areaHead = lang === 'ja' && p.areaName && p.areaName.length <= 8 && tp.id !== 'shuttle';
         const tempLabel = areaHead ? `${p.areaName}の${tp.id === 'toilet' ? '仮設トイレ' : '臨時駐車場'}` : t(tempTitle);
         const row = (s: Spot, temp = false) => {
-          const latest = latestBySpot.get(s.id);
+          const last = lastToilet.get(s.id), latest = last ? undefined : latestBySpot.get(s.id);
           return (
             <button key={s.id} id={`spot-${s.id}`} className={`tc-row spot-item ${inside ? 'in-row' : ''} ${temp ? 'temp-row' : ''} ${highlight === s.id ? 'highlight' : ''}`} onClick={() => setSelected(s.id)}>
               <span className="tc-name"><span className="spot-name">{!temp && !inside && (() => { const tg = originTag(s, catById.get(s.category_id)?.slug, pins[s.id], t); return tg ? <span className={`origin-tag ${tg.cls}`}>{tg.text}</span> : null; })()}{nearestId === s.id && <span className="origin-tag nearest">{t('いちばん近い')}</span>}{inside ? floorTitle(nameParts(s).title) : nameParts(s).title}</span>
                 {inside && floorToilet(s.ext_id) ? <FloorFacts toilet={floorToilet(s.ext_id)!} lang={lang} list /> : <Chips s={s} />}{/* 「投稿なし」は出さない（運営者の依頼 2026-12：くり返しで読みにくい） */}{staffBadge(s.id)}
                 {temp && (() => { const src = srcOf(s, p.officialUrl); return src ? <span className="src-line">{lang === 'ja' ? `出典：${src.host}${src.date ? `・${src.date} 確認` : ''}` : `Source: ${src.host}${src.date ? ` (${src.date})` : ''}`}</span> : null; })()}</span>
               {/* 投稿があっても行の高さを変えない（運営者の依頼 2026-12）：状況の札の下に小さく「何分前」だけ。「1人の投稿」「あなたの投稿」はシートで */}
-              {latest && <span className="tc-st">{pill(latest)}<small className={`tc-ago ${statusBySpot.get(s.id)?.stale ? 'old' : ''}`}>{statusBySpot.get(s.id)?.stale ? '⚠️ ' : ''}{rel(latest.created_at, now)}</small></span>}<span className="tc-arrow" aria-hidden>›</span>
+              {latest && <span className="tc-st">{pill(latest)}<small className={`tc-ago ${statusBySpot.get(s.id)?.stale ? 'old' : ''}`}>{statusBySpot.get(s.id)?.stale ? '⚠️ ' : ''}{rel(latest.created_at, now)}</small></span>}{last && <span className="tc-st last"><b>{lab(last.label)}</b><small>{FT.lastPost[lang]}</small><small>{rel(last.created_at, now)}</small></span>}<span className="tc-arrow" aria-hidden>›</span>
             </button>
           );
         };
         const single = spots.length === 1 ? spots[0] : undefined;
-        const singleLatest = single ? latestBySpot.get(single.id) : undefined;
+        const singleLatest = single ? lastToilet.get(single.id) ?? latestBySpot.get(single.id) : undefined;
         return (
           <div key={tp.id} className={`topic-card colored ${inside || tab === tp.id ? '' : 'tab-off'}`} role={inside ? undefined : 'tabpanel'} id={`topic-${tp.id}${out && tp.id === 'toilet' ? '-out' : ''}`} style={{ ['--c' as string]: cat?.color ?? '#64748b', scrollMarginTop: 70 }}>
             <div className="tc-head">
@@ -985,7 +999,7 @@ export default function EventLive(p: Props) {
             const n = p.spots.filter((s) => s.source === 'venue').length;
             return (
               <button type="button" className="hall-t" aria-expanded={toiletOpen} aria-controls="inside" onClick={() => setToiletOpen(!toiletOpen)}>
-                <i aria-hidden>🚻</i><span><b>{p.postable ? 'いまのトイレの列' : '館内のトイレ'}</b><small>{r ? `${floorTitle(p.spots.find((s) => s.id === r.spot_id)?.name ?? '')}` : !p.postable ? `${n}か所・館内図で見る${p.soon ? '・当日は列の様子も' : ''}` : floorLast ? `最新の投稿 ${rel(floorLast, now)}・いまの様子は？` : 'まだ投稿なし・最初の1人になりませんか？'}</small></span>
+                <i aria-hidden>🚻</i><span><b>{p.postable ? 'いまのトイレの列' : '館内のトイレ'}</b><small>{r ? `${floorTitle(p.spots.find((s) => s.id === r.spot_id)?.name ?? '')}` : !p.postable ? `${n}か所・館内図で見る${p.soon ? '・当日は列の様子も' : ''}` : floorLast ? `最後の投稿 ${rel(floorLast, now)}・${lab(floorAll.find((x) => x.created_at === floorLast)?.label ?? '')}` : 'まだ投稿なし・最初の1人になりませんか？'}</small></span>
                 {r && <span className="gd-v"><b style={{ background: levelColor(r.level) }}>{lab(r.label)}</b><small>{rel(r.created_at, now)}</small></span>}<em aria-hidden style={{ fontStyle: 'normal' }}>{toiletOpen ? '▴' : '▾'}</em>
               </button>
             );
@@ -1115,12 +1129,12 @@ export default function EventLive(p: Props) {
                 {(() => {
                   const c = statusBySpot.get(sel.id);
                   if (!selLatest) return <div className="now-card none">{t('まだ投稿はありません')}</div>;
-                  const old = freshness(selLatest.created_at, now) === 'stale';
+                  const old = freshness(selLatest.created_at, now) !== 'fresh';
                   return (
                     <div className={`now-card ${old ? 'old' : ''}`}>
                       <span className="now-pill" style={{ background: old ? '#94a3b8' : levelColor(selLatest.level) }}>{lab(selLatest.label)}</span>
-                      <span className="now-ago"><strong>{old && '⚠️ '}{rel(selLatest.created_at, now)}</strong>
-                        <small>{old ? t('古い情報') : c ? consensusNote(c, lang, lab) : ''}</small></span>
+                      <span className="now-ago"><strong>{old && !selLast && '⚠️ '}{rel(selLatest.created_at, now)}</strong>
+                        <small>{selLast ? FT.lastPost[lang] : old ? t('古い情報') : c ? consensusNote(c, lang, lab) : ''}</small></span>
                     </div>
                   );
                 })()}
@@ -1137,7 +1151,7 @@ export default function EventLive(p: Props) {
                     <div className="sheet-post">
                     {/* 開いたタブ（女性用／男性用）のほうに投稿する。切り替えは置かず、どちらかの印だけ（運営者の判断 2026-12-27） */}
                     <div className="sheet-now"><span className="sn-l">{selSplit && <SexMark sex={toiletSex === 'male' ? 'm' : 'f'} lang={lang} />}{t('いま見た状況をタップ')}</span>
-                      {selLatest && <span className="sheet-now-val">{freshness(selLatest.created_at, now) === 'stale' ? '⚠️ ' : <i style={{ background: levelColor(selLatest.level) }} />}{lab(selLatest.label).split(/[・（(]/)[0]} {rel(selLatest.created_at, now)}</span>}</div>
+                      {selLatest && !selLast && <span className="sheet-now-val">{freshness(selLatest.created_at, now) === 'stale' ? '⚠️ ' : <i style={{ background: levelColor(selLatest.level) }} />}{lab(selLatest.label).split(/[・（(]/)[0]} {rel(selLatest.created_at, now)}</span>}</div>
                     {/* 信号機の帯：色だけで分かるように横一列（緑→オレンジ→赤） */}
                     <div className="option-band" role="group" aria-label={t('あなたが見た、いまの状況は？')}>
                       {selCat.options.map((o) => {

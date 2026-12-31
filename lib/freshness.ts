@@ -8,6 +8,8 @@ export const FRESH_MIN = 30;
 export const EXPIRE_MIN = 90;
 /** フィードに表示する投稿の範囲 */
 export const FEED_HOURS = 3;
+/** 1時間をすぎたトイレの投稿を「最後の投稿 ○時間○分前」として薄く残す時間（グッズの列と同じ・運営者の依頼 2026-12-31） */
+export const LAST_HOURS = 6;
 
 export type Freshness = 'fresh' | 'stale' | 'expired';
 

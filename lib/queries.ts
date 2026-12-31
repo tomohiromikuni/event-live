@@ -4,7 +4,7 @@ import { cache } from 'react';
 import { consensus } from './consensus';
 import { one, q, type Param } from './db';
 import { addDays, todayJST, weekendRange } from './dates';
-import { FEED_HOURS, FRESH_MIN } from './freshness';
+import { FEED_HOURS, FRESH_MIN, LAST_HOURS } from './freshness';
 import type { MapShape } from './shapes';
 import { dedupeSpots } from './dedupe';
 import { floorInside } from './venueFloor';
@@ -208,7 +208,7 @@ export function eventSpots(eventId: number): Promise<Spot[]> {
   return q<Spot>(`SELECT * FROM spots WHERE event_id = $1 AND source <> 'venue_off' ORDER BY sort, id`, [eventId]);
 }
 
-/** リアルタイム表示用の投稿（非表示を除く直近 FEED_HOURS 時間） */
+/** リアルタイム表示用の投稿（非表示を除く直近 FEED_HOURS 時間）。トイレは、場所と男女ごとの最後の1件を LAST_HOURS 時間まで残す */
 /** 投稿者の見分け用ハッシュの塩（匿名IDを外から逆算できないように） */
 const WHO_SALT = process.env.IP_HASH_SALT || process.env.ADMIN_SECRET || 'evenow-who';
 
@@ -217,8 +217,10 @@ export function recentReports(eventId: number, cid?: string | null): Promise<Rep
   // mine: 閲覧しているブラウザ自身の投稿か（匿名IDは返さず、真偽だけを返す）
   return q<Report>(`SELECT id, event_id, spot_id, value, label, level, created_at, flag_count, sex, (client_id = $3) AS mine,
       substr(md5(client_id || $4), 1, 10) AS who FROM reports
-    WHERE event_id = $1 AND hidden = 0 AND created_at >= $2 ORDER BY created_at DESC LIMIT 300`,
-    [eventId, Date.now() - FEED_HOURS * 3600_000, cid ?? '', WHO_SALT]);
+    WHERE event_id = $1 AND hidden = 0 AND (created_at >= $2 OR id IN (SELECT DISTINCT ON (r.spot_id, r.sex) r.id FROM reports r
+      JOIN spots s ON s.id = r.spot_id JOIN spot_categories c ON c.id = s.category_id AND c.slug = 'toilet'
+      WHERE r.event_id = $1 AND r.hidden = 0 AND r.created_at >= $5 ORDER BY r.spot_id, r.sex, r.created_at DESC)) ORDER BY created_at DESC LIMIT 300`,
+    [eventId, Date.now() - FEED_HOURS * 3600_000, cid ?? '', WHO_SALT, Date.now() - LAST_HOURS * 3600_000]);
 }
 
 /**
