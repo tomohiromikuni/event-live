@@ -22,7 +22,7 @@ export async function tryPost(id: number): Promise<string | null> {
   };
   // 古くなった内容は投稿しない
   if (!p.published) return stale('イベントが非公開になっています');
-  if (p.kind === 'pre' && addDays(today, 1) !== p.start_date) return stale('前日案内の日を過ぎました');
+  if (p.kind === 'pre' && !(p.start_date <= addDays(today, 1) && addDays(today, 1) <= p.end_date)) return stale('前日案内の日を過ぎました');
   if (p.kind === 'today' && !(p.start_date <= today && today <= p.end_date)) return stale('開催日ではなくなりました');
   if ((p.kind === 'pre' || p.kind === 'today') && p.ev_status !== 'scheduled') return stale('開催状況が変わりました（中止・延期）');
   if (p.kind === 'live') {

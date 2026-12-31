@@ -1,9 +1,9 @@
 import { goodsShops, goodsTags, hasGoods, isPickup, sameAct } from '../goods';
 import { queueFor } from '../queues';
-import { gateWindows, showTimes } from '../gateFirst';
+import { gateWindows, noShow, showTimes } from '../gateFirst';
 import { homeNow, phaseAt } from '../livePhase';
 import { floorsOff } from '../venueFloor';
-import { floorOf, hallPage } from '../hall';
+import { floorOf, hallPage, isHallGenre, lockersOf } from '../hall';
 import { homeShops, homeWindowsOf } from '../homeward';
 import { isLockerShop, lockerName } from '../lockers';
 import { withSex } from '../toiletSex';
@@ -117,6 +117,26 @@ function fromLine(e: Ev, on: string, word: '本日' | '明日', nowMs = Date.now
   if (e.start_date !== e.end_date || s.shows || s.open.length || s.start.length !== 1 || !lead || Number(lead[1]) * 60 + Number(lead[2]) !== m || Date.parse(`${on}T00:00:00+09:00`) + m * 60_000 <= nowMs) return whenLine(e, on, word, nowMs);
   return `${word}${lead[1]}:${lead[2]}から！`;
 }
+/**
+ * 前日の案内（運営者の見本 2026-12-31）：【名前】→「いよいよ明日開催！」→「○○などの情報をまとめています。」→「当日は来場者が投稿する、グッズ列・入場列などの混雑情報も確認できます！」
+ * 書くのは、そのページに本当に載っているものだけ（ライブ・試合のページに駐車場は載せていない）。off＝館内図を消してある会場
+ */
+export function preText(e: Ev, today: string, n = 0, off: Set<string> = new Set()): string {
+  const v = { ...e, venue_name: e.venue_name ?? '' }, hide = hiddenCats(e.hide_cats), on = addDays(today, 1), i = turn(today, n, 3);
+  const hall = hallPage(v), f = floorOf(v), wc = !hide.has('toilet') && (hall ? !!f && !off.has(f.key) : true), line = queueFor(e);
+  const shops = goodsShops(e.goods_shops), goods = hasGoods(v) && (shops.length && shops.every(isPickup) ? 'グッズ受け取り列' : 'グッズ列');
+  const info = (hall ? [wc && '館内トイレの場所', !!lockersOf(v)?.places.length && 'コインロッカー', !!e.time_text && '開演時間'.replace('開演', /開演/.test(e.time_text) ? '開演' : '開催')]
+    : [!noCar(e) && '駐車場', !hide.has('shuttle') && !!e.shuttle_info && 'シャトルバス', !!e.traffic_info && '交通規制', wc && 'トイレ']).filter(Boolean) as string[];
+  const lines = [goods, line === 'gate' && '入場列', line === 'pray' && '参拝列', hall ? wc && 'トイレ列' : !goods && !line ? '' : wc && 'トイレ'].filter(Boolean) as string[];
+  const see = lines.join('・') || '現地';
+  const when = /初詣/.test(e.name) ? hatsuLine(on, true) : e.start_date === on ? 'いよいよ明日開催！' : e.end_date === on ? '明日、最終日！' : '明日開催！';
+  const sum = `${info.join('・') || '会場'}などの情報をまとめています。`;
+  const live = [`当日は来場者が投稿する、${see}の混雑情報も確認できます！`.replace('、現地の', '現地の'), `当日は、${see}の混み具合を来場者の投稿で確認できます！`, `${see}の「いま」も、当日は来場者の投稿でわかります！`][i];
+  const url = link(e, 'x_auto'), head = v.venue_name && e.name.includes(v.venue_name.replace(/\s*（[^）]*）.*$/, '')) ? `【${e.name}】` : headOf(e);
+  const tg = line === 'gate' ? goodsTags(v) : tags(e, 'tomorrow');
+  const make = (s: string, k: number) => `${head}\n\n${when}\n\n${s}${live}\n${url}\n${tg.slice(0, k).join(' ')}`;
+  return [make(`${sum}\n`, 5), make(`${sum}\n`, 3), make(`${sum}\n`, 2), make('', 3)].find((x) => xLength(x) <= DRAFT_LIMIT) ?? composePost([head, when, live], url, tg.slice(0, 2), DRAFT_LIMIT);
+}
 /** ふつうのイベント（花火・祭り・初詣など）の案内。n＝その日の何件目か */
 function guideText(e: Ev, ctx: 'tomorrow' | 'today', day: string, n: number) {
   const pray = queueFor(e) === 'pray', wc = !hiddenCats(e.hide_cats).has('toilet');
@@ -139,6 +159,7 @@ export function closedOn(time: string | null | undefined, day: string): boolean 
   return new RegExp(`(?<![0-9])(${m}/${d}|${m}月${d}日|(?<!月)${d}日)(?![0-9])\\s*([（(][^）)]*[）)])?\\s*(は|：|:)?\\s*(休演|休み|休業|休館|休場|お休み|開催なし|中休み)`).test((time ?? '').normalize('NFKC'));
 }
 const FEST_MARK = '{"fest":1}'; // 下書きの印（中身は JSON として読まれる）
+export const PRE_LIVE_DAILY = 15; // 前の日の夕方に作る、明日のライブ・試合の案内の上限
 export const FEST_DAILY = 6; // 1日に作る呼びかけの上限（ほかの案内の数には入れない・全体の40件には入れる）
 export function isFest(e: Pick<Ev, 'name' | 'genre_slug' | 'venue_name' | 'time_text' | 'start_date' | 'end_date' | 'goods_on' | 'goods_shops'>, today: string): boolean {
   const days = spanDays(e.start_date, e.end_date);
@@ -383,6 +404,17 @@ export async function buildDrafts(opts: { liveMinUsers: number; liveGapMin: numb
       capLeft--;
     }
   }
+  // 明日のライブ・試合（夕方）：ほかの案内の数に入れず、大晦日・元日も必ず作る（運営者の依頼 2026-12-31）。続きの公演は、3日以内のものか、今日が休みで明日からまた始まるときだけ
+  const off = await floorsOff(q).catch(() => new Set<string>());
+  if (h >= 15 && h < 22) {
+    const all = (await q<Ev>(`${EV_SELECT} AND e.status = 'scheduled' AND ${notStopped('$1')} AND e.start_date <= $1 AND e.end_date >= $1`, [tomorrow]))
+      .filter((e) => queueFor(e) === 'gate' && isHallGenre({ ...e, venue_name: e.venue_name ?? '' }) && !closedOn(e.time_text, tomorrow) && !noShow(e, tomorrow)
+        && (e.start_date === tomorrow || spanDays(e.start_date, e.end_date) <= 3 || closedOn(e.time_text, today) || noShow(e, today)));
+    let n = 0;
+    for (const { e } of (await scoreEvents(all)).slice(0, PRE_LIVE_DAILY))
+      out.push({ event_id: e.id, kind: 'pre', text: preText(e, today, n++, off), dedupe_key: `pre:${e.id}:${e.start_date === tomorrow ? e.start_date : tomorrow}`, snapshot: FEST_MARK });
+  }
+  const preKeys = out.filter((d) => d.kind === 'pre').map((d) => d.dedupe_key);
   const done = new Set(out.filter((d) => d.kind === 'today').map((d) => d.event_id)); // 上で作ったものは、ふつうの当日案内を重ねない
 
   // 大晦日：今日開催のもの（期間14日以内）を全部、朝から一度に出す（運営者の依頼 2026-12-31。40件の上限・7日に1回の決まりは使わない）
@@ -411,13 +443,13 @@ export async function buildDrafts(opts: { liveMinUsers: number; liveGapMin: numb
     const now = (await q<Ev>(`${EV_SELECT} AND e.status = 'scheduled' AND ${notStopped('$1')} AND e.start_date <= $1 AND e.end_date >= $1
       AND e.end_date::date - e.start_date::date <= 14`, [today])).filter((e) => !recent.has(e.id) && !done.has(e.id) && !closedOn(e.time_text, today));
     const next = await q<Ev>(`${EV_SELECT} AND e.status = 'scheduled' AND ${notStopped('$1')} AND e.start_date = $1`, [tomorrow]);
-    const had = new Set((await q<{ dedupe_key: string }>("SELECT dedupe_key FROM sns_posts WHERE created_at >= $1 AND kind = 'pre'", [dayStart])).map((r) => r.dedupe_key));
+    const had = new Set((await q<{ dedupe_key: string }>("SELECT dedupe_key FROM sns_posts WHERE created_at >= $1 AND kind = 'pre'", [dayStart])).map((r) => r.dedupe_key).concat(preKeys));
     const nowIds = new Set(now.map((e) => e.id));
     for (const { e } of await scoreEvents([...now, ...next])) {
       if (room <= 0) break;
       const key = nowIds.has(e.id) ? `today:${e.id}:${today}` : `pre:${e.id}:${e.start_date}`;
       if (had.has(key)) continue;
-      out.push({ event_id: e.id, kind: nowIds.has(e.id) ? 'today' : 'pre', text: guideText(e, nowIds.has(e.id) ? 'today' : 'tomorrow', today, out.length), dedupe_key: key, snapshot: '' });
+      out.push({ event_id: e.id, kind: nowIds.has(e.id) ? 'today' : 'pre', text: nowIds.has(e.id) ? guideText(e, 'today', today, out.length) : preText(e, today, out.length, off), dedupe_key: key, snapshot: '' });
       room--;
     }
     return out;
@@ -444,12 +476,12 @@ export async function buildDrafts(opts: { liveMinUsers: number; liveGapMin: numb
   // 前日案内（夕方）：明日から始まるもの
   if (h >= 15 && h < 21) {
     const cands = await q<Ev>(`${EV_SELECT} AND e.status = 'scheduled' AND ${notStopped('$1')} AND e.start_date = $1`, [tomorrow]);
-    const had = new Set((await q<{ dedupe_key: string }>("SELECT dedupe_key FROM sns_posts WHERE created_at >= $1 AND kind = 'pre'", [dayStart])).map((r) => r.dedupe_key));
+    const had = new Set((await q<{ dedupe_key: string }>("SELECT dedupe_key FROM sns_posts WHERE created_at >= $1 AND kind = 'pre'", [dayStart])).map((r) => r.dedupe_key).concat(preKeys));
     for (const { e, strong } of (await scoreEvents(cands))) {
       if (capLeft <= 0) break;
       if (had.has(`pre:${e.id}:${e.start_date}`)) continue; // もう作ってあるもの
       if (!strong && left <= 0) continue;
-      out.push({ event_id: e.id, kind: 'pre', text: guideText(e, 'tomorrow', today, out.length), dedupe_key: `pre:${e.id}:${e.start_date}`, snapshot: '' });
+      out.push({ event_id: e.id, kind: 'pre', text: preText(e, today, out.length, off), dedupe_key: `pre:${e.id}:${e.start_date}`, snapshot: '' });
       capLeft--;
       if (!strong) left--;
     }
@@ -458,7 +490,7 @@ export async function buildDrafts(opts: { liveMinUsers: number; liveGapMin: numb
 }
 
 /** 文の書き方を変えたら上げる：まだ出していない今日の案内の下書きを、新しい文に1回だけ書きかえる */
-const WORD_VER = '6';
+const WORD_VER = '7';
 export async function rewordDrafts(): Promise<number> {
   const { getSetting, setSetting } = await import('../collect/run');
   if ((await getSetting('x_word_ver', '')) === WORD_VER) return 0;
@@ -469,7 +501,7 @@ export async function rewordDrafts(): Promise<number> {
   for (const r of rows) {
     const e = (await q<Ev>(`${EV_SELECT} AND e.id = $1`, [r.event_id]))[0];
     if (!e) continue;
-    const text = r.kind === 'pre' ? guideText(e, 'tomorrow', today, n)
+    const text = r.kind === 'pre' ? preText(e, today, n, off)
       : r.kind === 'home' ? homeText(e, today, n)
       : r.kind === 'today' && againText(e, today, nowMs, off)?.(n) || ( // いまの段階（公演中・帰り）に合う文に
         r.kind === 'gate' || queueFor(e) === 'gate' ? gateText(e, today, r.kind === 'gate' ? gateTime(e, today)?.open ?? '' : '', n)
@@ -574,7 +606,7 @@ export async function hotAgain(nowMs = Date.now()): Promise<Again[]> {
 /** いまの段階に合う文を作る関数（終わった・休みの日は null） */
 function againText(e: Ev, today: string, nowMs: number, off: Set<string>): ((n: number) => string) | null {
   const v = { ...e, venue_name: e.venue_name ?? '' };
-  if (e.start_date > today) return (n) => guideText(e, 'tomorrow', today, n);
+  if (e.start_date > today) return (n) => preText(e, today, n, off);
   if (closedOn(e.time_text, today)) return null;
   const home = homeWindowsOf(v, today), end = showTimes(e.time_text ?? '', today).end;
   if (hallPage(v) && queueFor(e) === 'gate') {

@@ -83,7 +83,7 @@ export default async function AdminMobile() {
     WHERE p.status = 'draft' AND p.kind = 'live' ORDER BY p.created_at DESC LIMIT 5`).catch(() => []);
   // 本日の X 投稿（当日案内・前日案内・中止など＝現地の投稿以外の下書き。運営者の依頼 2026-12：閲覧数の上に）
   const xRows = await q<StoryRow & { id: number }>(`SELECT p.id, p.text, p.kind, ${STORY_COLS} FROM sns_posts p JOIN events e ON e.id = p.event_id JOIN genres g ON g.id = e.genre_id
-    WHERE p.status = 'draft' AND p.kind <> 'live' ORDER BY CASE p.kind WHEN 'status' THEN 0 WHEN 'home' THEN 1 WHEN 'gate' THEN 1 WHEN 'today' THEN 2 ELSE 3 END, p.created_at, p.id LIMIT 120`).catch(() => []);
+    WHERE p.status = 'draft' AND p.kind <> 'live' ORDER BY CASE p.kind WHEN 'status' THEN 0 WHEN 'home' THEN 1 WHEN 'gate' THEN 1 WHEN 'pre' THEN CASE WHEN g.slug IN ('music', 'sports') THEN 2 ELSE 4 END WHEN 'today' THEN 3 ELSE 4 END, p.created_at, p.id LIMIT 120`).catch(() => []);
   const hm = (t: number) => new Date(t + 9 * 3600e3).toISOString().slice(11, 16).replace(/^0/, '');
   // 本日のインスタ（運営者の依頼 2026-12-31）：X に出す前のものも、出したものも全部。これから始まるライブ・試合を早い順に先に、明日のものは後ろに
   const igRows = (await q<StoryRow & { id: number }>(`SELECT p.id, p.text, p.kind, ${STORY_COLS} FROM sns_posts p JOIN events e ON e.id = p.event_id JOIN genres g ON g.id = e.genre_id
