@@ -2307,3 +2307,23 @@ button.gi-r { cursor: pointer; } .gi-r > i { font-style: normal; flex: none; }
 .hm-t { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; min-height: 40px; } .hm-t > b { font-size: 16px; font-weight: 900; }
 .hm .gd-g { grid-template-columns: repeat(3, minmax(0, 1fr)); } .hm .gd-g button { gap: 4px; padding: 4px 0; font-size: clamp(11px, 3.4vw, 14px); } .hm .gd-q { margin: 8px 0 0; }
 @media (max-width: 350px) { .hm .gd-g button { gap: 3px; font-size: 10.5px; } .hm .gd-g u { width: 8px; height: 8px; } }
+
+/* 出口ごとの混雑（v24.9）：カードの中の一覧・館内図のゲートの札・ゲートを押した画面 */
+.hm-x { border: 2px solid var(--ink); border-radius: 13px; background: #fff; overflow: hidden; margin: 0 0 8px; }
+.hm-x > p { margin: 0; padding: 6px 10px; background: #fff8e6; font-size: 12.5px; font-weight: 900; }
+.hm-x > button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 5px 10px; border: 0; background: none; color: var(--ink); font-family: inherit; text-align: left; cursor: pointer; }
+.hm-x > * + * { border-top: 1.5px solid #e8dcc0; }
+.hm-x b { flex: 1; min-width: 0; font-size: 15px; font-weight: 900; } .hm-x small { width: 78px; flex: none; text-align: right; font-size: 11.5px; font-weight: 700; color: #4b4560; }
+.hm-x i { flex: none; font-style: normal; font-size: 13.5px; font-weight: 900; color: #fff; border-radius: 99px; padding: 3px 11px; } .hm-x i.old { background: #fff; color: #5b556e; box-shadow: inset 0 0 0 1.5px #a8a2b8; }
+.hm-x > button.hm-map { justify-content: center; font-size: 14.5px; font-weight: 900; color: #4338ca; }
+.hm-any { margin: 0 0 6px; font-size: 12.5px; font-weight: 700; color: #4b4560; } .hm-any.big { font-size: 15px; font-weight: 900; color: var(--ink); }
+.sheet-backdrop.hm-bk { z-index: 2002; } .sheet.hm-g { z-index: 2003; } .hm-g > .fl-badge { display: inline-block; } .hm-g h3 { margin: 8px 40px 12px 0; } .hm-g > .hm-any:last-child { margin: 12px 0 0; }
+.hm-now { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 10px; padding: 10px 14px; border-radius: 14px; color: #fff; } .hm-now b { font-size: 18px; font-weight: 900; } .hm-now small { font-size: 12.5px; font-weight: 900; } .hm-now.old { background: #e7e4ee; color: #4b4560; }
+.hm-easy { margin: 0 0 12px; padding: 9px 12px; border: 2px solid #15803d; border-radius: 14px; background: #e7f8ec; font-size: 14px; font-weight: 900; }
+.vf-kinds .k-x { flex: 1 1 0; min-width: 0; gap: 4px; font-size: clamp(13px, 4vw, 16px); font-weight: 900; color: var(--ink); white-space: nowrap; }
+.vf-kinds:has(.k-x) { gap: 5px; } .vf-kinds:has(.k-x) .fl-sex { font-size: clamp(12px, 3.5vw, 15px); gap: 3px; } .vf-kinds:has(.k-x) button { padding: 0 3px; } .vf-kinds:has(.k-x) .k-u { width: 42px; }
+.vf-pin.vx { transform: scale(max(1, var(--p, 1))); z-index: 3; } .vf-canvas.whole .vf-pin.vx { transform: translate(var(--dx, 0px), var(--dy, 0px)); }
+.vx-b { position: absolute; left: 0; top: 0; transform: translate(-50%, -50%); background: var(--ink); color: #fff; border: 2.5px solid; border-radius: 99px; padding: 3px 8px; font-size: 13.5px; line-height: 1.3; font-weight: 900; font-family: inherit; white-space: nowrap; }
+.vx-s { position: absolute; left: 50%; bottom: 100%; transform: translate(-50%, 3px); color: #fff; font-size: 11.5px; line-height: 1.5; font-weight: 900; border-radius: 7px; padding: 0 7px; z-index: 2; } .vx-s.ask { background: #fff; color: var(--ink); border: 1.5px dashed var(--ink); font-size: 10.5px; line-height: 1.35; padding: 0 5px; } .vx-s.old { background: #fff; color: #b45309; border: 1.5px solid var(--ink); }
+.hm-x b { word-break: keep-all; overflow-wrap: anywhere; } .vf-share b { word-break: keep-all; } .vf-lv + .vf-kinds { margin-top: 8px; }
+@media (max-width: 350px) { .hm-x > button { gap: 5px; padding: 5px 8px; } .hm-x b { font-size: 13.5px; } .hm-x i { font-size: 11.5px; padding: 3px 7px; } .hm-x small { width: 64px; font-size: 10.5px; } }

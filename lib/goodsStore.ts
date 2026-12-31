@@ -2,7 +2,7 @@ import 'server-only';
 import { one, q } from './db';
 import { todayJST } from './dates';
 import { homeShops, homeWindows, isOn } from './homeward';
-import { isHomeShop, OUT_LABELS, OUT_SHOP } from './homeShop';
+import { isHomeShop, isOut, OUT_LABELS } from './homeShop';
 import { currentNotices, stopsToday } from './orgNotice';
 import { getOrCreateClientId, ipHash, LIMITS, waitText } from './posting';
 import { currentClientId } from './contrib';
@@ -17,7 +17,7 @@ const SALT = process.env.IP_HASH_SALT || process.env.ADMIN_SECRET || 'evenow-who
 const row = `id, shop, value, item, size, people, created_at, substr(md5(client_id || $3), 1, 10) AS who`;
 const full = (r: Omit<GoodsReport, 'label' | 'level'>): GoodsReport => {
   const o = (r.item ? [...ITEM_OPTIONS, GOODS_BAD] : [...GOODS_OPTIONS, GOODS_SOLD, GOODS_END, ...LOCKER_OPTIONS]).find((x) => x.value === r.value) ?? GOODS_OPTIONS[0];
-  return { ...r, created_at: Number(r.created_at), label: (r.shop === OUT_SHOP && OUT_LABELS[o.value]) || (o.value === 'none' && (queueOf(r.shop)?.none ?? (isPickup(r.shop) ? PICKUP_NONE : ''))) || o.label, level: o.level };
+  return { ...r, created_at: Number(r.created_at), label: (isOut(r.shop) && OUT_LABELS[o.value]) || (o.value === 'none' && (queueOf(r.shop)?.none ?? (isPickup(r.shop) ? PICKUP_NONE : ''))) || o.label, level: o.level };
 };
 
 const dayStart = () => Date.parse(`${todayJST()}T00:00:00+09:00`);

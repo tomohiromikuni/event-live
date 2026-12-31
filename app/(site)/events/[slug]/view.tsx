@@ -26,7 +26,7 @@ import GoodsCard from '@/components/GoodsCard';
 import { goodsItems, goodsShops, isPickup, isSoccer, goodsWord, goodsTags, scaleOf, hasGoods } from '@/lib/goods';
 import { pastGoods, recentGoods } from '@/lib/goodsStore';
 import LockerCard from '@/components/LockerCard';
-import { hallPage, isHallGenre, lockersOf } from '@/lib/hall';
+import { floorOf, hallPage, isHallGenre, lockersOf } from '@/lib/hall';
 import LiveOrder from '@/components/LiveOrder';
 import { gateWindows, goodsEndFrom } from '@/lib/gateFirst';
 import HomeCard from '@/components/HomeCard';
@@ -492,7 +492,7 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
       {/* グッズ売り場の列（ライブ・フェス・展示場の催しだけ・運営者の判断 2026-12-28・日本語版のみ・地図には出さない） */}
       {/* 始まる前は入場の列、始まったらグッズが先・ライブとスポーツはそのあとにトイレ → コインロッカー（公式で場所が分かるものだけ）（運営者の依頼 2026-12-28）。前の日までと参拝の列は、グッズが先のまま */}
       <FirstPost lang={lang} />
-      {homeOn && <HomeCard eventId={e.id} shops={homeShops(raw!)} windows={homeWin} initial={goods!} serverNow={nowMs} share={{ event: e.name, base, path: eventPath, tags: goodsTags(e), scale: scaleOf(e) }} />}
+      {homeOn && <HomeCard eventId={e.id} floor={floorOf(raw!)?.key ?? ''} shops={homeShops(raw!)} windows={homeWin} initial={goods!} serverNow={nowMs} share={{ event: e.name, base, path: eventPath, tags: goodsTags(e), scale: scaleOf(e) }} />}
       <LiveOrder hall={hall} serverNow={nowMs} windows={queue !== 'gate' ? [] : ongoing ? gateWindows(e, today) : [[0, 9e15]] /* 前の日までも入場の列が先（運営者の依頼 2026-12-28） */}
         gate={goods && queue && <QueueCard kind={queue} eventId={e.id} initial={goods} serverNow={nowMs} open={postable} share={{ event: e.name, base, path: eventPath, tags: goodsTags(e), scale: scaleOf(e) }} />}
         goods={<>

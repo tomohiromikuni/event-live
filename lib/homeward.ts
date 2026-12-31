@@ -1,8 +1,9 @@
 import { addDays, isEnded, isOngoing, todayJST } from './dates';
 import { showTimes } from './gateFirst';
-import { hallPage } from './hall';
+import { floorOf, hallPage } from './hall';
+import { EXITS } from './venueExits';
 import { EXPO_RE, isIndoorShow } from './goods';
-import { OUT_SHOP, stShop } from './homeShop';
+import { exShop, OUT_SHOP, stShop } from './homeShop';
 
 /**
  * 帰りの混雑（運営者の判断 2026-12-31・v24.7）：ライブ・試合・展示場の催し（コミケ・オートサロンなど・v24.8）の終わるころだけ、ページのいちばん上に「会場の出口」と「帰りの駅」を出す。
@@ -21,7 +22,7 @@ const STATIONS: [RegExp, string[]][] = [
 type E = { name: string; venue_name?: string | null; prefecture: string; genre_slug?: string; time_text?: string | null; start_date: string; end_date: string };
 /** 展示場の催し（ライブは除く） */
 const isExpo = (e: E) => !hallPage(e) && EXPO_RE.test(e.venue_name ?? '') && isIndoorShow({ genre_slug: e.genre_slug ?? '', venue_name: e.venue_name ?? null, start_date: e.start_date, end_date: e.end_date });
-export const homeShops = (e: E): string[] => (hallPage(e) || isExpo(e) ? [OUT_SHOP, ...(STATIONS.find(([re]) => re.test(e.venue_name ?? ''))?.[1] ?? []).map(stShop)] : []);
+export const homeShops = (e: E): string[] => (hallPage(e) || isExpo(e) ? [OUT_SHOP, ...(EXITS[floorOf(e)?.key ?? ''] ?? []).map((x) => exShop(x.name)), ...(STATIONS.find(([re]) => re.test(e.venue_name ?? ''))?.[1] ?? []).map(stShop)] : []);
 
 const LONG = /RIZIN|格闘|BOXING|ボクシング|プロレス|WRESTLE|フェス|\bFES|COUNTDOWN JAPAN|RADIO CRAZY/i, H = 3600_000;
 /**
