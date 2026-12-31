@@ -2383,3 +2383,12 @@ button.gi-r { cursor: pointer; } .gi-r > i { font-style: normal; flex: none; }
 .st-at ~ .st-f, .st-at ~ .st-done { border-top: 2px solid var(--ink); padding-top: 12px; margin-top: 12px; }
 .st-3d { display: block; margin-top: 12px; border: 2px solid var(--ink); border-radius: 14px; background: #fff; padding: 10px 12px; color: var(--ink); text-decoration: none; } .st-3d b { display: block; font-size: 14.5px; font-weight: 900; color: #1d4ed8; } .st-3d small { display: block; margin-top: 2px; font-size: 12px; line-height: 1.5; color: #5b556e; }
 .st-done { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; font-size: 14px; } .st-done span { font-size: 12.5px; color: #5b556e; } .st-done button { grid-column: 2; grid-row: 1 / 3; border: 2px solid var(--ink); border-radius: 12px; min-height: 44px; padding: 0 14px; font: inherit; font-weight: 900; background: #fff; color: var(--ink); cursor: pointer; }
+
+/* ---- 列・帰り・ロッカーの「投稿ありがとうございます！」（components/PostedSheet.tsx・トイレと同じ見た目） ---- */
+.posted .sheet-backdrop { z-index: 2710; } .posted .sheet { z-index: 2711; } .posted .confetti { z-index: 2712; }
+.posted .gd-p { margin: 0 0 14px; } .posted .gd-sh { border-top: 0; margin: 0 0 14px; padding-top: 0; } .posted .gd-ta { margin: 0 0 14px; }
+.gd-q.gd-done { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: #15803d; font-weight: 900; }
+.gd-done button { border: 2px solid var(--ink); border-radius: 999px; background: #fff; color: var(--ink); font: inherit; font-size: 13px; font-weight: 900; min-height: 40px; padding: 4px 14px; cursor: pointer; }
+.gd-thx { background: #e7f7ec; border: 2.5px solid #15803d; border-radius: 14px; padding: 10px 12px; margin-top: 12px; text-align: center; }
+.gd-thx b { display: block; font-size: clamp(14px, 4.4vw, 17px); white-space: nowrap; font-weight: 900; } .gd-thx span { font-size: 13px; font-weight: 700; }
+.posted .thanks-timer.off { visibility: hidden; } .posted .thanks-lead { margin-top: 12px; }

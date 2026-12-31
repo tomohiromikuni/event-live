@@ -1,5 +1,6 @@
 'use client';
 import { askFirst } from './FirstPost';
+import PostedSheet, { PostedLine } from './PostedSheet';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { GOODS_OPTIONS, peopleFor, GOODS_END, isPickup, PICKUP_NONE, goodsNow, similarPast, type GoodsItem, type GoodsReport, type LineNow, type PastGoods, itemSold } from '@/lib/goods';
@@ -15,11 +16,11 @@ import { ASK_AGAIN, isHot, LineBand, LineFollow, PeopleAsk } from './LineState';
  */
 export default function GoodsCard({ eventId, shops, initial, serverNow, open, link, note, share, pickOnly, tip, itemsLink, items, past, toilet, endFrom, lineOnly }: { /** 列だけ（サッカー）：売り切れ・販売終了を出さない */ lineOnly: boolean; endFrom: number; toilet: boolean; past: PastGoods | null; items: GoodsItem[]; pickOnly: boolean; tip: number; itemsLink: string; note: string; share: GoodsShareInfo; eventId: number; shops: string[]; initial: GoodsReport[]; serverNow: number; open: boolean; link: string }) {
   const [list, setList] = useState(initial);
-  const [soldPosted, setSoldPosted] = useState(false);
   const [now, setNow] = useState(serverNow);
   const [skew] = useState(() => (typeof window === 'undefined' ? 0 : serverNow - Date.now()));
   const [at, setAt] = useState<string[]>(shops.slice(0, 1)), [errAt, setErrAt] = useState(''); // 開いている売り場。2つ目を開いても、1つ目は開いたまま（運営者の依頼 2026-12-31）
   const [done, setDone] = useState<{ id: number; shop: string; value: string; people: number; at: number } | null>(null);
+  const [thanks, setThanks] = useState(false); // お礼の画面
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
 
@@ -49,7 +50,7 @@ export default function GoodsCard({ eventId, shops, initial, serverNow, open, li
     setBusy(true); setErr(''); setErrAt(shop);
     try {
       const r = await send({ eventId, shop, value, trend });
-      if (r.ok && r.report) { setList((l) => [r.report!, ...l.filter((x) => x.id !== r.report!.id)]); setNow(Date.now() + skew); setDone({ id: r.report.id, shop, value, people: r.report.people, at: r.report.created_at }); } else setErr(r.error ?? '投稿できませんでした');
+      if (r.ok && r.report) { setList((l) => [r.report!, ...l.filter((x) => x.id !== r.report!.id)]); setNow(Date.now() + skew); setDone({ id: r.report.id, shop, value, people: r.report.people, at: r.report.created_at }); setThanks(true); } else setErr(r.error ?? '投稿できませんでした');
     } catch { setErr('電波が弱く、送れませんでした。もう一度押してください'); }
     setBusy(false);
   }
@@ -96,19 +97,22 @@ export default function GoodsCard({ eventId, shops, initial, serverNow, open, li
       <small>{c.up && '📈 '}{c.people && <strong>{c.people}</strong>}{c.people && '・'}{relTime(c.report.created_at, now)}</small></span>;
   };
   const buttons = (shop: string) => {
-    const mine = done?.shop === shop && now - done.at < ASK_AGAIN ? done : null; // 5分たったら、また続きを聞く
+    const mine = done?.shop === shop && now - done.at < ASK_AGAIN ? done : null, my = mine && list.find((r) => r.id === mine.id); // 5分たったら、また続きを聞く
     return (
       <div className="gd-in">
         {!mine && cur(shop)?.report.value === 'long' ? <LineFollow busy={busy} none={isPickup(shop) ? PICKUP_NONE : GOODS_OPTIONS[0].label} onTap={(v, t) => void tap(shop, v, t)} /> : <>
-        <p className="gd-q" role="status">{mine ? '✅ 投稿しました。ありがとうございます！' : 'いま見た状況をタップ'}</p>
+        {mine ? <PostedLine onOpen={() => setThanks(true)} /> : <p className="gd-q">いま見た状況をタップ</p>}
         <div className="gd-g">
           {GOODS_OPTIONS.map((o) => <button key={o.value} type="button" disabled={busy} aria-pressed={mine?.value === o.value} onClick={() => void tap(shop, o.value)}><u style={{ background: levelColor(o.level) }} />{o.value === 'none' && isPickup(shop) ? PICKUP_NONE : o.label}</button>)}
         </div>
         </>}
         {endFrom > 0 && !lineOnly && !isPickup(shop) && now >= endFrom && <button type="button" className="gd-end" disabled={busy} aria-pressed={mine?.value === GOODS_END.value} onClick={() => void tap(shop, GOODS_END.value)}>{GOODS_END.label}</button>}
-        {mine?.value === 'long' && <PeopleAsk key={mine.id} opts={peopleFor('', share.scale)} people={mine.people} busy={busy} onPick={(n) => void people(n)} />}
-        {mine && !soldPosted && list.some((r) => r.id === mine.id) && <GoodsShare eventId={eventId} r={list.find((r) => r.id === mine.id)!} s={share} items={[]} />}
-        {mine && !soldPosted && toilet && <ToiletAsk />}
+        {thanks && mine && my && <PostedSheet key={mine.id} event={share.event} what={`${isPickup(shop) ? 'グッズ受け取りの列' : 'グッズ売り場の列'}${shop && `（${shop}）`}`} r={my} ask={mine.value === 'long'} onClose={() => setThanks(false)}>
+          {mine.value === 'long' && <PeopleAsk opts={peopleFor('', share.scale)} people={mine.people} busy={busy} onPick={(n) => void people(n)} />}
+          {err && <p className="gd-err" role="alert">{err}</p>}
+          <GoodsShare eventId={eventId} r={my} s={share} items={[]} />
+          {toilet && <ToiletAsk />}
+        </PostedSheet>}
         {err && (errAt || shops[0] || '') === shop && <p className="gd-err" role="alert">{err}</p>}
       </div>
     );
@@ -117,7 +121,7 @@ export default function GoodsCard({ eventId, shops, initial, serverNow, open, li
   // いちばん上に「売り切れ Tシャツ・タオル」を1行で（運営者の依頼 2026-12-31）。2人以上のものを先に、1人だけのものは「かも」
   const out = lineOnly ? [] : (shops.length ? shops : ['']).filter((s) => !isPickup(s)).flatMap((s) => items.flatMap((x) => { const v = itemSold(list, s, x); return v ? [{ name: x.name, part: /^一部/.test(v.label), may: v.label.endsWith('かも'), first: v.first }] : []; }))
     .sort((a, b) => Number(a.may) - Number(b.may) || b.first - a.first).filter((x, k, l) => l.findIndex((y) => y.name === x.name) === k);
-  const soldPart = (shop: string) => !lineOnly && !isPickup(shop) && <GoodsSold eventId={eventId} shop={shop} items={items} link={itemsLink} tip={tip} pickOnly={pickOnly} list={list} setList={setList} now={now} active={shops.length < 2 || at.includes(shop)} share={share} toilet={toilet} onPosted={() => setSoldPosted(true)} />;
+  const soldPart = (shop: string) => !lineOnly && !isPickup(shop) && <GoodsSold eventId={eventId} shop={shop} items={items} link={itemsLink} tip={tip} pickOnly={pickOnly} list={list} setList={setList} now={now} active={shops.length < 2 || at.includes(shop)} share={share} toilet={toilet} />;
   return (
     <section className={`gd${isHot(one) ? ' hot' : ''}`} aria-labelledby="gd-h">
       {one ? <LineBand id="gd-h" icon="🛍️" title={title} c={one} label={labelOf(shops[0] ?? '', one)} now={now} /> : <div className="gd-h"><h2 id="gd-h"><span aria-hidden>🛍️</span>{title}</h2>{shops.length > 1 ? <span className="gd-n">{shops.length}か所</span> : <span className="gd-n">まだ投稿なし</span>}</div>}

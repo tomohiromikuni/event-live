@@ -1,5 +1,6 @@
 'use client';
 import { askFirst } from './FirstPost';
+import PostedSheet, { PostedLine } from './PostedSheet';
 import { useEffect, useState } from 'react';
 import { goodsNow, peopleFor, type GoodsReport } from '@/lib/goods';
 import { QUEUES, queueOptions, type QueueKind } from '@/lib/queues';
@@ -14,6 +15,7 @@ export default function QueueCard({ kind, eventId, initial, serverNow, open, sha
   const [now, setNow] = useState(serverNow);
   const [skew] = useState(() => (typeof window === 'undefined' ? 0 : serverNow - Date.now()));
   const [posted, setDone] = useState<{ id: number; value: string; people: number; at: number } | null>(null);
+  const [thanks, setThanks] = useState(false); // お礼の画面
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   useEffect(() => {
@@ -37,7 +39,7 @@ export default function QueueCard({ kind, eventId, initial, serverNow, open, sha
     } catch { setErr('電波が弱く、送れませんでした。もう一度押してください'); }
     setBusy(false);
   };
-  const tap = (value: string, trend = '') => send({ eventId, shop: Q.shop, value, trend }, '投稿できませんでした', (r) => { if (!r.report) return; setList((l) => [r.report!, ...l.filter((x) => x.id !== r.report!.id)]); setNow(Date.now() + skew); setDone({ id: r.report.id, value, people: r.report.people, at: r.report.created_at }); });
+  const tap = (value: string, trend = '') => send({ eventId, shop: Q.shop, value, trend }, '投稿できませんでした', (r) => { if (!r.report) return; setList((l) => [r.report!, ...l.filter((x) => x.id !== r.report!.id)]); setNow(Date.now() + skew); setDone({ id: r.report.id, value, people: r.report.people, at: r.report.created_at }); setThanks(true); });
   const people = (n: number) => done && send({ id: done.id, people: n }, '人数を送れませんでした（投稿はできています）', () => { setDone({ ...done, people: n }); setList((l) => l.map((x) => (x.id === done.id ? { ...x, people: n } : x))); });
 
   if (!open) return <section className="gd" aria-label={Q.title}><p className="gd-pre in"><b><span aria-hidden>{Q.icon}</span> {Q.title}</b><span>当日、列の様子がここに出ます</span></p></section>;
@@ -48,11 +50,14 @@ export default function QueueCard({ kind, eventId, initial, serverNow, open, sha
       <div className="gd-h"><h2 id={`q-${kind}`}><span aria-hidden>{Q.icon}</span>{Q.title}</h2><span className="gd-n">まだ投稿なし</span></div>}
       <div className="gd-in">
         {!done && c?.report.value === 'long' ? <LineFollow busy={busy} none={Q.none} onTap={(v, t) => void tap(v, t)} /> : <>
-        <p className="gd-q" role="status">{done ? '✅ 投稿しました。ありがとうございます！' : 'いま見た状況をタップ'}</p>
+        {done ? <PostedLine onOpen={() => setThanks(true)} /> : <p className="gd-q">いま見た状況をタップ</p>}
         <div className="gd-g">{queueOptions(kind).map((o) => <button key={o.value} type="button" disabled={busy} aria-pressed={done?.value === o.value} onClick={() => void tap(o.value)}><u style={{ background: levelColor(o.level) }} />{o.label}</button>)}</div>
         </>}
-        {done?.value === 'long' && <PeopleAsk key={done.id} opts={peopleFor(Q.shop, share.scale)} people={done.people} busy={busy} onPick={(n) => void people(n)} />}
-        {mine && <GoodsShare eventId={eventId} r={mine} s={share} items={[]} queue={Q} />}
+        {thanks && done && mine && <PostedSheet key={done.id} event={share.event} what={Q.title} r={mine} ask={done.value === 'long'} onClose={() => setThanks(false)}>
+          {done.value === 'long' && <PeopleAsk opts={peopleFor(Q.shop, share.scale)} people={done.people} busy={busy} onPick={(n) => void people(n)} />}
+          {err && <p className="gd-err" role="alert">{err}</p>}
+          <GoodsShare eventId={eventId} r={mine} s={share} items={[]} queue={Q} />
+        </PostedSheet>}
         {err && <p className="gd-err" role="alert">{err}</p>}
       </div>
     </section>

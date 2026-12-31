@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { askFirst } from './FirstPost';
+import PostedSheet, { PostedLine } from './PostedSheet';
 import { goodsNow, GOODS_OPTIONS, type GoodsReport } from '@/lib/goods';
 import { exShop, homeOf, isExit, homeLabel, OUT_SHOP } from '@/lib/homeShop';
 import { PICK_EXIT, setExitNow } from '@/lib/exitStore';
@@ -23,7 +24,7 @@ export default function HomeCard({ eventId, floor, shops: every, windows, initia
   const [skew] = useState(() => (typeof window === 'undefined' ? 0 : serverNow - Date.now()));
   const [show, setShow] = useState(at(serverNow)), [now, setNow] = useState(serverNow);
   const [list, setList] = useState(initial);
-  const [done, setDone] = useState<Record<string, { id: number; value: string; at: number }>>({}), [last, setLast] = useState('');
+  const [done, setDone] = useState<Record<string, { id: number; value: string; at: number }>>({}), [last, setLast] = useState(''), [thanks, setThanks] = useState(false);
   const [busy, setBusy] = useState(false), [err, setErr] = useState('');
   const [map, setMap] = useState(false), [gate, setGate] = useState('');
   useEffect(() => {
@@ -68,7 +69,7 @@ export default function HomeCard({ eventId, floor, shops: every, windows, initia
     setBusy(true); setErr('');
     try {
       const r = (await (await fetch('/api/goods', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ eventId, shop, value }) })).json()) as { ok: boolean; error?: string; report?: GoodsReport };
-      if (r.ok && r.report) { const p = r.report; setList((l) => [p, ...l.filter((x) => x.id !== p.id)]); setNow(Date.now() + skew); setDone((d) => ({ ...d, [shop]: { id: p.id, value, at: p.created_at } })); setLast(shop); } else setErr(r.error ?? '投稿できませんでした');
+      if (r.ok && r.report) { const p = r.report; setList((l) => [p, ...l.filter((x) => x.id !== p.id)]); setNow(Date.now() + skew); setDone((d) => ({ ...d, [shop]: { id: p.id, value, at: p.created_at } })); setLast(shop); setThanks(true); setGate(''); } else setErr(r.error ?? '投稿できませんでした');
     } catch { setErr('電波が弱く、送れませんでした。もう一度押してください'); }
     setBusy(false);
   }
@@ -80,7 +81,7 @@ export default function HomeCard({ eventId, floor, shops: every, windows, initia
   const fl = FLOORS.find((f) => f.key === floor), at1 = gates.find((g) => g.name === gate), gc = at1 ? goodsNow(list, exShop(gate), now) : null, gm = at1 ? done[exShop(gate)] : undefined;
   const easy = gc && !gc.stale && gc.report.level > 0 ? byGate.find((x) => x.g.name !== gate && !x.c.stale && x.c.report.level < gc.report.level) : undefined;
   const btns = (shop: string, m: { value: string } | null | undefined) => <div className="gd-g">{GOODS_OPTIONS.map((o) => <button key={o.value} type="button" disabled={busy} aria-pressed={m?.value === o.value} onClick={() => void tap(shop, o.value)}><u style={{ background: levelColor(o.level) }} />{homeLabel(shop, o.value)}</button>)}</div>;
-  const gateOk = gm && now - gm.at < ASK_AGAIN, gateMine = gm ? list.find((r) => r.id === gm.id) : undefined;
+  const gateOk = gm && now - gm.at < ASK_AGAIN;
   /** 1つの駅・出口の中身（カードの見出しの下） */
   const inner = ({ shop, mine: m }: (typeof rows)[number]) => {
     const out = shop === OUT_SHOP;
@@ -93,13 +94,12 @@ export default function HomeCard({ eventId, floor, shops: every, windows, initia
         </div>
         <p className="hm-any">ゲートが分からない人は、こちらから</p>
       </>}
+      {m && <PostedLine onOpen={() => { setLast(shop); setThanks(true); }} />}
       {cards && !m && !(out && gates.length > 0) && <p className="gd-q">いま見た状況をタップ</p>}
       {btns(shop, m)}
-      {m && <p className="gd-q" role="status">✅ 投稿しました。ありがとうございます！</p>}
     </>;
   };
   const after = <>
-    {mine && !isExit(last) && <GoodsShare eventId={eventId} r={mine} s={share} items={[]} queue={homeOf(last)} />}
     {err && !gate && <p className="gd-err" role="alert">{err}</p>}
   </>;
   const sheets = <>
@@ -114,13 +114,13 @@ export default function HomeCard({ eventId, floor, shops: every, windows, initia
           <span className="fl-badge">{floorLabel(at1.floor, true)}</span><h3>🚪 {gate}</h3>
           {gc && <p className={`hm-now${gc.stale ? ' old' : ''}`} style={gc.stale ? undefined : { background: levelColor(gc.report.level) }}><b>{gc.stale && '⚠️ '}{gc.report.label}</b><small>{gc.stale ? '' : `${gc.count}人の投稿・`}{relTime(gc.report.created_at, now)}</small></p>}
           {easy && <p className="hm-easy">いま空いている出口：{easy.g.name}（{easy.c.report.label}）</p>}
-          <p className="hm-any big">{gateOk ? '✅ 投稿しました。ありがとうございます！' : 'いま見た状況をタップ'}</p>
+          {gateOk ? <PostedLine onOpen={() => { setLast(exShop(gate)); setThanks(true); setGate(''); }} /> : <p className="hm-any big">いま見た状況をタップ</p>}
           {btns(exShop(gate), gateOk ? gm : null)}
           {err && <p className="gd-err" role="alert">{err}</p>}
-          {gateMine && <GoodsShare eventId={eventId} r={gateMine} s={share} items={[]} queue={homeOf(exShop(gate))} />}
           <p className="hm-any">公演によって使えない出口があります。会場の案内に従ってください。</p>
         </div>
       </>, document.body)}
+      {thanks && mine && <PostedSheet key={mine.id} event={share.event} what={homeOf(last)?.title ?? ''} r={mine} onClose={() => setThanks(false)}><GoodsShare eventId={eventId} r={mine} s={share} items={[]} queue={homeOf(last)} /></PostedSheet>}
   </>;
   // 始まる前・公演中：どこの様子が見られるかだけ（名前と、出る言葉の見本）
   if (!show) return (

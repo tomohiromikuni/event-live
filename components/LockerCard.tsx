@@ -1,5 +1,7 @@
 'use client';
 import { askFirst } from './FirstPost';
+import PostedSheet, { PostedLine } from './PostedSheet';
+import GoodsShare, { type GoodsShareInfo } from './GoodsShare';
 import { useEffect, useState } from 'react';
 import { goodsNow, type GoodsReport } from '@/lib/goods';
 import { LOCKER_OPTIONS, lockerShop, type Locker } from '@/lib/lockers';
@@ -12,13 +14,13 @@ const FIRST = 4;
  * コインロッカーの場所と空き（運営者の判断 2026-12-28）。場所は会場の公式の案内だけ。行を押すと、館内図のどこかと3つのボタンが開く。
  * 投稿はグッズの列と同じしくみ（/api/goods・shop は「lk:場所」）。1時間以上前のものは出さない。
  */
-export default function LockerCard({ eventId, floor, places, info, src, initial, serverNow, open }: { eventId: number; floor: Floor; places: Locker[]; info: string; src: string; initial: GoodsReport[]; serverNow: number; open: boolean }) {
+export default function LockerCard({ eventId, floor, places, info, src, initial, serverNow, open, share }: { share: GoodsShareInfo; eventId: number; floor: Floor; places: Locker[]; info: string; src: string; initial: GoodsReport[]; serverNow: number; open: boolean }) {
   const [list, setList] = useState(initial);
   const [now, setNow] = useState(serverNow);
   const [skew] = useState(() => (typeof window === 'undefined' ? 0 : serverNow - Date.now()));
   const [at, setAt] = useState('');
   const [all, setAll] = useState(false);
-  const [done, setDone] = useState<{ shop: string; value: string } | null>(null);
+  const [done, setDone] = useState<{ shop: string; value: string; r: GoodsReport } | null>(null), [thanks, setThanks] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   useEffect(() => {
@@ -37,7 +39,7 @@ export default function LockerCard({ eventId, floor, places, info, src, initial,
     setBusy(true); setErr('');
     try {
       const r = (await (await fetch('/api/goods', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ eventId, shop, value }) })).json()) as { ok: boolean; error?: string; report?: GoodsReport };
-      if (r.ok && r.report) { setList((l) => [r.report!, ...l]); setNow(Date.now() + skew); setDone({ shop, value }); } else setErr(r.error ?? '投稿できませんでした');
+      if (r.ok && r.report) { setList((l) => [r.report!, ...l]); setNow(Date.now() + skew); setDone({ shop, value, r: r.report }); setThanks(true); } else setErr(r.error ?? '投稿できませんでした');
     } catch { setErr('電波が弱く、送れませんでした。もう一度押してください'); }
     setBusy(false);
   }
@@ -65,8 +67,9 @@ export default function LockerCard({ eventId, floor, places, info, src, initial,
               <div className="gd-in">
                 {p.at && <FloorMini floor={floor} toilet={{ floor: p.at[0], x: p.at[1], y: p.at[2], name: p.name, en: p.name }} lang="ja" />}
                 {open ? <>
-                  <p className="gd-q" role="status">{mine ? '✅ 投稿しました。ありがとうございます！' : 'いま見た状況をタップ'}</p>
+                  {mine ? <PostedLine onOpen={() => setThanks(true)} /> : <p className="gd-q">いま見た状況をタップ</p>}
                   <div className="gd-g">{LOCKER_OPTIONS.map((o) => <button key={o.value} type="button" disabled={busy} aria-pressed={mine === o.value} onClick={() => void tap(shop, o.value)}><u style={{ background: levelColor(o.level) }} />{o.label}</button>)}</div>
+                  {thanks && done && mine && <PostedSheet key={done.r.id} event={share.event} what={`コインロッカー（${p.name}）`} r={done.r} onClose={() => setThanks(false)}><GoodsShare eventId={eventId} r={done.r} s={share} items={[]} queue={{ icon: '🔐', title: `コインロッカー（${p.name}）` }} /></PostedSheet>}
                   {err && <p className="gd-err" role="alert">{err}</p>}
                 </> : !p.at && <p className="gd-q">空きの投稿は、開催日に受け付けます</p>}
               </div>

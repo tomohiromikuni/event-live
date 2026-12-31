@@ -13,7 +13,7 @@ import ToiletAsk from './ToiletAsk';
  * 上：報告のあった商品だけ（🙋 私も確認・👎 誤った情報）。下：「売り切れあり」→ 商品を選ぶ（いくつでも・もう一度押すと取り消し）・無ければ名前を書く・どれか分からないときは「分からない」。
  * 商品名が無い公演は、押すとすぐ「売り切れあり」として送り、名前を書いてもらう。一覧を開いただけでは送らない。
  */
-export default function GoodsSold({ eventId, shop, items, link, tip, pickOnly, list, setList, now, active, share, toilet, onPosted }: { /** 投稿したら、列のほうの「X・インスタにも」を重ねて出さない */ onPosted: () => void; eventId: number; shop: string; items: GoodsItem[]; link: string; /** 1＝来場者が書いた商品だけ・2＝公式の一覧に足した */ tip: number; pickOnly: boolean; list: GoodsReport[]; setList: Dispatch<SetStateAction<GoodsReport[]>>; now: number; /** ボタンを出す（売り場が複数のときは、開いている売り場だけ） */ active: boolean; share: GoodsShareInfo; toilet: boolean }) {
+export default function GoodsSold({ eventId, shop, items, link, tip, pickOnly, list, setList, now, active, share, toilet }: { eventId: number; shop: string; items: GoodsItem[]; link: string; /** 1＝来場者が書いた商品だけ・2＝公式の一覧に足した */ tip: number; pickOnly: boolean; list: GoodsReport[]; setList: Dispatch<SetStateAction<GoodsReport[]>>; now: number; /** ボタンを出す（売り場が複数のときは、開いている売り場だけ） */ active: boolean; share: GoodsShareInfo; toilet: boolean }) {
   const router = useRouter();
   const [opened, setOpened] = useState(false);
   const [asking, setAsking] = useState(''); // サイズ・種類を選ぶ前の商品
@@ -42,7 +42,7 @@ export default function GoodsSold({ eventId, shop, items, link, tip, pickOnly, l
     const r = await post({ value: GOODS_SOLD.value });
     if (!r.ok || !r.report) return null;
     const p = r.report;
-    setAny(p); onPosted(); setLast((l) => l ?? p); setList((l) => [p, ...l.filter((x) => x.id !== p.id)]);
+    setAny(p); setLast((l) => l ?? p); setList((l) => [p, ...l.filter((x) => x.id !== p.id)]);
     return p.id;
   }
   /** value が空なら取り消し */
@@ -60,7 +60,7 @@ export default function GoodsSold({ eventId, shop, items, link, tip, pickOnly, l
     const id = r.report?.id ?? r.removed;
     setList((l) => [...(r.report ? [r.report] : []), ...l.filter((x) => x.id !== id)]);
     setMine((m) => { const n = { ...m }; if (value) n[item] = { value, size }; else delete n[item]; return n; });
-    if (value === GOODS_SOLD.value) { setLast(r.report ?? null); onPosted(); } else if (last?.item === item) setLast(any);
+    if (value === GOODS_SOLD.value) setLast(r.report ?? null); else if (last?.item === item) setLast(any);
   }
   const press = (x: GoodsItem) => {
     const m = mine[x.name];
@@ -136,6 +136,7 @@ export default function GoodsSold({ eventId, shop, items, link, tip, pickOnly, l
             </div>
           )}
           {err && <p className="gd-err" role="alert">{err}</p>}
+          {last && <div className="gd-thx" role="status"><b>🎉 投稿ありがとうございます！</b><span>{names.length ? `「${names.slice(0, 3).join('」「')}」${names.length > 3 ? 'など' : ''}の売り切れ` : '売り切れあり'}を、参加者に共有しました。</span></div>}
           {last && <GoodsShare eventId={eventId} r={last} s={share} items={names} />}
           {last && toilet && <ToiletAsk />}
         </div>
