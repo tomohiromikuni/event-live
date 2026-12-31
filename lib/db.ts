@@ -925,6 +925,7 @@ UPDATE events SET lat = 33.88961, lng = 130.88548, loc_src = 'manual', city = '�
    CREATE INDEX IF NOT EXISTS seat_views_at ON seat_views (created_at)`,
   // V147：開演時間の見直し（運営者の依頼 2026-12-31・lib/showTimes2027.ts）
   async (q) => { const { fixShowTimes } = await import('./showTimes2027'); await fixShowTimes(q); },
+  async (q) => { const { fixShowTimes, TIMES_148 } = await import('./showTimes2027'); await fixShowTimes(q, TIMES_148); }, // V148
 ];
 
 export type Param = string | number | null;

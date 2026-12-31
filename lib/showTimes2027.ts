@@ -26,6 +26,11 @@ const TIMES: [slug: string, time: string][] = [
   // 日ごとに分けて書く（1/22〜24 の開場を開演と読み違えていた）
   ['ozumo-hatsubasho-2027', '8:45開場、1/22・23 10:30開場、1/24 10:00開場（千秋楽）'],
 ];
-export async function fixShowTimes(q: Q) {
-  for (const [slug, time] of TIMES) await q('UPDATE events SET time_text = $1, updated_at = $2 WHERE slug = $3', [time, Date.now(), slug]);
+/** V148：あとから公式で分かった2件（サンドーム福井・稲葉浩志の公式サイト 2026-12-31 確認） */
+export const TIMES_148: typeof TIMES = [
+  ['touken-shinkenranbusai2026-20270109', '1/9 16:00開場・17:00開演、1/10 11:00開場・12:00開演／16:00開場・17:00開演、1/11 11:00開場・12:00開演'],
+  ['inaba-port-messe', '両日とも 15:30開場・17:00開演'],
+];
+export async function fixShowTimes(q: Q, list = TIMES) {
+  for (const [slug, time] of list) await q('UPDATE events SET time_text = $1, updated_at = $2 WHERE slug = $3', [time, Date.now(), slug]);
 }
