@@ -2306,3 +2306,4 @@ button.gi-r { cursor: pointer; } .gi-r > i { font-style: normal; flex: none; }
 .hm-r.hot { background: #fff1f1; box-shadow: inset 5px 0 0 #dc2626; margin: 0 -14px; padding: 8px 14px 12px; }
 .hm-t { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; min-height: 40px; } .hm-t > b { font-size: 16px; font-weight: 900; }
 .hm .gd-g { grid-template-columns: repeat(3, minmax(0, 1fr)); } .hm .gd-g button { gap: 4px; padding: 4px 0; font-size: clamp(11px, 3.4vw, 14px); } .hm .gd-q { margin: 8px 0 0; }
+@media (max-width: 350px) { .hm .gd-g button { gap: 3px; font-size: 10.5px; } .hm .gd-g u { width: 8px; height: 8px; } }
