@@ -1,4 +1,4 @@
-import { goodsShops, goodsTags, hasGoods, isPickup } from '../goods';
+import { goodsShops, goodsTags, hasGoods, isPickup, sameAct } from '../goods';
 import { queueFor } from '../queues';
 import { showTimes } from '../gateFirst';
 import { floorOf } from '../hall';
@@ -92,6 +92,19 @@ function todayText(e: Ev, ongoing = false) {
     t.length ? `${t.join('・')}の情報と、現地の混雑状況はこちら。` : '現地の混雑状況はこちら。',
     '参加予定の方は事前にご確認ください。',
   ], link(e, 'x_auto'), tags(e, 'today'));
+}
+
+/** 大晦日の当日案内：件数が多いので、文を4通りに変える（同じ文のくり返しは迷惑な投稿とみなされやすい） */
+function eveText(e: Ev, today: string, n: number) {
+  if (isHatsumode(e)) return hatsumodeText(e, 'today');
+  const t = topics(e).join('・');
+  const v = [
+    [t ? `${t}の情報を地図にまとめています。` : '会場まわりの地図はこちら。', '現地の混み具合は、来場者の投稿でわかります。'],
+    ['これから行く方へ。', t ? `${t}、出かける前に確認しておくと安心です。` : '会場まわりの地図を、出かける前に確認しておくと安心です。'],
+    ['大晦日のおでかけに。', t ? `${t}の情報はこちら。` : '会場まわりの情報はこちら。', '着いたら「空いてる・混んでる」をワンタップで教えてください（登録不要）。'],
+    ['現地にいる方、混み具合はどうですか？', '選んで押すだけで共有できます（登録不要）。', t ? `${t}の情報ものせています。` : ''],
+  ][n % 4];
+  return post([`【${e.name}｜${e.start_date < today ? '開催中' : '本日開催'}】`, ...v], link(e, 'x_auto'), tags(e, 'today'));
 }
 
 /**
@@ -320,7 +333,7 @@ export async function buildDrafts(opts: { liveMinUsers: number; liveGapMin: numb
   }
 
   // フェス・大きな展示場の催し：開催中は毎朝1回、投稿の呼びかけ（7日に1回の決まりは使わない）
-  if (h >= 6 && h < 12) {
+  if (h >= 6 && h < 12 && today.slice(5) !== '12-31') { // 大晦日は下でまとめて作る
     const had = new Set((await q<{ event_id: number }>("SELECT event_id FROM sns_posts WHERE kind IN ('today', 'new') AND created_at >= $1", [dayStart])).map((r) => r.event_id));
     const all = (await q<Ev>(`${EV_SELECT} AND e.status = 'scheduled' AND ${notStopped('$1')} AND e.start_date <= $1 AND e.end_date >= $1`, [today])).filter((e) => isFest(e, today));
     let n = 0;
@@ -333,8 +346,26 @@ export async function buildDrafts(opts: { liveMinUsers: number; liveGapMin: numb
   }
   const done = new Set(out.filter((d) => d.kind === 'today').map((d) => d.event_id)); // 上で作ったものは、ふつうの当日案内を重ねない
 
+  // 大晦日：今日開催のもの（期間14日以内）を全部、朝から一度に出す（運営者の依頼 2026-12-31。40件の上限・7日に1回の決まりは使わない）
+  if (today.slice(5) === '12-31') {
+    if (h < 6 || h >= 21) return out;
+    const had = new Set((await q<{ event_id: number }>("SELECT event_id FROM sns_posts WHERE kind IN ('today', 'new') AND created_at >= $1", [dayStart])).map((r) => r.event_id));
+    const all = (await q<Ev>(`${EV_SELECT} AND e.status = 'scheduled' AND ${notStopped('$1')} AND e.start_date <= $1 AND e.end_date >= $1
+      AND e.end_date::date - e.start_date::date <= 14`, [today])).filter((e) => !closedOn(e.time_text, today));
+    // 同じ会場・同じ出演者のページが2つあるときは1つだけ（時刻の分かるほう・もう出したほう）
+    const dup = (e: Ev) => all.some((x) => x.id !== e.id && !!e.venue_name && x.venue_name === e.venue_name && sameAct(x.name, e.name)
+      && (had.has(x.id) !== had.has(e.id) ? had.has(x.id) : !!x.time_text !== !!e.time_text ? !!x.time_text : x.id < e.id));
+    let n = 0;
+    for (const { e } of await scoreEvents(all.filter((x) => !had.has(x.id) && !done.has(x.id) && !dup(x)))) {
+      const fest = isFest(e, today);
+      out.push({ event_id: e.id, kind: 'today', text: queueFor({ ...e, venue_name: e.venue_name ?? '' }) === 'gate' ? gateText(e, today, '', n) : fest ? festText(e, today, n) : eveText(e, today, n), dedupe_key: `today:${e.id}:${today}`, snapshot: fest ? FEST_MARK : '' });
+      n++;
+    }
+    return out;
+  }
+
   if (push) {
-    // 大晦日・元日：今日のもの（年越し・除夜の鐘・初詣など）と明日からのものを、点数の高い順に決まった数まで
+    // 元日：今日のもの（年越し・除夜の鐘・初詣など）と明日からのものを、点数の高い順に決まった数まで
     let room = pushTarget(today, h) - (DAY_CAP - capLeft);
     if (room <= 0) return out;
     const recent = new Set((await q<{ event_id: number }>(`SELECT event_id FROM sns_posts WHERE kind = 'today' AND created_at >= $1`, [Date.now() - 7 * 86400_000])).map((r) => r.event_id));
