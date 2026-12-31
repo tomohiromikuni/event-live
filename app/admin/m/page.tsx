@@ -14,7 +14,7 @@ import { XPostLink } from '@/components/admin/XPostLink';
 import StoryButton from '@/components/admin/StoryButton';
 import { STORY_COLS, storyOf, type StoryRow } from '@/lib/sns/story';
 import { showTimes, startsSoon } from '@/lib/gateFirst';
-import { closedOn, gatePlan, homePlan, isPushDay, KIND_LABEL } from '@/lib/sns/compose';
+import { closedOn, gatePlan, homePlan, hotAgain, isPushDay, KIND_LABEL } from '@/lib/sns/compose';
 import { BubbleMark } from '@/components/Logo';
 import { GscSummary, indexRequestState, SC_HOME } from '../IndexRequests';
 import MIndexList from './MIndexRow';
@@ -101,6 +101,7 @@ export default async function AdminMobile() {
   // これからできる「入場1時間前」の投稿（いつ見ればよいか分かるように・2026-12-29）
   const gates = (await gatePlan(today).catch(() => [])).filter((g) => g.at - Date.now() > 75 * 60_000);
   const homes = (await homePlan(today).catch(() => [])).filter((g) => g.at - Date.now() > 10 * 60_000); // これからできる「終わるころ」の投稿（2026-12-31）
+  const again = await hotAgain().catch(() => []); // よく見られているものを、もう一度 X に（運営者の依頼 2026-12-31）
   const xPosted = (await q<{ n: number }>("SELECT COUNT(*)::int AS n FROM sns_posts WHERE status = 'posted' AND posted_at >= $1", [todayMs]).catch(() => [{ n: 0 }]))[0]?.n ?? 0;
   const num = (n: number) => n.toLocaleString('ja-JP');
   const lastLine = lastCollect.length > 110 ? `${lastCollect.slice(0, 110)}…` : lastCollect;
@@ -143,6 +144,13 @@ export default async function AdminMobile() {
         {(isPushDay(today) || xDrafts.length > 10) && <p className="am-sub">X の無料アカウントは1日50件までです。30分に4〜5件ずつがおすすめです{today.slice(5) === '12-31' ? '（今日開催のものを、大きい順に全部出しています）' : isPushDay(today) ? '（今日は朝6時・昼11時・夕方15時に増えます）' : ''}</p>}
         {gates.length > 0 && <details className="am-gates"><summary>⏰ 入場1時間前の投稿：つぎは {hm(gates[0].at - 60 * 60e3)}ごろ（のこり{gates.length}件）</summary><ul>{gates.map((g) => <li key={g.e.id}><b>{hm(g.at - 60 * 60e3)}ごろ</b> {g.e.name}</li>)}</ul></details>}
         {homes.length > 0 && <details className="am-gates"><summary>🚶 終わるころの投稿：つぎは {hm(homes[0].at)}ごろ（のこり{homes.length}件）</summary><ul>{homes.map((g) => <li key={`${g.e.id}-${g.at}`}><b>{hm(g.at)}ごろ</b> {g.e.name}</li>)}</ul></details>}
+        {again.length > 0 && <div className="am-again">
+          <p className="am-again-t">🔁 よく見られています・もう一度出せます</p>
+          {again.map((a) => <div key={a.id} className="am-xrow">
+            <details className="am-xd"><summary><span className="am-kind">きょう{a.views}回</span><span className="am-xname">{a.name}</span></summary><p className="am-live-text">{a.text}</p></details>
+            <div className="am-xacts"><XPostLink event={a.id} again text={a.text} className="am-xbtn">もう一度 X で投稿</XPostLink><small className="am-again-l">前回 {hm(a.last)}</small></div>
+          </div>)}
+        </div>}
         {xDrafts.map((d) => (
           <div key={d.id} className={`am-xrow${d.soon ? ' soon' : ''}`}>
             {d.soon && <div className="am-xsoon">⏰ {hm(d.soon)}開始・あと{Math.max(1, Math.ceil((d.soon - Date.now()) / 60_000))}分</div>}

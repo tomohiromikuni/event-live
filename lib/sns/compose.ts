@@ -1,6 +1,8 @@
 import { goodsShops, goodsTags, hasGoods, isPickup, sameAct } from '../goods';
 import { queueFor } from '../queues';
-import { showTimes } from '../gateFirst';
+import { gateWindows, showTimes } from '../gateFirst';
+import { homeNow, phaseAt } from '../livePhase';
+import { floorsOff } from '../venueFloor';
 import { floorOf, hallPage } from '../hall';
 import { homeShops, homeWindowsOf } from '../homeward';
 import { isLockerShop, lockerName } from '../lockers';
@@ -24,8 +26,8 @@ import { BIG_EVENT_SQL } from '../tempFacilities';
  * 種類：pre（前日案内）／ today（当日案内）／ live（現地の投稿）／ status（中止・延期）
  * 同じ下書きは二度作らない（dedupe_key がDBで一意）。取り消した下書きも同じキーで残るので、作り直されない。
  */
-export type SnsKind = 'pre' | 'today' | 'live' | 'status' | 'new' | 'gate' | 'home'; // home＝ライブ・試合の終わるころ（2026-12-31）。 gate＝ライブ・試合の入場の1時間前（2026-12-29）。 new＝ページを作ったお知らせ（2日で取り消し・2026-12）
-export const KIND_LABEL: Record<SnsKind, string> = { pre: '前日案内', today: '当日案内', live: '現地の投稿', status: '中止・延期', new: 'ページのお知らせ', gate: '入場1時間前', home: '終わるころ' };
+export type SnsKind = 'pre' | 'today' | 'live' | 'status' | 'new' | 'gate' | 'home' | 'again'; // again＝よく見られているので、もう一度（2026-12-31）。 home＝ライブ・試合の終わるころ（2026-12-31）。 gate＝ライブ・試合の入場の1時間前（2026-12-29）。 new＝ページを作ったお知らせ（2日で取り消し・2026-12）
+export const KIND_LABEL: Record<SnsKind, string> = { pre: '前日案内', today: '当日案内', live: '現地の投稿', status: '中止・延期', new: 'ページのお知らせ', gate: '入場1時間前', home: '終わるころ', again: 'もう一度' };
 
 type Ev = {
   id: number; slug: string; name: string; prefecture: string; start_date: string; end_date: string; status: string; hashtags: string;
@@ -500,4 +502,57 @@ export async function markLiveOnX(eventId: number, seen: number) {
   await q(`INSERT INTO sns_posts (event_id, channel, kind, text, dedupe_key, status, snapshot, posted_at, created_at, updated_at) VALUES ($1, 'x', 'live', $2, $3, 'posted', $4, $5, $5, $5) ON CONFLICT (dedupe_key) DO NOTHING`,
     [eventId, x.text, `manual:${eventId}:${newest}`, JSON.stringify({ content: x.content, newest, count: x.count }), now]);
   await q("UPDATE sns_posts SET status = 'canceled', updated_at = $2 WHERE event_id = $1 AND kind = 'live' AND status = 'draft'", [eventId, now]);
+}
+
+/**
+ * よく見られているイベントを、X にもう一度出す（運営者の依頼 2026-12-31・スマホの管理ページ「本日の投稿（X）」）。下書きは作らず、開いたときに選ぶ＝0円・自動では投稿しない。
+ * 選ぶもの：きょうの閲覧が AGAIN_VIEWS 回以上・きょう開催中か明日始まるもの・前に X に出したことがある（7日以内）・さいごに出してから2時間以上・きょう出したのが4回まで・まだ出していない下書きが無いもの。
+ * 文はいまの段階（入場前・公演中・帰り）に合わせ、きょう出した文と同じものは使わない（X は同じ文の連投を断るため）
+ */
+export const AGAIN_VIEWS = 10, AGAIN_GAP_H = 2, AGAIN_DAY = 4, AGAIN_MAX = 8;
+export type Again = { id: number; name: string; text: string; views: number; last: number };
+export async function hotAgain(nowMs = Date.now()): Promise<Again[]> {
+  const today = todayJST(nowMs), tomorrow = addDays(today, 1), t0 = Date.parse(`${today}T00:00:00+09:00`);
+  const hot = await q<{ id: number; views: number; last: number; n: number }>(`SELECT e.id, v.views::int AS views, MAX(p.posted_at) AS last, COUNT(*) FILTER (WHERE p.posted_at >= $4)::int AS n
+    FROM events e JOIN event_views v ON v.event_id = e.id AND v.day = $1 AND v.views >= $3 JOIN sns_posts p ON p.event_id = e.id AND p.status = 'posted' AND p.posted_at >= $5
+    WHERE e.published = 1 AND e.is_sample = 0 AND e.status = 'scheduled' AND e.end_date >= $1 AND e.start_date <= $2
+      AND ${notStopped("CASE WHEN e.start_date > $1 THEN $2 ELSE $1 END")} AND NOT EXISTS (SELECT 1 FROM sns_posts d WHERE d.event_id = e.id AND d.status = 'draft')
+    GROUP BY e.id, v.views HAVING MAX(p.posted_at) <= $6 AND COUNT(*) FILTER (WHERE p.posted_at >= $4) < ${AGAIN_DAY} ORDER BY v.views DESC, e.id LIMIT 30`,
+  [today, tomorrow, AGAIN_VIEWS, t0, nowMs - 7 * 86400_000, nowMs - AGAIN_GAP_H * 3600_000]);
+  if (!hot.length) return [];
+  const off = await floorsOff(q).catch(() => new Set<string>()), out: Again[] = [];
+  for (const h of hot) {
+    if (out.length >= AGAIN_MAX) break;
+    const e = (await q<Ev>(`${EV_SELECT} AND e.id = $1`, [h.id]))[0];
+    if (!e) continue;
+    const make = againText(e, today, nowMs, off);
+    if (!make) continue;
+    const used = new Set((await q<{ text: string }>("SELECT text FROM sns_posts WHERE event_id = $1 AND status = 'posted' AND posted_at >= $2", [h.id, t0])).map((r) => r.text));
+    const text = Array.from({ length: 6 }, (_, i) => make(h.n + out.length + i)).find((t) => !used.has(t));
+    if (text) out.push({ id: h.id, name: e.name, text, views: h.views, last: Number(h.last) });
+  }
+  return out;
+}
+/** いまの段階に合う文を作る関数（終わった・休みの日は null） */
+function againText(e: Ev, today: string, nowMs: number, off: Set<string>): ((n: number) => string) | null {
+  const v = { ...e, venue_name: e.venue_name ?? '' };
+  if (e.start_date > today) return (n) => guideText(e, 'tomorrow', today, n);
+  if (closedOn(e.time_text, today)) return null;
+  const home = homeWindowsOf(v, today), end = showTimes(e.time_text ?? '', today).end;
+  if (hallPage(v) && queueFor(e) === 'gate') {
+    const info = { on: true, gate: gateWindows(v, today), home, over: Math.max(0, ...home.map(([, b]) => b)) }, p = phaseAt(nowMs, info);
+    if (p === 'home') return homeNow(nowMs, info) ? (n) => homeText(e, today, n) : null;
+    const g = gateTime(e, today); // 開場をすぎたら「○時開場」とは書かない
+    if (p !== 'show') return (n) => gateText(e, today, g && g.at > nowMs ? g.open : '', n);
+    const f = floorOf(v), see = [f && !off.has(f.key) && 'トイレの列', hasGoods(v) && 'グッズの列'].filter(Boolean).join('と') || '会場の混み具合';
+    return (n) => post([`【${e.name}｜${e.genre_slug === 'sports' ? '試合中' : '公演中'}】`, ...togetherLines(see, turn(today, n, 6))], link(e, 'x_auto'), goodsTags(v).slice(0, 3));
+  }
+  if (end.length && nowMs > Date.parse(`${today}T00:00:00+09:00`) + Math.max(...end) * 60_000) return null;
+  return isFest(e, today) ? (n) => festText(e, today, n) : (n) => guideText(e, 'today', today, n);
+}
+/** 「もう一度 X で投稿」を押した記録（1日の下書きの数には入らない） */
+export async function markAgainOnX(eventId: number, text: string) {
+  const now = Date.now();
+  await q(`INSERT INTO sns_posts (event_id, channel, kind, text, dedupe_key, status, snapshot, posted_at, created_at, updated_at) VALUES ($1, 'x', 'again', $2, $3, 'posted', '', $4, $4, $4) ON CONFLICT (dedupe_key) DO NOTHING`,
+    [eventId, text, `again:${eventId}:${Math.floor(now / 600_000)}`, now]);
 }
