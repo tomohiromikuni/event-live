@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { checkNote, WANTS, type Want } from '@/lib/wantOptions';
 
 /**
@@ -13,7 +13,7 @@ const mark = (id: number, on: boolean) => { try { localStorage.setItem(KEY, JSON
 
 const newRid = () => [...crypto.getRandomValues(new Uint8Array(16))].map((x) => x.toString(16).padStart(2, '0')).join('');
 
-export default function WantBlock({ eventId, options }: { eventId: number; options: Want[] }) {
+export default function WantBlock({ eventId, options, row = false }: { eventId: number; options: Want[]; /** 1行に折りたたむ（ライブ・試合のページ・v25.5） */ row?: boolean }) {
   const [hidden, setHidden] = useState(false);
   const [picks, setPicks] = useState<Want[]>([]);
   const [note, setNote] = useState('');
@@ -47,8 +47,9 @@ export default function WantBlock({ eventId, options }: { eventId: number; optio
   }
 
   if (hidden) return null;
-  if (state === 'done') return <section className="want" role="status"><p className="want-thx">ありがとうございます！</p><p className="want-sub">次に載せる情報の参考にします。</p></section>;
-  return (
+  const wrap = (x: ReactNode) => (row ? <details className="mc-row"><summary><span className="mc-ic" style={{ background: '#fff4c9' }} aria-hidden>💡</span><span className="mc-tx"><h2>ほかに知りたいこと</h2><small>押すだけ・次に載せる情報の参考にします</small></span><span className="mc-go" aria-hidden data-open="開く ▾" data-close="閉じる ▴" /></summary><div className="mc-body mc-want">{x}</div></details> : x);
+  if (state === 'done') return wrap( <section className="want" role="status"><p className="want-thx">ありがとうございます！</p><p className="want-sub">次に載せる情報の参考にします。</p></section>);
+  return wrap(
     <section className="want" aria-labelledby="want-h">
       <h2 id="want-h">ほかに何が知りたいですか？</h2>
       <p className="want-sub">押すだけ・いくつでも。次に載せる情報の参考にします</p>

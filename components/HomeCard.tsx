@@ -9,7 +9,8 @@ import { EXITS } from '@/lib/venueExits';
 import { FLOORS, floorLabel } from '@/lib/venueFloor';
 import VenueFloor from './VenueFloor';
 import { levelColor, relTime } from '@/lib/freshness';
-import { ASK_AGAIN, isHot } from './LineState';
+import { ASK_AGAIN, isHot, LineBand } from './LineState';
+import { PHASE_EVENT } from '@/lib/livePhase';
 import GoodsShare, { type GoodsShareInfo } from './GoodsShare';
 
 /**
@@ -17,7 +18,7 @@ import GoodsShare, { type GoodsShareInfo } from './GoodsShare';
  * 押している途中で動かないよう、出し入れは画面を開いたとき・戻ってきたときだけ（投稿ボタンを押した人の画面では消さない）
  * 館内図にゲートがある会場（lib/venueExits.ts）は、出口ごとの様子も（v24.9）：投稿のあった出口を空いている順に並べ、図のゲートを押して投稿する
  */
-export default function HomeCard({ eventId, floor, shops: every, windows, initial, serverNow, share }: { eventId: number; /** 館内図の key（無い会場は空） */ floor: string; shops: string[]; windows: [number, number][]; initial: GoodsReport[]; serverNow: number; share: GoodsShareInfo }) {
+export default function HomeCard({ eventId, floor, shops: every, windows, initial, serverNow, share, cards = false }: { /** ライブ・試合のページ（components/LivePage.tsx）：駅と出口を1枚ずつのカードに。出し入れは LivePage に合わせる（v25.5） */ cards?: boolean; eventId: number; /** 館内図の key（無い会場は空） */ floor: string; shops: string[]; windows: [number, number][]; initial: GoodsReport[]; serverNow: number; share: GoodsShareInfo }) {
   const at = (n: number) => windows.some(([a, b]) => a <= n && n < b);
   const [skew] = useState(() => (typeof window === 'undefined' ? 0 : serverNow - Date.now()));
   const [show, setShow] = useState(at(serverNow)), [now, setNow] = useState(serverNow);
@@ -32,8 +33,10 @@ export default function HomeCard({ eventId, floor, shops: every, windows, initia
     };
     const vis = () => { if (document.visibilityState === 'visible') { setNow(Date.now() + skew); setShow(at(Date.now() + skew)); } };
     addEventListener('evenow:goods', on); document.addEventListener('visibilitychange', vis);
-    const t = setInterval(() => setNow(Date.now() + skew), 15_000);
-    return () => { removeEventListener('evenow:goods', on); document.removeEventListener('visibilitychange', vis); clearInterval(t); };
+    const tick = () => { setNow(Date.now() + skew); if (cards) setShow(at(Date.now() + skew)); };
+    addEventListener(PHASE_EVENT, tick);
+    const t = setInterval(tick, 15_000);
+    return () => { removeEventListener(PHASE_EVENT, tick); removeEventListener('evenow:goods', on); document.removeEventListener('visibilitychange', vis); clearInterval(t); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [skew]);
   // 出口ごと
@@ -77,30 +80,54 @@ export default function HomeCard({ eventId, floor, shops: every, windows, initia
   const easy = gc && !gc.stale && gc.report.level > 0 ? byGate.find((x) => x.g.name !== gate && !x.c.stale && x.c.report.level < gc.report.level) : undefined;
   const btns = (shop: string, m: { value: string } | null | undefined, none: string) => <div className="gd-g">{GOODS_OPTIONS.map((o) => <button key={o.value} type="button" disabled={busy} aria-pressed={m?.value === o.value} onClick={() => void tap(shop, o.value)}><u style={{ background: levelColor(o.level) }} />{isOut(shop) ? OUT_LABELS[o.value] : o.value === 'none' ? none : o.label}</button>)}</div>;
   const gateOk = gm && now - gm.at < ASK_AGAIN, gateMine = gm ? list.find((r) => r.id === gm.id) : undefined;
+  /** 1つの駅・出口の中身（カードの見出しの下） */
+  const inner = ({ shop, mine: m }: (typeof rows)[number]) => {
+    const q = homeOf(shop)!, out = shop === OUT_SHOP;
+    return <>
+      {out && gates.length > 0 && <>
+        <div className="hm-x">
+          {byGate.length > 0 && <p>出口ごとのようす（空いている順）</p>}
+          {byGate.slice(0, 5).map(({ g, c: x }) => <button key={g.name} type="button" onClick={() => { setErr(''); setGate(g.name); }}><b>{g.name}</b>{x.stale ? <i className="old">⚠️ {x.report.label}</i> : <i style={{ background: levelColor(x.report.level) }}>{x.report.label}</i>}<small>{x.stale ? '' : `${x.count}人・`}{relTime(x.report.created_at, now)}</small></button>)}
+          <button type="button" className="hm-map" onClick={() => setMap(true)}>🗺️ 図で出口をえらんで投稿 ›</button>
+        </div>
+        <p className="hm-any">ゲートが分からない人は、こちらから</p>
+      </>}
+      {cards && !m && !(out && gates.length > 0) && <p className="gd-q">いま見た状況をタップ</p>}
+      {btns(shop, m, q.none)}
+      {m && <p className="gd-q" role="status">✅ 投稿しました。ありがとうございます！</p>}
+    </>;
+  };
+  const after = <>
+    {mine && !isExit(last) && <GoodsShare eventId={eventId} r={mine} s={share} items={[]} queue={homeOf(last)} />}
+    {err && !gate && <p className="gd-err" role="alert">{err}</p>}
+  </>;
+  const Box = cards ? 'div' : 'section';
   return (
-    <section className={`gd hm${rows.some((x) => isHot(x.c)) || byGate.some((x) => isHot(x.c)) ? ' hot' : ''}`} aria-labelledby="home-h">
-      <div className="hm-h"><h2 id="home-h"><span aria-hidden>🚶</span> 帰りの混雑</h2><p>いまの様子をタップで知らせ合えます</p></div>
-      {rows.map(({ shop, c, mine: m }) => {
-        const q = homeOf(shop)!, out = shop === OUT_SHOP;
+    <Box className={cards ? 'hm-cards' : `gd hm${rows.some((x) => isHot(x.c)) || byGate.some((x) => isHot(x.c)) ? ' hot' : ''}`} {...(cards ? {} : { 'aria-labelledby': 'home-h' })}>
+      {cards ? [...rows].sort((a, b) => Number(a.shop === OUT_SHOP) - Number(b.shop === OUT_SHOP)).map((x, i, l) => {
+        const out = x.shop === OUT_SHOP, name = out ? homeOf(x.shop)!.title : x.shop.slice(5), id = `hm-${i}`;
         return (
-          <div key={shop} className={`hm-r${isHot(c) ? ' hot' : ''}`}>
-            <p className="hm-t"><b><span aria-hidden>{q.icon}</span> {out ? q.title : shop.slice(5)}</b>
-              {c ? <span className="gd-v">{c.stale ? <b className="old">⚠️ {c.report.label}</b> : <b style={{ background: levelColor(c.report.level) }}>{c.report.label}</b>}<small>{c.stale ? '' : `${c.count}人・`}{relTime(c.report.created_at, now)}{c.lasting && `・${c.lasting}続く`}</small></span> : !(out && byGate.length) && <span className="gd-n">まだ投稿なし</span>}</p>
-            {out && gates.length > 0 && <>
-              <div className="hm-x">
-                {byGate.length > 0 && <p>出口ごとのようす（空いている順）</p>}
-                {byGate.slice(0, 5).map(({ g, c: x }) => <button key={g.name} type="button" onClick={() => { setErr(''); setGate(g.name); }}><b>{g.name}</b>{x.stale ? <i className="old">⚠️ {x.report.label}</i> : <i style={{ background: levelColor(x.report.level) }}>{x.report.label}</i>}<small>{x.stale ? '' : `${x.count}人・`}{relTime(x.report.created_at, now)}</small></button>)}
-                <button type="button" className="hm-map" onClick={() => setMap(true)}>🗺️ 図で出口をえらんで投稿 ›</button>
-              </div>
-              <p className="hm-any">ゲートが分からない人は、こちらから</p>
-            </>}
-            {btns(shop, m, q.none)}
-            {m && <p className="gd-q" role="status">✅ 投稿しました。ありがとうございます！</p>}
-          </div>
+          <section key={x.shop} className={`gd hm${isHot(x.c) || (out && byGate.some((g) => isHot(g.c))) ? ' hot' : ''}`} aria-labelledby={id}>
+            {x.c ? <LineBand id={id} icon={homeOf(x.shop)!.icon} title={name} c={x.c} label={x.c.report.label} now={now} />
+              : <div className="gd-h"><h2 id={id}><span aria-hidden>{homeOf(x.shop)!.icon}</span>{name}</h2>{!(out && byGate.length) && <span className="gd-n">まだ投稿なし</span>}</div>}
+            {inner(x)}
+            {(last ? x.shop === last : i === l.length - 1) && after}
+          </section>
         );
-      })}
-      {mine && !isExit(last) && <GoodsShare eventId={eventId} r={mine} s={share} items={[]} queue={homeOf(last)} />}
-      {err && !gate && <p className="gd-err" role="alert">{err}</p>}
+      }) : <>
+        <div className="hm-h"><h2 id="home-h"><span aria-hidden>🚶</span> 帰りの混雑</h2><p>いまの様子をタップで知らせ合えます</p></div>
+        {rows.map((x) => {
+          const { shop, c } = x, out = shop === OUT_SHOP;
+          return (
+            <div key={shop} className={`hm-r${isHot(c) ? ' hot' : ''}`}>
+              <p className="hm-t"><b><span aria-hidden>{homeOf(shop)!.icon}</span> {out ? homeOf(shop)!.title : shop.slice(5)}</b>
+                {c ? <span className="gd-v">{c.stale ? <b className="old">⚠️ {c.report.label}</b> : <b style={{ background: levelColor(c.report.level) }}>{c.report.label}</b>}<small>{c.stale ? '' : `${c.count}人・`}{relTime(c.report.created_at, now)}{c.lasting && `・${c.lasting}続く`}</small></span> : !(out && byGate.length) && <span className="gd-n">まだ投稿なし</span>}</p>
+              {inner(x)}
+            </div>
+          );
+        })}
+        {after}
+      </>}
       {map && fl && createPortal(<>
         <div className="sheet-backdrop" onClick={() => setMap(false)} />
         <div className="sheet floor-sheet" role="dialog" aria-modal="true" aria-label="出口の図"><VenueFloor floor={fl} pins={[]} lang="ja" exitOnly onPick={() => {}} onClose={() => setMap(false)} /></div>
@@ -119,6 +146,6 @@ export default function HomeCard({ eventId, floor, shops: every, windows, initia
           <p className="hm-any">公演によって使えない出口があります。会場の案内に従ってください。</p>
         </div>
       </>, document.body)}
-    </section>
+    </Box>
   );
 }

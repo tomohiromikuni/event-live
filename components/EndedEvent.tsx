@@ -31,7 +31,7 @@ const TEMP_KIND = { parking: '臨時駐車場', toilet: '仮設トイレ', shutt
 const prevNote = (n: string) => cleanNote(n).replace(/^[^（・]*（[^）]*）・?/, '').replace(/・?(地図の)?位置は[^・]*/g, '').replace(/^・|・$/g, '').trim();
 const dist = (m: number) => (m < 0 ? '' : m >= 1000 ? `約${(m / 1000).toFixed(1)}km` : `約${Math.max(10, Math.round(m / 10) * 10)}m`);
 
-export default async function EndedEvent({ e, children }: { e: EventCard; children?: React.ReactNode }) {
+export default async function EndedEvent({ e }: { e: EventCard }) {
   const spots = e.recurring ? await endedSpots(e) : [];
   const venue = goodVenueName(e.venue_name) ? e.venue_name : '';
   const temps = spots.filter((s) => s.temp);
@@ -65,7 +65,6 @@ export default async function EndedEvent({ e, children }: { e: EventCard; childr
           <Link className="btn ghost" href="/search">イベントを探す</Link>
         </div>
       </div>
-      {children}
       {sections.length > 0 && (
         <section className="panel ended-prev">
           <h2>{e.name}の駐車場・トイレ<small>（前回の情報）</small></h2>
