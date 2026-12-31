@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { GOODS_OPTIONS, LINE_UP, type LineNow } from '@/lib/goods';
+import { GOODS_OPTIONS, LINE_DOWN, LINE_UP, type LineNow } from '@/lib/goods';
 import { levelColor, relTime } from '@/lib/freshness';
 
 /**
@@ -13,23 +13,36 @@ export function LineBand({ id, icon, title, c, label, now }: { id: string; icon:
     <div className={`gd-bn${c.stale ? ' old' : ''}`} style={c.stale ? undefined : { background: levelColor(c.report.level) }}>
       <h2 id={id}><small><span aria-hidden>{icon}</span> {title}</small>{c.stale && '⚠️ '}{label}</h2>
       <p>{c.people && <b>{c.people}</b>}{c.stale ? `${relTime(c.report.created_at, now)}の投稿` : `${c.count}人の投稿・${relTime(c.report.created_at, now)}`}</p>
-      {c.less ? <em>↘️ 「{c.less.label}」の投稿も・{relTime(c.less.created_at, now)}</em> : c.up ? <em>📈 さらに{st ? '混んで' : '伸びて'}います</em> : c.lasting && <em>🕒 {c.lasting}続いています</em>}
+      {c.less ? <em>↘️ 「{c.less.label}」の投稿も・{relTime(c.less.created_at, now)}</em> : c.up ? <em>📈 さらに{st ? '混んで' : '伸びて'}います</em> : c.down ? <em>📉 少し減っています</em> : c.lasting && <em>🕒 {c.lasting}続いています</em>}
     </div>
   );
 }
 export const isHot = (c: LineNow | null) => !!c && !c.stale && c.report.value === 'long';
 
-/** 「長い列」が出ているときに、次の人が続きを教えるボタン（運営者の依頼 2026-12-29）：いまも長い列／さらに伸びた／短くなった（空いているほうの2つから） */
-export function LineFollow({ busy, none, onTap, home }: { busy: boolean; none: string; onTap: (value: string, trend?: string) => void; /** 帰りの駅・出口の言い方（v26.5） */ home?: { long: string; some: string; st: boolean } }) {
-  const long = home?.long ?? '長い列';
+/** 「長い列」が出ているときに、次の人が続きを教えるボタン（運営者の依頼 2026-12-29）：いまも同じ状態／さらに伸びた／少し減った（人数を選ぶ）／列なし */
+type Opts = readonly { value: number; ask: string }[];
+export function LineFollow({ busy, none, ups, downs, onTap, home }: { busy: boolean; none: string; /** 「さらに伸びた」「少し減った」のあとに選ぶ人数（upPeople・downPeople） */ ups: Opts; downs: Opts; onTap: (value: string, trend?: string, n?: number) => void; /** 帰りの駅・出口の言い方（v26.5） */ home?: { long: string; some: string; st: boolean } }) {
+  const [step, setStep] = useState<'' | 'up' | 'down'>(''), some = GOODS_OPTIONS.find((o) => o.value === 'some')!, free = GOODS_OPTIONS.find((o) => o.value === 'none')!;
+  // 「さらに伸びた」「少し減った」→ 人数を選ぶ → 投稿してお礼の画面（運営者の依頼 2026-12-31）
+  if (step) {
+    const l = step === 'up' ? ups : downs, tr = step === 'up' ? LINE_UP : LINE_DOWN;
+    return (
+      <div className="gd-p gd-up" role="group" aria-label="いま何人くらいか">
+        <p role="status">{step === 'up' ? '📈' : '📉'} いま、だいたい何人？</p>
+        {l.length > 0 && <div style={{ gridTemplateColumns: `repeat(${Math.min(3, l.length)}, minmax(0, 1fr))` }}>{l.map((x) => <button key={x.value} type="button" disabled={busy} onClick={() => onTap('long', tr, x.value)}>{x.ask}</button>)}</div>}
+        {step === 'down' && <button type="button" className="gd-up-s" disabled={busy} onClick={() => onTap('some')}><u style={{ background: levelColor(some.level) }} />もう「{home?.some ?? some.label}」くらい</button>}
+        <p className="gd-up-b"><button type="button" onClick={() => setStep('')}>‹ もどる</button><button type="button" disabled={busy} onClick={() => onTap('long', tr, 0)}>人数は分からない</button></p>
+      </div>
+    );
+  }
   return (<>
-    <p className="gd-q" role="status">{home ? `いまも「${long}」ですか？` : 'いまも長い列ですか？'}</p>
+    <p className="gd-q" role="status">いまはどうですか？</p>
     <div className="gd-fw">
-      <button type="button" disabled={busy} onClick={() => onTap('long', 'same')}>🙋 いまも{long}</button>
-      <button type="button" disabled={busy} onClick={() => onTap('long', LINE_UP)}>📈 さらに{home?.st ? '混んできた' : '伸びた'}</button>
+      <button type="button" disabled={busy} onClick={() => onTap('long', 'same')}>🙋 いまも同じ状態</button>
+      <button type="button" disabled={busy} onClick={() => setStep('up')}>📈 さらに{home?.st ? '混んできた' : '伸びた'}</button>
+      <button type="button" disabled={busy} onClick={() => setStep('down')}>📉 少し減った</button>
+      <button type="button" disabled={busy} onClick={() => onTap('none')}><u style={{ background: levelColor(free.level) }} />{none}</button>
     </div>
-    <p className="gd-q">{home?.st ? '空いてきたら' : '短くなっていたら'}</p>
-    <div className="gd-fw">{GOODS_OPTIONS.filter((o) => o.value !== 'long').map((o) => <button key={o.value} type="button" disabled={busy} onClick={() => onTap(o.value)}><u style={{ background: levelColor(o.level) }} />{o.value === 'none' ? none : home?.some ?? o.label}</button>)}</div>
   </>);
 }
 /**

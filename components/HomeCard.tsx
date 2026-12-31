@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { askFirst } from './FirstPost';
 import PostedSheet, { PostedLine } from './PostedSheet';
-import { askFrom, goodsNow, GOODS_OPTIONS, peopleAskFor, type GoodsReport } from '@/lib/goods';
+import { askFrom, asksPeople, upPeople, downPeople, goodsNow, GOODS_OPTIONS, peopleAskFor, type GoodsReport } from '@/lib/goods';
 import { exShop, homeOf, isExit, homeLabel, OUT_SHOP } from '@/lib/homeShop';
 import { PICK_EXIT, setExitNow } from '@/lib/exitStore';
 import { EXITS } from '@/lib/venueExits';
@@ -64,11 +64,11 @@ export default function HomeCard({ eventId, floor, shops: every, windows, initia
   }, [open]);
   if (!show && !(ahead && (!windows.length || windows.some(([a]) => a > now)))) return null;
 
-  async function tap(shop: string, value: string, trend = '') {
+  async function tap(shop: string, value: string, trend = '', up?: number) {
     if (busy || !(await askFirst())) return;
     setBusy(true); setErr('');
     try {
-      const r = (await (await fetch('/api/goods', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ eventId, shop, value, trend }) })).json()) as { ok: boolean; error?: string; report?: GoodsReport };
+      const r = (await (await fetch('/api/goods', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ eventId, shop, value, trend, up }) })).json()) as { ok: boolean; error?: string; report?: GoodsReport };
       if (r.ok && r.report) { const p = r.report; setList((l) => [p, ...l.filter((x) => x.id !== p.id)]); setNow(Date.now() + skew); setDone((d) => ({ ...d, [shop]: { id: p.id, value, at: p.created_at } })); setLast(shop); setThanks(true); setGate(''); } else setErr(r.error ?? '投稿できませんでした');
     } catch { setErr('電波が弱く、送れませんでした。もう一度押してください'); }
     setBusy(false);
@@ -90,8 +90,8 @@ export default function HomeCard({ eventId, floor, shops: every, windows, initia
     .sort((a, b) => Number(a.c.stale) - Number(b.c.stale) || a.c.report.level - b.c.report.level || b.c.report.created_at - a.c.report.created_at);
   const fl = FLOORS.find((f) => f.key === floor), at1 = gates.find((g) => g.name === gate), gc = at1 ? goodsNow(list, exShop(gate), now, share.scale) : null, gm = at1 ? done[exShop(gate)] : undefined;
   const easy = gc && !gc.stale && gc.report.level > 0 ? byGate.find((x) => x.g.name !== gate && !x.c.stale && x.c.report.level < gc.report.level) : undefined;
-  const btns = (shop: string, m: { value: string } | null | undefined, c?: { report: GoodsReport } | null) => !m && c?.report.value === 'long'
-    ? <LineFollow busy={busy} none={homeLabel(shop, 'none')!} home={{ long: homeLabel(shop, 'long')!, some: homeLabel(shop, 'some')!, st: shop.startsWith('q:st:') }} onTap={(v, t) => void tap(shop, v, t)} />
+  const btns = (shop: string, m: { value: string } | null | undefined, c?: { report: GoodsReport; peopleN: number } | null) => !m && c?.report.value === 'long'
+    ? <LineFollow busy={busy} none={homeLabel(shop, 'none')!} home={{ long: homeLabel(shop, 'long')!, some: homeLabel(shop, 'some')!, st: shop.startsWith('q:st:') }} ups={upPeople(shop, share.scale, c.peopleN)} downs={downPeople(shop, share.scale, c.peopleN)} onTap={(v, t, u) => void tap(shop, v, t, u)} />
     : <div className="gd-g">{GOODS_OPTIONS.map((o) => <button key={o.value} type="button" disabled={busy} aria-pressed={m?.value === o.value} onClick={() => void tap(shop, o.value)}><u style={{ background: levelColor(o.level) }} />{homeLabel(shop, o.value)}</button>)}</div>;
   const gateOk = gm && now - gm.at < ASK_AGAIN;
   /** 1つの駅・出口の中身（カードの見出しの下） */
@@ -132,8 +132,8 @@ export default function HomeCard({ eventId, floor, shops: every, windows, initia
           <p className="hm-any">公演によって使えない出口があります。会場の案内に従ってください。</p>
         </div>
       </>, document.body)}
-      {thanks && mine && <PostedSheet key={mine.id} event={share.event} what={homeOf(last)?.title ?? ''} r={mine} ask={mine.value === 'long'} onClose={() => setThanks(false)}>
-        {mine.value === 'long' && <PeopleAsk opts={peopleAskFor(last, share.scale, askFrom(list, mine, last, now, share.scale))} people={mine.people} busy={busy} onPick={(n) => void people(mine.id, n)} />}
+      {thanks && mine && <PostedSheet key={mine.id} event={share.event} what={homeOf(last)?.title ?? ''} r={mine} ask={asksPeople(list, mine, last, now, share.scale)} onClose={() => setThanks(false)}>
+        {asksPeople(list, mine, last, now, share.scale) && <PeopleAsk opts={peopleAskFor(last, share.scale, askFrom(list, mine, last, now, share.scale))} people={mine.people} busy={busy} onPick={(n) => void people(mine.id, n)} />}
         {err && <p className="gd-err" role="alert">{err}</p>}
         <GoodsShare eventId={eventId} r={mine} s={share} items={[]} queue={homeOf(last)} /></PostedSheet>}
   </>;

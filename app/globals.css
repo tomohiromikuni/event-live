@@ -2397,3 +2397,7 @@ button.gi-r { cursor: pointer; } .gi-r > i { font-style: normal; flex: none; }
 .hm .gd-fw button { font-size: clamp(11.5px, 3.45vw, 14.5px); gap: 3px; letter-spacing: -.02em; }
 .hm-now small { text-align: right; white-space: nowrap; } .hm-now small strong { display: block; font-size: 17px; font-weight: 900; }
 .posted .gd-p button { font-size: clamp(12px, 3.75vw, 14.5px); padding-left: 2px; padding-right: 2px; white-space: nowrap; letter-spacing: -.02em; } /* 「3000人以上」を1行に（v26.7） */
+/* 「さらに伸びた」のあとの人数（v26.8） */
+.gd-up { margin: 0 0 8px; } .gd-up > p:first-child { font-size: 15px; font-weight: 900; } .gd-up > div button { min-height: 52px; font-size: clamp(11.5px, 3.7vw, 15px); white-space: nowrap; padding: 4px 2px; letter-spacing: -.02em; }
+.gd-up .gd-up-b { display: flex; justify-content: space-between; gap: 8px; margin: 6px 0 0; } .gd-up .gd-up-b button { border: 0; background: none; min-height: 40px; padding: 4px 6px; font-size: 13.5px; font-weight: 700; text-decoration: underline; }
+.gd-p .gd-up-s { width: 100%; margin-top: 6px; gap: 6px; min-height: 48px; font-size: 14px; } .gd-up-s u { width: 11px; height: 11px; border-radius: 50%; flex: none; }

@@ -6,7 +6,7 @@ import { homeLabel, isHomeShop } from './homeShop';
 import { currentNotices, stopsToday } from './orgNotice';
 import { getOrCreateClientId, ipHash, LIMITS, waitText } from './posting';
 import { currentClientId } from './contrib';
-import { GOODS_BAD, GOODS_OPTIONS, peopleFor, peopleAskFor, askFrom, LINE_MORE, scaleOf, GOODS_SIZES, GOODS_SOLD, GOODS_END, isPickup, isSoccer, PICKUP_NONE, ITEM_OPTIONS, goodsItems, goodsShops, goodsSoldItems, hasGoods, sameAct, type GoodsItem, type GoodsReport, type PastGoods, goodsNow, LINE_UP, LINE_SAME, nextPeople } from './goods';
+import { GOODS_BAD, GOODS_OPTIONS, peopleFor, peopleAskFor, askFrom, LINE_MORE, LINE_DOWN, upPeople, downPeople, scaleOf, GOODS_SIZES, GOODS_SOLD, GOODS_END, isPickup, isSoccer, PICKUP_NONE, ITEM_OPTIONS, goodsItems, goodsShops, goodsSoldItems, hasGoods, sameAct, type GoodsItem, type GoodsReport, type PastGoods, goodsNow, LINE_UP, LINE_SAME, nextPeople } from './goods';
 import { isLockerShop, LOCKER_OPTIONS, lockerShop } from './lockers';
 import { lockersOf } from './hall';
 import { voteBad } from './goodsTips';
@@ -37,7 +37,7 @@ const closed = async (eventId: number, e: Parameters<typeof isOn>[0] & { status:
   : stopsToday(await currentNotices(eventId)) ? '主催者のお知らせ（今日は中止・終了）が出ているため、投稿できません' : '';
 
 /** 列の投稿。決まりはトイレ・駐車場と同じ（同じ売り場は1分に1回・短時間の大量投稿は止める） */
-export async function postGoods(eventId: number, shop: string, value: string, trend = ''): Promise<Res> {
+export async function postGoods(eventId: number, shop: string, value: string, trend = '', up?: number): Promise<Res> {
   const e = await event(eventId);
   // コインロッカーの空き（shop は「lk:場所」・会場の公式の案内にある場所だけ）
   const locker = isLockerShop(shop);
@@ -66,9 +66,13 @@ export async function postGoods(eventId: number, shop: string, value: string, tr
   if ((n?.c ?? 0) >= LIMITS.perClientMax || (n?.i ?? 0) >= LIMITS.perIpMax) return { ok: false, error: '短時間の投稿が多すぎます。少し待ってから押してください' };
   // 「いまも長い列」「さらに伸びた」：いまの人数を引きつぐ・1つ上げる（いまも「長い列」が出ているときだけ）
   let size = '', people = 0;
-  if (value === 'long' && !locker && (trend === LINE_UP || trend === LINE_SAME)) {
+  if (value === 'long' && !locker && (trend === LINE_UP || trend === LINE_SAME || trend === LINE_DOWN)) {
     const c = goodsNow(await recentGoods(eventId), shop, now, scaleOf(e));
-    if (c?.report.value === 'long') { size = trend; people = trend === LINE_UP ? nextPeople(shop, scaleOf(e), c.peopleN) : c.peopleN; }
+    if (c?.report.value === 'long') { size = trend; // さらに伸びた：選んだ人数。「分からない」（0）なら、いまの人数のまま。人数を送らない古い画面からは1つ上
+      const sc = scaleOf(e), n = c.peopleN;
+      // 少し減った：選んだ人数。「分からない」なら人数なし（前の人数は、もう合わないため）
+      if (trend === LINE_DOWN) people = downPeople(shop, sc, n).some((p) => p.value === up) ? up! : 0;
+      else people = trend === LINE_SAME || up === 0 ? n : up !== undefined && upPeople(shop, sc, n).some((p) => p.value === up) ? up : nextPeople(shop, sc, n); }
   }
   const r = await one<GoodsReport>(`INSERT INTO goods_reports (event_id, shop, value, client_id, ip_hash, created_at, size, people) VALUES ($1, $2, $4, $5, $6, $7, $8, $9) RETURNING ${row}`, [eventId, shop, SALT, value, cid, iph, now, size, people]);
   return { ok: true, report: full(r!) };
@@ -145,6 +149,6 @@ export async function setGoodsPeople(id: number, people: number): Promise<{ ok: 
   const scale = scaleOf(w), base = peopleFor(w.shop, scale), cur = askFrom(await recentGoods(w.event_id), { id, size: w.size }, w.shop, Date.now(), scale);
   if (![...base, ...peopleAskFor(w.shop, scale, cur)].some((p) => p.value === people)) return { ok: false };
   const more = people > base[base.length - 1].value && people > cur;
-  const r = await one<{ event_id: number; size: string }>("UPDATE goods_reports SET people = $1, size = CASE WHEN size = 'up' THEN size WHEN $5::int = 1 THEN $6 WHEN size = $6 THEN '' ELSE size END WHERE id = $2 AND client_id = $3 AND value = 'long' AND created_at >= $4 RETURNING event_id, size", [people, id, cid, Date.now() - 600_000, more ? 1 : 0, LINE_MORE]);
+  const r = await one<{ event_id: number; size: string }>("UPDATE goods_reports SET people = $1, size = CASE WHEN size IN ('up', 'down') THEN size WHEN $5::int = 1 THEN $6 WHEN size = $6 THEN '' ELSE size END WHERE id = $2 AND client_id = $3 AND value = 'long' AND created_at >= $4 RETURNING event_id, size", [people, id, cid, Date.now() - 600_000, more ? 1 : 0, LINE_MORE]);
   return r ? { ok: true, event_id: r.event_id, size: r.size } : { ok: false };
 }

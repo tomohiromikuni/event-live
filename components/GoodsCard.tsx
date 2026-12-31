@@ -3,7 +3,7 @@ import { askFirst } from './FirstPost';
 import PostedSheet, { PostedLine } from './PostedSheet';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { GOODS_OPTIONS, peopleAskFor, askFrom, GOODS_END, isPickup, PICKUP_NONE, goodsNow, similarPast, type GoodsItem, type GoodsReport, type LineNow, type PastGoods, itemSold } from '@/lib/goods';
+import { GOODS_OPTIONS, peopleAskFor, askFrom, asksPeople, upPeople, downPeople, GOODS_END, isPickup, PICKUP_NONE, goodsNow, similarPast, type GoodsItem, type GoodsReport, type LineNow, type PastGoods, itemSold } from '@/lib/goods';
 import GoodsSold from './GoodsSold';
 import ToiletAsk from './ToiletAsk';
 import GoodsShare, { type GoodsShareInfo } from './GoodsShare';
@@ -45,11 +45,11 @@ export default function GoodsCard({ eventId, shops, initial, serverNow, open, li
     const r = await fetch('/api/goods', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     return (await r.json()) as { ok: boolean; error?: string; report?: GoodsReport; size?: string };
   };
-  async function tap(shop: string, value: string, trend = '') {
+  async function tap(shop: string, value: string, trend = '', up?: number) {
     if (busy || !(await askFirst())) return;
     setBusy(true); setErr(''); setErrAt(shop);
     try {
-      const r = await send({ eventId, shop, value, trend });
+      const r = await send({ eventId, shop, value, trend, up });
       if (r.ok && r.report) { setList((l) => [r.report!, ...l.filter((x) => x.id !== r.report!.id)]); setNow(Date.now() + skew); setDone({ id: r.report.id, shop, value, people: r.report.people, at: r.report.created_at }); setThanks(true); } else setErr(r.error ?? '投稿できませんでした');
     } catch { setErr('電波が弱く、送れませんでした。もう一度押してください'); }
     setBusy(false);
@@ -100,15 +100,15 @@ export default function GoodsCard({ eventId, shops, initial, serverNow, open, li
     const mine = done?.shop === shop && now - done.at < ASK_AGAIN ? done : null, my = mine && list.find((r) => r.id === mine.id); // 5分たったら、また続きを聞く
     return (
       <div className="gd-in">
-        {!mine && cur(shop)?.report.value === 'long' ? <LineFollow busy={busy} none={isPickup(shop) ? PICKUP_NONE : GOODS_OPTIONS[0].label} onTap={(v, t) => void tap(shop, v, t)} /> : <>
+        {!mine && cur(shop)?.report.value === 'long' ? <LineFollow busy={busy} none={isPickup(shop) ? PICKUP_NONE : GOODS_OPTIONS[0].label} ups={upPeople(shop, share.scale, cur(shop)!.peopleN)} downs={downPeople(shop, share.scale, cur(shop)!.peopleN)} onTap={(v, t, u) => void tap(shop, v, t, u)} /> : <>
         {mine ? <PostedLine onOpen={() => setThanks(true)} /> : <p className="gd-q">いま見た状況をタップ</p>}
         <div className="gd-g">
           {GOODS_OPTIONS.map((o) => <button key={o.value} type="button" disabled={busy} aria-pressed={mine?.value === o.value} onClick={() => void tap(shop, o.value)}><u style={{ background: levelColor(o.level) }} />{o.value === 'none' && isPickup(shop) ? PICKUP_NONE : o.label}</button>)}
         </div>
         </>}
         {endFrom > 0 && !lineOnly && !isPickup(shop) && now >= endFrom && <button type="button" className="gd-end" disabled={busy} aria-pressed={mine?.value === GOODS_END.value} onClick={() => void tap(shop, GOODS_END.value)}>{GOODS_END.label}</button>}
-        {thanks && mine && my && <PostedSheet key={mine.id} event={share.event} what={`${isPickup(shop) ? 'グッズ受け取りの列' : 'グッズ売り場の列'}${shop && `（${shop}）`}`} r={my} ask={mine.value === 'long'} onClose={() => setThanks(false)}>
-          {mine.value === 'long' && <PeopleAsk opts={peopleAskFor('', share.scale, askFrom(list, my, shop, now, share.scale))} people={mine.people} busy={busy} onPick={(n) => void people(n)} />}
+        {thanks && mine && my && <PostedSheet key={mine.id} event={share.event} what={`${isPickup(shop) ? 'グッズ受け取りの列' : 'グッズ売り場の列'}${shop && `（${shop}）`}`} r={my} ask={asksPeople(list, my, shop, now, share.scale)} onClose={() => setThanks(false)}>
+          {asksPeople(list, my, shop, now, share.scale) && <PeopleAsk opts={peopleAskFor('', share.scale, askFrom(list, my, shop, now, share.scale))} people={mine.people} busy={busy} onPick={(n) => void people(n)} />}
           {err && <p className="gd-err" role="alert">{err}</p>}
           <GoodsShare eventId={eventId} r={my} s={share} items={[]} />
           {toilet && <ToiletAsk />}
