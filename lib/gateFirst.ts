@@ -25,14 +25,15 @@ function partOf(text: string, day: string): string {
 }
 
 /** その日の開場・始まる時刻（0時からの分） */
-export function showTimes(text: string, day: string): { open: number[]; start: number[]; shows: boolean } {
-  const t = partOf(text, day), open: number[] = [], start: number[] = [];
+export function showTimes(text: string, day: string): { open: number[]; start: number[]; /** 終演・終了（日をまたぐときは24時間を足した分） */ end: number[]; shows: boolean } {
+  const t = partOf(text, day), open: number[] = [], start: number[] = [], end: number[] = [];
   for (const x of t.matchAll(/(\d{1,2}):(\d{2})/g)) {
     const a = t.slice(x.index + x[0].length).trimStart(), b = t.slice(0, x.index).trimEnd(), v = min(x[1], x[2]);
     if (/^(開場|開門)/.test(a) || /(開場|開門)$/.test(b)) open.push(v);
+    else if (/^(終演|終了)/.test(a) || /((終演|終了)(は|：|:)?|〜)\s*(翌朝?)?$/.test(b)) end.push(/翌朝?$/.test(b) || v < Math.min(...start, ...open) ? v + 1440 : v);
     else if (!/^(終演|終了|まで|ごろ通過)/.test(a) && !/(終演|終了|〜|翌朝|最終入場)$/.test(b)) start.push(v);
   }
-  return { open: open.sort((p, q) => p - q), start: start.sort((p, q) => p - q), shows: /開演/.test(t) };
+  return { open: open.sort((p, q) => p - q), start: start.sort((p, q) => p - q), end: end.sort((p, q) => p - q), shows: /開演/.test(t) };
 }
 
 /** 1時間以内に始まるなら、その時刻（ミリ秒）。時刻が書かれていない日・休みの日は null（スマホの管理ページで赤くする・2026-12-31） */

@@ -3,7 +3,7 @@ import { cookies } from 'next/headers';
 import { recentReports } from '@/lib/queries';
 import { currentClientId, recordViews } from '@/lib/contrib';
 import { one, q } from '@/lib/db';
-import { isEnded } from '@/lib/dates';
+import { isOver } from '@/lib/homeward';
 import type { Report } from '@/lib/types';
 import { latestStaff } from '@/lib/fieldStaff';
 import type { StaffNow } from '@/lib/staffOptions';
@@ -32,8 +32,8 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
 
   let entry = cache.get(id);
   if (!entry || Date.now() - entry.at > CACHE_MS) {
-    const ev = await one<{ end_date: string; published: number; staff_ver: number; lead_ver: number }>('SELECT end_date, published, staff_ver, lead_ver FROM events WHERE id = $1', [id]);
-    const ended = !ev || !ev.published || isEnded(ev.end_date); // 非公開・終了したイベントの投稿は公開しない
+    const ev = await one<{ name: string; venue_name: string; prefecture: string; genre_slug: string; time_text: string; start_date: string; end_date: string; published: number; staff_ver: number; lead_ver: number }>('SELECT e.name, e.venue_name, e.prefecture, g.slug AS genre_slug, e.time_text, e.start_date, e.end_date, e.published, e.staff_ver, e.lead_ver FROM events e JOIN genres g ON g.id = e.genre_id WHERE e.id = $1', [id]);
+    const ended = !ev || !ev.published || isOver(ev); // 非公開・終了したイベントの投稿は公開しない
     // 現地スタッフの入力（公認ページでスタッフ用リンクを発行したイベントだけ読む）
     const [reports, staff, notices, goods] = ended ? [[], {}, [], []] : await Promise.all([recentReports(id), ev!.staff_ver > 0 || ev!.lead_ver > 0 ? latestStaff(id).catch(() => ({})) : Promise.resolve({}),
       ev!.lead_ver !== 0 ? currentNotices(id).catch(() => []) : Promise.resolve([]), recentGoods(id).catch(() => [])]);

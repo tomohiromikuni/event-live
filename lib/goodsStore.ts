@@ -1,6 +1,8 @@
 import 'server-only';
 import { one, q } from './db';
-import { isOngoing, todayJST } from './dates';
+import { todayJST } from './dates';
+import { homeShops, homeWindows, isOn } from './homeward';
+import { isHomeShop, OUT_LABELS, OUT_SHOP } from './homeShop';
 import { currentNotices, stopsToday } from './orgNotice';
 import { getOrCreateClientId, ipHash, LIMITS, waitText } from './posting';
 import { currentClientId } from './contrib';
@@ -15,7 +17,7 @@ const SALT = process.env.IP_HASH_SALT || process.env.ADMIN_SECRET || 'evenow-who
 const row = `id, shop, value, item, size, people, created_at, substr(md5(client_id || $3), 1, 10) AS who`;
 const full = (r: Omit<GoodsReport, 'label' | 'level'>): GoodsReport => {
   const o = (r.item ? [...ITEM_OPTIONS, GOODS_BAD] : [...GOODS_OPTIONS, GOODS_SOLD, GOODS_END, ...LOCKER_OPTIONS]).find((x) => x.value === r.value) ?? GOODS_OPTIONS[0];
-  return { ...r, created_at: Number(r.created_at), label: (o.value === 'none' && (queueOf(r.shop)?.none ?? (isPickup(r.shop) ? PICKUP_NONE : ''))) || o.label, level: o.level };
+  return { ...r, created_at: Number(r.created_at), label: (r.shop === OUT_SHOP && OUT_LABELS[o.value]) || (o.value === 'none' && (queueOf(r.shop)?.none ?? (isPickup(r.shop) ? PICKUP_NONE : ''))) || o.label, level: o.level };
 };
 
 const dayStart = () => Date.parse(`${todayJST()}T00:00:00+09:00`);
@@ -30,8 +32,8 @@ const event = (id: number) => one<{ name: string; genre_slug: string; venue_name
   `SELECT e.name, g.slug AS genre_slug, e.venue_name, e.start_date, e.end_date, e.status, e.goods_on, e.goods_shops, e.goods_items, e.prefecture, e.time_text
    FROM events e JOIN genres g ON g.id = e.genre_id WHERE e.id = $1 AND e.published = 1`, [id]);
 /** いま投稿できないときの理由（中止・開催日でない・主催者が今日は中止／終了） */
-const closed = async (eventId: number, e: { status: string; start_date: string; end_date: string }) => e.status !== 'scheduled' ? 'このイベントは中止・延期のため投稿できません'
-  : !isOngoing(e.start_date, e.end_date) ? '投稿は開催日だけ受け付けています'
+const closed = async (eventId: number, e: Parameters<typeof isOn>[0] & { status: string }) => e.status !== 'scheduled' ? 'このイベントは中止・延期のため投稿できません'
+  : !isOn(e) ? '投稿は開催日だけ受け付けています'
   : stopsToday(await currentNotices(eventId)) ? '主催者のお知らせ（今日は中止・終了）が出ているため、投稿できません' : '';
 
 /** 列の投稿。決まりはトイレ・駐車場と同じ（同じ売り場は1分に1回・短時間の大量投稿は止める） */
@@ -40,13 +42,15 @@ export async function postGoods(eventId: number, shop: string, value: string, tr
   // コインロッカーの空き（shop は「lk:場所」・会場の公式の案内にある場所だけ）
   const locker = isLockerShop(shop);
   // 入場の列・参拝の列（shop は「q:gate」「q:pray」・そのイベントに出しているほうだけ）
+  const home = isHomeShop(shop); // 帰りの混雑（会場の出口・公式のアクセスにある駅だけ）
   const queue = isQueueShop(shop), qk = e && queue ? queueFor(e) : null;
   const opt = (locker ? LOCKER_OPTIONS : queue ? GOODS_OPTIONS : [...GOODS_OPTIONS, GOODS_SOLD, GOODS_END]).find((o) => o.value === value);
-  if (!e || !opt || (locker ? !lockersOf(e)?.places.some((p) => lockerShop(p.k) === shop) : queue ? !qk || QUEUES[qk].shop !== shop : !hasGoods(e))) return { ok: false, error: '投稿できませんでした' };
+  if (!e || !opt || (locker ? !lockersOf(e)?.places.some((p) => lockerShop(p.k) === shop) : home ? !homeShops(e).includes(shop) : queue ? !qk || QUEUES[qk].shop !== shop : !hasGoods(e))) return { ok: false, error: '投稿できませんでした' };
   const shops = goodsShops(e.goods_shops);
   if (locker || queue) { /* 場所は上で確かめた */ } else if (shops.length ? !shops.includes(shop) : shop !== '') return { ok: false, error: '売り場の案内が変わりました。ページを読み直してください' };
   const why = await closed(eventId, e);
   if (why) return { ok: false, error: why };
+  if (home && !homeWindows(e, Date.now() - 15 * 60_000).some(([a]) => a <= Date.now())) return { ok: false, error: '帰りの混雑は、終わるころから投稿できます' };
   if ((isPickup(shop) || isSoccer(e)) && (value === GOODS_SOLD.value || value === GOODS_END.value)) return { ok: false, error: '投稿できませんでした' };
   if (value === GOODS_END.value) { const from = goodsEndFrom(e, todayJST()); if (!from || Date.now() < from) return { ok: false, error: '「販売は終わっていた」は、始まってから押せます' }; }
   const cid = await getOrCreateClientId(), iph = await ipHash(), now = Date.now();
@@ -62,7 +66,7 @@ export async function postGoods(eventId: number, shop: string, value: string, tr
   if ((n?.c ?? 0) >= LIMITS.perClientMax || (n?.i ?? 0) >= LIMITS.perIpMax) return { ok: false, error: '短時間の投稿が多すぎます。少し待ってから押してください' };
   // 「いまも長い列」「さらに伸びた」：いまの人数を引きつぐ・1つ上げる（いまも「長い列」が出ているときだけ）
   let size = '', people = 0;
-  if (value === 'long' && !locker && (trend === LINE_UP || trend === LINE_SAME)) {
+  if (value === 'long' && !locker && !home && (trend === LINE_UP || trend === LINE_SAME)) {
     const c = goodsNow(await recentGoods(eventId), shop, now, scaleOf(e));
     if (c?.report.value === 'long') { size = trend; people = trend === LINE_UP ? nextPeople(shop, scaleOf(e), c.peopleN) : c.peopleN; }
   }
@@ -136,7 +140,7 @@ export async function setGoodsPeople(id: number, people: number): Promise<{ ok: 
   const cid = await currentClientId();
   if (!cid) return { ok: false };
   const w = await one<{ shop: string; name: string; venue_name: string | null }>('SELECT g.shop, e.name, e.venue_name FROM goods_reports g JOIN events e ON e.id = g.event_id WHERE g.id = $1 AND g.client_id = $2', [id, cid]);
-  if (!w || !peopleFor(w.shop, scaleOf(w)).some((p) => p.value === people)) return { ok: false };
+  if (!w || isHomeShop(w.shop) || !peopleFor(w.shop, scaleOf(w)).some((p) => p.value === people)) return { ok: false };
   const r = await one<{ event_id: number }>("UPDATE goods_reports SET people = $1 WHERE id = $2 AND client_id = $3 AND value = 'long' AND created_at >= $4 RETURNING event_id", [people, id, cid, Date.now() - 600_000]);
   return r ? { ok: true, event_id: r.event_id } : { ok: false };
 }

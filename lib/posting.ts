@@ -2,7 +2,7 @@ import 'server-only';
 import { createHash, randomUUID } from 'node:crypto';
 import { cookies, headers } from 'next/headers';
 import { one, q } from './db';
-import { isOngoing } from './dates';
+import { isOn } from './homeward';
 import { currentNotices, stopsToday } from './orgNotice';
 import type { ReportOption } from './types';
 import { fixedSex, type VoteSex } from './toiletSex';
@@ -53,13 +53,13 @@ export function waitText(sec: number) {
 
 export async function createReport(spotId: number, value: string, askedSex?: unknown): Promise<PostResult> {
   if (!Number.isInteger(spotId)) return { ok: false, error: '地点が見つかりません' };
-  const spot = await one<{ id: number; event_id: number; start_date: string; end_date: string; status: string; options: string | null; name: string; note: string; cat: string }>(`SELECT s.id, s.event_id, s.name, s.note, c.slug AS cat, e.start_date, e.end_date, e.status, rt.options
-    FROM spots s JOIN events e ON e.id = s.event_id JOIN spot_categories c ON c.id = s.category_id
+  const spot = await one<{ id: number; event_id: number; start_date: string; end_date: string; status: string; options: string | null; name: string; note: string; cat: string; ev: string; venue_name: string; prefecture: string; time_text: string; genre_slug: string }>(`SELECT s.id, s.event_id, s.name, s.note, c.slug AS cat, e.name AS ev, e.venue_name, e.prefecture, e.time_text, g.slug AS genre_slug, e.start_date, e.end_date, e.status, rt.options
+    FROM spots s JOIN events e ON e.id = s.event_id JOIN genres g ON g.id = e.genre_id JOIN spot_categories c ON c.id = s.category_id
     LEFT JOIN report_types rt ON rt.id = c.report_type_id WHERE s.id = $1 AND s.source <> 'venue_off' AND e.published = 1`, [spotId]);
   if (!spot) return { ok: false, error: '地点が見つかりません' };
   if (!spot.options) return { ok: false, error: 'この地点は投稿の対象外です' };
   if (spot.status === 'canceled') return { ok: false, error: 'このイベントは中止のため投稿できません' };
-  if (!isOngoing(spot.start_date, spot.end_date)) return { ok: false, error: '投稿は開催期間中のみ受け付けています' };
+  if (!isOn({ ...spot, name: spot.ev })) return { ok: false, error: '投稿は開催期間中のみ受け付けています' };
   if (stopsToday(await currentNotices(spot.event_id))) return { ok: false, error: '主催者のお知らせ（今日は中止・終了）が出ているため、投稿できません' };
   const opt = (JSON.parse(spot.options) as ReportOption[]).find((o) => o.value === value);
   if (!opt) return { ok: false, error: '選択肢が不正です' };
