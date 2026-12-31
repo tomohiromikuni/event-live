@@ -56,7 +56,7 @@ function topics(e: Ev) {
 }
 
 /** 車で来られない・駐車場が無いと公式が案内しているもの（駐車場をすすめない） */
-const noCar = (e: Ev) => /(駐車場はありません|駐車場(は|が)?(ない|無い|なし|無し)|駐車場はなく|(車|バイク)[^／。]*(お断り|禁止|控え|遠慮|できません))/.test(`${e.notice}／${e.parking_info}`);
+export const noCar = (e: Pick<Ev, 'notice' | 'parking_info'>) => /(駐車場はありません|駐車場(は|が)?(ない|無い|なし|無し)|駐車場はなく|(車|バイク)[^／。]*(お断り|禁止|控え|遠慮|できません))/.test(`${e.notice}／${e.parking_info}`);
 /** その日の何番目かで文を変える番号。次の日は1つずれる */
 const turn = (day: string, n: number, len: number) => (Math.floor(Date.parse(day) / 86400_000) + n) % len;
 

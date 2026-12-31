@@ -11,8 +11,10 @@ import { tickText } from '@/lib/tickText';
 import { revalidatePath } from 'next/cache';
 import { requireAdmin } from '@/lib/admin';
 import { XPostLink } from '@/components/admin/XPostLink';
+import StoryButton from '@/components/admin/StoryButton';
+import { STORY_COLS, storyOf, type StoryRow } from '@/lib/sns/story';
 import { startsSoon } from '@/lib/gateFirst';
-import { closedOn, gatePlan, isPushDay, KIND_LABEL, type SnsKind } from '@/lib/sns/compose';
+import { closedOn, gatePlan, isPushDay, KIND_LABEL } from '@/lib/sns/compose';
 import { BubbleMark } from '@/components/Logo';
 import { GscSummary, indexRequestState, SC_HOME } from '../IndexRequests';
 import MIndexList from './MIndexRow';
@@ -76,11 +78,16 @@ export default async function AdminMobile() {
   const diff = vPrev?.views ? Math.round(((v?.views ?? 0) / vPrev.views - 1) * 100) : null;
 
   // 「現地の投稿」の X の下書き（1時間で消える・運営者の判断 2026-12 案A：スマホのいちばん上に出す）
-  const live = await q<{ id: number; text: string; name: string; created_at: number }>(`SELECT p.id, p.text, e.name, p.created_at FROM sns_posts p JOIN events e ON e.id = p.event_id
+  const live = await q<StoryRow & { id: number; created_at: number }>(`SELECT p.id, p.text, p.kind, p.created_at, ${STORY_COLS} FROM sns_posts p JOIN events e ON e.id = p.event_id JOIN genres g ON g.id = e.genre_id
     WHERE p.status = 'draft' AND p.kind = 'live' ORDER BY p.created_at DESC LIMIT 5`).catch(() => []);
   // 本日の X 投稿（当日案内・前日案内・中止など＝現地の投稿以外の下書き。運営者の依頼 2026-12：閲覧数の上に）
-  const xRows = await q<{ id: number; text: string; name: string; kind: SnsKind; status: string; time_text: string; start_date: string; end_date: string }>(`SELECT p.id, p.text, e.name, p.kind, e.status, e.time_text, e.start_date, e.end_date FROM sns_posts p JOIN events e ON e.id = p.event_id
+  const xRows = await q<StoryRow & { id: number }>(`SELECT p.id, p.text, p.kind, ${STORY_COLS} FROM sns_posts p JOIN events e ON e.id = p.event_id JOIN genres g ON g.id = e.genre_id
     WHERE p.status = 'draft' AND p.kind <> 'live' ORDER BY CASE p.kind WHEN 'status' THEN 0 WHEN 'gate' THEN 1 WHEN 'today' THEN 2 ELSE 3 END, p.created_at, p.id LIMIT 120`).catch(() => []);
+  // X に出すと上の一覧から消えるので、今日出したものはインスタ用の画像をここから（運営者の依頼 2026-12-31）
+  const igRows = (await q<StoryRow & { id: number }>(`SELECT p.id, p.text, p.kind, ${STORY_COLS} FROM sns_posts p JOIN events e ON e.id = p.event_id JOIN genres g ON g.id = e.genre_id
+    WHERE p.status = 'posted' AND p.posted_at >= $1 AND p.kind NOT IN ('live', 'status') AND e.published = 1 AND e.end_date >= $2 ORDER BY p.posted_at DESC LIMIT 60`, [todayMs, today]).catch(() => []))
+    .filter((d, i, a) => a.findIndex((x) => x.slug === d.slug) === i).flatMap((d) => { const s = storyOf(d, today); return s ? [{ id: d.id, name: d.name, s }] : []; });
+  const ig = (d: StoryRow & { id: number }) => { const s = storyOf(d, today); return s && <StoryButton id={d.id} story={s} />; };
   // 1時間以内に始まるものは赤くして、いちばん上に（運営者の依頼 2026-12-31）
   const xAll = xRows.map((d) => ({ ...d, soon: d.kind === 'status' || d.status !== 'scheduled' || closedOn(d.time_text, today) ? null : startsSoon(d) }));
   const xDrafts = [...xAll.filter((d) => d.soon).sort((a, b) => a.soon! - b.soon!), ...xAll.filter((d) => !d.soon)];
@@ -108,6 +115,7 @@ export default async function AdminMobile() {
               <p className="am-live-text">{d.text}</p>
               <XPostLink id={d.id} text={d.text} className="am-btn am-btn-x">X で投稿する</XPostLink>
               <div className="am-live-acts">
+                {ig(d)}
                 <form action={liveDone}><input type="hidden" name="id" value={d.id} /><input type="hidden" name="to" value="canceled" /><button className="am-mini am-mini-ghost">出さない</button></form>
               </div>
             </div>
@@ -129,12 +137,13 @@ export default async function AdminMobile() {
             </details>
             <div className="am-xacts">
               <XPostLink id={d.id} text={d.text} className="am-xbtn">X で投稿</XPostLink>
+              {ig(d)}
               <form action={liveDone}><input type="hidden" name="id" value={d.id} /><input type="hidden" name="to" value="canceled" /><button className="am-xmini am-mini-ghost" title="出さない">×</button></form>
             </div>
           </div>
         ))}
+        {igRows.length > 0 && <details className="am-gates"><summary>📷 X に出したもの：インスタ用の画像（{igRows.length}件）</summary><div>{igRows.map((d) => <div key={d.id} className="am-igrow"><span className="am-xname">{d.name}</span><StoryButton id={d.id} story={d.s} /></div>)}</div></details>}
       </section>
-
 
       {gsc && (gsc.rows.length > 0 || gsc.doneToday > 0 || gsc.check.state !== 'none') && <section className="am-card am-xday">
         <div className="am-xhead"><span className="am-label">🔎 Google に登録</span><span className="am-xcount">{gsc.rows.length ? `のこり${gsc.rows.length}件` : ''}{gsc.doneToday ? ` · 済 ${gsc.doneToday}` : ''}</span></div>

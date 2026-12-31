@@ -9,6 +9,7 @@ function sourceOf(): string {
   try {
     const ref = new URLSearchParams(location.search).get('ref') ?? '';
     if (ref === 'poster') return 'qr'; // 会場に貼ったポスターのQRコード
+    if (ref === 'insta') return 'insta'; // インスタのストーリーズのリンク
     if (ref) return ref.startsWith('x') ? 'x' : ref.startsWith('line') ? 'line' : 'share';
     const h = document.referrer ? new URL(document.referrer).hostname : '';
     if (!h) return 'direct';
@@ -16,7 +17,8 @@ function sourceOf(): string {
     if (/(^|\.)google\.|(^|\.)bing\.com$|(^|\.)yahoo\.co|(^|\.)duckduckgo\.com$|(^|\.)ecosia\.org$|(^|\.)naver\.com$|(^|\.)baidu\.com$/.test(h)) return 'search';
     if (/(^|\.)(t\.co|x\.com|twitter\.com)$/.test(h)) return 'x';
     if (/(^|\.)line\.(me|naver\.jp)$/.test(h)) return 'line';
-    if (/(^|\.)(facebook\.com|instagram\.com|threads\.net)$/.test(h)) return 'sns';
+    if (/(^|\.)instagram\.com$/.test(h)) return 'insta';
+    if (/(^|\.)(facebook\.com|threads\.net)$/.test(h)) return 'sns';
     return 'other';
   } catch { return 'direct'; }
 }

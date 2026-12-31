@@ -1,0 +1,52 @@
+import 'server-only';
+import { closedOn, noCar, type SnsKind } from './compose';
+import { fmtRange, addDays } from '@/lib/dates';
+import { showTimes } from '@/lib/gateFirst';
+import { goodsWord } from '@/lib/goods';
+import { floorOf, hallPage } from '@/lib/hall';
+import { hiddenCats } from '@/lib/hideCats';
+import { homeShops } from '@/lib/homeward';
+import { queueFor } from '@/lib/queues';
+import { siteUrl } from '@/lib/site';
+import { themeFor } from '@/lib/themes';
+
+/**
+ * インスタのストーリーズ用の画像の中身（運営者の依頼 2026-12-31・v25.9）。画像は端末の中で描く（lib/storyImage.ts）＝保存しない・0円。
+ * 背景に使う絵は、イベナウで描いたライブの絵と、作者の表示が要らない写真（パブリックドメイン・CC0）だけ。ほかは色の背景（画像だけが広まると作者の表示が外れるため）。
+ */
+export type StoryRow = { slug: string; name: string; kind: SnsKind; text: string; status: string; time_text: string; start_date: string; end_date: string; genre_slug: string; venue_name: string; prefecture: string; city: string; notice: string; parking_info: string; hide_cats: string; goods_on: number; goods_shops: string };
+export type Story = { name: string; chip: string; place: string; url: string; art: string; title: string; items: [icon: string, text: string][]; live: { name: string; label: string; time: string }[] };
+/** 画像に使う項目を取る SELECT の列（events e・genres g） */
+export const STORY_COLS = `e.slug, e.name, e.status, e.time_text, e.start_date, e.end_date, g.slug AS genre_slug, COALESCE(e.venue_name, '') AS venue_name, e.prefecture, e.city, e.notice, e.parking_info, e.hide_cats, e.goods_on, e.goods_shops`;
+
+const hm = (m: number) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
+
+export function storyOf(e: StoryRow, today: string): Story | null {
+  if (e.status !== 'scheduled') return null; // 中止・延期は画像にしない（公式の案内を見てもらう）
+  const day = e.kind === 'pre' ? addDays(today, 1) : today, on = e.start_date <= day && e.end_date >= day && !closedOn(e.time_text, day);
+  const queue = queueFor(e);
+  const t = on && queue === 'gate' ? showTimes(e.time_text ?? '', day) : { open: [], start: [] };
+  const clock = t.open[0] !== undefined && (t.start[0] === undefined || t.open[0] <= t.start[0]) ? `${hm(t.open[0])}開場` : t.start[0] !== undefined ? `${hm(t.start[0])}開始` : '';
+  // ストーリーズは24時間残るので「きょう」と書かず、日付で書く
+  const chip = `${on ? fmtRange(day, day).replace(/^\d{4}年\s*/, '') : fmtRange(e.start_date, e.end_date).replace(/^\d{4}年\s*/, '')}${clock ? `　${clock}` : ''}`;
+  const hall = hallPage(e), word = goodsWord(e), wc = !hiddenCats(e.hide_cats).has('toilet') && (!hall || !!floorOf(e));
+  const home = homeShops(e);
+  const items = ([
+    queue === 'gate' && ['🚪', '入場の列'], queue === 'pray' && ['⛩️', '参拝の列'],
+    word && ['🛍️', word],
+    !hall && !noCar(e) && ['🅿️', '駐車場の空き'],
+    wc && ['🚻', 'トイレの列'],
+    hall && home.length > 0 && ['🚶', home.some((s) => s.startsWith('q:st:')) ? '帰りの駅と出口の混雑' : '帰りの出口の混雑'],
+  ].filter(Boolean) as [string, string][]).slice(0, 4);
+  // 現地の投稿の下書き：文面の「・場所：様子（時刻）」をそのまま使う
+  const live = e.kind !== 'live' ? [] : e.text.split('\n').flatMap((l) => { const m = l.match(/^・(.+)：(.+)（(\d{1,2}:\d\d)）$/); return m ? [{ name: m[1], label: m[2], time: m[3] }] : []; }).slice(0, 4);
+  if (!items.length && !live.length) return null;
+  // 名前の最後の「（会場名）」は、下の場所の行にあるので外す
+  const paren = e.name.match(/（([^）]+)）$/)?.[1], name = paren && e.venue_name.includes(paren) ? e.name.replace(/\s*（[^）]+）$/, '') : e.name;
+  const th = themeFor(e);
+  return {
+    name, chip, items, live, title: live.length ? '現地の投稿' : queue === 'pray' ? '参拝する人どうしで知らせ合う' : '参加者どうしで知らせ合う',
+    place: `📍 ${e.venue_name && e.venue_name.length <= 22 && !name.includes(e.venue_name) ? e.venue_name : `${e.prefecture}${e.city}`}`,
+    url: `${siteUrl()}/events/${e.slug}?ref=insta`, art: th && !th.credit ? `/themes/${th.key}.webp` : '',
+  };
+}

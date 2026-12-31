@@ -1820,6 +1820,14 @@ details.tc-off[open] > summary { margin-bottom: 4px; }
 .am-xd[open] .am-live-text { margin: 6px 0 0; }
 .am-xacts { display: flex; gap: 6px; margin-top: 6px; }
 .admin-main a.am-xbtn { flex: 1; display: flex; align-items: center; justify-content: center; height: 36px; border-radius: 10px; background: #000; color: #fff; font-weight: 900; font-size: 13.5px; }
+/* インスタのストーリーズ用の画像（v25.9） */
+.am-ibtn { flex: 1; height: 36px; border-radius: 10px; border: 0; background: linear-gradient(95deg, #7b3fe4, #d62976 55%, #f58529); color: #fff; font: inherit; font-weight: 900; font-size: 13.5px; cursor: pointer; }
+.am-ibtn.done { background: #fff; color: var(--muted); border: 1.5px solid var(--border); font-size: 12.5px; }
+.am-live-acts .am-ibtn { min-height: 40px; } .am-igrow { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1.5px dashed var(--border); font-size: 13.5px; font-weight: 700; } .am-igrow .am-ibtn { flex: none; width: 104px; }
+.st-sheet { max-height: 94dvh; text-align: center; } .st-head { display: flex; align-items: center; justify-content: space-between; font-size: 16px; } .st-head button { width: 44px; height: 44px; border: 0; background: none; font-size: 20px; font-weight: 900; color: var(--ink); }
+.st-img { height: min(56dvh, 520px); display: grid; place-items: center; } .st-img img { height: 100%; max-width: 100%; min-height: 0; object-fit: contain; border-radius: 14px; border: 2px solid var(--ink); }
+.st-go { display: block; width: 100%; min-height: 50px; margin: 12px 0 8px; border: 0; border-radius: 14px; background: linear-gradient(95deg, #7b3fe4, #d62976 55%, #f58529); color: #fff; font: inherit; font-size: 17px; font-weight: 900; } .st-go:disabled { opacity: .5; }
+.st-how { margin: 0; font-size: 13px; line-height: 1.6; color: #4b4560; } .st-url { min-height: 44px; border: 0; background: none; color: #4338ca; font: inherit; font-size: 13.5px; font-weight: 800; }
 .am-xmini { width: 44px; height: 36px; border-radius: 10px; border: 1.5px solid var(--ink); background: #fff; font-weight: 900; font-size: 13px; font-family: inherit; color: var(--ink); }
 .am-xmini.am-mini-ghost { border-color: var(--border); color: var(--muted); }
 
