@@ -2392,3 +2392,7 @@ button.gi-r { cursor: pointer; } .gi-r > i { font-style: normal; flex: none; }
 .gd-thx { background: #e7f7ec; border: 2.5px solid #15803d; border-radius: 14px; padding: 10px 12px; margin-top: 12px; text-align: center; }
 .gd-thx b { display: block; font-size: clamp(14px, 4.4vw, 17px); white-space: nowrap; font-weight: 900; } .gd-thx span { font-size: 13px; font-weight: 700; }
 .posted .thanks-timer.off { visibility: hidden; } .posted .thanks-lead { margin-top: 12px; }
+/* 帰りの駅・出口の「いまもかなり混雑」と人数（v26.6） */
+.hm .gd-fw { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.hm .gd-fw button { font-size: clamp(11.5px, 3.45vw, 14.5px); gap: 3px; letter-spacing: -.02em; }
+.hm-now small { text-align: right; white-space: nowrap; } .hm-now small strong { display: block; font-size: 17px; font-weight: 900; }

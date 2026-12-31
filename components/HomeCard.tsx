@@ -124,7 +124,7 @@ export default function HomeCard({ eventId, floor, shops: every, windows, initia
         <div className="sheet hm hm-g" ref={box} role="dialog" aria-modal="true" aria-label={`${gate}の混み具合`}>
           <div className="sheet-xbar"><button type="button" className="sheet-x" aria-label="閉じる" onClick={() => setGate('')}>✕</button></div>
           <span className="fl-badge">{floorLabel(at1.floor, true)}</span><h3>🚪 {gate}</h3>
-          {gc && <p className={`hm-now${gc.stale ? ' old' : ''}`} style={gc.stale ? undefined : { background: levelColor(gc.report.level) }}><b>{gc.stale && '⚠️ '}{gc.report.label}{gc.people && `・${gc.people}`}</b><small>{gc.stale ? '' : `${gc.count}人の投稿・`}{relTime(gc.report.created_at, now)}</small></p>}
+          {gc && <p className={`hm-now${gc.stale ? ' old' : ''}`} style={gc.stale ? undefined : { background: levelColor(gc.report.level) }}><b>{gc.stale && '⚠️ '}{gc.report.label}</b><small>{gc.people && <strong>{gc.people}</strong>}{gc.stale ? '' : `${gc.count}人の投稿・`}{relTime(gc.report.created_at, now)}</small></p>}
           {easy && <p className="hm-easy">いま空いている出口：{easy.g.name}（{easy.c.report.label}）</p>}
           {gateOk ? <PostedLine onOpen={() => { setLast(exShop(gate)); setThanks(true); setGate(''); }} /> : gc?.report.value !== 'long' && <p className="hm-any big">いま見た状況をタップ</p>}
           {btns(exShop(gate), gateOk ? gm : null, gc)}
