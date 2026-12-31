@@ -8,7 +8,8 @@ import { GOODS_OPTIONS, peopleShow, scaleOf, GOODS_SIZES, GOODS_SOLD, GOODS_END,
 import { SEES } from '@/lib/seatShow';
 import { hideGoodsReport, hideSeatView } from '@/app/admin/actions';
 import MHead from '../MHead';
-import { manualLiveText } from '@/lib/sns/compose';
+import { XPostLink } from '@/components/admin/XPostLink';
+import { lastLiveOnX, manualLiveText, X_AGAIN } from '@/lib/sns/compose';
 import { withSex } from '@/lib/toiletSex';
 import { xIntent } from '@/lib/share';
 
@@ -38,16 +39,19 @@ export default async function MobilePosts() {
     who: await q<{ c: string; n: number }>(`SELECT client_id AS c, COUNT(*)::int AS n FROM (SELECT client_id, event_id, ip_hash, hidden, created_at FROM reports UNION ALL SELECT client_id, event_id, ip_hash, hidden, created_at FROM goods_reports UNION ALL SELECT client_id, event_id, ip_hash, hidden, created_at FROM seat_views) r
       WHERE event_id = $1 AND hidden = 0 AND ip_hash <> 'seed' AND created_at >= $2 GROUP BY client_id ORDER BY MIN(created_at), client_id`, [e.id, todayMs]),
     x: await manualLiveText(e.id).catch(() => null),
+    onX: await lastLiveOnX(e.id, todayMs).catch(() => null),
   })));
   const who = (e: (typeof list)[number], c: string) => {
     const i = e.who.findIndex((x) => x.c === c);
     return i < 0 ? null : <i className="am-who" style={{ background: WHO[i % WHO.length] }}>{letter(i)}さん</i>;
   };
+  /** X に出したあとに届いた投稿の数（直近2時間の、文面に使うもの） */
+  const fresh = (e: (typeof list)[number]) => (e.x && e.onX ? e.x.times.filter((t) => t > e.onX!.seen).length : 0);
   return (
     <div className="admin-m">
       <MHead back />
       <h1 className="am-h1">✍️ 今日の投稿</h1>
-      <p className="am-sub">新しい順。「X で投稿する」を押すと、文面入りの X の投稿画面が開きます（0円）。同じ色・同じ文字は、同じ人の投稿です（スマホのブラウザごとに見分けています）。</p>
+      <p className="am-sub">新しい順。「X で投稿する」を押すと、文面入りの X の投稿画面が開き、投稿済みになります（0円）。新しい投稿が2件たまると、また出せます。同じ色・同じ文字は、同じ人の投稿です（スマホのブラウザごとに見分けています）。</p>
       {list.length === 0 && <p className="am-card">今日の投稿はまだありません</p>}
       {list.map((e) => (
         <section key={e.id} className="am-card">
@@ -59,10 +63,13 @@ export default async function MobilePosts() {
               <form action={hideGoodsReport}><input type="hidden" name="id" value={r.id} /><button className="am-xmini am-mini-ghost" aria-label="この投稿を消す">×</button></form></li>)}
             {e.seats.map((r) => <li key={`s${r.id}`} className="am-rep-g"><span>👀 {[r.area, r.side, r.depth].filter(Boolean).join('・')}</span><b>{SEES.find((s) => s.value === r.see)?.label}</b><small>{who(e, r.client_id)}{hm(r.created_at)}</small>
               <form action={hideSeatView}><input type="hidden" name="id" value={r.id} /><button className="am-xmini am-mini-ghost" aria-label="この投稿を消す">×</button></form></li>)}</ul>
-          {e.x ? (<>
+          {e.onX && <p className="am-sub"><b style={{ color: '#15803d' }}>✅ X に投稿済み {hm(e.onX.at)}</b>{e.x && (fresh(e) > 0 ? `・そのあと新しい投稿 ${fresh(e)}件` : '・新しい投稿はまだありません')}</p>}
+          {e.x && e.onX && fresh(e) < X_AGAIN ? (
+            <details className="am-xprev"><summary>もう一度出す ▼</summary><p className="am-live-text">{e.x.text}</p><a href={xIntent(e.x.text)} target="_blank" rel="noopener" className="am-link">X の投稿画面を開く ↗</a></details>
+          ) : e.x ? (<>
             <details className="am-xprev"><summary>X に出す文面を見る ▼</summary><p className="am-live-text">{e.x.text}</p></details>
-            <a href={xIntent(e.x.text)} target="_blank" rel="noopener" className="am-btn am-btn-x">X で投稿する</a>
-          </>) : <p className="am-sub">直近2時間の投稿が無いか、意見が割れているため X の文面は作りません</p>}
+            <XPostLink event={e.id} seen={e.x.newest} text={e.x.text} className="am-btn am-btn-x">{e.onX ? '新しい投稿を X で投稿する' : 'X で投稿する'}</XPostLink>
+          </>) : !e.onX && <p className="am-sub">直近2時間の投稿が無いか、意見が割れているため X の文面は作りません</p>}
           <a href={`/events/${e.slug}`} target="_blank" rel="noopener" className="am-link">ページを開く ›</a>
         </section>
       ))}

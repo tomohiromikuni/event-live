@@ -11,7 +11,7 @@ import { ldScript, orgJsonLd, siteJsonLd } from '@/lib/structured';
 import type { EventCard as EventCardT } from '@/lib/types';
 import { topHatsumode } from '@/lib/indexRank';
 import { todayJST } from '@/lib/dates';
-import { newYearEvents, newYearSeason, NEWYEAR_PATH } from '@/lib/areas';
+import { newYearEvents, newYearSeason, NEWYEAR_PATH, soonEvents, soonForTop } from '@/lib/areas';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = {
@@ -60,11 +60,12 @@ function pickExamples(events: EventCardT[]): string[] {
 }
 
 export default async function Home() {
-  const [live, today, upcoming, newYear] = await Promise.all([
+  const [live, today, upcoming, newYear, soonAll] = await Promise.all([
     liveEvents(),
     searchEvents({ when: 'today', limit: FEATURED_MAX }),
     searchEvents({ when: 'upcoming', limit: FEATURED_MAX }),
     newYearSeason() ? newYearEvents() : Promise.resolve([]), // 年末年始は、初詣の名所をトップから直接つなぐ（検索エンジンにも早く見つけてもらう・2026-12）
+    soonEvents().catch(() => []), // 5〜21日後のイベントへ、日替わりで直接つなぐ（Google に早く見つけてもらう・2026-12-31）
   ]);
   // 並び：①現地からの投稿がある（直近1時間）→ ②開催中 → ③開催が近い。中止のイベントは紹介しない
   const seen = new Set<number>();
@@ -85,6 +86,8 @@ export default async function Home() {
   // 有名な初詣への直接のリンク（11/20〜1/3・運営者の了承 2026-12-25）
   const md = todayJST().slice(5);
   const shrines = nySeason && (md >= '11-20' || md <= '01-03') ? topHatsumode(newYear) : [];
+
+  const soon = soonForTop(soonAll);
 
   return (
     <div className="container hero-wrap home">
@@ -149,6 +152,15 @@ export default async function Home() {
           <div className="event-list">
             {featured.map((e) => { const f = facts.get(e.id); const last = f?.last ?? null; return <EventItem key={e.id} e={e} post={{ last, ago: last ? relTime(last, now) : '' }} facts={f ? { ...f, last: null } : undefined} now={now} />; })}
           </div>
+        </section>
+      )}
+
+      {soon.length > 0 && (
+        <section className="section">
+          <div className="section-head"><h2>もうすぐのイベント</h2><Link href="/areas#soon">日付順に見る</Link></div>
+          <ul className="home-ny home-soon">
+            {soon.map((e) => <li key={e.slug}><Link href={`/events/${e.slug}`}><b>{Number(e.start_date.slice(5, 7))}/{Number(e.start_date.slice(8, 10))}</b><span>{e.name}</span></Link></li>)}
+          </ul>
         </section>
       )}
 

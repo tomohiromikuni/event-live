@@ -252,7 +252,7 @@ export async function buildDrafts(opts: { liveMinUsers: number; liveGapMin: numb
   const dayStart = Date.parse(`${today}T00:00:00+09:00`);
   // 大型イベント（交通規制・特別・名簿で「大」）の下書きは数えない＝上限なく作る（運営者の判断・2026-12：大型イベントが重なる日は全部知らせる）
   const made = await q<{ kind: string }>(`SELECT p.kind FROM sns_posts p JOIN events e ON e.id = p.event_id WHERE p.created_at >= $1 AND p.kind IN ('pre', 'today', 'live')
-    AND p.snapshot <> '${FEST_MARK}' AND NOT (${BIG_EVENT_SQL} OR e.police = 1)`, [dayStart]); // フェスの呼びかけも数えない
+    AND p.snapshot <> '${FEST_MARK}' AND p.dedupe_key NOT LIKE 'manual:%' AND NOT (${BIG_EVENT_SQL} OR e.police = 1)`, [dayStart]); // フェスの呼びかけも数えない
   const push = isPushDay(today);
   const limit = draftsFor(today);
   let left = push ? 8 : limit - made.length; // 大晦日・元日は、案内とは別に現地の投稿を1回8件まで
@@ -420,9 +420,9 @@ export async function saveDrafts(drafts: Draft[]) {
 
 /**
  * スマホの管理ページから「投稿を X にもっていく」ための文面（運営者の依頼 2026-12）。自動の下書き（2人以上・30分以内）を待たずに、運営者が見て出す用。
- * 直近 hours 時間の投稿を地点ごとに最新1件ずつ（意見が割れている地点は出さない）。保存はしない（X の投稿画面に入れるだけ）。
+ * 直近 hours 時間の投稿を地点ごとに最新1件ずつ（意見が割れている地点は出さない）。
  */
-export async function manualLiveText(eventId: number, hours = 2): Promise<{ text: string; count: number } | null> {
+export async function manualLiveText(eventId: number, hours = 2): Promise<{ text: string; count: number; newest: number; content: string; times: number[] } | null> {
   const e = (await q<Ev>(`${EV_SELECT} AND e.id = $1`, [eventId]))[0];
   if (!e) return null;
   const reps = await q<Rep>(`SELECT r.spot_id, s.name AS spot_name, r.value, r.label, r.level, r.created_at, r.client_id, r.sex FROM reports r JOIN spots s ON s.id = r.spot_id
@@ -444,5 +444,24 @@ export async function manualLiveText(eventId: number, hours = 2): Promise<{ text
     `参加者どうしの知らせ合い・${reps.length}件（公式発表ではありません）`,
     ...items.map((r) => `・${r.spot_name}：${r.label}（${clockTime(Number(r.created_at))}）`),
   ];
-  return { text: post(lines, link(e, 'x_manual_live'), tags(e, 'live')), count: reps.length };
+  return { text: post(lines, link(e, 'x_manual_live'), tags(e, 'live')), count: reps.length, newest: Number(reps[0].created_at), content: items.map((r) => `${r.spot_id}${r.sex}:${r.label}`).join('|'), times: reps.map((r) => Number(r.created_at)) };
+}
+
+/** 「今日の投稿」から X に出したあと、新しい投稿が何件たまったらもう一度「X で投稿する」を出すか（運営者の依頼 2026-12-31） */
+export const X_AGAIN = 2;
+/** そのイベントの現地の投稿を、今日さいごに X に出したとき（at）と、そのとき載せたいちばん新しい投稿の時刻（seen）。出していなければ null */
+export async function lastLiveOnX(eventId: number, since: number): Promise<{ at: number; seen: number } | null> {
+  const r = (await q<{ posted_at: number; snapshot: string }>("SELECT posted_at, snapshot FROM sns_posts WHERE event_id = $1 AND kind = 'live' AND status = 'posted' AND posted_at >= $2 ORDER BY posted_at DESC LIMIT 1", [eventId, since]))[0];
+  if (!r) return null;
+  let seen = 0; try { seen = Number((JSON.parse(r.snapshot || '{}') as { newest?: number }).newest) || 0; } catch { /* 古い形 */ }
+  return { at: Number(r.posted_at), seen: seen || Number(r.posted_at) };
+}
+/** 「今日の投稿」の「X で投稿する」を押した記録。同じイベントの「いま現地の投稿があります」の下書きも、二重に出さないように取り消す */
+export async function markLiveOnX(eventId: number, seen: number) {
+  const x = await manualLiveText(eventId), now = Date.now();
+  if (!x) return;
+  const newest = seen > 0 && seen <= now ? seen : x.newest;
+  await q(`INSERT INTO sns_posts (event_id, channel, kind, text, dedupe_key, status, snapshot, posted_at, created_at, updated_at) VALUES ($1, 'x', 'live', $2, $3, 'posted', $4, $5, $5, $5) ON CONFLICT (dedupe_key) DO NOTHING`,
+    [eventId, x.text, `manual:${eventId}:${newest}`, JSON.stringify({ content: x.content, newest, count: x.count }), now]);
+  await q("UPDATE sns_posts SET status = 'canceled', updated_at = $2 WHERE event_id = $1 AND kind = 'live' AND status = 'draft'", [eventId, now]);
 }

@@ -4,6 +4,8 @@ import { addDays, todayJST } from './dates';
 import { HIDE_SAMPLES, NEAR_DAYS, nearOrder } from './queries';
 import { LONG_SQL, yearEndSql, yearEndWindow } from './priority';
 import { NY_NAME_RE, XMAS_NAME_RE } from './indexRank';
+import { BIG_EVENT_SQL } from './tempFacilities';
+import { BIG_LIVE_RE } from './collect/publish';
 import { PREFECTURES } from './prefectures';
 import type { EventCard } from './types';
 
@@ -29,6 +31,25 @@ export function areaEvents(pref: string, limit = 60): Promise<EventCard[]> {
 export async function newestEvents(limit = 30): Promise<{ slug: string; name: string; prefecture: string; start_date: string }[]> {
   return q(`SELECT slug, name, prefecture, start_date FROM events e WHERE e.published = 1${NO_SAMPLE} AND e.status <> 'canceled' AND e.start_date >= $1
     ORDER BY e.created_at DESC, e.id DESC LIMIT ${limit}`, [todayJST()]);
+}
+
+export type SoonEvent = { slug: string; name: string; prefecture: string; start_date: string; main: boolean };
+/**
+ * あした〜30日後に始まるイベントを日付順に全部（運営者の依頼 2026-12-31：10日前のイベントが Google に入っていないことがある）。
+ * /areas に全部、トップに日替わりで12件リンクし、Google がトップから1〜2回でどのページにも着けるようにする。main＝大型ライブ・日本代表・大きいイベント
+ */
+export async function soonEvents(): Promise<SoonEvent[]> {
+  const t = todayJST();
+  const rows = await q<Omit<SoonEvent, 'main'> & { venue_name: string; big: boolean }>(`SELECT e.slug, e.name, e.prefecture, e.start_date, e.venue_name, ${BIG_EVENT_SQL} AS big FROM events e
+    WHERE e.published = 1${NO_SAMPLE} AND e.status <> 'canceled' AND e.start_date > $1 AND e.start_date <= $2 ORDER BY e.start_date, e.id LIMIT 500`, [t, addDays(t, 30)]);
+  return rows.map(({ venue_name, big, ...e }) => ({ ...e, main: big || BIG_LIVE_RE.test(venue_name ?? '') || /^サッカー日本代表/.test(e.name) }));
+}
+/** トップに出す分：5〜21日後の大きいものから、日替わりで n 件（全部が順番に出る） */
+export function soonForTop(list: SoonEvent[], n = 12, today = todayJST()): SoonEvent[] {
+  const l = list.filter((e) => e.main && e.start_date >= addDays(today, 5) && e.start_date <= addDays(today, 21));
+  if (l.length <= n) return l;
+  const from = (Math.floor(Date.parse(today) / 86400_000) * n) % l.length;
+  return Array.from({ length: n }, (_, i) => l[(from + i) % l.length]).sort((a, b) => a.start_date.localeCompare(b.start_date));
 }
 
 /** 都道府県ごとの件数（開催中・これから90日以内の公開イベント）。0件の県は入らない */

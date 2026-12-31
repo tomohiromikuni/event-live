@@ -54,6 +54,12 @@ export async function indexRequestState() {
     const url = `${base}${NEWYEAR_PATH}`;
     out.unshift({ slug: hub, name: '年末年始の特集（いちばん先に）', prefecture: '', famous: false, live: false, venue_name: '', genre_slug: '', start_date: today, big: true, rank: 1, untilStart: null as number | null, state: '', url, inspect: scInspect(url) });
   }
+  // 日付順の一覧があるページも1シーズンに1回（ここから全部のイベントへつながっている・2026-12-31）
+  const list = 'page:/areas';
+  if (left > 0 && !recent.has(list)) {
+    const url = `${base}/areas`;
+    out.unshift({ slug: list, name: 'これからのイベントの一覧（いちばん先に）', prefecture: '', famous: false, live: false, venue_name: '', genre_slug: '', start_date: today, big: true, rank: 1, untilStart: null as number | null, state: '', url, inspect: scInspect(url) });
+  }
   // これから90日以内に始まる公開中のイベントのうち、確かめた数・登録済みの数・開催まで1週間以内なのに未登録の数
   const up = gsc.size ? await q<{ slug: string; start_date: string }>('SELECT slug, start_date FROM events WHERE published = 1 AND is_sample = 0 AND end_date >= $1 AND start_date <= $2', [today, addDays(today, 90)]).catch(() => []) : [];
   const seen = up.filter((e) => gsc.has(e.slug));

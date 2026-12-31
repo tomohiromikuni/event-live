@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { areaCounts, areaPath, newestEvents, newYearSeason, NEWYEAR_PATH } from '@/lib/areas';
+import { areaCounts, areaPath, newestEvents, newYearSeason, soonEvents, NEWYEAR_PATH } from '@/lib/areas';
 import { REGIONS } from '@/lib/prefectures';
 import { ldScript } from '@/lib/structured';
 import { siteUrl } from '@/lib/site';
@@ -14,7 +14,8 @@ export const metadata: Metadata = {
 
 /** 都道府県の一覧（掲載中のイベントがある県だけリンク） */
 export default async function AreasPage() {
-  const [counts, newest] = await Promise.all([areaCounts(), newestEvents().catch(() => [])]);
+  const [counts, newest, soon] = await Promise.all([areaCounts(), newestEvents().catch(() => []), soonEvents().catch(() => [])]);
+  const days = [...new Set(soon.map((e) => e.start_date))];
   const ld = { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
     { '@type': 'ListItem', position: 1, name: 'イベナウ！', item: `${siteUrl()}/` },
     { '@type': 'ListItem', position: 2, name: '都道府県から探す', item: `${siteUrl()}/areas` },
@@ -36,6 +37,17 @@ export default async function AreasPage() {
           </ul>
         </section>
       ))}
+      {days.length > 0 && (
+        <section className="section" id="soon">
+          <h2 className="area-region-h">これから30日のイベント（日付順）</h2>
+          {days.map((d) => (
+            <div key={d} className="soon-d">
+              <h3>{Number(d.slice(5, 7))}/{Number(d.slice(8, 10))}（{'日月火水木金土'[new Date(`${d}T00:00:00Z`).getUTCDay()]}）から</h3>
+              <ul>{soon.filter((e) => e.start_date === d).map((e) => <li key={e.slug}><Link href={`/events/${e.slug}`}>{e.name}</Link><small>{e.prefecture}</small></li>)}</ul>
+            </div>
+          ))}
+        </section>
+      )}
       {newest.length > 0 && (
         <section className="section">
           <h2 className="area-region-h">新しく載せたイベント</h2>

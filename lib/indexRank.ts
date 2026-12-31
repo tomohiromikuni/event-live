@@ -43,8 +43,8 @@ export function topHatsumode<T extends { name: string }>(events: T[], n = 10): {
   }
   return out;
 }
-/** 12/20〜12/31は、1日の申請を全部、年越し・初詣（1/3までに始まるもの）に使う（運営者の了承 2026-12-24） */
-export const newYearRush = (today: string) => today.slice(5) >= '12-20';
+/** 12/20〜12/30は、年越し・初詣（1/3までに始まるもの）を先に使う（運営者の了承 2026-12-24）。12/31からはもう間に合わないので、1月のイベントへ切り替える（2026-12-31） */
+export const newYearRush = (today: string) => today.slice(5) >= '12-20' && today.slice(5) <= '12-30';
 
 /** 年末年始の行事か（1/3までに始まる、初詣・カウントダウン・初日の出・除夜の鐘など） */
 const NY_MAIN_RE = /(初詣|初もうで|カウントダウン|COUNT ?DOWN|初日の出|二年まいり|二年参り|一般参賀)/i;
@@ -62,6 +62,13 @@ export const isNewYearEvent = (e: { name: string; start_date: string }, today: s
  */
 export function orderForIndex<T extends Rankable>(rows: T[], today: string, yearEnd: [string, string]): (T & { rank: number; untilStart: number })[] {
   const all = rows.map((r) => ({ ...r, rank: indexRank(r, today, yearEnd) as number, untilStart: dayDiff(today, r.start_date) })).filter((r) => r.rank !== null);
+  // ふだん（年末以外）：開催まで7〜21日のものを、日付の近い順に全部先に（運営者の依頼 2026-12-31：10日前のイベントが Google に入っていないことがある）。
+  // 大型ライブ・日本代表・全国の行事・大きいイベント → そのほか → 22日より先の大きいもの → 7日を切ったもの → 残り
+  if (!newYearRush(today)) {
+    const main = (r: typeof all[number]) => !!(r.live || r.famous || r.big), d = (r: typeof all[number]) => r.untilStart;
+    const tier = (r: typeof all[number]) => (d(r) >= INDEX_LATE && d(r) <= INDEX_GOAL ? (main(r) ? 0 : 1) : d(r) > INDEX_GOAL ? (main(r) ? 2 : 4) : d(r) >= 0 && main(r) ? 3 : 5);
+    return all.sort((a, b) => tier(a) - tier(b) || a.start_date.localeCompare(b.start_date) || Number(b.big) - Number(a.big));
+  }
   const by = (a: typeof all[number], b: typeof all[number]) => a.rank - b.rank || Number(b.big) - Number(a.big) || a.start_date.localeCompare(b.start_date);
   const far = (r: typeof all[number]) => Number(r.untilStart > INDEX_GOAL + 7);
   const ontime = all.filter((r) => r.untilStart >= INDEX_LATE).sort((a, b) => far(a) - far(b) || by(a, b));
