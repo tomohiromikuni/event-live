@@ -2,6 +2,7 @@ import { revalidatePath } from 'next/cache';
 import { q } from '@/lib/db';
 import { requireAdmin } from '@/lib/admin';
 import { cleanPicks, WANTS, type Want } from '@/lib/wantOptions';
+import { LIVE_NAME } from '@/lib/themes';
 import MHead from '../MHead';
 
 export const dynamic = 'force-dynamic';
@@ -17,22 +18,32 @@ async function dropNote(f: FormData) {
   revalidatePath('/admin/m/wants');
 }
 
-function Bars({ rows }: { rows: { w: Want; n: number }[] }) {
+/** 合計：項目を押すと、どのイベントの人が知りたいかが出る（運営者の依頼 2026-12-31） */
+function Bars({ rows }: { rows: { w: Want; n: number; evs: [string, number][] }[] }) {
   const max = Math.max(1, ...rows.map((r) => r.n));
-  return <ul className="am-bars">{rows.map((r) => <li key={r.w}><span>{WANTS[r.w]}</span><b>{r.n}人</b><i style={{ width: `${Math.max(4, (r.n / max) * 100)}%` }} /></li>)}</ul>;
+  return <div className="am-bars">{rows.map((r) => (
+    <details key={r.w}><summary><span>{WANTS[r.w]}</span><b>{r.n}人 ›</b><i style={{ width: `${Math.max(4, (r.n / max) * 100)}%` }} /></summary>
+      <ul>{r.evs.map(([name, n]) => <li key={name}><span>{name}</span><b>{n}人</b></li>)}</ul></details>
+  ))}</div>;
 }
 
 /** 「ほかに何が知りたいですか？」の答え（運営者の依頼 2026-12-28）。何が何人に押されたか・イベントごと・ひとこと */
-export default async function Wants({ searchParams }: { searchParams: Promise<{ all?: string }> }) {
-  const all = (await searchParams).all === '1';
+export default async function Wants({ searchParams }: { searchParams: Promise<{ all?: string; k?: string }> }) {
+  const sp = await searchParams, all = sp.all === '1', live = sp.k === 'live';
+  const to = (a: boolean, l: boolean) => { const s = [a && 'all=1', l && 'k=live'].filter(Boolean).join('&'); return `/admin/m/wants${s ? `?${s}` : ''}`; };
   const since = all ? 0 : Date.now() - 7 * 86400e3;
-  const rows = await q<{ id: number; event_id: number; slug: string; name: string; picks: string; note: string; created_at: number }>(`SELECT w.id, w.event_id, e.slug, e.name, w.picks, w.note, w.created_at
-    FROM wants w JOIN events e ON e.id = w.event_id WHERE w.created_at >= $1 AND (w.picks <> '' OR w.note <> '') ORDER BY w.created_at DESC LIMIT 5000`, [since]);
+  const rows = (await q<{ id: number; event_id: number; slug: string; name: string; genre_slug: string; picks: string; note: string; created_at: number }>(`SELECT w.id, w.event_id, e.slug, e.name, g.slug AS genre_slug, w.picks, w.note, w.created_at
+    FROM wants w JOIN events e ON e.id = w.event_id JOIN genres g ON g.id = e.genre_id WHERE w.created_at >= $1 AND (w.picks <> '' OR w.note <> '') ORDER BY w.created_at DESC LIMIT 5000`, [since])).filter((r) => !live || r.genre_slug === 'music' || LIVE_NAME.test(r.name));
   const count = (list: typeof rows) => {
     const m = new Map<Want, number>();
     for (const r of list) for (const w of cleanPicks(r.picks.split(','))) m.set(w, (m.get(w) ?? 0) + 1);
     return [...m].map(([w, n]) => ({ w, n })).sort((a, b) => b.n - a.n);
   };
+  const total = count(rows).map((c) => {
+    const m = new Map<string, number>();
+    for (const r of rows) if (cleanPicks(r.picks.split(',')).includes(c.w)) m.set(r.name, (m.get(r.name) ?? 0) + 1);
+    return { ...c, evs: [...m].sort((a, b) => b[1] - a[1]) };
+  });
   // 答えた日ごと（新しい日が上）→ その日のイベント（最後に答えがあったものが上）。運営者の依頼 2026-12-31：日付順に
   const days = new Map<string, Map<number, typeof rows>>();
   for (const r of rows) {
@@ -45,9 +56,10 @@ export default async function Wants({ searchParams }: { searchParams: Promise<{ 
       <MHead back />
       <h1 className="am-h1">💡 知りたい情報</h1>
       <p className="am-sub">イベントのページの「ほかに何が知りたいですか？」の答えです（運営者の端末は数えません）。</p>
-      <p className="am-sub">{all ? <><a href="/admin/m/wants">今週</a>｜<b>すべて</b></> : <><b>今週（7日間）</b>｜<a href="/admin/m/wants?all=1">すべて</a></>}</p>
+      <p className="am-sub">{all ? <><a href={to(false, live)}>今週</a>｜<b>すべて</b></> : <><b>今週（7日間）</b>｜<a href={to(true, live)}>すべて</a></>}</p>
+      <p className="am-want-k"><a href={to(all, false)} className={live ? '' : 'on'}>全部のイベント</a><a href={to(all, true)} className={live ? 'on' : ''}>🎤 ライブだけ</a></p>
       {rows.length === 0 ? <p className="am-card">まだ答えがありません</p> : <>
-        <section className="am-card"><p className="am-label">合計<small>答えた人 {rows.length}人</small></p><Bars rows={count(rows)} /></section>
+        <section className="am-card"><p className="am-label">合計<small>答えた人 {rows.length}人・押すとどのイベントか出ます</small></p><Bars rows={total} /></section>
         <section className="am-card">
           <p className="am-label">✏️ ひとこと<small>{notes.length}件</small></p>
           {notes.length === 0 && <p className="am-sub">まだありません</p>}
@@ -59,11 +71,17 @@ export default async function Wants({ searchParams }: { searchParams: Promise<{ 
           ))}
         </section>
         <section className="am-card">
-          <p className="am-label">日付順<small>新しい順</small></p>
+          <p className="am-label">イベントごと<small>日付の新しい順</small></p>
           {[...days].map(([d, evs]) => (
             <div key={d}>
               <p className="am-want-d">📅 {d}<small>{[...evs.values()].reduce((n, l) => n + l.length, 0)}人</small></p>
-              {[...evs.values()].map((l) => <details key={l[0].event_id} className="am-want-e"><summary>{l[0].name}<b>{l.length}人</b></summary><Bars rows={count(l)} /><a href={`/events/${l[0].slug}`} className="am-link">ページへ ›</a></details>)}
+              {[...evs.values()].map((l) => (
+                <div key={l[0].event_id} className="am-want-e">
+                  <a href={`/events/${l[0].slug}`}>{l[0].name}<b>{l.length}人 ›</b></a>
+                  <ul>{count(l).map((c) => <li key={c.w}>{WANTS[c.w]}<b>{c.n}人</b></li>)}</ul>
+                  {l.filter((r) => r.note).map((r) => <p key={r.id}>✏️ {r.note}</p>)}
+                </div>
+              ))}
             </div>
           ))}
         </section>
