@@ -6,7 +6,7 @@ import { currentClientId } from './contrib';
 import { checkNote } from './noticeOptions';
 import { collectModel, extractorReady } from './collect/extract';
 import { addSpend, costYen, discoverSettings, monthSpend } from './collect/discover';
-import { GOODS_BAD, GOODS_SOLD, goodsItems, goodsType, MAX_ITEMS, type GoodsReport } from './goods';
+import { GOODS_BAD, GOODS_SOLD, goodsItems, goodsType, MAX_ITEMS, QUICK_ITEMS, type GoodsReport } from './goods';
 import { myItem } from './goodsStore';
 
 /**
@@ -63,7 +63,7 @@ export async function postTip(reportId: number, raw: string): Promise<Res> {
   const n = await one<{ mine: number; all: number }>('SELECT COUNT(*) FILTER (WHERE client_id = $1)::int AS mine, COUNT(*)::int AS all FROM goods_tips WHERE event_id = $2 AND created_at >= $3', [cid, r.event_id, from]);
   if ((n?.mine ?? 0) >= PER_DAY || (n?.all ?? 0) >= 200) return { ok: false, error: '今日はこれ以上書けません' };
   const names = goodsItems(r.goods_items).map((x) => x.name);
-  const v = NG.test(text.normalize('NFKC')) ? { ok: false, name: text } : names.includes(text) ? { ok: true, name: text } : await judge(r.name, text, names);
+  const v = NG.test(text.normalize('NFKC')) ? { ok: false, name: text } : names.includes(text) || QUICK_ITEMS.includes(text) ? { ok: true, name: text } : await judge(r.name, text, names);
   // 今日「誤った情報」で消えた名前は、もう出さない
   const gone = v.ok && await one("SELECT id FROM goods_tips WHERE event_id = $1 AND text = $2 AND done = 3 AND created_at >= $3 LIMIT 1", [r.event_id, v.name, from]);
   const ok = v.ok && !gone && goodsItems(v.name).length === 1;

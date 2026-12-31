@@ -90,6 +90,8 @@ const TYPES: [RegExp, string, string][] = [
   [/ぬいぐるみ|マスコット/, 'ぬいぐるみ', '小物'], [/タンブラー|ボトル|マグ|グラス|枡/, 'カップ・ボトル', '小物'], [/ケース/, 'ケース', '小物'],
 ];
 export const goodsType = (name: string) => TYPES.find(([re]) => re.test(name))?.[1] ?? '';
+/** 商品名が分からない公演で、押すだけで選べる商品の種類（運営者の指摘 2026-12-31：名前を書く人がいなかった） */
+export const QUICK_ITEMS = ['Tシャツ', 'タオル', 'ペンライト', 'うちわ', 'アクリルスタンド', 'キーホルダー', 'バッグ', 'パンフレット'];
 /** 見やすいように分類ごとにまとめる（公式の分類があればそれ・無ければ商品の種類から）。8点までは分けない */
 export function goodsGroups(items: GoodsItem[]): { cat: string; items: GoodsItem[] }[] {
   if (items.length <= 8 && !items.some((x) => x.cat)) return [{ cat: '', items }];

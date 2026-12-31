@@ -2,7 +2,7 @@
 import { askFirst } from './FirstPost';
 import { useState, type Dispatch, type SetStateAction } from 'react';
 import { useRouter } from 'next/navigation';
-import { badCount, GOODS_BAD, GOODS_SIZES, GOODS_SOLD, goodsGroups, goodsSold, itemSold, partLabel, type GoodsItem, type GoodsReport } from '@/lib/goods';
+import { QUICK_ITEMS, badCount, GOODS_BAD, GOODS_SIZES, GOODS_SOLD, goodsGroups, goodsSold, itemSold, partLabel, type GoodsItem, type GoodsReport } from '@/lib/goods';
 import { clockTime, relTime } from '@/lib/freshness';
 import GoodsShare, { type GoodsShareInfo } from './GoodsShare';
 import SoldWhat from './SoldWhat';
@@ -122,7 +122,7 @@ export default function GoodsSold({ eventId, shop, items, link, tip, pickOnly, l
       {gone && <p className="gi-gone" role="status">👎 が集まったため、「{gone}」の投稿を消しました。教えてくれてありがとうございます。</p>}
       {active && (
         <div className="gd-so">
-          <div className="gd-sr"><p><b>グッズの売り切れ</b><small>{total ? <><strong>{total.n}人が投稿</strong>・{relTime(total.at, now)}</> : '見かけたら教えてください'}</small></p>
+          <div className="gd-sr"><p><b>グッズの売り切れ</b><small>{total ? <><strong>{total.n}人が投稿</strong>・{relTime(total.at, now)}{!sold.length && <><br />どの商品かは、まだ分かりません</>}</> : '見かけたら教えてください'}</small></p>
             <button type="button" disabled={busy} aria-expanded={opened} onClick={() => { if (!opened && !items.length) void sendAny().then((id) => { if (id) setOpened(true); }); else setOpened(!opened); }}><span aria-hidden>🏷️</span>売り切れあり</button></div>
           {opened && (
             <div className="gi gi-p">
@@ -130,7 +130,7 @@ export default function GoodsSold({ eventId, shop, items, link, tip, pickOnly, l
                 <p className="gi-q">売り切れていた商品を押してください<small>（いくつでも・もう一度押すと取り消し）</small></p>
                 {plain ? <ul>{items.map(row)}</ul> : groups.map((g, i) => <details key={g.cat} className="gi-g" open={i === 0 && g.items.length <= 12}><summary><b>{g.cat}</b><small>{g.items.length}点</small></summary><ul>{g.items.map(row)}</ul></details>)}
               </>}
-              <SoldWhat label={items.length ? '一覧に無い商品の名前' : 'なんの商品か教えてください'} getId={sendAny} onSent={(t, rep) => { setWrote((l) => [...l, t]); if (rep) { setList((l) => [rep, ...l.filter((x) => x.id !== rep.id)]); setMine((m) => ({ ...m, [t]: { value: rep.value, size: '' } })); } router.refresh(); }} />
+              <SoldWhat posted={!!any} quick={items.length && tip !== 1 ? [] : QUICK_ITEMS.filter((n) => !items.some((x) => x.name === n))} label={items.length ? '一覧に無い商品' : 'なんの商品でしたか？'} getId={sendAny} onSent={(t, rep) => { setWrote((l) => [...l, t]); if (rep) { setList((l) => [rep, ...l.filter((x) => x.id !== rep.id)]); setMine((m) => ({ ...m, [t]: { value: rep.value, size: '' } })); } router.refresh(); }} />
               {items.length > 0 && <button type="button" className="gi-any" disabled={busy || !!any} onClick={() => void sendAny()}>{any ? '✅ 「売り切れあり」を投稿しました' : 'どの商品か分からない'}</button>}
               {items.length > 0 && <p className="gd-f">商品名は{tip === 1 ? '来場者の投稿' : tip ? '公式の案内と来場者の投稿' : '公式の案内'}より{pickOnly && '（一部だけ）'}。{link && <a href={link} target="_blank" rel="noopener noreferrer">公式のグッズのページ ↗</a>}</p>}
             </div>
