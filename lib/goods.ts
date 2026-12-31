@@ -43,8 +43,8 @@ export function scaleOf(e: { name: string; venue_name: string | null }): Scale {
 type People = { value: number; ask: string; show: string };
 export const peopleFor = (shop: string, scale: Scale = 'S'): readonly People[] => (shop === 'q:pray' || scale === 'L' ? PRAY_PEOPLE : scale === 'M' ? MID_PEOPLE : GOODS_PEOPLE);
 /** ふだんのボタンのいちばん上に届いた列だけに出す、もっと上の人数。最後の数字が規模ごとの上限（運営者の依頼 2026-12-31） */
-const MORE: Record<Scale, number[]> = { S: [300, 500, 1000], M: [1000, 2000, 3000], L: [2000, 3000, 5000] };
-const morePeople = (shop: string, scale: Scale): People[] => MORE[shop === 'q:pray' ? 'L' : scale].map((n) => ({ value: n, ask: `${n}人以上`, show: `${n}人以上` }));
+const MORE: Record<Scale, number[]> = { S: [300, 500, 1000], M: [1000, 2000, 3000, 5000], L: [2000, 3000, 5000, 10000] };
+const morePeople = (shop: string, scale: Scale): People[] => MORE[shop === 'q:pray' ? 'L' : scale].map((n) => { const s = `${n >= 10000 ? `${n / 10000}万` : n}人以上`; return { value: n, ask: s, show: s }; });
 /** 人数のボタン3つ：ふだんは会場の規模どおり。いまの列がいちばん上の人数に届いていたら「1つ下・いま・1つ上」に（一度に上がるのは1段だけ） */
 export function peopleAskFor(shop: string, scale: Scale, now: number): readonly People[] {
   const base = peopleFor(shop, scale), all = [...base, ...morePeople(shop, scale)], i = all.findIndex((p) => p.value === now);
