@@ -36,7 +36,7 @@ const SOURCES: Src[] = [
       const [y, m] = url.slice(-7).split('-'), out: Day[] = [];
       const at = ls.findIndex((x) => /^東京ドームイベントのお知らせ/.test(x));
       for (let i = Math.max(0, at); i < ls.length; i++) {
-        const d = /^(\d+)月(\d+)日（.）$/.exec(ls[i]);
+        const d = /^(\d+)月(\d+)日（[^）]+）$/.exec(ls[i]);
         // 野球は毎日のようにあるので入れない
         if (!d || Number(d[1]) !== Number(m) || !/^(コンサート|イベント|スポーツ)$/.test(ls[i + 1] ?? '') || !ls[i + 2]) continue;
         const t = /^開/.test(ls[i + 3] ?? '') ? ls[i + 3] : '', o = /開場\s*(\d+:\d+)/.exec(t)?.[1], s = /開[演始]\s*(\d+:\d+)/.exec(t)?.[1];
@@ -49,7 +49,7 @@ const SOURCES: Src[] = [
     parse: (ls, url) => {
       const [y, m] = url.slice(-7).split('-'), out: Day[] = [];
       for (let i = 0; i < ls.length; i++) {
-        const d = /^(\d+)月(\d+)日（.）$/.exec(ls[i]), kind = ls[i + 1] ?? '', title = ls[i + 2] ?? '';
+        const d = /^(\d+)月(\d+)日（[^）]+）$/.exec(ls[i]), kind = ls[i + 1] ?? '', title = ls[i + 2] ?? '';
         if (!d || Number(d[1]) !== Number(m) || !title || !(/^(コンサート|ミュージカル)$/.test(kind) || (kind === '舞台' && /^舞台|ステージ|STAGE/i.test(title)))) continue;
         const t: string[] = [];
         for (let j = i + 3; j < i + 7 && /^開[場演]/.test(ls[j] ?? ''); j++) t.push(ls[j]);
@@ -64,7 +64,7 @@ const SOURCES: Src[] = [
     parse: (ls) => {
       const out: Day[] = [];
       for (let i = 0; i < ls.length; i++) {
-        const d = /^(\d{4})年(\d+)月(\d+)日（.）$/.exec(ls[i]);
+        const d = /^(\d{4})年(\d+)月(\d+)日（[^）]+）$/.exec(ls[i]);
         if (!d) continue;
         const k = ls.slice(i + 1, i + 5).indexOf('日時');
         if (k < 2 || ls[i + k] !== 'コンサート') continue; // 「日時」の前が種類

@@ -904,6 +904,15 @@ UPDATE events SET lat = 33.88961, lng = 130.88548, loc_src = 'manual', city = '�
   async (q) => { const { syncVenueFloors } = await import('./venueFloor'); await syncVenueFloors(q); },
   // V143：花園ラグビー場の館内図ができたので、古い「トイレの場所は、まだ確認できていません」を直す（2026-12-29）
   `UPDATE events SET toilet_info = replace(toilet_info, '場内のトイレの場所は、まだ確認できていません。', '第1グラウンドのトイレは、1階・2階・3階にあります（公式の図）。'), updated_at = 1798505000000 WHERE venue_name LIKE '%花園ラグビー場%' AND toilet_info LIKE '%まだ確認できていません%'`,
+  // V144：なにわ男子の京セラドーム公演のページが2つあったので1つに（運営者の了承 2026-12-31・古いURLは残すほうへ転送）。予定表の「（金・祝）」を読めず抜けていた1/1・1/11の公演も直す
+  async (q) => {
+    const { mergeEvents } = await import('./mergeEvents');
+    const now = Date.now();
+    await mergeEvents(q, 'ev-mxqguphiv3l', 'kyocera-dome-20261231');
+    await q("UPDATE events SET end_date = '2027-01-01', time_text = '12/31 22:00開演、1/1 18:00開演', updated_at = $1 WHERE slug = 'kyocera-dome-20261231'", [now]);
+    await q("UPDATE events SET time_text = '1/10 17:00開演、1/11 17:00開演、1/12 16:00開演', updated_at = $1 WHERE slug = 'kyocera-dome-20270110' AND time_text LIKE '%1/11は休演日%'", [now]);
+    await q("DELETE FROM app_settings WHERE key = 'tick_last_live_cal2'"); // ほかの祝日の公演も、次の定期実行ですぐ直す
+  },
 ];
 
 export type Param = string | number | null;
