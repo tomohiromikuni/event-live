@@ -35,6 +35,17 @@ export function showTimes(text: string, day: string): { open: number[]; start: n
   return { open: open.sort((p, q) => p - q), start: start.sort((p, q) => p - q), shows: /開演/.test(t) };
 }
 
+/** 1時間以内に始まるなら、その時刻（ミリ秒）。時刻が書かれていない日・休みの日は null（スマホの管理ページで赤くする・2026-12-31） */
+export function startsSoon(e: { time_text?: string | null; start_date: string; end_date: string }, now = Date.now()): number | null {
+  for (const t of [now, now + 3600_000]) { // 23時台は、日付が変わってすぐ始まるものも見る
+    const day = new Date(t + 9 * 3600_000).toISOString().slice(0, 10);
+    if (day < e.start_date || day > e.end_date) continue;
+    const at = showTimes(e.time_text ?? '', day).start.map((m) => Date.parse(`${day}T00:00:00+09:00`) + m * 60_000).find((x) => x > now && x - now <= 3600_000);
+    if (at) return at;
+  }
+  return null;
+}
+
 /** 「販売は終わっていた」のボタンを出しはじめる時刻＝その日の最初の開演（ライブ・スポーツだけ・無ければ 0） */
 export const goodsEndFrom = (e: { time_text?: string | null; venue_name?: string | null; genre_slug: string }, day: string) => (e.genre_slug === 'music' || e.genre_slug === 'sports' ? gateWindows(e, day)[0][1] : 0);
 

@@ -11,7 +11,8 @@ import { tickText } from '@/lib/tickText';
 import { revalidatePath } from 'next/cache';
 import { requireAdmin } from '@/lib/admin';
 import { XPostLink } from '@/components/admin/XPostLink';
-import { gatePlan, isPushDay, KIND_LABEL, type SnsKind } from '@/lib/sns/compose';
+import { startsSoon } from '@/lib/gateFirst';
+import { closedOn, gatePlan, isPushDay, KIND_LABEL, type SnsKind } from '@/lib/sns/compose';
 import { BubbleMark } from '@/components/Logo';
 import { GscSummary, indexRequestState, SC_HOME } from '../IndexRequests';
 import MIndexList from './MIndexRow';
@@ -78,8 +79,11 @@ export default async function AdminMobile() {
   const live = await q<{ id: number; text: string; name: string; created_at: number }>(`SELECT p.id, p.text, e.name, p.created_at FROM sns_posts p JOIN events e ON e.id = p.event_id
     WHERE p.status = 'draft' AND p.kind = 'live' ORDER BY p.created_at DESC LIMIT 5`).catch(() => []);
   // 本日の X 投稿（当日案内・前日案内・中止など＝現地の投稿以外の下書き。運営者の依頼 2026-12：閲覧数の上に）
-  const xDrafts = await q<{ id: number; text: string; name: string; kind: SnsKind }>(`SELECT p.id, p.text, e.name, p.kind FROM sns_posts p JOIN events e ON e.id = p.event_id
+  const xRows = await q<{ id: number; text: string; name: string; kind: SnsKind; status: string; time_text: string; start_date: string; end_date: string }>(`SELECT p.id, p.text, e.name, p.kind, e.status, e.time_text, e.start_date, e.end_date FROM sns_posts p JOIN events e ON e.id = p.event_id
     WHERE p.status = 'draft' AND p.kind <> 'live' ORDER BY CASE p.kind WHEN 'status' THEN 0 WHEN 'gate' THEN 1 WHEN 'today' THEN 2 ELSE 3 END, p.created_at, p.id LIMIT 120`).catch(() => []);
+  // 1時間以内に始まるものは赤くして、いちばん上に（運営者の依頼 2026-12-31）
+  const xAll = xRows.map((d) => ({ ...d, soon: d.kind === 'status' || d.status !== 'scheduled' || closedOn(d.time_text, today) ? null : startsSoon(d) }));
+  const xDrafts = [...xAll.filter((d) => d.soon).sort((a, b) => a.soon! - b.soon!), ...xAll.filter((d) => !d.soon)];
   // これからできる「入場1時間前」の投稿（いつ見ればよいか分かるように・2026-12-29）
   const gates = (await gatePlan(today).catch(() => [])).filter((g) => g.at - Date.now() > 75 * 60_000);
   const hm = (t: number) => new Date(t + 9 * 3600e3).toISOString().slice(11, 16).replace(/^0/, '');
@@ -117,7 +121,8 @@ export default async function AdminMobile() {
         {(isPushDay(today) || xDrafts.length > 10) && <p className="am-sub">X の無料アカウントは1日50件までです。30分に4〜5件ずつがおすすめです{today.slice(5) === '12-31' ? '（今日開催のものを、大きい順に全部出しています）' : isPushDay(today) ? '（今日は朝6時・昼11時・夕方15時に増えます）' : ''}</p>}
         {gates.length > 0 && <details className="am-gates"><summary>⏰ 入場1時間前の投稿：つぎは {hm(gates[0].at - 60 * 60e3)}ごろ（のこり{gates.length}件）</summary><ul>{gates.map((g) => <li key={g.e.id}><b>{hm(g.at - 60 * 60e3)}ごろ</b> {g.e.name}</li>)}</ul></details>}
         {xDrafts.map((d) => (
-          <div key={d.id} className="am-xrow">
+          <div key={d.id} className={`am-xrow${d.soon ? ' soon' : ''}`}>
+            {d.soon && <div className="am-xsoon">⏰ {hm(d.soon)}開始・あと{Math.max(1, Math.ceil((d.soon - Date.now()) / 60_000))}分</div>}
             <details className="am-xd">
               <summary><span className="am-kind">{KIND_LABEL[d.kind] ?? d.kind}</span><span className="am-xname">{d.name}</span></summary>
               <p className="am-live-text">{d.text}</p>

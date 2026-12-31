@@ -1805,6 +1805,9 @@ details.tc-off[open] > summary { margin-bottom: 4px; }
 .am-xcount small { font-weight: 700; color: var(--muted); font-size: 12px; }
 .am-xday .am-sub { margin: 2px 0 0; }
 .am-xrow { margin-top: 8px; padding-top: 8px; border-top: 1.5px dashed var(--border); }
+.am-xrow.soon { border: 2.5px solid #d3202f; border-radius: 12px; background: #ffe3e4; padding: 8px; }
+.am-xrow.soon + .am-xrow:not(.soon) { border-top: 0; }
+.am-xsoon { display: inline-block; margin-bottom: 5px; padding: 2px 10px; border-radius: 999px; background: #d3202f; color: #fff; font-weight: 900; font-size: 13px; }
 .am-xd > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 700; min-width: 0; }
 .am-xd > summary::-webkit-details-marker { display: none; }
 .am-xname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; }
