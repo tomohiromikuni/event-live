@@ -21,6 +21,7 @@ const VENUES: Venue[] = [
   { key: 'osakajo', re: /大阪城ホール/, title: '大阪城ホール', areas: ['アリーナ席', 'スタンド席'], sides: STAGE },
   { key: 'gardent', re: /ガーデンシアター/, title: '東京ガーデンシアター', areas: ['アリーナ席', 'バルコニー1', 'バルコニー2', 'バルコニー3'], sides: STAGE },
   { key: 'ssa', re: /GMOアリーナさいたま|さいたまスーパーアリーナ/, title: 'GMOアリーナさいたま', areas: ['アリーナ席', '200レベル', '300レベル', '400レベル', '500レベル'], sides: STAGE },
+  { key: 'ariake', re: /有明アリーナ/, title: '有明アリーナ', areas: ['アリーナ席', '2階', '3階', '4階'], sides: STAGE }, // 公式の利用案内（PDF）の客席の表：2階 A〜D・3階・4階
 ];
 export type SeatVenue = Omit<Venue, 're'>;
 type E = { name: string; venue_name?: string | null; prefecture: string; genre_slug?: string; time_text?: string | null; start_date: string; end_date: string };
