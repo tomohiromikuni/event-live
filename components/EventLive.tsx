@@ -2,7 +2,8 @@
 import { askFirst } from './FirstPost';
 import { Confetti, useSwipeClose } from './sheetBits';
 import { cleanNote } from '@/lib/noteClean';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useContext } from 'react';
+import { LiveMain } from '@/lib/liveMain';
 import dynamic from 'next/dynamic';
 import { createPortal } from 'react-dom';
 import KindIcon from '@/components/Icon';
@@ -313,7 +314,9 @@ export default function EventLive(p: Props) {
   const indoor = !p.simple && !hiddenSet.has('toilet') && p.spots.some((s) => s.source === 'venue' && !!floorToilet(s.ext_id));
   const tab = tabRaw; // 館内図のある会場では、折りたたみ「会場の外を見る」の中の切り替え（駐車場・バス・外のトイレ）
   const [parkOpen, setParkOpen] = useState(false);
-  const [toiletOpen, setToiletOpen] = useState(false); // hall のとき：館内のトイレを開いているか
+  const liveMain = useContext(LiveMain);
+  const [toiletOpen, setToiletOpen] = useState(liveMain);
+  useEffect(() => { setToiletOpen(liveMain); }, [liveMain]); // 公演中は開いておく・ほかの段階では1行に // hall のとき：館内のトイレを開いているか
   const tabsRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const fromHash = () => {

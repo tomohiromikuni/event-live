@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { goodsNow, type GoodsReport } from '@/lib/goods';
+import { LiveMain } from '@/lib/liveMain';
 import { levelColor, relTime } from '@/lib/freshness';
 import { homeNow, PHASE_EVENT, phaseAt, type Phase, type PhaseInfo } from '@/lib/livePhase';
 
@@ -8,8 +9,9 @@ type Key = 'home' | 'gate' | 'goods' | 'live' | 'locker';
 /** 大きく出すもの → 1行ずつ（押すと開く） */
 const ORDER: Record<Phase, [Key[], Key[]]> = {
   pre: [['gate', 'goods'], ['live', 'locker']], gate: [['gate', 'goods'], ['live', 'locker']],
-  show: [['goods'], ['live', 'locker', 'gate']], home: [['home'], ['live', 'goods']], // 帰りにコインロッカーは出さない（運営者の依頼 2026-12-31）
+  show: [['live'], ['goods', 'locker', 'gate']] /* 公演中はトイレがいちばん（運営者の依頼 2026-12-31） */, home: [['home'], ['live', 'goods']], // 帰りにコインロッカーは出さない（運営者の依頼 2026-12-31）
 };
+const NO_TOILET: [Key[], Key[]] = [['goods'], ['locker', 'gate']]; // 館内図の無い会場の公演中
 const NAME: Record<Exclude<Key, 'live' | 'home'>, [string, string]> = { gate: ['🚪', '入場の列'], goods: ['🛍️', 'グッズの列'], locker: ['🔐', 'コインロッカー'] };
 
 /**
@@ -48,7 +50,7 @@ export default function LivePage({ info, steps, rest, word, places, shops, locke
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [skew]);
 
-  const v = view ?? phase, [big, rows] = ORDER[v];
+  const v = view ?? phase, [big, rows] = v === 'show' && (items.bare || !items.live) ? NO_TOILET : ORDER[v];
   const has = (k: Key) => !!items[k];
   const row = rows.filter((k) => has(k) && !(k === 'live' && items.bare));
   const all = [...big, ...rows, ...(['home', 'gate', 'goods', 'live', 'locker'] as Key[]).filter((k) => !big.includes(k) && !rows.includes(k))].filter(has);
@@ -73,7 +75,7 @@ export default function LivePage({ info, steps, rest, word, places, shops, locke
         return (
           <div key={k} className={`lv-i ${mode}${i === 0 ? ' first' : ''}${i >= 0 && i === row.length - 1 ? ' last' : ''}`} hidden={mode === 'off'}>
             {fold ? <button type="button" className="lv-b" aria-expanded={!!open[k]} onClick={() => setOpen({ ...open, [k]: !open[k] })}><i aria-hidden>{NAME[k as 'gate'][0]}</i><span>{NAME[k as 'gate'][1]}</span>{status(k)}<em aria-hidden>{open[k] ? '▴' : '▾'}</em></button> : null}
-            <div hidden={fold && !open[k]}>{items[k]}</div>
+            <div hidden={fold && !open[k]}>{k === 'live' ? <LiveMain.Provider value={mode === 'big'}>{items[k]}</LiveMain.Provider> : items[k]}</div>
           </div>
         );
       })}
