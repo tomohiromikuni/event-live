@@ -18,13 +18,14 @@ import GoodsShare, { type GoodsShareInfo } from './GoodsShare';
  * 押している途中で動かないよう、出し入れは画面を開いたとき・戻ってきたときだけ（投稿ボタンを押した人の画面では消さない）
  * 館内図にゲートがある会場（lib/venueExits.ts）は、出口ごとの様子も（v24.9）：投稿のあった出口を空いている順に並べ、図のゲートを押して投稿する
  */
-export default function HomeCard({ eventId, floor, shops: every, windows, initial, serverNow, share, cards = false }: { /** ライブ・試合のページ（components/LivePage.tsx）：駅と出口を1枚ずつのカードに。出し入れは LivePage に合わせる（v25.5） */ cards?: boolean; eventId: number; /** 館内図の key（無い会場は空） */ floor: string; shops: string[]; windows: [number, number][]; initial: GoodsReport[]; serverNow: number; share: GoodsShareInfo }) {
+export default function HomeCard({ eventId, floor, shops: every, windows, initial, serverNow, share, cards = false, ahead = false }: { /** 帰りの時間帯の前でも、駅名と出口の名前だけ先に見せる（投稿はまだできない・運営者の依頼 2026-12-31） */ ahead?: boolean; /** ライブ・試合のページ（components/LivePage.tsx）：駅と出口を1枚ずつのカードに。出し入れは LivePage に合わせる（v25.5） */ cards?: boolean; eventId: number; /** 館内図の key（無い会場は空） */ floor: string; shops: string[]; windows: [number, number][]; initial: GoodsReport[]; serverNow: number; share: GoodsShareInfo }) {
   const at = (n: number) => windows.some(([a, b]) => a <= n && n < b);
   const [skew] = useState(() => (typeof window === 'undefined' ? 0 : serverNow - Date.now()));
   const [show, setShow] = useState(at(serverNow)), [now, setNow] = useState(serverNow);
   const [list, setList] = useState(initial);
   const [done, setDone] = useState<Record<string, { id: number; value: string; at: number }>>({}), [last, setLast] = useState('');
   const [busy, setBusy] = useState(false), [err, setErr] = useState('');
+  const [map, setMap] = useState(false), [gate, setGate] = useState('');
   useEffect(() => {
     const on = (ev: Event) => {
       const d = (ev as CustomEvent<{ goods: GoodsReport[]; now: number }>).detail;
@@ -41,14 +42,14 @@ export default function HomeCard({ eventId, floor, shops: every, windows, initia
   }, [skew]);
   // 出口ごと
   const shops = every.filter((s) => !isExit(s)), gates = EXITS[floor] ?? [];
-  const [map, setMap] = useState(false), [gate, setGate] = useState('');
-  const box = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLDivElement>(null), live = useRef(show); // 下見のあいだは、図の出口を押しても投稿の画面を開かない
+  useEffect(() => { live.current = show; }, [show]);
   useEffect(() => {
-    setExitNow(show && gates.length ? { floor, of: Object.fromEntries(gates.map((g) => [g.name, goodsNow(list, exShop(g.name), now)])) } : null);
+    setExitNow((show || map) && gates.length ? { floor, of: Object.fromEntries(gates.map((g) => [g.name, goodsNow(list, exShop(g.name), now)])) } : null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [show, list, now, floor]);
+  }, [show, map, list, now, floor]);
   useEffect(() => {
-    const on = (ev: Event) => { setErr(''); setGate((ev as CustomEvent<string>).detail); };
+    const on = (ev: Event) => { if (!live.current) return; setErr(''); setGate((ev as CustomEvent<string>).detail); };
     addEventListener(PICK_EXIT, on);
     return () => { removeEventListener(PICK_EXIT, on); setExitNow(null); };
   }, []);
@@ -60,7 +61,7 @@ export default function HomeCard({ eventId, floor, shops: every, windows, initia
     addEventListener('keydown', esc);
     return () => { b.overflow = prev; removeEventListener('keydown', esc); };
   }, [open]);
-  if (!show) return null;
+  if (!show && !(ahead && (!windows.length || windows.some(([a]) => a > now)))) return null;
 
   async function tap(shop: string, value: string) {
     if (busy || !(await askFirst())) return;
@@ -101,6 +102,43 @@ export default function HomeCard({ eventId, floor, shops: every, windows, initia
     {mine && !isExit(last) && <GoodsShare eventId={eventId} r={mine} s={share} items={[]} queue={homeOf(last)} />}
     {err && !gate && <p className="gd-err" role="alert">{err}</p>}
   </>;
+  const sheets = <>
+      {map && fl && createPortal(<>
+        <div className="sheet-backdrop" onClick={() => setMap(false)} />
+        <div className="sheet floor-sheet" role="dialog" aria-modal="true" aria-label="出口の図"><VenueFloor floor={fl} pins={[]} lang="ja" exitOnly ahead={!show} onPick={() => {}} onClose={() => setMap(false)} /></div>
+      </>, document.body)}
+      {at1 && createPortal(<>
+        <div className="sheet-backdrop hm-bk" onClick={() => setGate('')} />
+        <div className="sheet hm hm-g" ref={box} role="dialog" aria-modal="true" aria-label={`${gate}の混み具合`}>
+          <div className="sheet-xbar"><button type="button" className="sheet-x" aria-label="閉じる" onClick={() => setGate('')}>✕</button></div>
+          <span className="fl-badge">{floorLabel(at1.floor, true)}</span><h3>🚪 {gate}</h3>
+          {gc && <p className={`hm-now${gc.stale ? ' old' : ''}`} style={gc.stale ? undefined : { background: levelColor(gc.report.level) }}><b>{gc.stale && '⚠️ '}{gc.report.label}</b><small>{gc.stale ? '' : `${gc.count}人の投稿・`}{relTime(gc.report.created_at, now)}</small></p>}
+          {easy && <p className="hm-easy">いま空いている出口：{easy.g.name}（{easy.c.report.label}）</p>}
+          <p className="hm-any big">{gateOk ? '✅ 投稿しました。ありがとうございます！' : 'いま見た状況をタップ'}</p>
+          {btns(exShop(gate), gateOk ? gm : null, '')}
+          {err && <p className="gd-err" role="alert">{err}</p>}
+          {gateMine && <GoodsShare eventId={eventId} r={gateMine} s={share} items={[]} queue={homeOf(exShop(gate))} />}
+          <p className="hm-any">公演によって使えない出口があります。会場の案内に従ってください。</p>
+        </div>
+      </>, document.body)}
+  </>;
+  // 始まる前・公演中：どこの様子が見られるかだけ（名前と、出る言葉の見本）
+  if (!show) return (
+    <section className="gd hm hm-pre" aria-label="帰りに見られる情報">
+      {[...shops].sort((a, b) => Number(a === OUT_SHOP) - Number(b === OUT_SHOP)).map((shop) => {
+        const out = shop === OUT_SHOP, w = homeOf(shop)!;
+        return (
+          <div key={shop} className="hm-r">
+            <p className="hm-t"><b><span aria-hidden>{w.icon}</span> {out ? w.title : shop.slice(5)}</b>{out && gates.length > 0 && <span className="gd-n">{gates.length}か所</span>}</p>
+            {out && gates.length > 0 && <><p className="hm-names">{gates.map((g) => <span key={g.name}>{g.name}</span>)}</p>
+              <button type="button" className="hm-see" onClick={() => setMap(true)}>🗺️ 出口の場所を図で見る ›</button></>}
+            <p className="hm-kinds" aria-label="出る様子">{GOODS_OPTIONS.map((o) => <span key={o.value}><u style={{ background: levelColor(o.level) }} />{out ? OUT_LABELS[o.value] : o.value === 'none' ? w.none : o.label}</span>)}</p>
+          </div>
+        );
+      })}
+      {map && sheets}
+    </section>
+  );
   const Box = cards ? 'div' : 'section';
   return (
     <Box className={cards ? 'hm-cards' : `gd hm${rows.some((x) => isHot(x.c)) || byGate.some((x) => isHot(x.c)) ? ' hot' : ''}`} {...(cards ? {} : { 'aria-labelledby': 'home-h' })}>
@@ -128,24 +166,7 @@ export default function HomeCard({ eventId, floor, shops: every, windows, initia
         })}
         {after}
       </>}
-      {map && fl && createPortal(<>
-        <div className="sheet-backdrop" onClick={() => setMap(false)} />
-        <div className="sheet floor-sheet" role="dialog" aria-modal="true" aria-label="出口の図"><VenueFloor floor={fl} pins={[]} lang="ja" exitOnly onPick={() => {}} onClose={() => setMap(false)} /></div>
-      </>, document.body)}
-      {at1 && createPortal(<>
-        <div className="sheet-backdrop hm-bk" onClick={() => setGate('')} />
-        <div className="sheet hm hm-g" ref={box} role="dialog" aria-modal="true" aria-label={`${gate}の混み具合`}>
-          <div className="sheet-xbar"><button type="button" className="sheet-x" aria-label="閉じる" onClick={() => setGate('')}>✕</button></div>
-          <span className="fl-badge">{floorLabel(at1.floor, true)}</span><h3>🚪 {gate}</h3>
-          {gc && <p className={`hm-now${gc.stale ? ' old' : ''}`} style={gc.stale ? undefined : { background: levelColor(gc.report.level) }}><b>{gc.stale && '⚠️ '}{gc.report.label}</b><small>{gc.stale ? '' : `${gc.count}人の投稿・`}{relTime(gc.report.created_at, now)}</small></p>}
-          {easy && <p className="hm-easy">いま空いている出口：{easy.g.name}（{easy.c.report.label}）</p>}
-          <p className="hm-any big">{gateOk ? '✅ 投稿しました。ありがとうございます！' : 'いま見た状況をタップ'}</p>
-          {btns(exShop(gate), gateOk ? gm : null, '')}
-          {err && <p className="gd-err" role="alert">{err}</p>}
-          {gateMine && <GoodsShare eventId={eventId} r={gateMine} s={share} items={[]} queue={homeOf(exShop(gate))} />}
-          <p className="hm-any">公演によって使えない出口があります。会場の案内に従ってください。</p>
-        </div>
-      </>, document.body)}
+      {sheets}
     </Box>
   );
 }

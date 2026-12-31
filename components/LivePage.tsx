@@ -8,7 +8,7 @@ type Key = 'home' | 'gate' | 'goods' | 'live' | 'locker';
 /** 大きく出すもの → 1行ずつ（押すと開く） */
 const ORDER: Record<Phase, [Key[], Key[]]> = {
   pre: [['gate', 'goods'], ['live', 'locker']], gate: [['gate', 'goods'], ['live', 'locker']],
-  show: [['goods'], ['live', 'locker', 'gate']], home: [['home'], ['live', 'locker', 'goods']],
+  show: [['goods'], ['live', 'locker', 'gate']], home: [['home'], ['live', 'goods']], // 帰りにコインロッカーは出さない（運営者の依頼 2026-12-31）
 };
 const NAME: Record<Exclude<Key, 'live' | 'home'>, [string, string]> = { gate: ['🚪', '入場の列'], goods: ['🛍️', 'グッズの列'], locker: ['🔐', 'コインロッカー'] };
 
@@ -17,8 +17,8 @@ const NAME: Record<Exclude<Key, 'live' | 'home'>, [string, string]> = { gate: ['
  * 段階（入場前 → 公演中 → 帰り）は時刻で自動で変わる。開いたままの画面でも変えるが、押している途中・下のほうを読んでいるときは動かさず、画面の下に知らせを出す。
  * 開催時間が分からない公演は段階の帯を出さない（並びだけ）。部品は段階が変わっても作り直さない（同じ key・同じ入れ子）。
  */
-export default function LivePage({ info, steps, word, places, shops, lockers, serverNow, initial, items }: {
-  info: PhaseInfo; /** 段階の帯を出すか（開催時間が分かるときだけ） */ steps: boolean; word: '公演' | '試合'; /** 「出口と駅」など */ places: string;
+export default function LivePage({ info, steps, rest, word, places, shops, lockers, serverNow, initial, items }: {
+  info: PhaseInfo; /** 段階の帯を出すか（開催時間が分かるときだけ） */ steps: boolean; /** 期間の途中の、公演の無い日の一言 */ rest?: string; word: '公演' | '試合'; /** 「出口と駅」など */ places: string;
   shops: string[]; lockers: number; serverNow: number; initial: GoodsReport[]; items: Partial<Record<Key, ReactNode>> & { /** トイレが無いページ（館内図の無い会場） */ bare?: boolean };
 }) {
   const [skew] = useState(() => (typeof window === 'undefined' ? 0 : serverNow - Date.now()));
@@ -57,15 +57,17 @@ export default function LivePage({ info, steps, word, places, shops, lockers, se
     const c = (k === 'gate' ? ['q:gate'] : shops.length ? shops : ['']).map((s) => goodsNow(list, s, now)).filter((x) => !!x && !x.stale).sort((a, b) => b!.report.created_at - a!.report.created_at)[0];
     return c ? <span className="lv-s"><b style={{ background: levelColor(c.report.level) }}>{c.report.label}</b><small>{relTime(c.report.created_at, now)}</small></span> : null;
   };
-  const step = (p: Phase, icon: string, label: string) => <button type="button" aria-pressed={v === p} aria-current={phase === p ? 'step' : undefined} onClick={() => setView(p === phase ? null : p)}><span aria-hidden>{icon}</span> {label}{phase === p && <i>いま</i>}</button>;
-  const later = info.home.some(([a]) => a > now);
+  const step = (p: Phase, icon: string, label: string) => <button type="button" aria-pressed={v === p} aria-current={info.on && phase === p ? 'step' : undefined} onClick={() => setView(p === phase ? null : p)}><span aria-hidden>{icon}</span> {label}{info.on && phase === p && <i>いま</i>}</button>;
+  const later = !info.on || info.home.some(([a]) => a > now);
   return (
     <div className="lv" ref={box}>
-      {steps && info.on && <div className="lv-st" role="group" aria-label="いまの段階（押すと、ほかの段階の内容を見られます）">
-        {step('gate', '🚪', '入場前')}{step('show', word === '公演' ? '🎵' : '🏟️', `${word}中`)}{has('home') && step('home', '🚶', '帰り')}</div>}
+      {rest && <p className="lv-nx">{rest}</p>}
+      {v !== 'home' && has('home') && steps && later && <p className="lv-nx one"><span aria-hidden>🚶</span> 終わるころ「帰りの混雑」に切り替わります</p>}
+      {steps && (info.on || has('home')) && <div className="lv-st" role="group" aria-label="いまの段階（押すと、ほかの段階の内容を見られます）">
+        {step(info.on ? 'gate' : 'pre', '🚪', '入場前')}{step('show', word === '公演' ? '🎵' : '🏟️', `${word}中`)}{has('home') && step('home', '🚶', '帰り')}</div>}
       {v === 'home' && (homeNow(now, info)
         ? <div className="lv-sw" role="status"><b><span aria-hidden>🚶</span> 帰りの情報に切り替わりました</b><p>{places}の混み具合を、みんなで知らせ合えます</p></div>
-        : <p className="lv-nx"><span aria-hidden>🚶</span> {later ? `${word}が終わるころから、${places}の混み具合がここに出ます` : '帰りの混雑の投稿は終わりました'}</p>)}
+        : <p className={`lv-nx${later ? ' one' : ''}`}><span aria-hidden>🚶</span> {later ? `終わるころ、${places}の混み具合が出ます` : '帰りの混雑の投稿は終わりました'}</p>)}
       {all.map((k) => {
         const mode = big.includes(k) ? 'big' : row.includes(k) ? 'row' : k === 'live' ? 'bare' : 'off', i = row.indexOf(k), fold = mode === 'row' && k !== 'live';
         return (
@@ -75,7 +77,6 @@ export default function LivePage({ info, steps, word, places, shops, lockers, se
           </div>
         );
       })}
-      {v !== 'home' && has('home') && later && <p className="lv-nx"><span aria-hidden>🚶</span> {word}が終わるころ、このページは「帰りの混雑」に切り替わります</p>}
       {wait && <button type="button" className="lv-go" onClick={() => { go('home'); setTimeout(() => box.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60); }}><b>🚶 帰りの情報に切り替わりました</b><span>見る ›</span></button>}
     </div>
   );

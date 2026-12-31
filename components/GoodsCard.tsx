@@ -11,14 +11,14 @@ import { ASK_AGAIN, isHot, LineBand, LineFollow } from './LineState';
 
 /**
  * グッズ売り場の列（案A・運営者の判断 2026-12-28）。ボタンは開催日だけ・それより前は1行だけ。地図には出さない。
- * 売り場が複数あると公式で分かったときは、名前ごとの行（押した行だけボタンが開く）。
+ * 売り場が複数あると公式で分かったときは、名前ごとの行（1つ目は開いたまま・押した行も開く）。
  */
 export default function GoodsCard({ eventId, shops, initial, serverNow, open, link, note, share, pickOnly, tip, itemsLink, items, past, toilet, endFrom, lineOnly }: { /** 列だけ（サッカー）：売り切れ・販売終了を出さない */ lineOnly: boolean; endFrom: number; toilet: boolean; past: PastGoods | null; items: GoodsItem[]; pickOnly: boolean; tip: number; itemsLink: string; note: string; share: GoodsShareInfo; eventId: number; shops: string[]; initial: GoodsReport[]; serverNow: number; open: boolean; link: string }) {
   const [list, setList] = useState(initial);
   const [soldPosted, setSoldPosted] = useState(false);
   const [now, setNow] = useState(serverNow);
   const [skew] = useState(() => (typeof window === 'undefined' ? 0 : serverNow - Date.now()));
-  const [at, setAt] = useState(shops[0] ?? '');
+  const [at, setAt] = useState<string[]>(shops.slice(0, 1)), [errAt, setErrAt] = useState(''); // 開いている売り場。2つ目を開いても、1つ目は開いたまま（運営者の依頼 2026-12-31）
   const [done, setDone] = useState<{ id: number; shop: string; value: string; people: number; at: number } | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -46,7 +46,7 @@ export default function GoodsCard({ eventId, shops, initial, serverNow, open, li
   };
   async function tap(shop: string, value: string, trend = '') {
     if (busy || !(await askFirst())) return;
-    setBusy(true); setErr('');
+    setBusy(true); setErr(''); setErrAt(shop);
     try {
       const r = await send({ eventId, shop, value, trend });
       if (r.ok && r.report) { setList((l) => [r.report!, ...l.filter((x) => x.id !== r.report!.id)]); setNow(Date.now() + skew); setDone({ id: r.report.id, shop, value, people: r.report.people, at: r.report.created_at }); } else setErr(r.error ?? '投稿できませんでした');
@@ -112,20 +112,20 @@ export default function GoodsCard({ eventId, shops, initial, serverNow, open, li
         )}
         {mine && !soldPosted && list.some((r) => r.id === mine.id) && <GoodsShare eventId={eventId} r={list.find((r) => r.id === mine.id)!} s={share} items={[]} />}
         {mine && !soldPosted && toilet && <ToiletAsk />}
-        {err && at === shop && <p className="gd-err" role="alert">{err}</p>}
+        {err && (errAt || shops[0] || '') === shop && <p className="gd-err" role="alert">{err}</p>}
       </div>
     );
   };
   const one = shops.length < 2 ? cur(shops[0] ?? '') : null; // 売り場が1つなら、カードの上の帯に。複数なら行ごと（長い列の行だけ赤く）
-  const soldPart = (shop: string) => !lineOnly && !isPickup(shop) && <GoodsSold eventId={eventId} shop={shop} items={items} link={itemsLink} tip={tip} pickOnly={pickOnly} list={list} setList={setList} now={now} active={shops.length < 2 || at === shop} share={share} toilet={toilet} onPosted={() => setSoldPosted(true)} />;
+  const soldPart = (shop: string) => !lineOnly && !isPickup(shop) && <GoodsSold eventId={eventId} shop={shop} items={items} link={itemsLink} tip={tip} pickOnly={pickOnly} list={list} setList={setList} now={now} active={shops.length < 2 || at.includes(shop)} share={share} toilet={toilet} onPosted={() => setSoldPosted(true)} />;
   return (
     <section className={`gd${isHot(one) ? ' hot' : ''}`} aria-labelledby="gd-h">
       {one ? <LineBand id="gd-h" icon="🛍️" title={title} c={one} label={labelOf(shops[0] ?? '', one)} now={now} /> : <div className="gd-h"><h2 id="gd-h"><span aria-hidden>🛍️</span>{title}</h2>{shops.length > 1 ? <span className="gd-n">{shops.length}か所</span> : <span className="gd-n">まだ投稿なし</span>}</div>}
       {(shops.length === 1 || note) && <p className="gd-one">{shops.length === 1 && <span>📍 {shops[0]}</span>}{note && <span>🕒 {note}</span>}</p>}
       {shops.length > 1 ? shops.map((s) => (
         <div key={s} className={`gd-s${isHot(cur(s)) ? ' hot' : ''}`}>
-          <button type="button" className="gd-l" aria-expanded={at === s} onClick={() => { setAt(at === s ? '' : s); setErr(''); }}><span>{s}</span>{state(s)}<em aria-hidden>{at === s ? '▴' : '▾'}</em></button>
-          {at === s && buttons(s)}
+          <button type="button" className="gd-l" aria-expanded={at.includes(s)} onClick={() => { setAt(at.includes(s) ? at.filter((x) => x !== s) : [...at, s]); setErr(''); }}><span>{s}</span>{state(s)}<em aria-hidden>{at.includes(s) ? '▴' : '▾'}</em></button>
+          {at.includes(s) && buttons(s)}
           {soldPart(s)}
         </div>
       )) : <>{buttons(shops[0] ?? '')}{soldPart(shops[0] ?? '')}</>}

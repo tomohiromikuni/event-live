@@ -1,5 +1,5 @@
 import { addDays, isEnded, isOngoing, todayJST } from './dates';
-import { showTimes } from './gateFirst';
+import { noShow, showTimes } from './gateFirst';
 import { floorOf, hallPage } from './hall';
 import { EXITS } from './venueExits';
 import { EXPO_RE, isIndoorShow } from './goods';
@@ -25,6 +25,8 @@ const isExpo = (e: E) => !hallPage(e) && EXPO_RE.test(e.venue_name ?? '') && isI
 export const homeShops = (e: E): string[] => (hallPage(e) || isExpo(e) ? [OUT_SHOP, ...(EXITS[floorOf(e)?.key ?? ''] ?? []).map((x) => exShop(x.name)), ...(STATIONS.find(([re]) => re.test(e.venue_name ?? ''))?.[1] ?? []).map(stShop)] : []);
 
 const LONG = /RIZIN|格闘|BOXING|ボクシング|プロレス|WRESTLE|フェス|\bFES|COUNTDOWN JAPAN|RADIO CRAZY/i, H = 3600_000;
+/** 終わりの時刻が書かれていないときに、帰りの情報に切り替えるまでの時間（開演から）：大晦日の格闘技は7時間・格闘技やフェス4時間半・アメフト2時間半・試合1時間半・公演2時間 */
+const afterOf = (e: E) => (/RIZIN/i.test(e.name) ? 7 : LONG.test(e.name) ? 4.5 : /アメフト|ライスボウル/.test(e.name) ? 2.5 : e.genre_slug === 'sports' ? 1.5 : 2);
 /**
  * その日の公演の「帰りの時間帯」（[はじめ, おわり] のミリ秒）。公式に終演の時刻があればその30分前から3時間、無ければ開演の2時間後（試合は1時間半後・格闘技やフェスは4時間半後）から。
  * 1日2回公演はそれぞれ（次の開演まで）、続けて行う試合は最後の試合だけ。時刻が分からない日は出さない。画面に「○時ごろ終わる」とは書かない
@@ -35,20 +37,38 @@ export function homeWindowsOf(e: E, day: string): [number, number][] {
   // 展示場：いちばん早い終わりの30分前から、いちばん遅い終わりの2時間後まで（時刻が書かれていない日は、出すための目安だけ＝15:30〜20:00。画面には書かない）
   if (isExpo(e)) return end.length ? [[at(Math.min(...end)) - H / 2, at(Math.max(...end)) + 2 * H]] : [[at(15.5 * 60), at(20 * 60)]];
   if (end.length) return end.map((m) => [at(m) - H / 2, at(m) + 2.5 * H]);
-  const long = LONG.test(e.name), after = long ? 4.5 : e.genre_slug === 'sports' ? 1.5 : 2, st = shows ? start : start.slice(-1);
+  const long = LONG.test(e.name), after = afterOf(e), st = shows ? start : start.slice(-1);
+  if (/大相撲/.test(e.name) && !st.length) return noShow(e, day) ? [] : [[at(17.5 * 60), at(20 * 60)]]; // 打ち出しの時刻は公式の文に無い。出すための目安だけ（画面には書かない）
+  // 大晦日の年越しライブは、早い時間に始まっても0時までは「公演中」
+  if (day.endsWith('12-31') && st.length && /COUNTDOWN|カウントダウン|年越し/i.test(e.name)) { const a = Math.max(at(st[st.length - 1]) + after * H, at(1440)); return [[a, a + 3 * H]]; }
   return st.map((m, i) => [at(m) + after * H, Math.min(at(m) + (after + (long ? 6 : 3)) * H, st[i + 1] === undefined ? Infinity : at(st[i + 1]))] as [number, number]).filter(([a, b]) => a < b);
 }
 /** 昨日の公演（終わりが0時をすぎるもの）と今日の公演 */
 export const homeWindows = (e: E, now = Date.now()): [number, number][] => (homeShops(e).length ? [addDays(todayJST(now), -1), todayJST(now)].flatMap((d) => homeWindowsOf(e, d)).filter(([, b]) => b > now) : []);
 
 /**
- * 年越しライブなど、最終日の公演が0時をすぎて続くとき：帰りの時間帯が終わるまでは、まだ「開催中（その日）」として扱う（ページを「終了しました」にしない・投稿も受け付ける）。
+ * 年越しライブなど、公演が0時をすぎて続くとき（期間の途中の日も）：帰りの時間帯が終わるまでは、まだ「開催中（その日）」として扱う（ページを「終了しました」にしない・投稿も受け付ける）。
  * それ以外は null
  */
 export function lateDay(e: E, now = Date.now()): string | null {
   const y = addDays(todayJST(now), -1);
-  return e.end_date === y && hallPage(e) && homeWindowsOf(e, y).some(([, b]) => now < b && b > Date.parse(`${todayJST(now)}T00:00:00+09:00`)) ? y : null;
+  return y >= e.start_date && y <= e.end_date && hallPage(e) && homeWindowsOf(e, y).some(([, b]) => now < b && b > Date.parse(`${todayJST(now)}T00:00:00+09:00`)) ? y : null;
 }
 export const showDay = (e: E) => lateDay(e) ?? todayJST();
-export const isOver = (e: E) => isEnded(e.end_date) && !lateDay(e);
-export const isOn = (e: E) => isOngoing(e.start_date, e.end_date, showDay(e));
+/** 残りの日に公演が無い（COUNTDOWN JAPAN の 1/1＝明け方に終わっている、など）。ライブ・試合のページだけ */
+function doneEarly(e: E): boolean {
+  if (!hallPage(e)) return false;
+  let d = todayJST();
+  if (d <= e.start_date || d > e.end_date) return false;
+  for (; d <= e.end_date; d = addDays(d, 1)) if (!noShow(e, d)) return false;
+  return true;
+}
+export const isOver = (e: E) => (isEnded(e.end_date) || doneEarly(e)) && !lateDay(e);
+export const isOn = (e: E) => isOngoing(e.start_date, e.end_date, showDay(e)) && !isOver(e);
+/** 期間の途中の、公演の無い日（休演日）。次の公演の日も */
+export function restDay(e: E): { next: string } | null {
+  const d = showDay(e);
+  if (!hallPage(e) || d < e.start_date || d > e.end_date || !noShow(e, d)) return null;
+  for (let n = addDays(d, 1); n <= e.end_date; n = addDays(n, 1)) if (!noShow(e, n)) return { next: n };
+  return null;
+}

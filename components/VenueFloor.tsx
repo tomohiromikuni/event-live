@@ -474,7 +474,7 @@ export const FloorOnly = ({ kind, n, lang, free, onClear }: { kind: FloorSex; n:
   <p className="vf-only on"><span>{FT[kind === 'f' ? 'onlyF' : kind === 'm' ? 'onlyM' : 'onlyU'][lang].replace('{n}', String(n))}</span>{free && <small>{FT.free[lang]}</small>}{onClear && <button type="button" onClick={onClear}>{FT.clear[lang]}</button>}</p>
 );
 
-export default function VenueFloor({ floor, pins: every, lang, kind: given, onKind, onPick, onClose, onBig, onLevel, ask = false, share: say, noTitle = false, exitOnly = false }: { /** 出口だけの図（帰りの混雑のカードから） */ exitOnly?: boolean; /** 図の上の呼びかけ（黄色い帯・2行）。main＝1行目・sub＝2行目 */ share?: { main: string; sub: string }; /** 上に同じ題の行があるとき */ noTitle?: boolean; /** まだ女性用・男性用を選んでいない端末：タブの上で1行聞く（画面をふさがない） */ ask?: boolean; /** 絞り込み（ページの一覧とそろえるとき） */ kind?: FloorSex; onKind?: (k: FloorSex) => void; floor: Floor; pins: FloorPin[]; lang: Lang; onPick: (id: number) => void; /** 下から出る画面のとき */ onClose?: () => void; /** ページの中に出すとき（「大きく」を押した） */ onBig?: () => void; /** 管理画面の見くらべ：階が変わったら知らせる（題・注意書きは出さない） */ onLevel?: (n: number) => void }) {
+export default function VenueFloor({ floor, pins: every, lang, kind: given, onKind, onPick, onClose, onBig, onLevel, ask = false, share: say, noTitle = false, exitOnly = false, ahead = false }: { /** 帰りの時間帯の前の下見（場所だけ・投稿はまだ） */ ahead?: boolean; /** 出口だけの図（帰りの混雑のカードから） */ exitOnly?: boolean; /** 図の上の呼びかけ（黄色い帯・2行）。main＝1行目・sub＝2行目 */ share?: { main: string; sub: string }; /** 上に同じ題の行があるとき */ noTitle?: boolean; /** まだ女性用・男性用を選んでいない端末：タブの上で1行聞く（画面をふさがない） */ ask?: boolean; /** 絞り込み（ページの一覧とそろえるとき） */ kind?: FloorSex; onKind?: (k: FloorSex) => void; floor: Floor; pins: FloorPin[]; lang: Lang; onPick: (id: number) => void; /** 下から出る画面のとき */ onClose?: () => void; /** ページの中に出すとき（「大きく」を押した） */ onBig?: () => void; /** 管理画面の見くらべ：階が変わったら知らせる（題・注意書きは出さない） */ onLevel?: (n: number) => void }) {
   const Draw = DRAW[floor.key];
   const ja = lang === 'ja';
   const [, mo, d] = floor.checked.split('-').map(Number);
@@ -492,7 +492,7 @@ export default function VenueFloor({ floor, pins: every, lang, kind: given, onKi
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { if (exitOnly && gates.length) toExit(); }, [gates.length > 0]);
   const pick = (id: number) => { if (id < 0) pickExit(gates[-id - 1].name); else onPick(id); };
-  const share = exit ? { main: '出口の混み具合を、みんなで共有しよう！', sub: '出たゲートを押して、混み具合を選ぶだけ' } : say;
+  const share = exit && ahead ? undefined : exit ? { main: '出口の混み具合を、みんなで共有しよう！', sub: '出たゲートを押して、混み具合を選ぶだけ' } : say;
   const pz = usePanZoom(floor.w, floor.h, setAll, pick);
   const pickKind = (k: FloorSex) => {
     setWantExit(false);
@@ -539,7 +539,7 @@ export default function VenueFloor({ floor, pins: every, lang, kind: given, onKi
         {onLevel ? kind && <FloorOnly kind={kind} n={pins.length} lang={lang} onClear={() => pickKind('')} />
           : exit ? null : kind === 'u' ? <FloorOnly kind={kind} n={pins.length} lang={lang} /> : !split && <p className="vf-unsplit">{FT.unsplit[lang]}</p>}
       </>}
-      {exit && <p className="vf-unsplit">公演によって使えない出口があります</p>}
+      {exit && <p className="vf-unsplit">{ahead && '混み具合は、終わるころから出ます。'}公演によって使えない出口があります</p>}
       <div className="vf-box">
         <div className="vf-scroll" ref={pz.box} role="group" aria-label={ja ? '館内図' : 'Floor map'}>
           <div className="vf-canvas whole" ref={pz.canvas} style={{ '--w': `${floor.w}px`, '--h': `${floor.h}px` } as CSSProperties}>
@@ -552,7 +552,7 @@ export default function VenueFloor({ floor, pins: every, lang, kind: given, onKi
             {doors.map((g) => (
               <button key={g.id} type="button" data-id={g.id} className="vf-pin vx" style={{ '--x': `${g.x}px`, '--y': `${g.y}px`, '--dx': `${Math.round(g.dx)}px`, '--dy': `${Math.round(g.dy)}px` } as CSSProperties} aria-label={`${g.name}${g.c ? `：${g.c.report.label}` : ''}`} onClick={() => pick(g.id)}>
                 <span className="vx-b" style={{ borderColor: g.c && !g.c.stale ? levelColor(g.c.report.level) : '#94a3b8' }}>
-                  <span className={`vx-s${!g.c ? ' ask' : g.c.stale ? ' old' : ''}`} style={g.c && !g.c.stale ? { background: levelColor(g.c.report.level) } : undefined}>{g.c ? `${g.c.stale ? '⚠️ ' : ''}${g.c.report.label}` : '列は？'}</span>🚪{g.short}
+                  {!(ahead && !g.c) && <span className={`vx-s${!g.c ? ' ask' : g.c.stale ? ' old' : ''}`} style={g.c && !g.c.stale ? { background: levelColor(g.c.report.level) } : undefined}>{g.c ? `${g.c.stale ? '⚠️ ' : ''}${g.c.report.label}` : '列は？'}</span>}🚪{g.short}
                 </span>
               </button>
             ))}

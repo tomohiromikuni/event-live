@@ -30,7 +30,7 @@ import { floorOf, hallPage, isHallGenre, lockersOf } from '@/lib/hall';
 import LiveOrder from '@/components/LiveOrder';
 import { gateWindows, goodsEndFrom, showTimes } from '@/lib/gateFirst';
 import HomeCard from '@/components/HomeCard';
-import { homeShops, homeWindows, homeWindowsOf, isOn, isOver, showDay } from '@/lib/homeward';
+import { homeShops, homeWindows, homeWindowsOf, isOn, isOver, restDay, showDay } from '@/lib/homeward';
 import QueueCard from '@/components/QueueCard';
 import { QUEUES, queueFor } from '@/lib/queues';
 import { seatLink } from '@/lib/seatView';
@@ -67,10 +67,6 @@ import { todayJST, weekendRange } from '@/lib/dates';
 
 
 /** 公式のお知らせ。ライブ・試合のページでは1行に折りたたむ（中止・延期・変更は開いたまま・v25.5） */
-function NoticeBox({ fold, n, label, children }: { fold: boolean; n: number; label: React.ReactNode; children: React.ReactNode }) {
-  return fold ? <details className="on-fold"><summary><b>{label}</b><small>{n}件</small></summary><div className="official-notice">{children}</div></details>
-    : <p className="official-notice"><span className="on-label">{label}</span>{children}</p>;
-}
 
 /** 日本語版・外国語版のページの情報（タイトル・説明・言語の対応） */
 export async function eventMetadata(slug: string, lang: Lang): Promise<Metadata> {
@@ -306,9 +302,21 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
   // グッズ売り場の列：中止・延期・主催者が「今日は中止・終了」を出しているときは出さない
   const goods = lang === 'ja' && !e.is_sample && e.published && e.status === 'scheduled' && !stopped && (goodsOn || lockers || queue) ? (ongoing ? await recentGoods(e.id).catch(() => []) : []) : null;
   // 帰りの混雑（終わるころだけ・ライブと試合と展示場の催し・lib/homeward.ts）
+  const rest = ongoing ? restDay(raw!) : null; // 期間の途中の休演日
   const homeWin = ongoing && goods ? homeWindows(raw!) : [], homeOn = postable && homeWin.length > 0;
+  // 帰りの時間帯の前：駅名と出口の名前だけ先に見せる（運営者の依頼 2026-12-31）。その日の時間帯が終わったあとは出さない
+  const homeDay = !ongoing ? e.start_date : rest ? rest.next : today, homeSoon = hall && !!goods && !homeOn && homeWindowsOf(raw!, homeDay).some(([, b]) => b > nowMs);
   // ライブ・試合のページの段階（入場前 → 公演中 → 帰り・v25.5）
-  const phase: PhaseInfo = { on: postable, gate: ongoing ? gateWindows(e, today) : [], home: homeOn ? homeWin : [], over: ongoing ? Math.max(0, ...homeWindowsOf(raw!, today).map(([, b]) => b)) : 0 };
+  const phase: PhaseInfo = { on: postable && !rest, gate: ongoing ? gateWindows(raw!, today) : [], home: homeOn ? homeWin : [], over: ongoing && !rest ? Math.max(0, ...homeWindowsOf(raw!, today).map(([, b]) => b)) : 0 };
+  // 公式のお知らせ：ライブ・試合のページでは下の行に。中止・延期・変更だけは写真のすぐ下（運営者の相談 2026-12-31）
+  const hasNotice = !isEn && !!e.notice?.trim(), noticeTop = hasNotice && (!hall || /中止|延期|変更/.test(e.notice!));
+  const noticeLabel = <>公式のお知らせ{e.notice_at ? `（${new Date(Number(e.notice_at) + 9 * 3600_000).toISOString().slice(5, 10).replace('-', '/').replace(/^0/, '')} 確認）` : ''}</>, noticeN = hasNotice ? noticeItems(e.notice!).length + (e.crowd_info?.trim() ? 1 : 0) : 0;
+  const noticeBody = hasNotice && <>
+          {noticeItems(e.notice!).slice(0, -1).map((x) => <span key={x}>・{x}</span>)}
+          <span>{noticeItems(e.notice!).length > 1 ? '・' : ''}{noticeItems(e.notice!).at(-1)}{(e.notice_src || e.official_url) && <> <a href={e.notice_src || e.official_url} target="_blank" rel="noopener noreferrer">公式で見る ↗</a></>}</span>
+          {/* 混みやすい時間も同じ枠に（公式の案内は1つに・運営者の依頼 2026-12-29） */}
+          {e.crowd_info?.trim() && <span className="on-crowd"><b>⏰ 混みやすい時間</b>{e.crowd_info}</span>}
+  </>;
   const seat = lang === 'ja' && !e.is_sample ? seatLink(hallE) : undefined;
   const items = lineOnly ? [] : goodsItems(e.goods_items);
   const toiletOk = !goodsOnly && !hide.has('toilet') && spots.some((s) => categories.find((c) => c.id === s.category_id)?.slug === 'toilet'); // グッズを投稿した人に、トイレの列もお願いする
@@ -479,14 +487,7 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
       {raw?.official && raw.lead_ver ? <OrgNoticeCard initial={notices} serverNow={nowMs} lang={lang} /> : null}
 
       {/* 公式の大事なお知らせ（中止・変更・駐車場の閉鎖など・運営者の依頼 2026-12）：公式サイトを読んだときの短いまとめと確認した日・公式へのリンク。日本語版のみ */}
-      {!isEn && e.notice?.trim() && (
-        <NoticeBox fold={hall && !/中止|延期|変更/.test(e.notice)} n={noticeItems(e.notice).length + (e.crowd_info?.trim() ? 1 : 0)} label={<>⚠️ 公式のお知らせ{e.notice_at ? `（${new Date(Number(e.notice_at) + 9 * 3600_000).toISOString().slice(5, 10).replace('-', '/').replace(/^0/, '')} 確認）` : ''}</>}>
-          {noticeItems(e.notice).slice(0, -1).map((x) => <span key={x}>・{x}</span>)}
-          <span>{noticeItems(e.notice).length > 1 ? '・' : ''}{noticeItems(e.notice).at(-1)}{(e.notice_src || e.official_url) && <> <a href={e.notice_src || e.official_url} target="_blank" rel="noopener noreferrer">公式で見る ↗</a></>}</span>
-          {/* 混みやすい時間も同じ枠に（公式の案内は1つに・運営者の依頼 2026-12-29） */}
-          {e.crowd_info?.trim() && <span className="on-crowd"><b>⏰ 混みやすい時間</b>{e.crowd_info}</span>}
-        </NoticeBox>
-      )}
+      {noticeTop && <p className="official-notice"><span className="on-label">⚠️ {noticeLabel}</span>{noticeBody}</p>}
       {!isEn && myViews >= MIN_VIEWS_TO_SHOW && (
         <a className="my-views" href="/me">
           <span aria-hidden="true">🙌</span>
@@ -514,17 +515,17 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
       <FirstPost lang={lang} />
       {(() => {
         const share = { event: e.name, base, path: eventPath, tags: goodsTags(e), scale: scaleOf(e) };
-        const gateCard = goods && queue && <QueueCard kind={queue} eventId={e.id} initial={goods} serverNow={nowMs} open={postable} share={share} />;
+        const gateCard = goods && queue && <QueueCard kind={queue} eventId={e.id} initial={goods} serverNow={nowMs} open={postable && !rest} share={share} />;
         const goodsCard = goods && goodsOn && <GoodsCard lineOnly={lineOnly} endFrom={ongoing ? goodsEndFrom({ ...e, genre_slug: genre.slug }, today) : 0} past={past} eventId={e.id} items={items} toilet={toiletOk} pickOnly={!!e.goods_pick} tip={Number(e.goods_tip ?? 0)} itemsLink={[e.goods_items_src, e.goods_src].find((u) => /^https?:/.test(u ?? '')) ?? ''} shops={goodsShops(e.goods_shops)} note={e.goods_note ?? ''} share={share} initial={goods} serverNow={nowMs} open={postable} link={[e.goods_src, e.goods_items_src].find((u) => /^https?:\/\/[^/]+\/./.test(u ?? '') && u !== e.official_url) ?? ''} />;
         const lockerCard = goods && !!lockers?.places.length && <LockerCard eventId={e.id} floor={lockers.floor} places={lockers.places} info={lockers.info} src={lockers.src} initial={goods} serverNow={nowMs} open={postable} />;
-        const homeCard = homeOn && <HomeCard cards={hall} eventId={e.id} floor={floorOf(raw!)?.key ?? ''} shops={homeShops(raw!)} windows={homeWin} initial={goods!} serverNow={nowMs} share={share} />;
+        const homeCard = (homeOn || homeSoon) && <HomeCard cards={hall} ahead={hall} eventId={e.id} floor={floorOf(raw!)?.key ?? ''} shops={homeShops(raw!)} windows={homeWin} initial={goods!} serverNow={nowMs} share={share} />;
         const main = <EventLive hall={hall} goodsOnly={goodsOnly} eventId={e.id} eventSlug={e.slug} eventName={e.name} canvas={{ w: e.map_w, h: e.map_h }} geo={e.map_mode === 'geo'} simple={e.map_mode === 'simple'} center={e.lat || e.lng ? [e.lat, e.lng] : undefined} venueLevel={venueLevel} venuePrev={raw?.loc_src === 'prev'} venueName={goodVenueName(e.venue_name) && e.venue_name.length <= 20 ? e.venue_name : undefined} areaName={areas[0] ? (areas[0] === cityShort(e.city) ? e.city : areas[0]) : undefined} categories={categories} spots={spots} shapes={shapes}
         initialReports={reports} serverNow={nowMs} postable={postable} soon={e.status === 'scheduled' && !ongoing} stopped={!!stopped} postBlockedReason={blocked}
         official={{ parking: e.parking_info, shuttle: hide.has('shuttle') ? '' : e.shuttle_info, traffic: e.traffic_info, toilet: hide.has('toilet') ? '' : e.toilet_info, food: e.food_info }} hide={[...hide]}
         share={!e.is_sample && e.published ? { eventName: e.name, base, path: eventPath, tags: liveTags } : undefined}
         pins={pins} lang={lang} spotNames={en?.spots} staff={staffNow} officialUrl={e.official_url} officialX={e.official_x ?? ''} area={`${e.prefecture}${e.city ?? ''}`} />;
         // ライブ・試合のページ：いま使うものだけ大きく（v25.5）
-        if (hall) return <LivePage info={phase} steps={showTimes(e.time_text ?? '', today).start.length > 0} word={genre.slug === 'sports' ? '試合' : '公演'} places={homeShops(raw!).some((s) => s.startsWith('q:st:')) ? '駅と出口' : '会場の出口'}
+        if (hall) return <LivePage info={phase} steps={homeOn || homeSoon || showTimes(e.time_text ?? '', today).start.length > 0} rest={rest ? `きょうは公演がありません。次は ${md(rest.next)} です` : undefined} word={genre.slug === 'sports' ? '試合' : '公演'} places={homeShops(raw!).some((s) => s.startsWith('q:st:')) ? '駅と出口' : '会場の出口'}
           shops={goodsShops(e.goods_shops)} lockers={lockers?.places.length ?? 0} serverNow={nowMs} initial={goods ?? []} items={{ home: homeCard || null, gate: gateCard || null, goods: goodsCard || null, locker: lockerCard || null, live: main, bare: goodsOnly }} />;
         return <>{homeCard}<LiveOrder serverNow={nowMs} windows={queue !== 'gate' ? [] : ongoing ? gateWindows(e, today) : [[0, 9e15]] /* 前の日までも入場の列が先（運営者の依頼 2026-12-28） */} gate={gateCard} goods={goodsCard} locker={lockerCard} live={main} /></>;
       })()}
@@ -560,6 +561,7 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
       {/* 開催概要・まとめ（案A1・運営者の判断 2026-12）：1枚のカードに折りたたみの行を2つ。中身はページの中に残るので検索エンジンには読まれる */}
       <div className="more-card">
         {/* ライブ・試合のページ：下の情報はここに1行ずつ（v25.5） */}
+        {hasNotice && !noticeTop && <details className="mc-row"><summary><span className="mc-ic" style={{ background: '#fff1e6' }} aria-hidden>⚠️</span><span className="mc-tx"><h2>公式のお知らせ</h2><small>{noticeN}件{e.notice_at ? `・${new Date(Number(e.notice_at) + 9 * 3600_000).toISOString().slice(5, 10).replace('-', '/').replace(/^0/, '')} 確認` : ''}</small></span><span className="mc-go" aria-hidden data-open="開く ▾" data-close="閉じる ▴" /></summary><div className="mc-body"><div className="official-notice">{noticeBody}</div></div></details>}
         {hall && seat && <a className="mc-row mc-a" href={seat.url} target="_blank" rel="noopener noreferrer"><span className="mc-ic" style={{ background: '#e6f6f4' }} aria-hidden>👀</span><span className="mc-tx"><b>席からの見え方（3D）</b><small>{seat.title}・ファンが作った非公式のサイト（目安）</small></span><span className="mc-go" aria-hidden>↗</span></a>}
         <details className="mc-row" id="info" style={{ scrollMarginTop: 70 }}>
           <summary>
