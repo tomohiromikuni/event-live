@@ -155,8 +155,8 @@ export const LINE_UP = 'up', LINE_SAME = 'same', LINE_MORE = 'more', LINE_DOWN =
 export const nextPeople = (shop: string, scale: Scale, n: number) => (n ? [...peopleFor(shop, scale), ...morePeople(shop, scale)].find((p) => p.value > n)?.value ?? n : 0);
 /** 「さらに伸びた」を押したあとに選ぶ人数：いまより上を3つまで（上限に届いていれば上限だけ・運営者の依頼 2026-12-31） */
 export const upPeople = (shop: string, scale: Scale, n: number): readonly People[] => { const all = [...peopleFor(shop, scale), ...morePeople(shop, scale)], up = all.filter((p) => p.value > n).slice(0, 3); return up.length ? up : all.slice(-1); };
-/** 「少し減った」を押したあとに選ぶ人数：いまより下を全部（人数が分からないときは、ふだんの3つ・運営者の依頼 2026-12-31） */
-export const downPeople = (shop: string, scale: Scale, n: number): readonly People[] => (n ? [...peopleFor(shop, scale), ...morePeople(shop, scale)].filter((p) => p.value < n) : peopleFor(shop, scale));
+/** 「少し減った」を押したあとに選ぶ人数：いまのすぐ下の3つ＝1列（人数が分からないときは、ふだんの3つ・運営者の依頼 2026-12-31） */
+export const downPeople = (shop: string, scale: Scale, n: number): readonly People[] => (n ? [...peopleFor(shop, scale), ...morePeople(shop, scale)].filter((p) => p.value < n).slice(-3) : peopleFor(shop, scale));
 /** この投稿の人数のボタンの起点：いまの列（この投稿を除く）の人数。「さらに伸びた」なら1つ上 */
 export const askFrom = (all: GoodsReport[], r: { id: number; size: string }, shop: string, now: number, scale: Scale) => {
   const c = goodsNow(all.filter((x) => x.id !== r.id), shop, now, scale), n = c?.report.value === 'long' ? c.peopleN : 0;
