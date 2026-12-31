@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { goodsNow, peopleFor, type GoodsReport } from '@/lib/goods';
 import { QUEUES, queueOptions, type QueueKind } from '@/lib/queues';
 import { levelColor } from '@/lib/freshness';
-import { ASK_AGAIN, isHot, LineBand, LineFollow } from './LineState';
+import { ASK_AGAIN, isHot, LineBand, LineFollow, PeopleAsk } from './LineState';
 import GoodsShare, { type GoodsShareInfo } from './GoodsShare';
 
 /** 入場の列・参拝の列（運営者の依頼 2026-12-28）。グッズの列と同じ見た目・同じしくみ。「長い列」の人にだけ、だいたいの人数も聞く（選択肢は会場の規模で変わる＝peopleFor） */
@@ -51,10 +51,7 @@ export default function QueueCard({ kind, eventId, initial, serverNow, open, sha
         <p className="gd-q" role="status">{done ? '✅ 投稿しました。ありがとうございます！' : 'いま見た状況をタップ'}</p>
         <div className="gd-g">{queueOptions(kind).map((o) => <button key={o.value} type="button" disabled={busy} aria-pressed={done?.value === o.value} onClick={() => void tap(o.value)}><u style={{ background: levelColor(o.level) }} />{o.label}</button>)}</div>
         </>}
-        {done?.value === 'long' && (
-          <div className="gd-p"><p>だいたい何人くらい？<small>（任意）</small></p>
-            <div>{peopleFor(Q.shop, share.scale).map((x) => <button key={x.value} type="button" disabled={busy} aria-pressed={done.people === x.value} onClick={() => void people(x.value)}>{x.ask}</button>)}</div></div>
-        )}
+        {done?.value === 'long' && <PeopleAsk key={done.id} opts={peopleFor(Q.shop, share.scale)} people={done.people} busy={busy} onPick={(n) => void people(n)} />}
         {mine && <GoodsShare eventId={eventId} r={mine} s={share} items={[]} queue={Q} />}
         {err && <p className="gd-err" role="alert">{err}</p>}
       </div>

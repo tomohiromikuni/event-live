@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { askFirst } from './FirstPost';
 import { goodsNow, GOODS_OPTIONS, type GoodsReport } from '@/lib/goods';
-import { exShop, homeOf, isExit, isOut, OUT_LABELS, OUT_SHOP } from '@/lib/homeShop';
+import { exShop, homeOf, isExit, homeLabel, OUT_SHOP } from '@/lib/homeShop';
 import { PICK_EXIT, setExitNow } from '@/lib/exitStore';
 import { EXITS } from '@/lib/venueExits';
 import { FLOORS, floorLabel } from '@/lib/venueFloor';
@@ -79,11 +79,11 @@ export default function HomeCard({ eventId, floor, shops: every, windows, initia
     .sort((a, b) => Number(a.c.stale) - Number(b.c.stale) || a.c.report.level - b.c.report.level || b.c.report.created_at - a.c.report.created_at);
   const fl = FLOORS.find((f) => f.key === floor), at1 = gates.find((g) => g.name === gate), gc = at1 ? goodsNow(list, exShop(gate), now) : null, gm = at1 ? done[exShop(gate)] : undefined;
   const easy = gc && !gc.stale && gc.report.level > 0 ? byGate.find((x) => x.g.name !== gate && !x.c.stale && x.c.report.level < gc.report.level) : undefined;
-  const btns = (shop: string, m: { value: string } | null | undefined, none: string) => <div className="gd-g">{GOODS_OPTIONS.map((o) => <button key={o.value} type="button" disabled={busy} aria-pressed={m?.value === o.value} onClick={() => void tap(shop, o.value)}><u style={{ background: levelColor(o.level) }} />{isOut(shop) ? OUT_LABELS[o.value] : o.value === 'none' ? none : o.label}</button>)}</div>;
+  const btns = (shop: string, m: { value: string } | null | undefined) => <div className="gd-g">{GOODS_OPTIONS.map((o) => <button key={o.value} type="button" disabled={busy} aria-pressed={m?.value === o.value} onClick={() => void tap(shop, o.value)}><u style={{ background: levelColor(o.level) }} />{homeLabel(shop, o.value)}</button>)}</div>;
   const gateOk = gm && now - gm.at < ASK_AGAIN, gateMine = gm ? list.find((r) => r.id === gm.id) : undefined;
   /** 1つの駅・出口の中身（カードの見出しの下） */
   const inner = ({ shop, mine: m }: (typeof rows)[number]) => {
-    const q = homeOf(shop)!, out = shop === OUT_SHOP;
+    const out = shop === OUT_SHOP;
     return <>
       {out && gates.length > 0 && <>
         <div className="hm-x">
@@ -94,7 +94,7 @@ export default function HomeCard({ eventId, floor, shops: every, windows, initia
         <p className="hm-any">ゲートが分からない人は、こちらから</p>
       </>}
       {cards && !m && !(out && gates.length > 0) && <p className="gd-q">いま見た状況をタップ</p>}
-      {btns(shop, m, q.none)}
+      {btns(shop, m)}
       {m && <p className="gd-q" role="status">✅ 投稿しました。ありがとうございます！</p>}
     </>;
   };
@@ -115,7 +115,7 @@ export default function HomeCard({ eventId, floor, shops: every, windows, initia
           {gc && <p className={`hm-now${gc.stale ? ' old' : ''}`} style={gc.stale ? undefined : { background: levelColor(gc.report.level) }}><b>{gc.stale && '⚠️ '}{gc.report.label}</b><small>{gc.stale ? '' : `${gc.count}人の投稿・`}{relTime(gc.report.created_at, now)}</small></p>}
           {easy && <p className="hm-easy">いま空いている出口：{easy.g.name}（{easy.c.report.label}）</p>}
           <p className="hm-any big">{gateOk ? '✅ 投稿しました。ありがとうございます！' : 'いま見た状況をタップ'}</p>
-          {btns(exShop(gate), gateOk ? gm : null, '')}
+          {btns(exShop(gate), gateOk ? gm : null)}
           {err && <p className="gd-err" role="alert">{err}</p>}
           {gateMine && <GoodsShare eventId={eventId} r={gateMine} s={share} items={[]} queue={homeOf(exShop(gate))} />}
           <p className="hm-any">公演によって使えない出口があります。会場の案内に従ってください。</p>
@@ -132,7 +132,7 @@ export default function HomeCard({ eventId, floor, shops: every, windows, initia
             <p className="hm-t"><b><span aria-hidden>{w.icon}</span> {out ? w.title : shop.slice(5)}</b>{out && gates.length > 0 && <span className="gd-n">{gates.length}か所</span>}</p>
             {out && gates.length > 0 && <><p className="hm-names">{gates.map((g) => <span key={g.name}>{g.name}</span>)}</p>
               <button type="button" className="hm-see" onClick={() => setMap(true)}>🗺️ 出口の場所を図で見る ›</button></>}
-            <p className="hm-kinds" aria-label="出る様子">{GOODS_OPTIONS.map((o) => <span key={o.value}><u style={{ background: levelColor(o.level) }} />{out ? OUT_LABELS[o.value] : o.value === 'none' ? w.none : o.label}</span>)}</p>
+            <p className="hm-kinds" aria-label="出る様子">{GOODS_OPTIONS.map((o) => <span key={o.value}><u style={{ background: levelColor(o.level) }} />{homeLabel(shop, o.value)}</span>)}</p>
           </div>
         );
       })}

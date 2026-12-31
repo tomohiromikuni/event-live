@@ -7,4 +7,8 @@ export const isOut = (shop: string) => shop === OUT_SHOP || isExit(shop);
 export const isHomeShop = (shop: string) => isOut(shop) || shop.startsWith('q:st:');
 /** 出口は「列」ではないので、言い方を変える */
 export const OUT_LABELS: Record<string, string> = { none: 'すぐ出られる', some: '少し待つ', long: 'かなり待つ' };
-export const homeOf = (shop: string) => (shop === OUT_SHOP ? { shop, icon: '🚪', title: '会場の出口', none: OUT_LABELS.none } : isExit(shop) ? { shop, icon: '🚪', title: `会場の出口（${exitName(shop)}）`, none: OUT_LABELS.none } : isHomeShop(shop) ? { shop, icon: '🚉', title: `帰りの${shop.slice(5)}`, none: 'すぐ入れる' } : undefined);
+/** 駅も「列」ではなく混雑のようす（運営者の依頼 2026-12-31・v26.3） */
+export const ST_LABELS: Record<string, string> = { none: '空いている', some: '混んでいる', long: 'かなり混雑' };
+/** 出口・駅の言い方（ほかの列なら undefined） */
+export const homeLabel = (shop: string, value: string): string | undefined => (isOut(shop) ? OUT_LABELS[value] : isHomeShop(shop) ? ST_LABELS[value] : undefined);
+export const homeOf = (shop: string) => (shop === OUT_SHOP ? { shop, icon: '🚪', title: '会場の出口', none: OUT_LABELS.none } : isExit(shop) ? { shop, icon: '🚪', title: `会場の出口（${exitName(shop)}）`, none: OUT_LABELS.none } : isHomeShop(shop) ? { shop, icon: '🚉', title: `帰りの${shop.slice(5)}`, none: ST_LABELS.none } : undefined);

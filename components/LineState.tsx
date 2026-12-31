@@ -1,4 +1,5 @@
 'use client';
+import { useState } from 'react';
 import { GOODS_OPTIONS, LINE_UP, type LineNow } from '@/lib/goods';
 import { levelColor, relTime } from '@/lib/freshness';
 
@@ -28,6 +29,20 @@ export function LineFollow({ busy, none, onTap }: { busy: boolean; none: string;
     <p className="gd-q">短くなっていたら</p>
     <div className="gd-fw">{GOODS_OPTIONS.filter((o) => o.value !== 'long').map((o) => <button key={o.value} type="button" disabled={busy} onClick={() => onTap(o.value)}><u style={{ background: levelColor(o.level) }} />{o.value === 'none' ? none : o.label}</button>)}</div>
   </>);
+}
+/**
+ * 「だいたい何人くらい？」。「いまも長い列」では前の人の人数を引きつぐ。最初から選んだ見た目にすると、押しても変わらず
+ * 「反応しない」と見えたため（運営者の指摘 2026-12-31）、引きついだ人数は文で書き、押したら必ず ✅ を出す
+ */
+export function PeopleAsk({ opts, people, busy, onPick }: { opts: readonly { value: number; ask: string }[]; people: number; busy: boolean; onPick: (n: number) => void }) {
+  const [pick, setPick] = useState(0);
+  const now = opts.find((x) => x.value === people)?.ask, ok = pick > 0 && pick === people;
+  return (
+    <div className="gd-p"><p>だいたい何人くらい？<small>（任意）</small></p>
+      <div>{opts.map((x) => <button key={x.value} type="button" disabled={busy} aria-pressed={ok && pick === x.value} onClick={() => { setPick(x.value); onPick(x.value); }}>{x.ask}</button>)}</div>
+      {now && <p className={ok ? 'gd-pn ok' : 'gd-pn'} role="status">{ok ? `✅ 「${now}」で投稿しました` : `いまは「${now}」で出ています。ちがえば押してください`}</p>}
+    </div>
+  );
 }
 /** 自分が投稿してから、また続きを聞くまで */
 export const ASK_AGAIN = 5 * 60_000;

@@ -2,12 +2,12 @@
 import { askFirst } from './FirstPost';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { GOODS_OPTIONS, peopleFor, GOODS_END, isPickup, PICKUP_NONE, goodsNow, similarPast, type GoodsItem, type GoodsReport, type LineNow, type PastGoods } from '@/lib/goods';
+import { GOODS_OPTIONS, peopleFor, GOODS_END, isPickup, PICKUP_NONE, goodsNow, similarPast, type GoodsItem, type GoodsReport, type LineNow, type PastGoods, itemSold } from '@/lib/goods';
 import GoodsSold from './GoodsSold';
 import ToiletAsk from './ToiletAsk';
 import GoodsShare, { type GoodsShareInfo } from './GoodsShare';
 import { levelColor, relTime } from '@/lib/freshness';
-import { ASK_AGAIN, isHot, LineBand, LineFollow } from './LineState';
+import { ASK_AGAIN, isHot, LineBand, LineFollow, PeopleAsk } from './LineState';
 
 /**
  * グッズ売り場の列（案A・運営者の判断 2026-12-28）。ボタンは開催日だけ・それより前は1行だけ。地図には出さない。
@@ -106,10 +106,7 @@ export default function GoodsCard({ eventId, shops, initial, serverNow, open, li
         </div>
         </>}
         {endFrom > 0 && !lineOnly && !isPickup(shop) && now >= endFrom && <button type="button" className="gd-end" disabled={busy} aria-pressed={mine?.value === GOODS_END.value} onClick={() => void tap(shop, GOODS_END.value)}>{GOODS_END.label}</button>}
-        {mine?.value === 'long' && (
-          <div className="gd-p"><p>だいたい何人くらい？<small>（任意）</small></p>
-            <div>{peopleFor('', share.scale).map((x) => <button key={x.value} type="button" disabled={busy} aria-pressed={mine.people === x.value} onClick={() => void people(x.value)}>{x.ask}</button>)}</div></div>
-        )}
+        {mine?.value === 'long' && <PeopleAsk key={mine.id} opts={peopleFor('', share.scale)} people={mine.people} busy={busy} onPick={(n) => void people(n)} />}
         {mine && !soldPosted && list.some((r) => r.id === mine.id) && <GoodsShare eventId={eventId} r={list.find((r) => r.id === mine.id)!} s={share} items={[]} />}
         {mine && !soldPosted && toilet && <ToiletAsk />}
         {err && (errAt || shops[0] || '') === shop && <p className="gd-err" role="alert">{err}</p>}
@@ -117,10 +114,15 @@ export default function GoodsCard({ eventId, shops, initial, serverNow, open, li
     );
   };
   const one = shops.length < 2 ? cur(shops[0] ?? '') : null; // 売り場が1つなら、カードの上の帯に。複数なら行ごと（長い列の行だけ赤く）
+  // いちばん上に「売り切れ Tシャツ・タオル」を1行で（運営者の依頼 2026-12-31）。2人以上のものを先に、1人だけのものは「かも」
+  const out = lineOnly ? [] : (shops.length ? shops : ['']).filter((s) => !isPickup(s)).flatMap((s) => items.flatMap((x) => { const v = itemSold(list, s, x); return v ? [{ name: x.name, part: /^一部/.test(v.label), may: v.label.endsWith('かも'), first: v.first }] : []; }))
+    .sort((a, b) => Number(a.may) - Number(b.may) || b.first - a.first).filter((x, k, l) => l.findIndex((y) => y.name === x.name) === k);
   const soldPart = (shop: string) => !lineOnly && !isPickup(shop) && <GoodsSold eventId={eventId} shop={shop} items={items} link={itemsLink} tip={tip} pickOnly={pickOnly} list={list} setList={setList} now={now} active={shops.length < 2 || at.includes(shop)} share={share} toilet={toilet} onPosted={() => setSoldPosted(true)} />;
   return (
     <section className={`gd${isHot(one) ? ' hot' : ''}`} aria-labelledby="gd-h">
       {one ? <LineBand id="gd-h" icon="🛍️" title={title} c={one} label={labelOf(shops[0] ?? '', one)} now={now} /> : <div className="gd-h"><h2 id="gd-h"><span aria-hidden>🛍️</span>{title}</h2>{shops.length > 1 ? <span className="gd-n">{shops.length}か所</span> : <span className="gd-n">まだ投稿なし</span>}</div>}
+      {out.length > 0 && <button type="button" className="gd-tp" onClick={(e) => e.currentTarget.closest('section')?.querySelector('.gi-h')?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' })}>
+        <span>{[out.filter((x) => !x.may), out.filter((x) => x.may)].map((l, k) => l.length > 0 && <span key={k}><b className={k ? 'may' : undefined}>🏷️ 売り切れ{k > 0 && 'かも'}</b>{l.slice(0, 3).map((x, n) => <i key={x.name}>{n > 0 && '・'}{x.name}{x.part && <small>（一部）</small>}</i>)}{l.length > 3 && <small> ほか{l.length - 3}点</small>}</span>)}</span><em aria-hidden>›</em></button>}
       {(shops.length === 1 || note) && <p className="gd-one">{shops.length === 1 && <span>📍 {shops[0]}</span>}{note && <span>🕒 {note}</span>}</p>}
       {shops.length > 1 ? shops.map((s) => (
         <div key={s} className={`gd-s${isHot(cur(s)) ? ' hot' : ''}`}>

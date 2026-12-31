@@ -1,5 +1,5 @@
 import { queueOf } from '@/lib/queues';
-import { isOut, OUT_LABELS } from '@/lib/homeShop';
+import { homeLabel } from '@/lib/homeShop';
 import { isLockerShop, LOCKER_OPTIONS, lockerName } from '@/lib/lockers';
 import { floorOf } from '@/lib/hall';
 import { q } from '@/lib/db';
@@ -57,7 +57,7 @@ export default async function MobilePosts() {
           <p className="am-sub">{e.n}件・<b>{e.who.length}人</b>が投稿・最後 {hm(e.last)}</p>
           {e.who.some((w) => w.n > 1) && <p className="am-whos">{[...e.who].sort((a, b) => b.n - a.n).slice(0, 8).map((w) => <span key={w.c}>{who(e, w.c)}{w.n}件</span>)}{e.who.length > 8 && <span>ほか{e.who.length - 8}人</span>}</p>}
           <ul className="am-reps">{e.reps.map((r, i) => <li key={i}><span>{withSex(r.spot, r.sex)}</span><b>{r.label}</b><small>{who(e, r.client_id)}{hm(r.created_at)}</small></li>)}
-            {e.goods.map((r) => <li key={`g${r.id}`} className="am-rep-g"><span>{isLockerShop(r.shop) ? `🔐 ロッカー ${lockerName(floorOf(e)?.key, r.shop)}` : queueOf(r.shop) ? `${queueOf(r.shop)!.icon} ${queueOf(r.shop)!.title}` : `🛍️ ${r.shop || 'グッズ売り場'}`}</span><b>{(isOut(r.shop) && OUT_LABELS[r.value]) || (r.value === 'none' && (queueOf(r.shop)?.none ?? (isPickup(r.shop) && PICKUP_NONE))) || [...GOODS_OPTIONS, ...ITEM_OPTIONS.slice(0, 2), GOODS_BAD, GOODS_SOLD, GOODS_END, ...LOCKER_OPTIONS].find((o) => o.value === r.value)?.label}{r.item && `：${r.item}`}{!r.item && r.size ? (r.size === 'up' ? '（さらに伸びた）' : '（いまも）') : r.size && `（${GOODS_SIZES.find((z) => z.value === r.size)?.short ?? r.size.split(',').join('・')}）`}{r.people ? `・${peopleShow(r.shop, scaleOf(e), r.people)}` : ''}</b><small>{who(e, r.client_id)}{hm(r.created_at)}</small>
+            {e.goods.map((r) => <li key={`g${r.id}`} className="am-rep-g"><span>{isLockerShop(r.shop) ? `🔐 ロッカー ${lockerName(floorOf(e)?.key, r.shop)}` : queueOf(r.shop) ? `${queueOf(r.shop)!.icon} ${queueOf(r.shop)!.title}` : `🛍️ ${r.shop || 'グッズ売り場'}`}</span><b>{homeLabel(r.shop, r.value) || (r.value === 'none' && (queueOf(r.shop)?.none ?? (isPickup(r.shop) && PICKUP_NONE))) || [...GOODS_OPTIONS, ...ITEM_OPTIONS.slice(0, 2), GOODS_BAD, GOODS_SOLD, GOODS_END, ...LOCKER_OPTIONS].find((o) => o.value === r.value)?.label}{r.item && `：${r.item}`}{!r.item && r.size ? (r.size === 'up' ? '（さらに伸びた）' : '（いまも）') : r.size && `（${GOODS_SIZES.find((z) => z.value === r.size)?.short ?? r.size.split(',').join('・')}）`}{r.people ? `・${peopleShow(r.shop, scaleOf(e), r.people)}` : ''}</b><small>{who(e, r.client_id)}{hm(r.created_at)}</small>
               <form action={hideGoodsReport}><input type="hidden" name="id" value={r.id} /><button className="am-xmini am-mini-ghost" aria-label="この投稿を消す">×</button></form></li>)}</ul>
           {e.onX && <p className="am-sub"><b style={{ color: '#15803d' }}>✅ X に投稿済み {hm(e.onX.at)}</b>{e.x && (fresh(e) > 0 ? `・そのあと新しい投稿 ${fresh(e)}件` : '・新しい投稿はまだありません')}</p>}
           {e.x && e.onX && fresh(e) < X_AGAIN ? (
