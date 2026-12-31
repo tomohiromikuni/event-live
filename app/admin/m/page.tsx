@@ -14,7 +14,7 @@ import { XPostLink } from '@/components/admin/XPostLink';
 import StoryButton from '@/components/admin/StoryButton';
 import { STORY_COLS, storyOf, type StoryRow } from '@/lib/sns/story';
 import { showTimes, startsSoon } from '@/lib/gateFirst';
-import { closedOn, gatePlan, homePlan, hotAgain, isPushDay, KIND_LABEL } from '@/lib/sns/compose';
+import { closedOn, gatePlan, homePlan, hotAgain, rewordDrafts, isPushDay, KIND_LABEL } from '@/lib/sns/compose';
 import { BubbleMark } from '@/components/Logo';
 import { GscSummary, indexRequestState, SC_HOME } from '../IndexRequests';
 import MIndexList from './MIndexRow';
@@ -77,6 +77,7 @@ export default async function AdminMobile() {
   const lastCollectAt = Number(await getSetting('tick_last_collect', '0')) || 0;
   const diff = vPrev?.views ? Math.round(((v?.views ?? 0) / vPrev.views - 1) * 100) : null;
 
+  await rewordDrafts().catch(() => 0); // 文の書き方を変えた直後だけ、並んでいる下書きをその場で書きかえる（ふだんは何もしない）
   // 「現地の投稿」の X の下書き（1時間で消える・運営者の判断 2026-12 案A：スマホのいちばん上に出す）
   const live = await q<StoryRow & { id: number; created_at: number }>(`SELECT p.id, p.text, p.kind, p.created_at, ${STORY_COLS} FROM sns_posts p JOIN events e ON e.id = p.event_id JOIN genres g ON g.id = e.genre_id
     WHERE p.status = 'draft' AND p.kind = 'live' ORDER BY p.created_at DESC LIMIT 5`).catch(() => []);
