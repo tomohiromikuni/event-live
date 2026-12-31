@@ -10,7 +10,7 @@ const FIRST = 4;
 
 /**
  * 席からの見え方（見本で決定 2026-12-31・v25.0・写真なし・選ぶだけ）。
- * 上：この会場に来た人の投稿（公演名と日付を必ず書く）。下：終演後から3日間だけ、選ぶ欄。投稿も受付も無ければ何も出さない。
+ * 上：この会場に来た人の投稿（公演名と日付を必ず書く）。下：終演後から3日間だけ、選ぶ欄。いちばん下：3Dの見え方サイトへのリンク（v25.2・ある会場だけ）。どれも無ければ何も出さない。
  */
 export default function SeatCard({ eventId, venue, day, initial, mine }: { eventId: number; venue: SeatVenue; /** いま投稿できる公演の日（受付していなければ空） */ day: string; initial: SeatGroup[]; mine: SeatMine | null }) {
   const [list, setList] = useState(initial);
@@ -22,7 +22,7 @@ export default function SeatCard({ eventId, venue, day, initial, mine }: { event
   const flat = f.area === venue.areas[0]; // 床の席は左右を聞かない
   const put = (x: Partial<SeatMine>) => { setF({ ...f, ...x }); setErr(''); };
   const text = [f.area, !flat && f.side, f.depth].filter(Boolean).join('・'), see = SEES.find((s) => s.value === f.see);
-  if (!list.length && !day) return null;
+  if (!list.length && !day && !venue.sim) return null;
 
   async function send() {
     if (busy) return;
@@ -41,7 +41,7 @@ export default function SeatCard({ eventId, venue, day, initial, mine }: { event
 
   return (
     <section className="gd st" aria-labelledby="st-h">
-      <div className="gd-h"><h2 id="st-h"><span aria-hidden>👀</span>{list.length ? '席からの見え方' : '席からの見え方は？'}</h2></div>
+      <div className="gd-h"><h2 id="st-h"><span aria-hidden>👀</span>{list.length || !day ? '席からの見え方' : '席からの見え方は？'}</h2></div>
       {list.length > 0 && <>
         <p className="st-s">{venue.title}に来た人の投稿です。ステージの場所は公演で変わります</p>
         <ul className="st-l">{(all ? list : list.slice(0, FIRST)).map((g) => (
@@ -70,6 +70,10 @@ export default function SeatCard({ eventId, venue, day, initial, mine }: { event
           <button type="button" className="want-b" disabled={busy} onClick={() => void send()}>{busy ? '送っています…' : 'この内容で投稿する'}</button>
         </div>
       ))}
+      {venue.sim && <>
+        {!list.length && !day && <p className="st-s">終演のころから、来た人の投稿を受け付けます</p>}
+        <a className="st-3d" href={`https://twconcertview.com/ja/3d/${venue.sim}`} target="_blank" rel="noopener noreferrer"><b>🔭 3Dで席からの見え方を見る ↗</b><small>{venue.title}・ファンが作った非公式のサイトです（目安）</small></a>
+      </>}
     </section>
   );
 }
