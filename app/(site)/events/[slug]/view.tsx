@@ -295,8 +295,8 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
   const postable = e.status === 'scheduled' && ongoing && !stopped;
   // グッズ売り場の列：中止・延期・主催者が「今日は中止・終了」を出しているときは出さない
   const goods = lang === 'ja' && !e.is_sample && e.published && e.status === 'scheduled' && !stopped && (goodsOn || lockers || queue) ? (ongoing ? await recentGoods(e.id).catch(() => []) : []) : null;
-  // 帰りの混雑（終わるころだけ・ライブと試合のページだけ・lib/homeward.ts）
-  const homeWin = hall && ongoing && goods ? homeWindows(raw!) : [], homeOn = postable && homeWin.length > 0;
+  // 帰りの混雑（終わるころだけ・ライブと試合と展示場の催し・lib/homeward.ts）
+  const homeWin = ongoing && goods ? homeWindows(raw!) : [], homeOn = postable && homeWin.length > 0;
   const items = lineOnly ? [] : goodsItems(e.goods_items);
   const toiletOk = !goodsOnly && !hide.has('toilet') && spots.some((s) => categories.find((c) => c.id === s.category_id)?.slug === 'toilet'); // グッズを投稿した人に、トイレの列もお願いする
   const past = goods && goodsOn && !lineOnly ? await pastGoods({ id: e.id, name: raw!.name, start_date: e.start_date }).catch(() => null) : null; // 前回の公演の売り切れ

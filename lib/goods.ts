@@ -99,7 +99,7 @@ export function goodsGroups(items: GoodsItem[]): { cat: string; items: GoodsItem
 }
 
 type E = { name: string; genre_slug: string; venue_name: string | null; start_date: string; end_date: string; goods_on?: number; goods_shops?: string };
-const EXPO_RE = /(幕張メッセ|ビッグサイト|東京国際展示場|インテックス大阪|ポートメッセ|Sky ?Expo|パシフィコ横浜|マリンメッセ|ツインメッセ|北九州メッセ)/i;
+export const EXPO_RE = /(幕張メッセ|ビッグサイト|東京国際展示場|インテックス大阪|ポートメッセ|Sky ?Expo|パシフィコ横浜|マリンメッセ|ツインメッセ|北九州メッセ)/i;
 const SPORTS_RE = /(スタジアム|ピースウイング|ドーム|アリーナ|球場|競技場|ラグビー場|サーキット|スピードウェイ|国技館|武道館)/;
 /**
  * グッズ売り場の列を出すイベントか（運営者の判断 2026-12-28「ライブやスポーツも、グッズ販売がある場合は入れる」）：

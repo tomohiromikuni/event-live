@@ -30,7 +30,7 @@ export function showTimes(text: string, day: string): { open: number[]; start: n
   for (const x of t.matchAll(/(\d{1,2}):(\d{2})/g)) {
     const a = t.slice(x.index + x[0].length).trimStart(), b = t.slice(0, x.index).trimEnd(), v = min(x[1], x[2]);
     if (/^(開場|開門)/.test(a) || /(開場|開門)$/.test(b)) open.push(v);
-    else if (/^(終演|終了)/.test(a) || /((終演|終了)(は|：|:)?|〜)\s*(翌朝?)?$/.test(b)) end.push(/翌朝?$/.test(b) || v < Math.min(...start, ...open) ? v + 1440 : v);
+    else if (/^(終演|終了)/.test(a) || (/^まで/.test(a) && !/最終入場$/.test(b)) || /((終演|終了)(は|：|:)?|[〜～~])\s*(翌朝?)?$/.test(b)) end.push(/翌朝?$/.test(b) || v < Math.min(...start, ...open) ? v + 1440 : v);
     else if (!/^(終演|終了|まで|ごろ通過)/.test(a) && !/(終演|終了|〜|翌朝|最終入場)$/.test(b)) start.push(v);
   }
   return { open: open.sort((p, q) => p - q), start: start.sort((p, q) => p - q), end: end.sort((p, q) => p - q), shows: /開演/.test(t) };
