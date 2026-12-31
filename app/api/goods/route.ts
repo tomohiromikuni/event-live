@@ -15,7 +15,7 @@ export async function POST(req: Request) {
   if (b && Number.isInteger(b.id) && typeof b.people === 'number') {
     const r = await setGoodsPeople(b.id as number, b.people);
     clear(r.event_id);
-    return NextResponse.json({ ok: r.ok }, { status: r.ok ? 200 : 400 });
+    return NextResponse.json({ ok: r.ok, size: r.size }, { status: r.ok ? 200 : 400 });
   }
   if (b && Number.isInteger(b.eventId) && typeof b.item === 'string' && typeof b.shop === 'string' && typeof b.value === 'string') {
     const r = await postGoodsItem(b.eventId as number, b.shop, b.item, b.value, typeof b.size === 'string' ? b.size : '');

@@ -2,7 +2,7 @@
 import { askFirst } from './FirstPost';
 import PostedSheet, { PostedLine } from './PostedSheet';
 import { useEffect, useState } from 'react';
-import { goodsNow, peopleFor, type GoodsReport } from '@/lib/goods';
+import { goodsNow, peopleAskFor, askFrom, type GoodsReport } from '@/lib/goods';
 import { QUEUES, queueOptions, type QueueKind } from '@/lib/queues';
 import { levelColor } from '@/lib/freshness';
 import { ASK_AGAIN, isHot, LineBand, LineFollow, PeopleAsk } from './LineState';
@@ -30,17 +30,17 @@ export default function QueueCard({ kind, eventId, initial, serverNow, open, sha
   }, [skew]);
 
   const done = posted && now - posted.at < ASK_AGAIN ? posted : null; // 5分たったら、また続きを聞く
-  const send = async (body: object, fail: string, ok: (r: { report?: GoodsReport }) => void) => {
+  const send = async (body: object, fail: string, ok: (r: { report?: GoodsReport; size?: string }) => void) => {
     if (busy || !(await askFirst())) return;
     setBusy(true); setErr('');
     try {
-      const r = (await (await fetch('/api/goods', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json()) as { ok: boolean; error?: string; report?: GoodsReport };
+      const r = (await (await fetch('/api/goods', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json()) as { ok: boolean; error?: string; report?: GoodsReport; size?: string };
       if (r.ok) ok(r); else setErr(r.error ?? fail);
     } catch { setErr('電波が弱く、送れませんでした。もう一度押してください'); }
     setBusy(false);
   };
   const tap = (value: string, trend = '') => send({ eventId, shop: Q.shop, value, trend }, '投稿できませんでした', (r) => { if (!r.report) return; setList((l) => [r.report!, ...l.filter((x) => x.id !== r.report!.id)]); setNow(Date.now() + skew); setDone({ id: r.report.id, value, people: r.report.people, at: r.report.created_at }); setThanks(true); });
-  const people = (n: number) => done && send({ id: done.id, people: n }, '人数を送れませんでした（投稿はできています）', () => { setDone({ ...done, people: n }); setList((l) => l.map((x) => (x.id === done.id ? { ...x, people: n } : x))); });
+  const people = (n: number) => done && send({ id: done.id, people: n }, '人数を送れませんでした（投稿はできています）', (r) => { setDone({ ...done, people: n }); setList((l) => l.map((x) => (x.id === done.id ? { ...x, people: n, size: r.size ?? x.size } : x))); });
 
   if (!open) return <section className="gd" aria-label={Q.title}><p className="gd-pre in"><b><span aria-hidden>{Q.icon}</span> {Q.title}</b><span>当日、列の様子がここに出ます</span></p></section>;
   const c = goodsNow(list, Q.shop, now, share.scale), mine = done && list.find((r) => r.id === done.id);
@@ -54,7 +54,7 @@ export default function QueueCard({ kind, eventId, initial, serverNow, open, sha
         <div className="gd-g">{queueOptions(kind).map((o) => <button key={o.value} type="button" disabled={busy} aria-pressed={done?.value === o.value} onClick={() => void tap(o.value)}><u style={{ background: levelColor(o.level) }} />{o.label}</button>)}</div>
         </>}
         {thanks && done && mine && <PostedSheet key={done.id} event={share.event} what={Q.title} r={mine} ask={done.value === 'long'} onClose={() => setThanks(false)}>
-          {done.value === 'long' && <PeopleAsk opts={peopleFor(Q.shop, share.scale)} people={done.people} busy={busy} onPick={(n) => void people(n)} />}
+          {done.value === 'long' && <PeopleAsk opts={peopleAskFor(Q.shop, share.scale, askFrom(list, mine, Q.shop, now, share.scale))} people={done.people} busy={busy} onPick={(n) => void people(n)} />}
           {err && <p className="gd-err" role="alert">{err}</p>}
           <GoodsShare eventId={eventId} r={mine} s={share} items={[]} queue={Q} />
         </PostedSheet>}

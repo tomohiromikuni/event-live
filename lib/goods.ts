@@ -42,8 +42,16 @@ export function scaleOf(e: { name: string; venue_name: string | null }): Scale {
 }
 type People = { value: number; ask: string; show: string };
 export const peopleFor = (shop: string, scale: Scale = 'S'): readonly People[] => (shop === 'q:pray' || scale === 'L' ? PRAY_PEOPLE : scale === 'M' ? MID_PEOPLE : GOODS_PEOPLE);
+/** ふだんのボタンのいちばん上に届いた列だけに出す、もっと上の人数。最後の数字が規模ごとの上限（運営者の依頼 2026-12-31） */
+const MORE: Record<Scale, number[]> = { S: [300, 500, 1000], M: [1000, 2000, 3000], L: [2000, 3000, 5000] };
+const morePeople = (shop: string, scale: Scale): People[] => MORE[shop === 'q:pray' ? 'L' : scale].map((n) => ({ value: n, ask: `${n}人以上`, show: `${n}人以上` }));
+/** 人数のボタン3つ：ふだんは会場の規模どおり。いまの列がいちばん上の人数に届いていたら「1つ下・いま・1つ上」に（一度に上がるのは1段だけ） */
+export function peopleAskFor(shop: string, scale: Scale, now: number): readonly People[] {
+  const base = peopleFor(shop, scale), all = [...base, ...morePeople(shop, scale)], i = all.findIndex((p) => p.value === now);
+  return i < base.length - 1 ? base : all.slice(Math.min(i - 1, all.length - 3), i + 2);
+}
 /** 表示の言葉（目安を変える前の投稿の数字も読めるように、ほかの段階の言い方も見る） */
-export const peopleShow = (shop: string, scale: Scale, value: number) => [...peopleFor(shop, scale), ...GOODS_PEOPLE, ...PRAY_PEOPLE].find((p) => p.value === value)?.show ?? '';
+export const peopleShow = (shop: string, scale: Scale, value: number) => [...peopleFor(shop, scale), ...morePeople(shop, scale), ...GOODS_PEOPLE, ...PRAY_PEOPLE].find((p) => p.value === value)?.show ?? '';
 export const MAX_SHOPS = 5;
 
 /** 公式で確かめられた売り場の名前（「／」区切り・5か所まで）。無ければ「グッズ売り場の列」1つだけ */
@@ -142,9 +150,14 @@ export type GoodsReport = { item: string; size: string; id: number; shop: string
 /** 売り場の「いまの列」。トイレと同じ多数決。1時間以上前のものは出さない。人数は「長い列」の人の中でいちばん多い答え（同じ数に割れたら出さない） */
 export type LineNow = Consensus<GoodsReport> & { people: string; /** そのままの人数（次の人の「いまも」「さらに伸びた」で使う） */ peopleN: number; /** 30分以内に「さらに伸びた」 */ up: boolean; /** 「長い列」が続いている時間（10分以上のとき） */ lasting: string; /** いちばん新しい「長い列」のあとに、空いているほうの投稿（まだ少数） */ less: GoodsReport | null };
 /** 列の投稿の size に入れる印：「さらに伸びた」「いまも長い列」（運営者の依頼 2026-12-29。列の投稿では、ほかに size を使わない） */
-export const LINE_UP = 'up', LINE_SAME = 'same';
-/** 「さらに伸びた」の人数：いまの1つ上（いちばん上ならそのまま・分からなければ 0） */
-export const nextPeople = (shop: string, scale: Scale, n: number) => { const l = peopleFor(shop, scale); return n ? l.find((p) => p.value > n)?.value ?? n : 0; };
+export const LINE_UP = 'up', LINE_SAME = 'same', LINE_MORE = 'more'; // more＝いちばん上の人数より多いと選んだ
+/** 「さらに伸びた」の人数：いまの1つ上（規模ごとの上限まで＝MORE・分からなければ 0） */
+export const nextPeople = (shop: string, scale: Scale, n: number) => (n ? [...peopleFor(shop, scale), ...morePeople(shop, scale)].find((p) => p.value > n)?.value ?? n : 0);
+/** この投稿の人数のボタンの起点：いまの列（この投稿を除く）の人数。「さらに伸びた」なら1つ上 */
+export const askFrom = (all: GoodsReport[], r: { id: number; size: string }, shop: string, now: number, scale: Scale) => {
+  const c = goodsNow(all.filter((x) => x.id !== r.id), shop, now, scale), n = c?.report.value === 'long' ? c.peopleN : 0;
+  return r.size === LINE_UP ? nextPeople(shop, scale, n) : n;
+};
 export function goodsNow(all: GoodsReport[], shop: string, now: number, scale: Scale = 'S'): LineNow | null {
   const list = all.filter((r) => r.shop === shop && !r.item && r.value !== GOODS_SOLD.value);
   const c = consensus(list, now);
@@ -154,12 +167,12 @@ export function goodsNow(all: GoodsReport[], shop: string, now: number, scale: S
     const last = new Map<string, GoodsReport>();
     for (const r of [...list].sort((a, b) => a.created_at - b.created_at)) if (ageMinutes(r.created_at, now) < (c.stale ? 60 : 30)) last.set(r.who, r);
     const long = [...last.values()].filter((r) => r.value === 'long');
-    // 「さらに伸びた」のあとは、それより前の人数は数えない
-    const upAt = Math.max(0, ...long.filter((r) => r.size === LINE_UP).map((r) => r.created_at));
-    up = upAt > 0 && !c.stale;
-    const vals = long.filter((r) => r.people > 0 && r.created_at >= upAt).map((r) => r.people);
+    // 「さらに伸びた」・もっと上の人数のあとは、それより前の人数は数えない（引きついだ人数の数で負けて、上がらなくなるため）
+    const upAt = Math.max(0, ...long.filter((r) => r.size === LINE_UP || r.size === LINE_MORE).map((r) => r.created_at));
+    up = !c.stale && long.some((r) => r.size === LINE_UP);
+    const vals = long.filter((r) => r.people > 0 && r.created_at >= upAt).sort((a, b) => b.created_at - a.created_at).map((r) => r.people); // 新しい順
     const n = [...new Set(vals)].map((v) => ({ v, n: vals.filter((x) => x === v).length })).sort((a, b) => b.n - a.n);
-    if (n.length && n[0].n > (n[1]?.n ?? 0)) peopleN = n[0].v;
+    if (n.length) peopleN = n[0].v; // 同じ票数なら新しいほう（消えると「さらに伸びた」で上げられなくなる）
     // 続いている時間：いちばん新しい「長い列」から、ほかの答えか1時間の空きが出るまでさかのぼる（投稿は90分前までしか持っていないので、長いものは「1時間以上」）
     let from = c.report.created_at;
     for (const r of [...list].sort((a, b) => b.created_at - a.created_at)) {

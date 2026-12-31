@@ -1,7 +1,8 @@
 import { goodsShops, goodsTags, hasGoods, isPickup, sameAct } from '../goods';
 import { queueFor } from '../queues';
 import { showTimes } from '../gateFirst';
-import { floorOf } from '../hall';
+import { floorOf, hallPage } from '../hall';
+import { homeShops, homeWindowsOf } from '../homeward';
 import { isLockerShop, lockerName } from '../lockers';
 import { withSex } from '../toiletSex';
 import { isDayOff } from '../holidays';
@@ -23,8 +24,8 @@ import { BIG_EVENT_SQL } from '../tempFacilities';
  * 種類：pre（前日案内）／ today（当日案内）／ live（現地の投稿）／ status（中止・延期）
  * 同じ下書きは二度作らない（dedupe_key がDBで一意）。取り消した下書きも同じキーで残るので、作り直されない。
  */
-export type SnsKind = 'pre' | 'today' | 'live' | 'status' | 'new' | 'gate'; // gate＝ライブ・試合の入場の1時間前（2026-12-29）。 new＝ページを作ったお知らせ（2日で取り消し・2026-12）
-export const KIND_LABEL: Record<SnsKind, string> = { pre: '前日案内', today: '当日案内', live: '現地の投稿', status: '中止・延期', new: 'ページのお知らせ', gate: '入場1時間前' };
+export type SnsKind = 'pre' | 'today' | 'live' | 'status' | 'new' | 'gate' | 'home'; // home＝ライブ・試合の終わるころ（2026-12-31）。 gate＝ライブ・試合の入場の1時間前（2026-12-29）。 new＝ページを作ったお知らせ（2日で取り消し・2026-12）
+export const KIND_LABEL: Record<SnsKind, string> = { pre: '前日案内', today: '当日案内', live: '現地の投稿', status: '中止・延期', new: 'ページのお知らせ', gate: '入場1時間前', home: '終わるころ' };
 
 type Ev = {
   id: number; slug: string; name: string; prefecture: string; start_date: string; end_date: string; status: string; hashtags: string;
@@ -151,6 +152,33 @@ export async function gatePlan(today = todayJST()): Promise<{ e: Ev; at: number;
   if (list.length <= GATE_DAILY) return list.sort((a, b) => a.at - b.at);
   const top = new Set((await scoreEvents(list.map((x) => x.e))).slice(0, GATE_DAILY).map((x) => x.e.id)); // 多い日は、大きいもの・よく見られているものから
   return list.filter((x) => top.has(x.e.id)).sort((a, b) => a.at - b.at);
+}
+
+/**
+ * ライブ・試合の「終わるころ」の案内（運営者の依頼 2026-12-31）：帰りの駅と出口の混雑がわかる、という内容。ページが「帰り」に切り替わる時刻（lib/homeward.ts）に合わせる。
+ * 終わりの時刻は公式に無いことが多いので、文に「○時に終わる」とは書かない。1日2回公演はそれぞれ・年越しライブは0時をすぎてから
+ */
+export const HOME_DAILY = 8;
+export function homeText(e: Ev, day: string, n = 0) {
+  const st = homeShops({ ...e, venue_name: e.venue_name ?? '' }).filter((s) => s.startsWith('q:st:')).map((s) => s.slice(5));
+  const v = [
+    [`${st.length ? `${st.join('・')}と会場の出口` : '会場の出口'}の混雑を、参加者どうしで知らせ合うサイトです。`, '見て、押すだけ。登録はいりません。'],
+    ['帰り道の混み具合を、参加者どうしで知らせ合えます。', `${st.length ? `${st.join('・')}・出口のようすを` : '出口のようすを'}ワンタップで教えてください（登録不要）。`],
+    [`${st.length ? `${st.join('・')}と出口` : '会場の出口'}の混雑を、参加者どうしで共有するサイトです。`, '先に出た人が、これから帰る人に知らせます（登録不要）。'], // 長い名前のときは後ろから削られるので、何のサイトかを先に
+  ][turn(day, n, 3)];
+  return post([`【${e.name}｜帰りの混雑】`, ...v], link(e, 'x_auto'), goodsTags({ ...e, venue_name: e.venue_name ?? '' }).slice(0, 3));
+}
+/** 「終わるころ」の予定（at＝ページが「帰り」に切り替わる時刻）。昨日始まって0時をすぎるものも */
+export async function homePlan(today = todayJST()): Promise<{ e: Ev; at: number; day: string }[]> {
+  const y = addDays(today, -1), t0 = Date.parse(`${today}T00:00:00+09:00`);
+  const rows = await q<Ev>(`${EV_SELECT} AND e.status = 'scheduled' AND e.start_date <= $1 AND e.end_date >= $2`, [today, y]);
+  const stopped = new Set((await q<{ id: number; day: string }>(`SELECT e.id, d.day FROM events e CROSS JOIN (VALUES ($1::text), ($2::text)) AS d(day) WHERE e.official = 1 AND NOT ${notStopped('d.day')}`, [today, y])).map((r) => `${r.id}:${r.day}`));
+  const list = rows.filter((e) => hallPage({ ...e, venue_name: e.venue_name ?? '' })).flatMap((e) => [y, today].filter((d) => !closedOn(e.time_text, d) && !stopped.has(`${e.id}:${d}`))
+    .flatMap((day) => homeWindowsOf({ ...e, venue_name: e.venue_name ?? '' }, day).filter(([a]) => a >= t0 && a < t0 + 30 * 3600_000).map(([at]) => ({ e, at, day })))).sort((a, b) => a.at - b.at);
+  const ids = [...new Map(list.map((x) => [x.e.id, x.e])).values()];
+  if (ids.length <= HOME_DAILY) return list;
+  const top = new Set((await scoreEvents(ids)).slice(0, HOME_DAILY).map((x) => x.e.id));
+  return list.filter((x) => top.has(x.e.id));
 }
 
 function statusText(e: Ev) {
@@ -296,6 +324,14 @@ export async function buildDrafts(opts: { liveMinUsers: number; liveGapMin: numb
     const left = at - Date.now();
     if (left <= 75 * 60_000 && left > 0) out.push({ event_id: e.id, kind: 'gate', text: gateText(e, today, open, gn), dedupe_key: `gate:${e.id}:${today}`, snapshot: '' });
     gn++;
+  }
+
+  // ライブ・試合：終わるころ（ページが「帰り」に切り替わる10分前から1時間のあいだに1回）
+  let hn = 0;
+  for (const { e, at, day } of await homePlan(today)) {
+    const gone = Date.now() - at;
+    if (gone >= -10 * 60_000 && gone < 60 * 60_000) out.push({ event_id: e.id, kind: 'home', text: homeText(e, day, hn), dedupe_key: `home:${e.id}:${at}`, snapshot: '' });
+    hn++;
   }
 
   // フェス・大きな展示場の催し：開催中は毎朝1回、投稿の呼びかけ（7日に1回の決まりは使わない）

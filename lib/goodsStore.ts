@@ -6,7 +6,7 @@ import { homeLabel, isHomeShop } from './homeShop';
 import { currentNotices, stopsToday } from './orgNotice';
 import { getOrCreateClientId, ipHash, LIMITS, waitText } from './posting';
 import { currentClientId } from './contrib';
-import { GOODS_BAD, GOODS_OPTIONS, peopleFor, scaleOf, GOODS_SIZES, GOODS_SOLD, GOODS_END, isPickup, isSoccer, PICKUP_NONE, ITEM_OPTIONS, goodsItems, goodsShops, goodsSoldItems, hasGoods, sameAct, type GoodsItem, type GoodsReport, type PastGoods, goodsNow, LINE_UP, LINE_SAME, nextPeople } from './goods';
+import { GOODS_BAD, GOODS_OPTIONS, peopleFor, peopleAskFor, askFrom, LINE_MORE, scaleOf, GOODS_SIZES, GOODS_SOLD, GOODS_END, isPickup, isSoccer, PICKUP_NONE, ITEM_OPTIONS, goodsItems, goodsShops, goodsSoldItems, hasGoods, sameAct, type GoodsItem, type GoodsReport, type PastGoods, goodsNow, LINE_UP, LINE_SAME, nextPeople } from './goods';
 import { isLockerShop, LOCKER_OPTIONS, lockerShop } from './lockers';
 import { lockersOf } from './hall';
 import { voteBad } from './goodsTips';
@@ -66,7 +66,7 @@ export async function postGoods(eventId: number, shop: string, value: string, tr
   if ((n?.c ?? 0) >= LIMITS.perClientMax || (n?.i ?? 0) >= LIMITS.perIpMax) return { ok: false, error: '短時間の投稿が多すぎます。少し待ってから押してください' };
   // 「いまも長い列」「さらに伸びた」：いまの人数を引きつぐ・1つ上げる（いまも「長い列」が出ているときだけ）
   let size = '', people = 0;
-  if (value === 'long' && !locker && !home && (trend === LINE_UP || trend === LINE_SAME)) {
+  if (value === 'long' && !locker && (trend === LINE_UP || trend === LINE_SAME)) {
     const c = goodsNow(await recentGoods(eventId), shop, now, scaleOf(e));
     if (c?.report.value === 'long') { size = trend; people = trend === LINE_UP ? nextPeople(shop, scaleOf(e), c.peopleN) : c.peopleN; }
   }
@@ -136,11 +136,15 @@ export async function myItem(eventId: number, shop: string, item: string, cid: s
 }
 
 /** 「長い列」の人数（任意）：いま投稿した本人だけ・10分以内 */
-export async function setGoodsPeople(id: number, people: number): Promise<{ ok: boolean; event_id?: number }> {
+export async function setGoodsPeople(id: number, people: number): Promise<{ ok: boolean; event_id?: number; size?: string }> {
   const cid = await currentClientId();
   if (!cid) return { ok: false };
-  const w = await one<{ shop: string; name: string; venue_name: string | null }>('SELECT g.shop, e.name, e.venue_name FROM goods_reports g JOIN events e ON e.id = g.event_id WHERE g.id = $1 AND g.client_id = $2', [id, cid]);
-  if (!w || isHomeShop(w.shop) || !peopleFor(w.shop, scaleOf(w)).some((p) => p.value === people)) return { ok: false };
-  const r = await one<{ event_id: number }>("UPDATE goods_reports SET people = $1 WHERE id = $2 AND client_id = $3 AND value = 'long' AND created_at >= $4 RETURNING event_id", [people, id, cid, Date.now() - 600_000]);
-  return r ? { ok: true, event_id: r.event_id } : { ok: false };
+  const w = await one<{ event_id: number; shop: string; size: string; name: string; venue_name: string | null }>('SELECT g.event_id, g.shop, g.size, e.name, e.venue_name FROM goods_reports g JOIN events e ON e.id = g.event_id WHERE g.id = $1 AND g.client_id = $2', [id, cid]);
+  if (!w) return { ok: false };
+  // もっと上の人数は、いまの列（この投稿を除く）がふだんのいちばん上に届いているときだけ
+  const scale = scaleOf(w), base = peopleFor(w.shop, scale), cur = askFrom(await recentGoods(w.event_id), { id, size: w.size }, w.shop, Date.now(), scale);
+  if (![...base, ...peopleAskFor(w.shop, scale, cur)].some((p) => p.value === people)) return { ok: false };
+  const more = people > base[base.length - 1].value && people > cur;
+  const r = await one<{ event_id: number; size: string }>("UPDATE goods_reports SET people = $1, size = CASE WHEN size = 'up' THEN size WHEN $5::int = 1 THEN $6 WHEN size = $6 THEN '' ELSE size END WHERE id = $2 AND client_id = $3 AND value = 'long' AND created_at >= $4 RETURNING event_id, size", [people, id, cid, Date.now() - 600_000, more ? 1 : 0, LINE_MORE]);
+  return r ? { ok: true, event_id: r.event_id, size: r.size } : { ok: false };
 }

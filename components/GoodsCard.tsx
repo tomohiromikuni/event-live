@@ -3,7 +3,7 @@ import { askFirst } from './FirstPost';
 import PostedSheet, { PostedLine } from './PostedSheet';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { GOODS_OPTIONS, peopleFor, GOODS_END, isPickup, PICKUP_NONE, goodsNow, similarPast, type GoodsItem, type GoodsReport, type LineNow, type PastGoods, itemSold } from '@/lib/goods';
+import { GOODS_OPTIONS, peopleAskFor, askFrom, GOODS_END, isPickup, PICKUP_NONE, goodsNow, similarPast, type GoodsItem, type GoodsReport, type LineNow, type PastGoods, itemSold } from '@/lib/goods';
 import GoodsSold from './GoodsSold';
 import ToiletAsk from './ToiletAsk';
 import GoodsShare, { type GoodsShareInfo } from './GoodsShare';
@@ -43,7 +43,7 @@ export default function GoodsCard({ eventId, shops, initial, serverNow, open, li
 
   const send = async (body: object) => {
     const r = await fetch('/api/goods', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-    return (await r.json()) as { ok: boolean; error?: string; report?: GoodsReport };
+    return (await r.json()) as { ok: boolean; error?: string; report?: GoodsReport; size?: string };
   };
   async function tap(shop: string, value: string, trend = '') {
     if (busy || !(await askFirst())) return;
@@ -59,7 +59,7 @@ export default function GoodsCard({ eventId, shops, initial, serverNow, open, li
     setBusy(true); setErr('');
     try {
       const r = await send({ id: done.id, people: n });
-      if (r.ok) { setDone({ ...done, people: n }); setList((l) => l.map((x) => (x.id === done.id ? { ...x, people: n } : x))); } else setErr('人数を送れませんでした（投稿はできています）');
+      if (r.ok) { setDone({ ...done, people: n }); setList((l) => l.map((x) => (x.id === done.id ? { ...x, people: n, size: r.size ?? x.size } : x))); } else setErr('人数を送れませんでした（投稿はできています）');
     } catch { setErr('電波が弱く、人数を送れませんでした（投稿はできています）'); }
     setBusy(false);
   }
@@ -108,7 +108,7 @@ export default function GoodsCard({ eventId, shops, initial, serverNow, open, li
         </>}
         {endFrom > 0 && !lineOnly && !isPickup(shop) && now >= endFrom && <button type="button" className="gd-end" disabled={busy} aria-pressed={mine?.value === GOODS_END.value} onClick={() => void tap(shop, GOODS_END.value)}>{GOODS_END.label}</button>}
         {thanks && mine && my && <PostedSheet key={mine.id} event={share.event} what={`${isPickup(shop) ? 'グッズ受け取りの列' : 'グッズ売り場の列'}${shop && `（${shop}）`}`} r={my} ask={mine.value === 'long'} onClose={() => setThanks(false)}>
-          {mine.value === 'long' && <PeopleAsk opts={peopleFor('', share.scale)} people={mine.people} busy={busy} onPick={(n) => void people(n)} />}
+          {mine.value === 'long' && <PeopleAsk opts={peopleAskFor('', share.scale, askFrom(list, my, shop, now, share.scale))} people={mine.people} busy={busy} onPick={(n) => void people(n)} />}
           {err && <p className="gd-err" role="alert">{err}</p>}
           <GoodsShare eventId={eventId} r={my} s={share} items={[]} />
           {toilet && <ToiletAsk />}

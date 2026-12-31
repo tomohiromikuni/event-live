@@ -3,14 +3,14 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { askFirst } from './FirstPost';
 import PostedSheet, { PostedLine } from './PostedSheet';
-import { goodsNow, GOODS_OPTIONS, type GoodsReport } from '@/lib/goods';
+import { askFrom, goodsNow, GOODS_OPTIONS, peopleAskFor, type GoodsReport } from '@/lib/goods';
 import { exShop, homeOf, isExit, homeLabel, OUT_SHOP } from '@/lib/homeShop';
 import { PICK_EXIT, setExitNow } from '@/lib/exitStore';
 import { EXITS } from '@/lib/venueExits';
 import { FLOORS, floorLabel } from '@/lib/venueFloor';
 import VenueFloor from './VenueFloor';
 import { levelColor, relTime } from '@/lib/freshness';
-import { ASK_AGAIN, isHot, LineBand } from './LineState';
+import { ASK_AGAIN, isHot, LineBand, LineFollow, PeopleAsk } from './LineState';
 import { PHASE_EVENT } from '@/lib/livePhase';
 import GoodsShare, { type GoodsShareInfo } from './GoodsShare';
 
@@ -46,7 +46,7 @@ export default function HomeCard({ eventId, floor, shops: every, windows, initia
   const box = useRef<HTMLDivElement>(null), live = useRef(show); // 下見のあいだは、図の出口を押しても投稿の画面を開かない
   useEffect(() => { live.current = show; }, [show]);
   useEffect(() => {
-    setExitNow((show || map) && gates.length ? { floor, of: Object.fromEntries(gates.map((g) => [g.name, goodsNow(list, exShop(g.name), now)])) } : null);
+    setExitNow((show || map) && gates.length ? { floor, of: Object.fromEntries(gates.map((g) => [g.name, goodsNow(list, exShop(g.name), now, share.scale)])) } : null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [show, map, list, now, floor]);
   useEffect(() => {
@@ -64,26 +64,38 @@ export default function HomeCard({ eventId, floor, shops: every, windows, initia
   }, [open]);
   if (!show && !(ahead && (!windows.length || windows.some(([a]) => a > now)))) return null;
 
-  async function tap(shop: string, value: string) {
+  async function tap(shop: string, value: string, trend = '') {
     if (busy || !(await askFirst())) return;
     setBusy(true); setErr('');
     try {
-      const r = (await (await fetch('/api/goods', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ eventId, shop, value }) })).json()) as { ok: boolean; error?: string; report?: GoodsReport };
+      const r = (await (await fetch('/api/goods', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ eventId, shop, value, trend }) })).json()) as { ok: boolean; error?: string; report?: GoodsReport };
       if (r.ok && r.report) { const p = r.report; setList((l) => [p, ...l.filter((x) => x.id !== p.id)]); setNow(Date.now() + skew); setDone((d) => ({ ...d, [shop]: { id: p.id, value, at: p.created_at } })); setLast(shop); setThanks(true); setGate(''); } else setErr(r.error ?? '投稿できませんでした');
     } catch { setErr('電波が弱く、送れませんでした。もう一度押してください'); }
     setBusy(false);
   }
-  const rows = shops.map((shop) => ({ shop, c: goodsNow(list, shop, now), mine: done[shop] && now - done[shop].at < ASK_AGAIN ? done[shop] : null }));
+  // 「かなり待つ」「かなり混雑」の人にだけ、だいたいの人数（任意・グッズの列と同じ・運営者の依頼 2026-12-31）
+  async function people(id: number, n: number) {
+    if (busy) return;
+    setBusy(true); setErr('');
+    try {
+      const r = (await (await fetch('/api/goods', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, people: n }) })).json()) as { ok: boolean; size?: string };
+      if (r.ok) setList((l) => l.map((x) => (x.id === id ? { ...x, people: n, size: r.size ?? x.size } : x))); else setErr('人数を送れませんでした（投稿はできています）');
+    } catch { setErr('電波が弱く、送れませんでした。もう一度押してください'); }
+    setBusy(false);
+  }
+  const rows = shops.map((shop) => ({ shop, c: goodsNow(list, shop, now, share.scale), mine: done[shop] && now - done[shop].at < ASK_AGAIN ? done[shop] : null }));
   const mine = last && done[last] ? list.find((r) => r.id === done[last].id) : undefined;
   // 投稿のあった出口：新しいもの（30分以内）を空いている順に、そのあとに古いもの
-  const byGate = gates.map((g) => ({ g, c: goodsNow(list, exShop(g.name), now) })).filter((x): x is { g: (typeof gates)[number]; c: NonNullable<typeof x.c> } => !!x.c)
+  const byGate = gates.map((g) => ({ g, c: goodsNow(list, exShop(g.name), now, share.scale) })).filter((x): x is { g: (typeof gates)[number]; c: NonNullable<typeof x.c> } => !!x.c)
     .sort((a, b) => Number(a.c.stale) - Number(b.c.stale) || a.c.report.level - b.c.report.level || b.c.report.created_at - a.c.report.created_at);
-  const fl = FLOORS.find((f) => f.key === floor), at1 = gates.find((g) => g.name === gate), gc = at1 ? goodsNow(list, exShop(gate), now) : null, gm = at1 ? done[exShop(gate)] : undefined;
+  const fl = FLOORS.find((f) => f.key === floor), at1 = gates.find((g) => g.name === gate), gc = at1 ? goodsNow(list, exShop(gate), now, share.scale) : null, gm = at1 ? done[exShop(gate)] : undefined;
   const easy = gc && !gc.stale && gc.report.level > 0 ? byGate.find((x) => x.g.name !== gate && !x.c.stale && x.c.report.level < gc.report.level) : undefined;
-  const btns = (shop: string, m: { value: string } | null | undefined) => <div className="gd-g">{GOODS_OPTIONS.map((o) => <button key={o.value} type="button" disabled={busy} aria-pressed={m?.value === o.value} onClick={() => void tap(shop, o.value)}><u style={{ background: levelColor(o.level) }} />{homeLabel(shop, o.value)}</button>)}</div>;
+  const btns = (shop: string, m: { value: string } | null | undefined, c?: { report: GoodsReport } | null) => !m && c?.report.value === 'long'
+    ? <LineFollow busy={busy} none={homeLabel(shop, 'none')!} home={{ long: homeLabel(shop, 'long')!, some: homeLabel(shop, 'some')!, st: shop.startsWith('q:st:') }} onTap={(v, t) => void tap(shop, v, t)} />
+    : <div className="gd-g">{GOODS_OPTIONS.map((o) => <button key={o.value} type="button" disabled={busy} aria-pressed={m?.value === o.value} onClick={() => void tap(shop, o.value)}><u style={{ background: levelColor(o.level) }} />{homeLabel(shop, o.value)}</button>)}</div>;
   const gateOk = gm && now - gm.at < ASK_AGAIN;
   /** 1つの駅・出口の中身（カードの見出しの下） */
-  const inner = ({ shop, mine: m }: (typeof rows)[number]) => {
+  const inner = ({ shop, mine: m, c }: (typeof rows)[number]) => {
     const out = shop === OUT_SHOP;
     return <>
       {out && gates.length > 0 && <>
@@ -95,8 +107,8 @@ export default function HomeCard({ eventId, floor, shops: every, windows, initia
         <p className="hm-any">ゲートが分からない人は、こちらから</p>
       </>}
       {m && <PostedLine onOpen={() => { setLast(shop); setThanks(true); }} />}
-      {cards && !m && !(out && gates.length > 0) && <p className="gd-q">いま見た状況をタップ</p>}
-      {btns(shop, m)}
+      {cards && !m && c?.report.value !== 'long' && !(out && gates.length > 0) && <p className="gd-q">いま見た状況をタップ</p>}
+      {btns(shop, m, c)}
     </>;
   };
   const after = <>
@@ -112,15 +124,18 @@ export default function HomeCard({ eventId, floor, shops: every, windows, initia
         <div className="sheet hm hm-g" ref={box} role="dialog" aria-modal="true" aria-label={`${gate}の混み具合`}>
           <div className="sheet-xbar"><button type="button" className="sheet-x" aria-label="閉じる" onClick={() => setGate('')}>✕</button></div>
           <span className="fl-badge">{floorLabel(at1.floor, true)}</span><h3>🚪 {gate}</h3>
-          {gc && <p className={`hm-now${gc.stale ? ' old' : ''}`} style={gc.stale ? undefined : { background: levelColor(gc.report.level) }}><b>{gc.stale && '⚠️ '}{gc.report.label}</b><small>{gc.stale ? '' : `${gc.count}人の投稿・`}{relTime(gc.report.created_at, now)}</small></p>}
+          {gc && <p className={`hm-now${gc.stale ? ' old' : ''}`} style={gc.stale ? undefined : { background: levelColor(gc.report.level) }}><b>{gc.stale && '⚠️ '}{gc.report.label}{gc.people && `・${gc.people}`}</b><small>{gc.stale ? '' : `${gc.count}人の投稿・`}{relTime(gc.report.created_at, now)}</small></p>}
           {easy && <p className="hm-easy">いま空いている出口：{easy.g.name}（{easy.c.report.label}）</p>}
-          {gateOk ? <PostedLine onOpen={() => { setLast(exShop(gate)); setThanks(true); setGate(''); }} /> : <p className="hm-any big">いま見た状況をタップ</p>}
-          {btns(exShop(gate), gateOk ? gm : null)}
+          {gateOk ? <PostedLine onOpen={() => { setLast(exShop(gate)); setThanks(true); setGate(''); }} /> : gc?.report.value !== 'long' && <p className="hm-any big">いま見た状況をタップ</p>}
+          {btns(exShop(gate), gateOk ? gm : null, gc)}
           {err && <p className="gd-err" role="alert">{err}</p>}
           <p className="hm-any">公演によって使えない出口があります。会場の案内に従ってください。</p>
         </div>
       </>, document.body)}
-      {thanks && mine && <PostedSheet key={mine.id} event={share.event} what={homeOf(last)?.title ?? ''} r={mine} onClose={() => setThanks(false)}><GoodsShare eventId={eventId} r={mine} s={share} items={[]} queue={homeOf(last)} /></PostedSheet>}
+      {thanks && mine && <PostedSheet key={mine.id} event={share.event} what={homeOf(last)?.title ?? ''} r={mine} ask={mine.value === 'long'} onClose={() => setThanks(false)}>
+        {mine.value === 'long' && <PeopleAsk opts={peopleAskFor(last, share.scale, askFrom(list, mine, last, now, share.scale))} people={mine.people} busy={busy} onPick={(n) => void people(mine.id, n)} />}
+        {err && <p className="gd-err" role="alert">{err}</p>}
+        <GoodsShare eventId={eventId} r={mine} s={share} items={[]} queue={homeOf(last)} /></PostedSheet>}
   </>;
   // 始まる前・公演中：どこの様子が見られるかだけ（名前と、出る言葉の見本）
   if (!show) return (
@@ -160,7 +175,7 @@ export default function HomeCard({ eventId, floor, shops: every, windows, initia
           return (
             <div key={shop} className={`hm-r${isHot(c) ? ' hot' : ''}`}>
               <p className="hm-t"><b><span aria-hidden>{homeOf(shop)!.icon}</span> {out ? homeOf(shop)!.title : shop.slice(5)}</b>
-                {c ? <span className="gd-v">{c.stale ? <b className="old">⚠️ {c.report.label}</b> : <b style={{ background: levelColor(c.report.level) }}>{c.report.label}</b>}<small>{c.stale ? '' : `${c.count}人・`}{relTime(c.report.created_at, now)}{c.lasting && `・${c.lasting}続く`}</small></span> : !(out && byGate.length) && <span className="gd-n">まだ投稿なし</span>}</p>
+                {c ? <span className="gd-v">{c.stale ? <b className="old">⚠️ {c.report.label}</b> : <b style={{ background: levelColor(c.report.level) }}>{c.report.label}</b>}<small>{c.up && '📈 '}{c.people && <strong>{c.people}・</strong>}{c.stale ? '' : `${c.count}人の投稿・`}{relTime(c.report.created_at, now)}{c.lasting && `・${c.lasting}続く`}</small></span> : !(out && byGate.length) && <span className="gd-n">まだ投稿なし</span>}</p>
               {inner(x)}
             </div>
           );
