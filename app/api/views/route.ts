@@ -31,6 +31,9 @@ export async function POST(req: Request) {
     await tq(`INSERT INTO event_views (event_id, day, views, visitors) VALUES ($1, $2, 1, $3)
       ON CONFLICT (event_id, day) DO UPDATE SET views = event_views.views + 1, visitors = event_views.visitors + $3`,
       [eventId, day, isNew ? 1 : 0]);
+    // その日にサイトを見た人の数（同じ人は、いくつのページを見ても1日1回・2026-12-31）
+    if (isNew && (await tq('SELECT 1 FROM event_view_seen WHERE day = $1 AND viewer = $2 LIMIT 2', [day, viewer])).length === 1)
+      await tq('INSERT INTO view_days (day, people) VALUES ($1, 1) ON CONFLICT (day) DO UPDATE SET people = view_days.people + 1', [day]);
     // どこから来たか（件数だけ・運営者の依頼 2026-12）
     const src = typeof b.src === 'string' && SOURCES.has(b.src) ? b.src : 'other';
     await tq(`INSERT INTO view_sources (day, src, views) VALUES ($1, $2, 1) ON CONFLICT (day, src) DO UPDATE SET views = view_sources.views + 1`, [day, src]);
@@ -40,8 +43,7 @@ export async function POST(req: Request) {
   // 見分け用の行は前日分まであれば足りるので、ときどき古いものを消す
   if (Math.random() < 0.02) {
     await q('DELETE FROM event_view_seen WHERE day < $1', [addDays(day, -2)]);
-    await q('DELETE FROM view_sources WHERE day < $1', [addDays(day, -14)]);
-    await q('DELETE FROM event_view_sources WHERE day < $1', [addDays(day, -14)]); // 直近1週間（と前の週との比べ）が見られれば足りる
+    // 閲覧の件数（event_views・view_sources・event_view_sources・view_days）は消さない（運営者の依頼 2026-12-31）
     await q('DELETE FROM goods_tips WHERE created_at < $1', [Date.now() - 30 * 86400e3]); // 書いてもらった売り切れの商品名は30日で消す（プライバシーポリシー）
     await q('DELETE FROM want_limits WHERE day < $1', [addDays(day, -1)]);
     await q('DELETE FROM wants WHERE created_at < $1', [Date.now() - 365 * 86400e3]); // 知りたい情報の答えは1年で消す（プライバシーポリシー）

@@ -1,14 +1,10 @@
 import { q } from '@/lib/db';
 import { todayJST } from '@/lib/dates';
+import { SRC } from '@/lib/viewSrc';
 import MHead from '../MHead';
 
 export const dynamic = 'force-dynamic';
 
-/** どこから来たか（ブラウザで判定した種類・components/ViewBeacon.tsx）。運営者の依頼 2026-12：分かりやすい言葉で */
-const SRC: Record<string, [string, string]> = {
-  search: ['🔍', 'Google などの検索'], x: ['', 'X（旧Twitter）'], line: ['💬', 'LINE'], share: ['🔗', '共有されたリンク'],
-  qr: ['🖨️', 'ポスターのQRから'], insta: ['📷', 'インスタから'], sns: ['📱', 'ほかのSNS'], internal: ['🏠', 'イベナウの中（トップ・検索）'], direct: ['⌨️', '直接（ブックマークなど）'], other: ['🌐', 'ほかのサイト'],
-};
 const ORDER = Object.keys(SRC);
 const sorted = (m: Map<string, number>) => [...m.entries()].sort((a, b) => b[1] - a[1] || ORDER.indexOf(a[0]) - ORDER.indexOf(b[0]));
 
@@ -26,8 +22,10 @@ function SrcChips({ m, total }: { m?: Map<string, number>; total: number }) {
 }
 
 /** スマホ：今日どのイベントが・何経由で見られたか（運営者の依頼 2026-12）。0回のものは出さない */
-export default async function MobileViews() {
-  const today = todayJST();
+export default async function MobileViews({ searchParams }: { searchParams: Promise<{ d?: string }> }) {
+  const now = todayJST(), d = (await searchParams).d ?? '';
+  const today = /^\d{4}-\d{2}-\d{2}$/.test(d) && d < now ? d : now, past = today !== now; // 前の日も見られる（運営者の依頼 2026-12-31）
+  const word = past ? `${Number(today.slice(5, 7))}/${Number(today.slice(8))}` : '今日';
   const rows = await q<{ id: number; slug: string; name: string; n: number; m: number }>(`SELECT e.id, e.slug, e.name, v.views AS n, v.visitors AS m FROM event_views v JOIN events e ON e.id = v.event_id
     WHERE v.day = $1 AND v.views > 0 ORDER BY v.views DESC, v.visitors DESC LIMIT 100`, [today]);
   const srcRows = await q<{ event_id: number; src: string; views: number }>('SELECT event_id, src, views FROM event_view_sources WHERE day = $1 AND views > 0', [today]).catch(() => []);
@@ -41,14 +39,15 @@ export default async function MobileViews() {
   const total = rows.reduce((s, r) => s + r.n, 0);
   return (
     <div className="admin-m">
-      <MHead back />
-      <h1 className="am-h1">👀 今日どこが見られた？</h1>
+      <MHead back={past ? '/admin/m/views/log' : true} />
+      <h1 className="am-h1">👀 {word}どこが見られた？</h1>
+      <p className="am-want-k"><a href="/admin/m/views/log">📚 これまでの記録を見る</a></p>
       <p className="am-sub">合計 {total}回・{rows.length}イベント（多い順・0回は出しません）</p>
       {all.size > 0 && (() => {
         const known = [...all.values()].reduce((a, b) => a + b, 0);
         return (
           <section className="am-card am-src-all">
-            <p className="am-label">どこから来た？（今日の合計）</p>
+            <p className="am-label">どこから来た？（{word}の合計）</p>
             <ul className="am-srclist">
               {sorted(all).map(([k, n]) => <li key={k}><span>{SRC[k]?.[0] ? `${SRC[k][0]} ` : ''}{SRC[k]?.[1] ?? k}</span><b>{n}<small>回</small></b></li>)}
               {total > known && <li className="am-chip-off"><span>記録を始める前の閲覧</span><b>{total - known}<small>回</small></b></li>}
@@ -56,7 +55,7 @@ export default async function MobileViews() {
           </section>
         );
       })()}
-      {rows.length === 0 ? <p className="am-card">今日はまだ見られていません</p> : (
+      {rows.length === 0 ? <p className="am-card">{past ? 'この日の記録はありません' : '今日はまだ見られていません'}</p> : (
         <ol className="am-items am-rank">{rows.map((r, i) => {
           return (
             <li key={r.slug}><a href={`/events/${r.slug}`} target="_blank" rel="noopener">

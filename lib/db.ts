@@ -926,6 +926,11 @@ UPDATE events SET lat = 33.88961, lng = 130.88548, loc_src = 'manual', city = '�
   // V147：開演時間の見直し（運営者の依頼 2026-12-31・lib/showTimes2027.ts）
   async (q) => { const { fixShowTimes } = await import('./showTimes2027'); await fixShowTimes(q); },
   async (q) => { const { fixShowTimes, TIMES_148 } = await import('./showTimes2027'); await fixShowTimes(q, TIMES_148); }, // V148
+  // V149：閲覧の記録を残す（運営者の依頼 2026-12-31）。1日に見た人の数と、消したイベントの分の控え
+  `CREATE TABLE IF NOT EXISTS view_days (day TEXT PRIMARY KEY, people INTEGER NOT NULL DEFAULT 0);
+   CREATE TABLE IF NOT EXISTS view_archive (event_id INTEGER NOT NULL, day TEXT NOT NULL, name TEXT NOT NULL, views INTEGER NOT NULL DEFAULT 0, visitors INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (event_id, day));
+   CREATE INDEX IF NOT EXISTS event_view_seen_who ON event_view_seen (day, viewer);
+   INSERT INTO view_days (day, people) SELECT day, COUNT(DISTINCT viewer) FROM event_view_seen WHERE day >= to_char(now() AT TIME ZONE 'Asia/Tokyo' - INTERVAL '1 day', 'YYYY-MM-DD') GROUP BY day ON CONFLICT (day) DO NOTHING`,
 ];
 
 export type Param = string | number | null;

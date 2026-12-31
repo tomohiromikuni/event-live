@@ -111,6 +111,9 @@ export async function saveEvent(_prev: string | null, f: FormData): Promise<stri
 
 export async function deleteEvent(f: FormData) {
   await requireAdmin();
+  // 閲覧の記録は、イベントを消しても残す（2026-12-31）
+  await q(`INSERT INTO view_archive (event_id, day, name, views, visitors) SELECT v.event_id, v.day, e.name, v.views, v.visitors FROM event_views v JOIN events e ON e.id = v.event_id
+    WHERE e.id = $1 AND v.views > 0 ON CONFLICT DO NOTHING`, [n(f, 'id')]);
   await q('DELETE FROM events WHERE id = $1', [n(f, 'id')]);
   revalidatePath('/', 'layout');
   redirect('/admin/events');
