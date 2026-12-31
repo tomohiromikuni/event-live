@@ -32,7 +32,7 @@ export function composePost(lines: string[], url: string, tags: string[], limit 
 
 /** 共有リンク（どこから来たか分かるように ref を付ける） */
 export function shareUrl(base: string, path: string, ref: string) {
-  return `${base}${path}${path.includes('?') ? '&' : '?'}ref=${encodeURIComponent(ref)}`;
+  return `${base}${path}${path.includes('?') ? '&' : '?'}ref=${encodeURIComponent(ref)}${ref === 'x' ? '&v=2' : ''}`; // v＝X が覚えている古い画像を使わせない（画像を大きく変えたら数字を上げる）
 }
 
 /** X の投稿画面（本文にURLも含めて渡す） */
