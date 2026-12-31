@@ -931,6 +931,8 @@ UPDATE events SET lat = 33.88961, lng = 130.88548, loc_src = 'manual', city = '�
    CREATE TABLE IF NOT EXISTS view_archive (event_id INTEGER NOT NULL, day TEXT NOT NULL, name TEXT NOT NULL, views INTEGER NOT NULL DEFAULT 0, visitors INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (event_id, day));
    CREATE INDEX IF NOT EXISTS event_view_seen_who ON event_view_seen (day, viewer);
    INSERT INTO view_days (day, people) SELECT day, COUNT(DISTINCT viewer) FROM event_view_seen WHERE day >= to_char(now() AT TIME ZONE 'Asia/Tokyo' - INTERVAL '1 day', 'YYYY-MM-DD') GROUP BY day ON CONFLICT (day) DO NOTHING`,
+  // V150：初詣は三が日まで出す（運営者の依頼 2027-01-01）
+  async (q) => { const { hatsumodeTo3 } = await import('./hatsumode2027'); await hatsumodeTo3(q); },
 ];
 
 export type Param = string | number | null;

@@ -25,6 +25,16 @@ export function fixYearSlip(start: string | null, end: string | null): { start: 
   return { start, end };
 }
 
+/** 名前が初詣のもの（ツアー・花火・ライブなど、その日だけの催しは除く） */
+const HATSU = /初詣|初もうで|初参り|二年(参|まい)り|年越し?参り|元朝参り/, HATSU_NOT = /ツアー|花火|ライブ|LIVE|マラソン|ウォーク|クルーズ|バス旅|列車|カウントダウン/i;
+/** 初詣は三が日まで出す（運営者の依頼 2027-01-01：公式のページの「12/31」「1/1 0:00」だけを読んで、三が日の途中で終わっていた）。終わりの日を返す */
+export function hatsumodeEnd(name: string, start: string, end: string): string {
+  const ok = /^\d{4}-\d{2}-\d{2}$/;
+  if (!ok.test(start) || !ok.test(end) || !HATSU.test(name) || HATSU_NOT.test(name)) return end;
+  const y = end.slice(5) >= '12-31' ? Number(end.slice(0, 4)) + 1 : Number(end.slice(0, 4)), d3 = `${y}-01-03`;
+  return end >= `${y - 1}-12-31` && end < d3 ? d3 : end;
+}
+
 /** 今週末（土日）の範囲。今日が土日なら今日〜日曜。 */
 export function weekendRange(today = todayJST()): [string, string] {
   const dow = new Date(today + 'T00:00:00Z').getUTCDay(); // 0=日
