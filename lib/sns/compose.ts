@@ -51,7 +51,11 @@ function tags(e: Ev, ctx: 'tomorrow' | 'today' | 'live' | 'default') {
 const link = (e: Ev, ref: string) => `${siteUrl()}/events/${e.slug}?ref=${ref}`;
 /** 下書きの長さの上限（X の無料アカウントの上限 280＝日本語なら約140字。名前やタグで超えないよう余裕を持たせる） */
 export const DRAFT_LIMIT = 240;
-const post = (lines: string[], url: string, t: string[]) => composePost(lines, url, t, DRAFT_LIMIT);
+const post = (lines: string[], url: string, t: string[]) => {
+  const x = composePost(lines, url, t, DRAFT_LIMIT);
+  // 名前がとても長いときは「〜の方へ。」を外して、何のページかの行を残す
+  return lines[1]?.endsWith('方へ。') && lines[2] && !x.includes(lines[2]) ? composePost([lines[0], ...lines.slice(2)], url, t, DRAFT_LIMIT) : x;
+};
 
 /** 公式情報があるものだけを「まとめています」と書く（無いものを書くと誤解させるため） */
 function topics(e: Ev) {
