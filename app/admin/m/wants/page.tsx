@@ -8,6 +8,8 @@ export const dynamic = 'force-dynamic';
 
 const at = (ms: number) => new Date(Number(ms)).toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 
+const dayOf = (ms: number) => new Date(Number(ms)).toLocaleDateString('ja-JP', { timeZone: 'Asia/Tokyo', month: 'numeric', day: 'numeric', weekday: 'short' });
+
 async function dropNote(f: FormData) {
   'use server';
   await requireAdmin();
@@ -31,9 +33,12 @@ export default async function Wants({ searchParams }: { searchParams: Promise<{ 
     for (const r of list) for (const w of cleanPicks(r.picks.split(','))) m.set(w, (m.get(w) ?? 0) + 1);
     return [...m].map(([w, n]) => ({ w, n })).sort((a, b) => b.n - a.n);
   };
-  const by = new Map<number, typeof rows>();
-  for (const r of rows) by.set(r.event_id, [...(by.get(r.event_id) ?? []), r]);
-  const evs = [...by.values()].sort((a, b) => b.length - a.length).slice(0, 30);
+  // 答えた日ごと（新しい日が上）→ その日のイベント（最後に答えがあったものが上）。運営者の依頼 2026-12-31：日付順に
+  const days = new Map<string, Map<number, typeof rows>>();
+  for (const r of rows) {
+    const d = dayOf(r.created_at), m = days.get(d) ?? days.set(d, new Map()).get(d)!;
+    (m.get(r.event_id) ?? m.set(r.event_id, []).get(r.event_id)!).push(r);
+  }
   const notes = rows.filter((r) => r.note).slice(0, 100);
   return (
     <div className="admin-m">
@@ -54,8 +59,13 @@ export default async function Wants({ searchParams }: { searchParams: Promise<{ 
           ))}
         </section>
         <section className="am-card">
-          <p className="am-label">イベントごと</p>
-          {evs.map((l) => <details key={l[0].event_id} className="am-want-e"><summary>{l[0].name}<b>{l.length}人</b></summary><Bars rows={count(l)} /><a href={`/events/${l[0].slug}`} className="am-link">ページへ ›</a></details>)}
+          <p className="am-label">日付順<small>新しい順</small></p>
+          {[...days].map(([d, evs]) => (
+            <div key={d}>
+              <p className="am-want-d">📅 {d}<small>{[...evs.values()].reduce((n, l) => n + l.length, 0)}人</small></p>
+              {[...evs.values()].map((l) => <details key={l[0].event_id} className="am-want-e"><summary>{l[0].name}<b>{l.length}人</b></summary><Bars rows={count(l)} /><a href={`/events/${l[0].slug}`} className="am-link">ページへ ›</a></details>)}
+            </div>
+          ))}
         </section>
       </>}
     </div>
