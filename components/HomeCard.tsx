@@ -10,7 +10,7 @@ import { EXITS } from '@/lib/venueExits';
 import { FLOORS, floorLabel } from '@/lib/venueFloor';
 import VenueFloor from './VenueFloor';
 import { levelColor, relTime } from '@/lib/freshness';
-import { ASK_AGAIN, isHot, LineBand, LineFollow, PeopleAsk } from './LineState';
+import { NoLine, ASK_AGAIN, isHot, LineBand, LineFollow, PeopleAsk } from './LineState';
 import { PHASE_EVENT } from '@/lib/livePhase';
 import GoodsShare, { type GoodsShareInfo } from './GoodsShare';
 
@@ -163,7 +163,7 @@ export default function HomeCard({ eventId, floor, shops: every, windows, initia
         return (
           <section key={x.shop} className={`gd hm${isHot(x.c) || (out && byGate.some((g) => isHot(g.c))) ? ' hot' : ''}`} aria-labelledby={id}>
             {x.c ? <LineBand id={id} icon={homeOf(x.shop)!.icon} title={name} c={x.c} label={x.c.report.label} now={now} />
-              : <div className="gd-h"><h2 id={id}><span aria-hidden>{homeOf(x.shop)!.icon}</span>{name}</h2>{!(out && byGate.length) && <span className="gd-n">まだ投稿なし</span>}</div>}
+              : <div className="gd-h"><h2 id={id}><span aria-hidden>{homeOf(x.shop)!.icon}</span>{name}</h2>{!(out && byGate.length) && <NoLine list={list} shop={x.shop} now={now} />}</div>}
             {inner(x)}
             {(last ? x.shop === last : i === l.length - 1) && after}
           </section>
@@ -175,7 +175,7 @@ export default function HomeCard({ eventId, floor, shops: every, windows, initia
           return (
             <div key={shop} className={`hm-r${isHot(c) ? ' hot' : ''}`}>
               <p className="hm-t"><b><span aria-hidden>{homeOf(shop)!.icon}</span> {out ? homeOf(shop)!.title : shop.slice(5)}</b>
-                {c ? <span className="gd-v">{c.stale ? <b className="old">⚠️ {c.report.label}</b> : <b style={{ background: levelColor(c.report.level) }}>{c.report.label}</b>}<small>{c.up && '📈 '}{c.people && <strong>{c.people}・</strong>}{c.stale ? '' : `${c.count}人の投稿・`}{relTime(c.report.created_at, now)}{c.lasting && `・${c.lasting}続く`}</small></span> : !(out && byGate.length) && <span className="gd-n">まだ投稿なし</span>}</p>
+                {c ? <span className="gd-v">{c.stale ? <b className="old">⚠️ {c.report.label}</b> : <b style={{ background: levelColor(c.report.level) }}>{c.report.label}</b>}<small>{c.up && '📈 '}{c.people && <strong>{c.people}・</strong>}{c.stale ? '' : `${c.count}人の投稿・`}{relTime(c.report.created_at, now)}{c.lasting && `・${c.lasting}続く`}</small></span> : !(out && byGate.length) && <NoLine list={list} shop={shop} now={now} />}</p>
               {inner(x)}
             </div>
           );

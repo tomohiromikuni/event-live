@@ -8,7 +8,7 @@ import GoodsSold from './GoodsSold';
 import ToiletAsk from './ToiletAsk';
 import GoodsShare, { type GoodsShareInfo } from './GoodsShare';
 import { levelColor, relTime } from '@/lib/freshness';
-import { ASK_AGAIN, isHot, LineBand, LineFollow, PeopleAsk } from './LineState';
+import { ASK_AGAIN, isHot, LineBand, LineFollow, NoLine, PeopleAsk } from './LineState';
 
 /**
  * グッズ売り場の列（案A・運営者の判断 2026-12-28）。ボタンは開催日だけ・それより前は1行だけ。地図には出さない。
@@ -91,7 +91,7 @@ export default function GoodsCard({ eventId, shops, initial, serverNow, open, li
   };
   const state = (shop: string) => {
     const c = cur(shop);
-    if (!c) return <span className="gd-n">まだ投稿なし</span>;
+    if (!c) return <NoLine list={list} shop={shop} now={now} />;
     const label = labelOf(shop, c);
     return <span className="gd-v">{c.stale ? <b className="old">⚠️ {label}</b> : <b style={{ background: levelColor(c.report.level) }}>{label}</b>}
       <small>{c.up && '📈 '}{c.people && <strong>{c.people}</strong>}{c.people && '・'}{relTime(c.report.created_at, now)}</small></span>;
@@ -124,7 +124,7 @@ export default function GoodsCard({ eventId, shops, initial, serverNow, open, li
   const soldPart = (shop: string) => !lineOnly && !isPickup(shop) && <GoodsSold eventId={eventId} shop={shop} items={items} link={itemsLink} tip={tip} pickOnly={pickOnly} list={list} setList={setList} now={now} active={shops.length < 2 || at.includes(shop)} share={share} toilet={toilet} />;
   return (
     <section className={`gd${isHot(one) ? ' hot' : ''}`} aria-labelledby="gd-h">
-      {one ? <LineBand id="gd-h" icon="🛍️" title={title} c={one} label={labelOf(shops[0] ?? '', one)} now={now} /> : <div className="gd-h"><h2 id="gd-h"><span aria-hidden>🛍️</span>{title}</h2>{shops.length > 1 ? <span className="gd-n">{shops.length}か所</span> : <span className="gd-n">まだ投稿なし</span>}</div>}
+      {one ? <LineBand id="gd-h" icon="🛍️" title={title} c={one} label={labelOf(shops[0] ?? '', one)} now={now} /> : <div className="gd-h"><h2 id="gd-h"><span aria-hidden>🛍️</span>{title}</h2>{shops.length > 1 ? <span className="gd-n">{shops.length}か所</span> : <NoLine list={list} shop={shops[0] ?? ''} now={now} />}</div>}
       {out.length > 0 && <button type="button" className="gd-tp" onClick={(e) => e.currentTarget.closest('section')?.querySelector('.gi-h')?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' })}>
         <span>{[out.filter((x) => !x.may), out.filter((x) => x.may)].map((l, k) => l.length > 0 && <span key={k}><b className={k ? 'may' : undefined}>🏷️ 売り切れ{k > 0 && 'かも'}</b>{l.slice(0, 3).map((x, n) => <i key={x.name}>{n > 0 && '・'}{x.name}{x.part && <small>（一部）</small>}</i>)}{l.length > 3 && <small> ほか{l.length - 3}点</small>}</span>)}</span><em aria-hidden>›</em></button>}
       {(shops.length === 1 || note) && <p className="gd-one">{shops.length === 1 && <span>📍 {shops[0]}</span>}{note && <span>🕒 {note}</span>}</p>}

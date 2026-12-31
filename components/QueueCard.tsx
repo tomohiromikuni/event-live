@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { goodsNow, peopleAskFor, upPeople, downPeople, asksPeople, askFrom, type GoodsReport } from '@/lib/goods';
 import { QUEUES, queueOptions, type QueueKind } from '@/lib/queues';
 import { levelColor } from '@/lib/freshness';
-import { ASK_AGAIN, isHot, LineBand, LineFollow, PeopleAsk } from './LineState';
+import { ASK_AGAIN, isHot, LineBand, LineFollow, NoLine, PeopleAsk } from './LineState';
 import GoodsShare, { type GoodsShareInfo } from './GoodsShare';
 
 /** 入場の列・参拝の列（運営者の依頼 2026-12-28）。グッズの列と同じ見た目・同じしくみ。「長い列」の人にだけ、だいたいの人数も聞く（選択肢は会場の規模で変わる＝peopleFor） */
@@ -47,7 +47,7 @@ export default function QueueCard({ kind, eventId, initial, serverNow, open, sha
   return (
     <section className={`gd${isHot(c) ? ' hot' : ''}`} aria-labelledby={`q-${kind}`}>
       {c ? <LineBand id={`q-${kind}`} icon={Q.icon} title={Q.title} c={c} label={c.report.label} now={now} /> :
-      <div className="gd-h"><h2 id={`q-${kind}`}><span aria-hidden>{Q.icon}</span>{Q.title}</h2><span className="gd-n">まだ投稿なし</span></div>}
+      <div className="gd-h"><h2 id={`q-${kind}`}><span aria-hidden>{Q.icon}</span>{Q.title}</h2><NoLine list={list} shop={Q.shop} now={now} /></div>}
       <div className="gd-in">
         {!done && c?.report.value === 'long' ? <LineFollow busy={busy} none={Q.none} ups={upPeople(Q.shop, share.scale, c.peopleN)} downs={downPeople(Q.shop, share.scale, c.peopleN)} onTap={(v, t, u) => void tap(v, t, u)} /> : <>
         {done ? <PostedLine onOpen={() => setThanks(true)} /> : <p className="gd-q">いま見た状況をタップ</p>}

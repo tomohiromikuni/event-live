@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { GOODS_OPTIONS, LINE_DOWN, LINE_UP, type LineNow } from '@/lib/goods';
+import { GOODS_OPTIONS, lastLine, LINE_DOWN, LINE_UP, type GoodsReport, type LineNow } from '@/lib/goods';
 import { levelColor, relTime } from '@/lib/freshness';
 
 /**
@@ -16,6 +16,11 @@ export function LineBand({ id, icon, title, c, label, now }: { id: string; icon:
       {c.less ? <em>↘️ 「{c.less.label}」の投稿も・{relTime(c.less.created_at, now)}</em> : c.up ? <em>📈 さらに{st ? '混んで' : '伸びて'}います</em> : c.down ? <em>📉 少し減っています</em> : c.lasting && <em>🕒 {c.lasting}続いています</em>}
     </div>
   );
+}
+/** いまの状況が無いとき：1時間より前の投稿があれば「最後の投稿 1時間23分前・長い列」、本当に無ければ「まだ投稿なし」 */
+export function NoLine({ list, shop, now }: { list: GoodsReport[]; shop: string; now: number }) {
+  const r = lastLine(list, shop, now);
+  return r ? <span className="gd-n last"><b>{r.label}</b><small>最後の投稿 {relTime(r.created_at, now)}</small></span> : <span className="gd-n">まだ投稿なし</span>;
 }
 export const isHot = (c: LineNow | null) => !!c && !c.stale && c.report.value === 'long';
 

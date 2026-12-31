@@ -6,7 +6,7 @@ import { homeLabel, isHomeShop } from './homeShop';
 import { currentNotices, stopsToday } from './orgNotice';
 import { getOrCreateClientId, ipHash, LIMITS, waitText } from './posting';
 import { currentClientId } from './contrib';
-import { GOODS_BAD, GOODS_OPTIONS, peopleFor, peopleAskFor, askFrom, LINE_MORE, LINE_DOWN, upPeople, downPeople, scaleOf, GOODS_SIZES, GOODS_SOLD, GOODS_END, isPickup, isSoccer, PICKUP_NONE, ITEM_OPTIONS, goodsItems, goodsShops, goodsSoldItems, hasGoods, sameAct, type GoodsItem, type GoodsReport, type PastGoods, goodsNow, LINE_UP, LINE_SAME, nextPeople } from './goods';
+import { GOODS_BAD, GOODS_OPTIONS, peopleFor, peopleAskFor, askFrom, LINE_MORE, LINE_DOWN, upPeople, downPeople, scaleOf, GOODS_SIZES, GOODS_SOLD, GOODS_END, isPickup, isSoccer, PICKUP_NONE, ITEM_OPTIONS, goodsItems, goodsShops, goodsSoldItems, hasGoods, sameAct, type GoodsItem, type GoodsReport, type PastGoods, goodsNow, LAST_LINE_MS, LINE_UP, LINE_SAME, nextPeople } from './goods';
 import { isLockerShop, LOCKER_OPTIONS, lockerShop } from './lockers';
 import { lockersOf } from './hall';
 import { voteBad } from './goodsTips';
@@ -21,10 +21,11 @@ const full = (r: Omit<GoodsReport, 'label' | 'level'>): GoodsReport => {
 };
 
 const dayStart = () => Date.parse(`${todayJST()}T00:00:00+09:00`);
-/** 直近90分の列の投稿と、今日の「売り切れが出ている」（匿名IDは返さない） */
+/** 直近90分の列の投稿と、今日の「売り切れが出ている」。それより古くても、場所ごとの最後の1件は6時間まで（「最後の投稿 1時間23分前」に使う）。匿名IDは返さない */
 export async function recentGoods(eventId: number): Promise<GoodsReport[]> {
-  return (await q<GoodsReport>(`SELECT ${row} FROM goods_reports WHERE event_id = $1 AND hidden = 0 AND (created_at >= $2 OR ((value = 'soldout' OR item <> '') AND created_at >= $4)) ORDER BY created_at DESC LIMIT 900`,
-    [eventId, Date.now() - 90 * 60_000, SALT, dayStart()])).map(full);
+  return (await q<GoodsReport>(`SELECT ${row} FROM goods_reports WHERE event_id = $1 AND hidden = 0 AND (created_at >= $2 OR ((value = 'soldout' OR item <> '') AND created_at >= $4)
+    OR id IN (SELECT DISTINCT ON (shop) id FROM goods_reports WHERE event_id = $1 AND hidden = 0 AND item = '' AND value <> 'soldout' AND created_at >= $5 ORDER BY shop, created_at DESC)) ORDER BY created_at DESC LIMIT 900`,
+    [eventId, Date.now() - 90 * 60_000, SALT, dayStart(), Date.now() - LAST_LINE_MS])).map(full);
 }
 
 type Res = { ok: true; report?: GoodsReport; removed?: number; /** 「誤った情報」が集まって、この商品の投稿を消した */ gone?: boolean } | { ok: false; error: string };

@@ -165,6 +165,10 @@ export const askFrom = (all: GoodsReport[], r: { id: number; size: string }, sho
 };
 /** お礼の画面で人数を聞くか：「長い列」だけ。「さらに伸びた」「少し減った」（もう選んだ）・「いまも同じ状態」（人数がもう出ている）では聞かない（運営者の依頼 2026-12-31） */
 export const asksPeople = (all: GoodsReport[], r: GoodsReport, shop: string, now: number, scale: Scale) => r.value === 'long' && r.size !== LINE_UP && r.size !== LINE_DOWN && !(r.size === LINE_SAME && askFrom(all, r, shop, now, scale) > 0);
+/** 1時間をすぎた列の投稿は「いまの状況」には使わず、「最後の投稿 ○時間○分前」として薄く出す（6時間まで・運営者の指摘 2026-12-31：投稿が消えたように見えた） */
+export const LAST_LINE_MS = 6 * 3600_000;
+export const lastLine = (all: GoodsReport[], shop: string, now: number): GoodsReport | null =>
+  all.filter((r) => r.shop === shop && !r.item && r.value !== GOODS_SOLD.value && now - r.created_at < LAST_LINE_MS).sort((a, b) => b.created_at - a.created_at)[0] ?? null;
 export function goodsNow(all: GoodsReport[], shop: string, now: number, scale: Scale = 'S'): LineNow | null {
   const list = all.filter((r) => r.shop === shop && !r.item && r.value !== GOODS_SOLD.value);
   const c = consensus(list, now);
