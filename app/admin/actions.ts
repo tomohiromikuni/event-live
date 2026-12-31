@@ -416,6 +416,13 @@ export async function hideGoodsReport(f: FormData) {
   redirect('/admin/m/posts');
 }
 
+/** 席からの見え方の投稿を消す（同じ人が送り直しても出ない） */
+export async function hideSeatView(f: FormData) {
+  await requireAdmin();
+  await q('UPDATE seat_views SET hidden = 1 WHERE id = $1', [n(f, 'id')]);
+  redirect('/admin/m/posts');
+}
+
 /** Google に登録：今日の分が終わったあと、明日の分を先に出す（10件ずつ・その日だけ・運営者の依頼 2026-12） */
 export async function moreIndexRequests() {
   await requireAdmin();

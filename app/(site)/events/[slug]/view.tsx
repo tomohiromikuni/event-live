@@ -33,6 +33,9 @@ import HomeCard from '@/components/HomeCard';
 import { homeShops, homeWindows, isOn, isOver, showDay } from '@/lib/homeward';
 import QueueCard from '@/components/QueueCard';
 import { QUEUES, queueFor } from '@/lib/queues';
+import SeatCard from '@/components/SeatCard';
+import { seatDay, seatVenue } from '@/lib/seatView';
+import { mySeat, seatList } from '@/lib/seatStore';
 import WantBlock from '@/components/WantBlock';
 import { wantsFor } from '@/lib/wantOptions';
 import BowIllust from '@/components/BowIllust';
@@ -61,6 +64,15 @@ import { areaWords, cityShort, stationArea } from '@/lib/areaWords';
 import { currentClientId, MIN_VIEWS_TO_SHOW, myViewsInEvent, recordViewsFor, viewerOf } from '@/lib/contrib';
 import { todayJST, weekendRange } from '@/lib/dates';
 
+
+/** 席からの見え方のカード。終わったページでは、受付中（終演後から3日間）だけ出す */
+async function seatCard(e: EventCard, ended = false) {
+  const v = !e.is_sample && e.status === 'scheduled' ? seatVenue(e) : undefined;
+  const day = v ? seatDay(e) ?? '' : '';
+  if (!v || (ended && !day)) return null;
+  const [list, mine] = await Promise.all([seatList(e).catch(() => []), day ? mySeat(e.id, day).catch(() => null) : null]);
+  return <>{ended && <FirstPost lang="ja" />}<SeatCard eventId={e.id} venue={v} day={day} initial={list} mine={mine} /></>;
+}
 
 /** 日本語版・外国語版のページの情報（タイトル・説明・言語の対応） */
 export async function eventMetadata(slug: string, lang: Lang): Promise<Metadata> {
@@ -220,7 +232,7 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
   // 終了したイベントは「終了しました」の案内だけ（マップ・投稿・混雑状況は見せない。データは管理画面に残る）
   if (isOver(raw!)) {
     if (isEn) return <div className="container" style={{ paddingTop: 16 }}><h1>{e.name}</h1><p>{tx('This event has ended ({d}).', { d: fmtRangeL(e.start_date, e.end_date, lang) })}</p></div>;
-    return <EndedEvent e={e} />;
+    return <EndedEvent e={e}>{await seatCard(raw!, true)}</EndedEvent>;
   }
   const cid = await currentClientId();
   // 閲覧数の記録（貢献実績用）は、ページを返したあとに書く（表示を待たせない・2026-12）
@@ -505,6 +517,9 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
         share={!e.is_sample && e.published ? { eventName: e.name, base, path: eventPath, tags: liveTags } : undefined}
         pins={pins} lang={lang} spotNames={en?.spots} staff={staffNow} officialUrl={e.official_url} officialX={e.official_x ?? ''} area={`${e.prefecture}${e.city ?? ''}`} />} />
 
+      {/* 席からの見え方（ライブだけ・分かっている会場だけ・v25.0） */}
+      {lang === 'ja' && !stopped && await seatCard(raw!)}
+
       {/* ガイドマップの受け付け（案B・運営者の依頼 2026-12：独立させて「みんなに伝える」の上に。ガイドマップから置いた施設がまだ無いときだけ。スタジアム・ドームなどの会場では出さない） */}
       {lang === 'ja' && !e.is_sample && e.published && !spots.some((s) => s.source === 'guide') && !isBigVenue(e.venue_name) && (
         <a className="guide-ask-b" href={`/contact?${new URLSearchParams({ topic: 'ガイドマップ（会場図）を送る', event: e.slug, guide: '1' })}`}>
@@ -519,7 +534,7 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
       )}
 
       {/* 知りたい情報を聞く（運営者の判断 2026-12-28・日本語版のみ・答えは管理ページだけ） */}
-      {lang === 'ja' && !e.is_sample && !!e.published && <WantBlock eventId={e.id} options={wantsFor({ name: e.name, big: isBigVenue(e.venue_name), sports: genre.slug === 'sports', live: isHallGenre(hallE) }).filter((w) => !(goods && goodsOn && w === 'goods') && !(goods && lockers && w === 'locker') && !(goods && w === queue) && !(homeWin.length && ['home', 'station', 'exit'].includes(w)))} />}
+      {lang === 'ja' && !e.is_sample && !!e.published && <WantBlock eventId={e.id} options={wantsFor({ name: e.name, big: isBigVenue(e.venue_name), sports: genre.slug === 'sports', live: isHallGenre(hallE) }).filter((w) => !(goods && goodsOn && w === 'goods') && !(goods && lockers && w === 'locker') && !(w === 'seat' && seatVenue(hallE as Parameters<typeof seatVenue>[0])) && !(goods && w === queue) && !(homeWin.length && ['home', 'station', 'exit'].includes(w)))} />}
 
       {!e.is_sample && e.published && (
         <ShareBlock eventId={e.id} tag={talkTag} url={shareUrl(base, eventPath, 'copy')}

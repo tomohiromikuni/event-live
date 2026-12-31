@@ -919,6 +919,10 @@ UPDATE events SET lat = 33.88961, lng = 130.88548, loc_src = 'manual', city = '�
     await mergeEvents(q, 'ev-mxqgupiofmt', 'kyocera-dome-20270104');
     await mergeEvents(q, 'ev-mxqgupjtxd0', 'kyocera-dome-20270110');
   },
+  // V146：席からの見え方（運営者の依頼・見本で決定 2026-12-31）。選んだ項目だけ・席番や写真は持たない
+  `CREATE TABLE IF NOT EXISTS seat_views (id SERIAL PRIMARY KEY, event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE, day TEXT NOT NULL, area TEXT NOT NULL, side TEXT NOT NULL DEFAULT '', depth TEXT NOT NULL DEFAULT '',
+     see TEXT NOT NULL, tags TEXT NOT NULL DEFAULT '', client_id TEXT NOT NULL, ip_hash TEXT NOT NULL, created_at BIGINT NOT NULL, hidden INTEGER NOT NULL DEFAULT 0, UNIQUE (event_id, day, client_id));
+   CREATE INDEX IF NOT EXISTS seat_views_at ON seat_views (created_at)`,
 ];
 
 export type Param = string | number | null;
