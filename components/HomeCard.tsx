@@ -136,6 +136,7 @@ export default function HomeCard({ eventId, floor, shops: every, windows, initia
           </div>
         );
       })}
+      <p className="hm-note">投稿できるのは、終わるころからです</p>
       {map && sheets}
     </section>
   );

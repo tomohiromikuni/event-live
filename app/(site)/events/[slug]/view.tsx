@@ -317,6 +317,9 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
           {/* 混みやすい時間も同じ枠に（公式の案内は1つに・運営者の依頼 2026-12-29） */}
           {e.crowd_info?.trim() && <span className="on-crowd"><b>⏰ 混みやすい時間</b>{e.crowd_info}</span>}
   </>;
+  // 写真の上の見出し：載っているものだけを、段階ごとに（グッズ・入場の列・トイレが無いページでは、その言葉を出さない）
+  const colsOf = (...w: (string | false | undefined)[]) => { const x = w.filter(Boolean); return x.length ? `${x.join('と')}の列` : 'イベント'; };
+  const heroWords = { gate: colsOf(queue === 'gate' && '入場', goodsOn && 'グッズ'), show: colsOf(goodsOn && 'グッズ', !goodsOnly && 'トイレ'), home: `${hall && homeShops(raw!).some((s) => s.startsWith('q:st:')) ? '駅と出口' : '会場の出口'}の混雑` };
   const seat = lang === 'ja' && !e.is_sample ? seatLink(hallE) : undefined;
   const items = lineOnly ? [] : goodsItems(e.goods_items);
   const toiletOk = !goodsOnly && !hide.has('toilet') && spots.some((s) => categories.find((c) => c.id === s.category_id)?.slug === 'toilet'); // グッズを投稿した人に、トイレの列もお願いする
@@ -440,7 +443,7 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
           {/* 日本語は2行（案②・運営者の判断 2026-12）：小さく「みんなの投稿で」、大きく「イベントの『今』がわかる」（「今」は黄色の札）。外国語は訳があるので今までの見出し */}
           {lang === 'ja'
             // 見出しではなく飾りの一文（見出しはイベント名の h1 から始める・SEOの見直し 2026-12）
-            ? hall ? <HallHero word={goodsOn ? gWord : 'イベント'} initial={phaseAt(nowMs, phase)} />
+            ? hall ? <HallHero words={heroWords} initial={phaseAt(nowMs, phase)} />
             : <p className="hb-h hb-two"><span className="hb-1">みんなの投稿で</span><span className="hb-2">イベントの「<span className="hb-ima">今</span>」がわかる</span></p>
             : <p className="hb-h">{t(hasShuttle ? '駐車場・バス・トイレの「今」がわかる' : '駐車場・トイレの「今」がわかる')}</p>}
         </div>

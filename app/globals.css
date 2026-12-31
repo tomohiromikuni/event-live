@@ -2339,6 +2339,7 @@ button.gi-r { cursor: pointer; } .gi-r > i { font-style: normal; flex: none; }
 /* スマホで必ず1行に（運営者の依頼 2026-12-31） */
 .lv-nx.one { white-space: nowrap; overflow: hidden; text-align: center; padding: 9px 8px; font-size: clamp(12px, 3.75vw, 15px); }
 /* 帰りの下見：駅名・出口の名前と、出る言葉の見本 */
+.hm-note { margin: 10px 0 0; font-size: 12px; color: #6b6480; }
 .hm-names { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; } .hm-names span { border: 1.5px solid var(--ink); border-radius: 9px; background: #fff8e6; padding: 3px 9px; font-size: 13px; font-weight: 900; }
 .hm-see { display: block; width: 100%; min-height: 44px; margin: 0 0 8px; border: 2px solid var(--ink); border-radius: 12px; background: #fff; color: #4338ca; font: inherit; font-size: 14.5px; font-weight: 900; cursor: pointer; }
 .hm-kinds { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0; } .hm-kinds span { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 700; color: #4b4560; } .hm-kinds u { width: 10px; height: 10px; border-radius: 50%; }

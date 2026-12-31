@@ -62,12 +62,12 @@ export default function LivePage({ info, steps, rest, word, places, shops, locke
   return (
     <div className="lv" ref={box}>
       {rest && <p className="lv-nx">{rest}</p>}
-      {v !== 'home' && has('home') && steps && later && <p className="lv-nx one"><span aria-hidden>🚶</span> 終わるころ「帰りの混雑」に切り替わります</p>}
+      {v !== 'home' && phase !== 'home' && has('home') && steps && later && <p className="lv-nx one"><span aria-hidden>🚶</span> 終わるころ「帰りの混雑」に切り替わります</p>}
       {steps && (info.on || has('home')) && <div className="lv-st" role="group" aria-label="いまの段階（押すと、ほかの段階の内容を見られます）">
         {step(info.on ? 'gate' : 'pre', '🚪', '入場前')}{step('show', word === '公演' ? '🎵' : '🏟️', `${word}中`)}{has('home') && step('home', '🚶', '帰り')}</div>}
       {v === 'home' && (homeNow(now, info)
         ? <div className="lv-sw" role="status"><b><span aria-hidden>🚶</span> 帰りの情報に切り替わりました</b><p>{places}の混み具合を、みんなで知らせ合えます</p></div>
-        : <p className={`lv-nx${later ? ' one' : ''}`}><span aria-hidden>🚶</span> {later ? `終わるころ、${places}の混み具合が出ます` : '帰りの混雑の投稿は終わりました'}</p>)}
+        : !later && <p className="lv-nx"><span aria-hidden>🚶</span> 帰りの混雑の投稿は終わりました</p>)}
       {all.map((k) => {
         const mode = big.includes(k) ? 'big' : row.includes(k) ? 'row' : k === 'live' ? 'bare' : 'off', i = row.indexOf(k), fold = mode === 'row' && k !== 'live';
         return (
