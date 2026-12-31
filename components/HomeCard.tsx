@@ -101,7 +101,7 @@ export default function HomeCard({ eventId, floor, shops: every, windows, initia
       {out && gates.length > 0 && <>
         <div className="hm-x">
           {byGate.length > 0 && <p>出口ごとのようす（空いている順）</p>}
-          {byGate.slice(0, 5).map(({ g, c: x }) => <button key={g.name} type="button" onClick={() => { setErr(''); setGate(g.name); }}><b>{g.name}</b>{x.stale ? <i className="old">⚠️ {x.report.label}</i> : <i style={{ background: levelColor(x.report.level) }}>{x.report.label}</i>}<small>{x.stale ? '' : `${x.count}人・`}{relTime(x.report.created_at, now)}</small></button>)}
+          {byGate.slice(0, 5).map(({ g, c: x }) => <button key={g.name} type="button" onClick={() => { setErr(''); setGate(g.name); }}><b>{g.name}{!x.stale && x.report.value === 'long' && x.people && <em>列 {x.people}</em>}</b>{x.stale ? <i className="old">⚠️ {x.report.label}</i> : <i style={{ background: levelColor(x.report.level) }}>{x.report.label}</i>}<small>{relTime(x.report.created_at, now)}{!x.stale && <span>{x.count}人の投稿</span>}</small></button>)}
           <button type="button" className="hm-map" onClick={() => setMap(true)}>🗺️ 図で出口をえらんで投稿 ›</button>
         </div>
         <p className="hm-any">ゲートが分からない人は、こちらから</p>
