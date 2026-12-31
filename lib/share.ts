@@ -16,11 +16,14 @@ export function xLength(text: string): number {
 
 /**
  * 本文行・URL・タグから投稿文を組み立てる。長すぎるときは本文の後ろの行から削り、最後は本文を切り詰める。
- * URL とタグは必ず残す。
+ * URL とタグ（先頭の3つ）は必ず残す。
  */
 export function composePost(lines: string[], url: string, tags: string[], limit = X_LIMIT): string {
-  const tail = `\n${url}\n${tags.join(' ')}`;
   const body = lines.filter(Boolean);
+  let n = tags.length;
+  const tailOf = () => `\n${url}\n${tags.slice(0, n).join(' ')}`;
+  while (n > 3 && xLength(body.join('\n') + tailOf()) > limit) n--; // 入りきらないときは、4つ目からのタグを先に外す（本文を優先）
+  const tail = tailOf();
   while (body.length > 1 && xLength(body.join('\n') + tail) > limit) body.pop();
   let text = body.join('\n');
   while (text.length > 0 && xLength(text + tail) > limit) text = text.slice(0, -2) + '…';

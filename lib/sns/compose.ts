@@ -15,6 +15,7 @@ import { q } from '../db';
 import { addDays, todayJST } from '../dates';
 import { FRESH_MIN, clockTime } from '../freshness';
 import { cleanTag, hashtagsFor, OFFICIAL_TAG } from '../hashtags';
+import { liveTags } from '../liveTags';
 import { composePost } from '../share';
 import { consensus } from '../consensus';
 import { siteUrl } from '../site';
@@ -44,6 +45,7 @@ const notStopped = (day: string) => `(e.official = 0 OR COALESCE((SELECT n.state
 
 /** タグは3個まで（日本語は1文字が2文字分になるため本文を優先）：#イベナウ・イベント名・状況 */
 function tags(e: Ev, ctx: 'tomorrow' | 'today' | 'live' | 'default') {
+  if (liveTags(e.name).length) return goodsTags({ ...e, venue_name: e.venue_name ?? '' }); // ライブは名前・略称・ファンの呼び名
   const nameTag = cleanTag(e.name.replace(/[【［\[].*?[】］\]]/g, ''));
   const rest = hashtagsFor({ ...e }, ctx).filter((t) => t !== OFFICIAL_TAG);
   return [OFFICIAL_TAG, ...(nameTag ? [nameTag] : []), ...rest].filter((t, i, a) => a.indexOf(t) === i).slice(0, 3);
@@ -121,7 +123,7 @@ export function festText(e: Ev, today: string, n = 0) {
   const v = togetherLines(see, turn(today, n * 2, 6));
   const cdj = e.name.match(/COUNTDOWN JAPAN\s*(\d\d)\/(\d\d)/i); // 毎年変わる：26/27 → #CDJ2627
   const tag = cdj ? `#CDJ${cdj[1]}${cdj[2]}` : SHORT_TAG.find(([re]) => re.test(e.name))?.[1];
-  return post([head, ...v], link(e, 'x_auto'), tag ? [OFFICIAL_TAG, tag] : tags(e, 'today').slice(0, 2));
+  return post([head, ...v], link(e, 'x_auto'), tag ? [OFFICIAL_TAG, tag] : liveTags(e.name).length ? tags(e, 'today') : tags(e, 'today').slice(0, 2));
 }
 
 /**
@@ -143,7 +145,7 @@ export function gateText(e: Ev, today: string, open: string, n = 0) {
   const v = togetherLines(see, turn(today, n, 6));
   const cdj = e.name.match(/COUNTDOWN JAPAN\s*(\d\d)\/(\d\d)/i);
   const tag = cdj ? `#CDJ${cdj[1]}${cdj[2]}` : SHORT_TAG.find(([re]) => re.test(e.name))?.[1];
-  return post([`【${e.name}｜${open ? `本日 ${open}開場` : '本日開催'}】`, ...v], link(e, 'x_auto'), tag ? [OFFICIAL_TAG, tag] : goodsTags({ ...e, venue_name: e.venue_name ?? '' }).slice(0, 3));
+  return post([`【${e.name}｜${open ? `本日 ${open}開場` : '本日開催'}】`, ...v], link(e, 'x_auto'), tag ? [OFFICIAL_TAG, tag] : goodsTags({ ...e, venue_name: e.venue_name ?? '' }));
 }
 /** 今日の「入場の1時間前」の予定（スマホの管理ページに、いつできるかを出す） */
 export async function gatePlan(today = todayJST()): Promise<{ e: Ev; at: number; open: string }[]> {
@@ -163,7 +165,7 @@ export function homeText(e: Ev, day: string, n = 0) {
   const st = homeShops({ ...e, venue_name: e.venue_name ?? '' }).filter((s) => s.startsWith('q:st:')).map((s) => s.slice(5));
   const see = `${st.length ? `${st.join('・')}と` : ''}会場の出口の混雑`;
   const v = togetherLines(see, turn(day, n, 6), { to: 'これから帰る方へ。', when: '先に出たら' });
-  return post([`【${e.name}｜帰りの混雑】`, ...v], link(e, 'x_auto'), goodsTags({ ...e, venue_name: e.venue_name ?? '' }).slice(0, 3));
+  return post([`【${e.name}｜帰りの混雑】`, ...v], link(e, 'x_auto'), goodsTags({ ...e, venue_name: e.venue_name ?? '' }));
 }
 /** 「終わるころ」の予定（at＝ページが「帰り」に切り替わる時刻）。昨日始まって0時をすぎるものも */
 export async function homePlan(today = todayJST()): Promise<{ e: Ev; at: number; day: string }[]> {
@@ -418,7 +420,7 @@ export async function buildDrafts(opts: { liveMinUsers: number; liveGapMin: numb
 }
 
 /** 文の書き方を変えたら上げる：まだ出していない今日の案内の下書きを、新しい文に1回だけ書きかえる */
-const WORD_VER = '3';
+const WORD_VER = '4';
 export async function rewordDrafts(): Promise<number> {
   const { getSetting, setSetting } = await import('../collect/run');
   if ((await getSetting('x_word_ver', '')) === WORD_VER) return 0;
@@ -543,7 +545,7 @@ function againText(e: Ev, today: string, nowMs: number, off: Set<string>): ((n: 
     const g = gateTime(e, today); // 開場をすぎたら「○時開場」とは書かない
     if (p !== 'show') return (n) => gateText(e, today, g && g.at > nowMs ? g.open : '', n);
     const f = floorOf(v), see = [f && !off.has(f.key) && 'トイレの列', hasGoods(v) && 'グッズの列'].filter(Boolean).join('と') || '会場の混み具合';
-    return (n) => post([`【${e.name}｜${e.genre_slug === 'sports' ? '試合中' : '公演中'}】`, ...togetherLines(see, turn(today, n, 6), { to: 'いま会場にいる方へ。' })], link(e, 'x_auto'), goodsTags(v).slice(0, 3));
+    return (n) => post([`【${e.name}｜${e.genre_slug === 'sports' ? '試合中' : '公演中'}】`, ...togetherLines(see, turn(today, n, 6), { to: 'いま会場にいる方へ。' })], link(e, 'x_auto'), goodsTags(v));
   }
   if (end.length && nowMs > Date.parse(`${today}T00:00:00+09:00`) + Math.max(...end) * 60_000) return null;
   return isFest(e, today) ? (n) => festText(e, today, n) : (n) => guideText(e, 'today', today, n);

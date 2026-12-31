@@ -1,4 +1,5 @@
-import { cleanTag, OFFICIAL_TAG } from './hashtags';
+import { cleanTag, dedupe, LIVE_MAX, OFFICIAL_TAG } from './hashtags';
+import { cutVenue, liveTags } from './liveTags';
 import { consensus, type Consensus } from './consensus';
 import { ageMinutes } from './freshness';
 
@@ -142,8 +143,8 @@ export function goodsName(e: { name: string; venue_name: string | null }): strin
 /** 共有に付けるタグ：#イベナウ＋出演者・催しの名前（会場名と「公演」を外したもの）。管理画面でタグを決めていれば、それを使う */
 export function goodsTags(e: { name: string; venue_name: string | null; hashtags?: string | null }): string[] {
   const own = (e.hashtags ?? '').split(/[\s,、]+/).map((t) => cleanTag(t));
-  const n = goodsName(e);
-  return [...new Set([OFFICIAL_TAG, ...(own.some(Boolean) ? own : [cleanTag(n)])].filter((t): t is string => !!t))].slice(0, 4);
+  const live = liveTags(e.name); // 名前・略称・ファンの呼び名（運営者の依頼 2026-12-31）
+  return dedupe([OFFICIAL_TAG, ...own, ...live, ...(own.some(Boolean) || live.length ? [] : [cleanTag(cutVenue(goodsName(e).replace(/第\s*\d+\s*回/, '')))])]).slice(0, LIVE_MAX);
 }
 
 export type GoodsReport = { item: string; size: string; id: number; shop: string; value: string; label: string; level: number; people: number; created_at: number; who: string };
