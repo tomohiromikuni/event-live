@@ -64,20 +64,21 @@ export const noCar = (e: Pick<Ev, 'notice' | 'parking_info'>) => /(駐車場は�
 const turn = (day: string, n: number, len: number) => (Math.floor(Date.parse(day) / 86400_000) + n) % len;
 
 /**
- * X の案内の文（運営者の依頼 2026-12-31「参加者同士で知らせ合うサイト、を押し出す」）。どの種類の下書きも、これを使う。
- * 何のサイトかを必ず先に書く（長い名前のときは composePost が後ろの行から削るため）。同じ文の連投を避けて6通り
+ * X の案内の文（運営者が選んだ書き方・2026-12-31・v27.4）。どの種類の下書きも、これを使う：
+ * ①だれに向けた文か（これから会場に向かう方へ。）②何を教え合うページか ③かんたんさ。
+ * 長い名前のときは composePost が後ろの行から削るので、大事なことを先に。同じ文の連投を避けて、②③の言い方だけ6通り
  */
-function togetherLines(see: string, i: number, o: { who?: string; extra?: string } = {}): string[] {
-  const who = o.who ?? '参加者';
+function togetherLines(see: string, i: number, o: { to?: string; who?: string; extra?: string } = {}): string[] {
+  const who = o.who ?? '来た人';
   const v = [
-    [`${who}どうしで、${see}の「いま」を知らせ合うサイトです。`, '見て、押すだけ。登録はいりません。'],
-    [`${see}を、${who}どうしで知らせ合えます。`, '着いたら、ワンタップで教えてください（登録不要）。'],
-    ['いま会場にいる人が、これから行く人に知らせる。', `${see}を、${who}どうしで共有するサイトです（登録不要）。`],
-    [`${see}、${who}みんなで知らせ合いませんか？`, '選んで押すだけ・登録不要です。'],
-    [`${who}どうしの知らせ合いサイトです（非公式）。`, `${see}がわかり、自分でも知らせられます。`],
-    [`${see}は、行った人がいちばん知っています。`, `${who}どうしで知らせ合うサイトです（登録不要）。`],
+    [`${see}を、${who}どうしで教え合うページです。`, '見て、押すだけ。登録はいりません。'],
+    [`${see}の「いま」を、${who}どうしで知らせ合えます。`, '見るだけでもOK。登録はいりません。'],
+    [`${see}がわかる、${who}どうしの教え合いページです。`, '着いたら、押して教えてください（登録不要）。'],
+    [`${see}を、${who}みんなで教え合いませんか？`, '選んで押すだけ。登録はいりません。'],
+    [`${see}を、${who}どうしで共有するページです。`, '見て、押すだけ。登録はいりません。'],
+    [`${see}を、先に${who}が次の人に教えるページです。`, '押すだけ。登録はいりません。'],
   ][i % 6];
-  return [...v, o.extra ?? ''];
+  return [`${o.to ?? 'これから会場に向かう方へ。'}`, ...v, o.extra ?? ''];
 }
 /** ふつうのイベント（花火・祭り・初詣など）の案内。n＝その日の何件目か */
 function guideText(e: Ev, ctx: 'tomorrow' | 'today', day: string, n: number) {
@@ -85,7 +86,7 @@ function guideText(e: Ev, ctx: 'tomorrow' | 'today', day: string, n: number) {
   const see = [pray && '参拝の列', !noCar(e) && '駐車場', wc && 'トイレ'].filter(Boolean).join('・').replace(/^$/, '会場まわり') + 'の混み具合';
   const t = topics(e).join('・');
   const when = ctx === 'tomorrow' ? '明日開催' : e.start_date < day ? '開催中' : '本日開催';
-  return post([`【${e.name}｜${when}】`, ...togetherLines(see, turn(day, n, 6), { who: pray ? '参拝する人' : '参加者', extra: t && `${t}の公式の案内ものせています。` })], link(e, 'x_auto'), tags(e, ctx));
+  return post([`【${e.name}｜${when}】`, ...togetherLines(see, turn(day, n, 6), { to: pray ? (ctx === 'tomorrow' ? '明日、参拝に行く方へ。' : 'これから参拝に行く方へ。') : ctx === 'tomorrow' ? '明日、会場に行く方へ。' : undefined, extra: t && `${t}の公式の案内ものせています。` })], link(e, 'x_auto'), tags(e, ctx));
 }
 
 /**
@@ -163,10 +164,11 @@ export async function gatePlan(today = todayJST()): Promise<{ e: Ev; at: number;
 export const HOME_DAILY = 8;
 export function homeText(e: Ev, day: string, n = 0) {
   const st = homeShops({ ...e, venue_name: e.venue_name ?? '' }).filter((s) => s.startsWith('q:st:')).map((s) => s.slice(5));
+  const see = `${st.length ? `${st.join('・')}と` : ''}会場の出口の混雑`;
   const v = [
-    [`${st.length ? `${st.join('・')}と会場の出口` : '会場の出口'}の混雑を、参加者どうしで知らせ合うサイトです。`, '見て、押すだけ。登録はいりません。'],
-    ['帰り道の混み具合を、参加者どうしで知らせ合えます。', `${st.length ? `${st.join('・')}・出口のようすを` : '出口のようすを'}ワンタップで教えてください（登録不要）。`],
-    [`${st.length ? `${st.join('・')}と出口` : '会場の出口'}の混雑を、参加者どうしで共有するサイトです。`, '先に出た人が、これから帰る人に知らせます（登録不要）。'], // 長い名前のときは後ろから削られるので、何のサイトかを先に
+    ['これから帰る方へ。', `${see}を、来た人どうしで教え合うページです。`, '見て、押すだけ。登録はいりません。'],
+    ['これから帰る方へ。', `${see}の「いま」を、来た人どうしで知らせ合えます。`, '先に出た方は、押して教えてください（登録不要）。'],
+    ['これから帰る方へ。', `${see}がわかる、来た人どうしの教え合いページです。`, '見るだけでもOK。登録はいりません。'],
   ][turn(day, n, 3)];
   return post([`【${e.name}｜帰りの混雑】`, ...v], link(e, 'x_auto'), goodsTags({ ...e, venue_name: e.venue_name ?? '' }).slice(0, 3));
 }
@@ -423,7 +425,7 @@ export async function buildDrafts(opts: { liveMinUsers: number; liveGapMin: numb
 }
 
 /** 文の書き方を変えたら上げる：まだ出していない今日の案内の下書きを、新しい文に1回だけ書きかえる */
-const WORD_VER = '2';
+const WORD_VER = '3';
 export async function rewordDrafts(): Promise<number> {
   const { getSetting, setSetting } = await import('../collect/run');
   if ((await getSetting('x_word_ver', '')) === WORD_VER) return 0;
@@ -545,7 +547,7 @@ function againText(e: Ev, today: string, nowMs: number, off: Set<string>): ((n: 
     const g = gateTime(e, today); // 開場をすぎたら「○時開場」とは書かない
     if (p !== 'show') return (n) => gateText(e, today, g && g.at > nowMs ? g.open : '', n);
     const f = floorOf(v), see = [f && !off.has(f.key) && 'トイレの列', hasGoods(v) && 'グッズの列'].filter(Boolean).join('と') || '会場の混み具合';
-    return (n) => post([`【${e.name}｜${e.genre_slug === 'sports' ? '試合中' : '公演中'}】`, ...togetherLines(see, turn(today, n, 6))], link(e, 'x_auto'), goodsTags(v).slice(0, 3));
+    return (n) => post([`【${e.name}｜${e.genre_slug === 'sports' ? '試合中' : '公演中'}】`, ...togetherLines(see, turn(today, n, 6), { to: 'いま会場にいる方へ。' })], link(e, 'x_auto'), goodsTags(v).slice(0, 3));
   }
   if (end.length && nowMs > Date.parse(`${today}T00:00:00+09:00`) + Math.max(...end) * 60_000) return null;
   return isFest(e, today) ? (n) => festText(e, today, n) : (n) => guideText(e, 'today', today, n);
