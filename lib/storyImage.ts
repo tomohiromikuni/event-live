@@ -1,8 +1,9 @@
 import type { Story } from './sns/story';
 
 /** インスタのストーリーズ用の画像（1080×1920）を端末の中で描く。サーバーには送らない・保存しない（v25.9） */
-export async function storyImage(d: Story): Promise<File | null> {
-  const W = 1080, H = 1920, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+export async function storyImage(d: Story, feed = false): Promise<File | null> {
+  const W = 1080, H = feed ? 1350 : 1920, // feed＝ふつうの投稿（4:5）。中身は同じものを少し小さく
+     cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const c = cv.getContext('2d'); if (!c) return null;
   const fam = getComputedStyle(document.body).fontFamily || 'sans-serif', INK = '#1a1333', PINK = '#e0245e', YEL = '#ffd23f';
   const font = (px: number, w = 900) => { c.font = `${w} ${px}px ${fam}`; };
@@ -21,13 +22,14 @@ export async function storyImage(d: Story): Promise<File | null> {
   if (d.art) {
     const im = new Image(); im.src = d.art;
     if (await im.decode().then(() => true, () => false)) {
-      const h = 1060, k = Math.max(W / im.width, h / im.height), w2 = im.width * k, h2 = im.height * k;
+      const h = feed ? 860 : 1060, k = Math.max(W / im.width, h / im.height), w2 = im.width * k, h2 = im.height * k;
       c.drawImage(im, (W - w2) / 2, (h - h2) / 2, w2, h2);
       const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(26,19,51,.55)'); g.addColorStop(.55, 'rgba(26,19,51,.6)'); g.addColorStop(1, INK);
       c.fillStyle = g; c.fillRect(0, 0, W, h);
     }
-  } else { c.fillStyle = 'rgba(255,255,255,.09)'; for (const [x, y, r] of [[90, 210, 210], [980, 520, 260], [160, 1790, 240], [960, 1650, 150]]) { c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); } }
+  } else { c.fillStyle = 'rgba(255,255,255,.09)'; for (const [x, y, r] of [[90, 210, 210], [980, 520, 260], [160, H - 130, 240], [960, H - 270, 150]]) { c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); } }
 
+  if (feed) { c.translate(97, -95); c.scale(.82, .82); }
   // 上下250pxほどはインスタの表示が重なるので、中身は間に置く
   // 英語・カタカナの言葉の途中では改行しない（長すぎる言葉だけ1文字ずつ）
   font(60); const words = (d.name.match(/[A-Za-z0-9.:/&'’!！→-]+|[ァ-ヶー]+|[一-龠々]+|[（(「『【]?[ぁ-ん]+|./gu) ?? []).flatMap((x) => (c.measureText(x).width > 900 ? [...x] : [x]));
@@ -59,5 +61,5 @@ export async function storyImage(d: Story): Promise<File | null> {
   text('イベナウ！', lx + 84, 226, 46, '#fff', { align: 'left' });
   text('主催者とは関係のない非公式サイトです', W / 2, 1712, 30, 'rgba(255,255,255,.85)', { w: 700 });
   const out = await new Promise<Blob | null>((ok) => cv.toBlob(ok, 'image/jpeg', .92));
-  return out && new File([out], 'evenow-story.jpg', { type: 'image/jpeg' });
+  return out && new File([out], feed ? 'evenow-post.jpg' : 'evenow-story.jpg', { type: 'image/jpeg' });
 }

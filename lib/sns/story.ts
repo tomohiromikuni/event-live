@@ -2,7 +2,8 @@ import 'server-only';
 import { closedOn, noCar, type SnsKind } from './compose';
 import { fmtRange, addDays } from '@/lib/dates';
 import { showTimes } from '@/lib/gateFirst';
-import { goodsWord } from '@/lib/goods';
+import { goodsTags, goodsWord } from '@/lib/goods';
+import { cleanTag, hashtagsFor } from '@/lib/hashtags';
 import { floorOf, hallPage } from '@/lib/hall';
 import { hiddenCats } from '@/lib/hideCats';
 import { homeShops } from '@/lib/homeward';
@@ -15,7 +16,7 @@ import { themeFor } from '@/lib/themes';
  * 背景に使う絵は、イベナウで描いたライブの絵と、作者の表示が要らない写真（パブリックドメイン・CC0）だけ。ほかは色の背景（画像だけが広まると作者の表示が外れるため）。
  */
 export type StoryRow = { slug: string; name: string; kind: SnsKind; text: string; status: string; time_text: string; start_date: string; end_date: string; genre_slug: string; venue_name: string; prefecture: string; city: string; notice: string; parking_info: string; hide_cats: string; goods_on: number; goods_shops: string };
-export type Story = { name: string; chip: string; place: string; url: string; art: string; title: string; items: [icon: string, text: string][]; live: { name: string; label: string; time: string }[] };
+export type Story = { name: string; chip: string; place: string; url: string; /** ふつうの投稿の文 */ caption: string; art: string; title: string; items: [icon: string, text: string][]; live: { name: string; label: string; time: string }[] };
 /** 画像に使う項目を取る SELECT の列（events e・genres g） */
 export const STORY_COLS = `e.slug, e.name, e.status, e.time_text, e.start_date, e.end_date, g.slug AS genre_slug, COALESCE(e.venue_name, '') AS venue_name, e.prefecture, e.city, e.notice, e.parking_info, e.hide_cats, e.goods_on, e.goods_shops`;
 
@@ -44,9 +45,16 @@ export function storyOf(e: StoryRow, today: string): Story | null {
   // 名前の最後の「（会場名）」は、下の場所の行にあるので外す
   const paren = e.name.match(/（([^）]+)）$/)?.[1], name = paren && e.venue_name.includes(paren) ? e.name.replace(/\s*（[^）]+）$/, '') : e.name;
   const th = themeFor(e);
+  // 投稿の文（運営者の依頼 2026-12-31）。インスタは文の中のURLを押せないので、プロフィールのリンクへ案内する。タグは5個まで
+  const who = queue === 'pray' ? '参拝する人' : '参加者', where = e.venue_name && e.venue_name.length <= 22 ? e.venue_name : `${e.prefecture}${e.city}`;
+  const intro = [`会場の「今」を、${who}どうしで知らせ合うサイトです📣`, `いま会場にいる人が、これから行く人に知らせる。\n${who}どうしの知らせ合いサイトです📣`, `「いま、どれくらい並んでる？」を\n${who}どうしで知らせ合えます📣`][[...e.slug].reduce((s, ch) => s + ch.charCodeAt(0), 0) % 3];
+  const tags = [...new Set([...(word ? goodsTags(e) : hashtagsFor({ ...e }, 'default')), queue === 'gate' && where === e.venue_name ? cleanTag(where) : null].filter((x): x is string => !!x))].slice(0, 5);
+  const caption = [`【${name}】`, `📅 ${chip.replace('　', ' ')}`, `📍 ${where}`, '',
+    ...(live.length ? ['現地の投稿が届いています📣', ...live.map((l) => `・${l.name}：${l.label}（${l.time}）`), '※来場者の投稿です（公式発表ではありません）', '', `${who}どうしで、会場の「今」を知らせ合うサイトです。`] : [intro, '', ...items.map(([i, x]) => `${i} ${x}`)]), '',
+    '登録不要・無料。見て、押すだけです。', '👉 プロフィールのリンクから「イベナウ！」を開いて、イベント名で検索してください', '', '※主催者・会場とは関係のない非公式サイトです', '', tags.join(' ')].join('\n');
   return {
     name, chip, items, live, title: live.length ? '現地の投稿' : queue === 'pray' ? '参拝する人どうしで知らせ合う' : '参加者どうしで知らせ合う',
     place: `📍 ${e.venue_name && e.venue_name.length <= 22 && !name.includes(e.venue_name) ? e.venue_name : `${e.prefecture}${e.city}`}`,
-    url: `${siteUrl()}/events/${e.slug}?ref=insta`, art: th && !th.credit ? `/themes/${th.key}.webp` : '',
+    caption, url: `${siteUrl()}/events/${e.slug}?ref=insta`, art: th && !th.credit ? `/themes/${th.key}.webp` : '',
   };
 }
