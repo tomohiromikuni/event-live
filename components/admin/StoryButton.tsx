@@ -22,14 +22,19 @@ export default function StoryButton({ id, story, className = 'am-ibtn' }: { id: 
   }, [open, feed]);
   const copy = () => navigator.clipboard?.writeText(feed ? story.caption : story.url).then(() => true, () => false) ?? Promise.resolve(false);
   const mark = () => { setDone(true); try { localStorage.setItem(KEY, JSON.stringify([...load().filter((x) => x !== id), id].slice(-300))); } catch { /* 覚えられない端末 */ } };
-  async function go() {
+  // ① 画像を写真に保存する。iPhone は共有の画面の「画像を保存」（Web から写真へ直接は入れられない）、ほかはダウンロード
+  async function save() {
     if (!file) return;
-    const what = feed ? '投稿文' : 'URL', c = copy(); // 待たずに共有の画面を開く（iPhone は待つと開けない）
-    if (navigator.canShare?.({ files: [file] })) {
-      try { await navigator.share({ files: [file] }); mark(); setMsg((await c) ? `${what}もコピーしてあります` : ''); return; } catch (e) { if ((e as Error).name === 'AbortError') return; }
+    if (/iPhone|iPad|Macintosh/.test(navigator.userAgent) && navigator.canShare?.({ files: [file] })) {
+      try { await navigator.share({ files: [file] }); setMsg('保存できたら、②でインスタを開いてください'); return; } catch (e) { if ((e as Error).name === 'AbortError') return; }
     }
-    const a = document.createElement('a'); a.href = src; a.download = file.name; a.click(); mark();
-    setMsg(`画像を保存しました${(await c) ? `・${what}もコピーしました` : ''}。インスタを開いて選んでください`);
+    const a = document.createElement('a'); a.href = src; a.download = file.name; a.click();
+    setMsg('画像を保存しました。②でインスタを開いてください');
+  }
+  // ② インスタのアプリへ移る（運営者の依頼 2026-12-31）。貼り付ける URL・投稿文は、移る直前にコピーする
+  function openApp() {
+    void copy(); mark(); setMsg('');
+    setTimeout(() => { if (document.visibilityState === 'visible') setMsg('開かないときは、ホーム画面からインスタを開いてください'); }, 3000);
   }
   return (
     <>
@@ -41,8 +46,9 @@ export default function StoryButton({ id, story, className = 'am-ibtn' }: { id: 
           <div className="st-tab" role="group" aria-label="出し方"><button type="button" aria-pressed={!feed} onClick={() => setFeed(false)}>ストーリーズ</button><button type="button" aria-pressed={feed} onClick={() => setFeed(true)}>ふつうの投稿</button></div>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <div className={`st-img${feed ? ' feed' : ''}`}>{src ? <img src={src} alt={`${story.name}のインスタ用の画像`} /> : <p>{msg || '作っています…'}</p>}</div>
-          <button type="button" className="st-go" disabled={!file} onClick={() => void go()}>インスタに出す</button>
-          <p className="st-how">{msg && src ? <b>{msg}</b> : feed ? <>Instagram → <b>投稿</b> を選んだら、文の欄に<b>貼り付け</b>（投稿文はコピー済み）てください</> : <>Instagram → ストーリーズ を選んだら、<b>スタンプの「リンク」にURLを貼り付け</b>（コピー済み）て、下の空いている所に置いてください</>}</p>
+          <button type="button" className="st-save" disabled={!file} onClick={() => void save()}>① 画像を保存</button>
+          <a className="st-go" href={feed ? 'instagram://library' : 'instagram://story-camera'} onClick={openApp}>② インスタを開く</a>
+          <p className="st-how">{msg && src ? <b>{msg}</b> : <>①は出てきた画面で<b>「画像を保存」</b>を選びます。②でインスタに移ったら、保存した画像を選び、{feed ? <>文の欄に<b>投稿文を貼り付け</b></> : <><b>スタンプの「リンク」にURLを貼り付け</b></>}（コピー済み）</>}</p>
           <button type="button" className="st-url" onClick={() => void copy().then((ok) => setMsg(ok ? `${feed ? '投稿文' : 'URL'}をコピーしました` : 'コピーできませんでした'))}>{feed ? '📋 投稿文をコピー' : '🔗 URLをもう一度コピー'}</button>
           {feed && <p className="st-cap">{story.caption}</p>}
         </div>
