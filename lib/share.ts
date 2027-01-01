@@ -1,3 +1,4 @@
+import { todayJST } from './dates';
 /**
  * SNS共有用の文章とリンク。X の文字数（日本語は1文字=2、URLは23として数える・上限280）に収める。
  */
@@ -32,7 +33,7 @@ export function composePost(lines: string[], url: string, tags: string[], limit 
 
 /** 共有リンク（どこから来たか分かるように ref を付ける） */
 export function shareUrl(base: string, path: string, ref: string) {
-  return `${base}${path}${path.includes('?') ? '&' : '?'}ref=${encodeURIComponent(ref)}${ref === 'x' ? '&v=2' : ''}`; // v＝X が覚えている古い画像を使わせない（画像を大きく変えたら数字を上げる）
+  return `${base}${path}${path.includes('?') ? '&' : '?'}ref=${encodeURIComponent(ref)}${ref === 'x' || ref === 'line' ? `&d=${todayJST().slice(5).replace('-', '')}` : ''}`; // d＝共有した日。X・LINE が覚えている前の日の画像を使わせない・画像に「明日開催！」「本日開催！」を出す（lib/ogLive.tsx）
 }
 
 /** X の投稿画面（本文にURLも含めて渡す） */

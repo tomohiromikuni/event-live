@@ -1,5 +1,6 @@
 import { Fragment } from 'react';
-import { fmtRange } from './dates';
+import { addDays, fmtRange } from './dates';
+import { noShow } from './gateFirst';
 import { goodsName, hasGoods } from './goods';
 import { cutVenue } from './liveTags';
 import { queueFor } from './queues';
@@ -31,20 +32,31 @@ export function nameLines(name: string): { lines: string[]; size: number } {
   return { lines: l, size: Math.min(108, Math.floor(WIDTH / Math.max(...l.map(wide)))) };
 }
 
-export function ogLive(e: EventCard) {
+/** 右上の札：day（投稿した日・MMDD）が公演の前の日なら「明日開催！」、公演の日なら「本日開催！」（運営者の依頼 2027-01-01・v33.6）。中止・休みの日・日付の無いリンクでは出さない */
+export function dayLabel(e: EventCard, day?: string | null): string {
+  if (!day || !/^\d{4}$/.test(day) || e.status === 'canceled' || e.status === 'postponed') return '';
+  const on = (d: string) => d >= e.start_date && d <= e.end_date && !noShow(e, d);
+  const year = [e.start_date, e.end_date, addDays(e.start_date, -1)].map((d) => d.slice(0, 4)).find((y) => { const d = `${y}-${day.slice(0, 2)}-${day.slice(2)}`; return d >= addDays(e.start_date, -1) && d <= e.end_date; });
+  if (!year) return '';
+  const d = `${year}-${day.slice(0, 2)}-${day.slice(2)}`;
+  return on(d) ? '本日開催！' : on(addDays(d, 1)) ? '明日開催！' : '';
+}
+
+export function ogLive(e: EventCard, postDay?: string | null) {
   const cut = cutVenue(goodsName(e)), { lines, size } = nameLines(cut.length >= 2 ? cut : e.name);
   const day = fmtRange(e.start_date, e.end_date).replace(/20\d\d年\s*/g, '');
   const venue = (e.venue_name ?? '').replace(/（[^）]*）|\([^)]*\)/g, '').replace(/^大和ハウス /, '').trim() || `${e.prefecture}${e.city}`;
   const stop = e.status === 'canceled' ? '開催中止' : e.status === 'postponed' ? '開催延期' : '';
-  const band = stop || `${[hasGoods(e) && 'グッズ', (queueFor(e) === 'gate' || !hasGoods(e)) && '入場'].filter(Boolean).join('・')}の列が「今」わかる`;
+  const band = stop || `${[hasGoods(e) && 'グッズ', (queueFor(e) === 'gate' || !hasGoods(e)) && '入場'].filter(Boolean).join('・')}、今どれくらい並んでる？`, label = dayLabel(e, postDay);
   const info = `${day}  ${venue}`, infoSize = Math.min(50, Math.floor(1020 / wide(info)));
-  return { text: lines.join('') + info + band + 'イベナウ！非公式', bg: `/themes/og-${themeFor(e)?.key ?? 'live'}.jpg`, render: (bg: string, mark: string) => (
+  return { text: lines.join('') + info + band + label + 'イベナウ！非公式', bg: `/themes/og-${themeFor(e)?.key ?? 'live'}.jpg`, render: (bg: string, mark: string) => (
     <div style={{ width: 1200, height: 630, display: 'flex', position: 'relative', background: '#21134a', fontFamily: 'Rounded', fontWeight: 900, color: '#fff' }}>
       {bg && <img src={bg} width={1200} height={630} style={{ position: 'absolute', left: 0, top: 0 }} alt="" />}
       <div style={{ position: 'absolute', left: 48, top: 34, display: 'flex', alignItems: 'center', gap: 14, fontSize: 36 }}>
         <img src={mark} width={64} height={60} alt="" />イベナウ！
         <div style={{ display: 'flex', fontSize: 22, border: '3px solid #fff', borderRadius: 99, padding: '2px 16px' }}>非公式</div>
       </div>
+      {label && <div style={{ position: 'absolute', right: 40, top: 24, display: 'flex', alignItems: 'center', height: 88, background: PINK, border: '5px solid #fff', borderRadius: 99, padding: '0 36px', fontSize: 52 }}>{label}</div>}
       {/* ふちどり：太い線の文字を下に、ふつうの文字を上に重ねる */}
       {[true, false].map((edge) => (
         <div key={String(edge)} style={{ position: 'absolute', left: 0, top: 112, width: 1200, height: 262, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', fontSize: size, lineHeight: 1.16, color: edge ? INK : '#fff', ...(edge ? { WebkitTextStroke: `18px ${INK}` } : {}) }}>
@@ -56,7 +68,7 @@ export function ogLive(e: EventCard) {
           <div style={{ display: 'flex', whiteSpace: 'nowrap' }}>{day}</div><div style={{ display: 'flex', whiteSpace: 'nowrap' }}>{venue}</div>
         </div>
       </div>
-      <div style={{ position: 'absolute', left: 0, bottom: 0, width: 1200, height: 96, display: 'flex', alignItems: 'center', justifyContent: 'center', background: stop ? INK : PINK, borderTop: `5px solid ${INK}`, fontSize: stop ? 54 : 44 }}>{band}</div>
+      <div style={{ position: 'absolute', left: 0, bottom: 0, width: 1200, height: 96, display: 'flex', alignItems: 'center', justifyContent: 'center', background: stop ? INK : PINK, borderTop: `5px solid ${INK}`, fontSize: stop ? 54 : 50 }}>{band}</div>
     </div>
   ) };
 }

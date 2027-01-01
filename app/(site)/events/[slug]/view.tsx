@@ -76,7 +76,7 @@ import { todayJST, weekendRange } from '@/lib/dates';
 /** 公式のお知らせ。ライブ・試合のページでは1行に折りたたむ（中止・延期・変更は開いたまま・v25.5） */
 
 /** 日本語版・外国語版のページの情報（タイトル・説明・言語の対応） */
-export async function eventMetadata(slug: string, lang: Lang): Promise<Metadata> {
+export async function eventMetadata(slug: string, lang: Lang, d?: string | string[]): Promise<Metadata> {
   const e = await getEventBySlug(slug);
   if (!e) return {};
   // 訳がある言語どうしを hreflang で結ぶ（訳が無い言語のページは検索エンジンに出さない）
@@ -133,8 +133,8 @@ export async function eventMetadata(slug: string, lang: Lang): Promise<Metadata>
   const description = eventDescription(e, facts, topics);
   // 現地の新しい投稿があるときは「いまの状況」入りの共有画像（URLを10分ごとに変えて、X・LINE の古い画像の使い回しを避ける）。無ければ写真か、名前入りの画像
   const fresh = (latest[e.id]?.length ?? 0) > 0;
-  // ライブ・公演はいつも名前入りの絵（v33.4・v=a は前の絵の使い回しを避けるため）
-  const ogImg = e.genre_slug !== 'sports' && hallPage(e) ? { url: `/og/${e.slug}?v=a`, width: 1200, height: 630, alt: title } : fresh ? { url: `/og/${e.slug}?t=${Math.floor(Date.now() / 600_000)}`, width: 1200, height: 630, alt: title } : e.image_url;
+  // ライブ・公演はいつも名前入りの絵（v33.4・v は前の絵の使い回しを避けるため。X・LINE に貼るリンクの &d=月日 が今日なら「明日開催！」「本日開催！」の札を付ける＝v33.6）
+  const ogImg = e.genre_slug !== 'sports' && hallPage(e) ? { url: `/og/${e.slug}?v=b${d === todayJST().slice(5).replace('-', '') ? `&day=${d}` : ''}`, width: 1200, height: 630, alt: title } : fresh ? { url: `/og/${e.slug}?t=${Math.floor(Date.now() / 600_000)}`, width: 1200, height: 630, alt: title } : e.image_url;
   return {
     title, description,
     alternates: { canonical: `/events/${e.slug}`, languages },

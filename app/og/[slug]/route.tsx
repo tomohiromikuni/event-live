@@ -50,7 +50,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
 
   // ライブ・公演は、出演者の名前を大きく入れた絵（案A・v33.4）。試合・祭りなどは今までの形
   if (e.genre_slug !== 'sports' && hallPage(e) && !e.is_sample) {
-    const o = ogLive(e), [font, bg] = await Promise.all([
+    const o = ogLive(e, new URL(req.url).searchParams.get('day')), [font, bg] = await Promise.all([
       loadFont(o.text, 900),
       fetch(new URL(o.bg, req.url)).then(async (r) => (r.ok ? `data:image/jpeg;base64,${Buffer.from(await r.arrayBuffer()).toString('base64')}` : '')).catch(() => ''),
     ]);
