@@ -73,7 +73,7 @@ const EN: Record<string, string> = {
   'この場所への最近の投稿': 'Recent reports here', '閉じる': 'Close', '屋台・飲食エリアは場所の案内のみです（混雑の投稿は受け付けていません）。': 'Food stalls show locations only (no crowd reports).',
   'この地点は施設の位置情報のみ掲載しています。': 'Location only for this place.',
   // お礼
-  '投稿ありがとうございます！': 'Thanks for your report!', 'あなたの情報がイベント参加者に共有されました。': 'Your report is now shared with other visitors.',
+  'ありがとうございます！': 'Thanks for your report!', 'あなたの投稿で、みんなが助かります。': 'Your report is now shared with other visitors.',
   'イベント': 'Event', '投稿内容': 'Report', '投稿日時': 'Time', '自分の投稿を見る': 'See my report', 'この端末の貢献実績を見る': 'My contributions', 'この情報をみんなにも（任意）': 'Share this with others (optional)',
   // メッセージ
   '投稿できませんでした': 'Could not post', '同じ場所への投稿は1分あけてください': 'Please wait 1 minute before reporting the same place again', '同じ内容の投稿は30秒あけてください': 'Please wait 30 seconds before sending the same report again', '短時間の投稿が多すぎます': 'Too many reports in a short time', 'あと約{s}秒': 'about {s} sec left', 'あと約{m}分': 'about {m} min left', '通信エラーが発生しました': 'Network error', '電波が弱く、まだ送れていません。\n電波が戻ったら自動で送ります': 'Weak signal — not sent yet.\nIt will be sent automatically when the signal returns', '電波が戻ったので、投稿を送りました': 'Signal is back — your report was sent', '電波が弱いため、{time}に端末に控えた内容を表示しています。地図・一覧は使えます': 'Weak signal: showing what was saved on this device at {time}. The map and lists still work', '確認ありがとうございます': 'Thanks for confirming', '「見つからない」を受け付けました': '“Not found” received',

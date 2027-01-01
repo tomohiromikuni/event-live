@@ -29,8 +29,8 @@ export default function PostedSheet({ event, what, r, label = r.label, ask = fal
         <div className="sheet-grip" />
         <div className="sheet-xbar"><button type="button" className="sheet-x" aria-label="閉じる" onClick={onClose}>✕</button></div>
         <div className={hold ? 'thanks-timer off' : 'thanks-timer'} aria-hidden />
-        <h3><span className="pop">🎉</span>投稿ありがとうございます！</h3>
-        <p className="thanks-lead">あなたの情報がイベント参加者に共有されました。</p>
+        <h3><span className="pop">🎉</span>ありがとうございます！</h3>
+        <p className="thanks-lead">あなたの投稿で、みんなが助かります。</p>
         <dl className="thanks-detail">
           <div><dt>イベント</dt><dd>{event}</dd></div>
           <div><dt>投稿内容</dt><dd>{what}：<strong style={{ color: levelColor(r.level) }}>{label}</strong></dd></div>

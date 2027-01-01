@@ -464,7 +464,7 @@ button[aria-busy="true"] { opacity: .75; cursor: wait; }
 
 /* 投稿完了パネル */
 .sheet.thanks h3 { font-size: 20px; }
-.thanks-lead { margin: 4px 0 12px; font-weight: 700; }
+.thanks-lead { margin: 6px 0 12px; font-size: clamp(15px, 4.3vw, 17px); font-weight: 900; }
 .thanks-detail { margin: 0 0 14px; display: grid; gap: 6px; background: #faf6ee; border-radius: 12px; padding: 10px 12px; font-size: 14px; }
 .thanks-detail div { display: grid; grid-template-columns: 70px 1fr; gap: 8px; }
 .thanks-detail dt { color: var(--muted); font-weight: 700; font-size: 12px; padding-top: 2px; }
