@@ -15,7 +15,7 @@ import { isLockerShop, LOCKER_OPTIONS, lockerShop } from './lockers';
 import { lockersOf } from './hall';
 import { voteBad } from './goodsTips';
 import { goodsEndFrom } from './gateFirst';
-import { isQueueShop, queueFor, queueOf, QUEUES } from './queues';
+import { isQueueShop, queueFor, queueKinds, queueOf, QUEUES } from './queues';
 
 const SALT = process.env.IP_HASH_SALT || process.env.ADMIN_SECRET || 'evenow-who';
 const row = `id, shop, value, item, size, people, created_at, substr(md5(client_id || $3), 1, 10) AS who`;
@@ -51,7 +51,7 @@ export async function postGoods(eventId: number, shop: string, value: string, tr
   const home = isHomeShop(shop); // 帰りの混雑（会場の出口・公式のアクセスにある駅だけ）
   const queue = isQueueShop(shop), qk = e && queue ? queueFor(e) : null;
   const opt = (locker ? LOCKER_OPTIONS : queue ? GOODS_OPTIONS : [...GOODS_OPTIONS, GOODS_SOLD, GOODS_END]).find((o) => o.value === value);
-  if (!e || !opt || (locker ? !lockersOf(e)?.places.some((p) => lockerShop(p.k) === shop) : home ? !homeShops(e).includes(shop) : queue ? !qk || QUEUES[qk].shop !== shop : !hasGoods(e))) return { ok: false, error: '投稿できませんでした' };
+  if (!e || !opt || (locker ? !lockersOf(e)?.places.some((p) => lockerShop(p.k) === shop) : home ? !homeShops(e).includes(shop) : queue ? !qk || !queueKinds(qk).some((k) => QUEUES[k].shop === shop) : !hasGoods(e))) return { ok: false, error: '投稿できませんでした' };
   const shops = goodsShops(e.goods_shops);
   if (locker || queue) { /* 場所は上で確かめた */ } else if (shops.length ? !shops.includes(shop) : shop !== '') return { ok: false, error: '売り場の案内が変わりました。ページを読み直してください' };
   const why = await closed(eventId, e);

@@ -31,7 +31,7 @@ export default function QueueCard({ kind, eventId, initial, serverNow, open, sha
     return () => { removeEventListener('evenow:goods', on); clearInterval(t); };
   }, [skew]);
 
-  useEffect(() => { if (kind === 'gate') tellList('gate', list); }, [kind, list]);
+  useEffect(() => { tellList(kind, list); }, [kind, list]);
 
   const done = posted && now - posted.at < ASK_AGAIN ? posted : null; // 5分たったら、また続きを聞く
   const send = async (body: object, fail: string, ok: (r: { report?: GoodsReport; size?: string }) => void) => {
@@ -55,7 +55,7 @@ export default function QueueCard({ kind, eventId, initial, serverNow, open, sha
         {done ? <PostedLine onOpen={() => setThanks(true)} /> : <p className="gd-q">いま見た状況をタップ</p>}
         <div className="gd-g">{queueOptions(kind).map((o) => <button key={o.value} type="button" disabled={busy} aria-pressed={done?.value === o.value} onClick={() => void tap(o.value)}><u style={{ background: levelColor(o.level) }} />{o.label}</button>)}</div>
         </>}
-        {thanks && done && mine && <PostedSheet key={done.id} event={share.event} what={Q.title} r={mine} ask={asksPeople(list, mine, Q.shop, now, share.scale)} onClose={() => { setThanks(false); tellAsked('gate'); }}>
+        {thanks && done && mine && <PostedSheet key={done.id} event={share.event} what={Q.title} r={mine} ask={asksPeople(list, mine, Q.shop, now, share.scale)} onClose={() => { setThanks(false); tellAsked(kind); }}>
           {asksPeople(list, mine, Q.shop, now, share.scale) && <PeopleAsk opts={peopleAskFor(Q.shop, share.scale, askFrom(list, mine, Q.shop, now, share.scale))} people={done.people} busy={busy} onPick={(n) => void people(n)} />}
           {err && <p className="gd-err" role="alert">{err}</p>}
           <GoodsShare eventId={eventId} r={mine} s={share} items={[]} queue={Q} />
@@ -63,7 +63,7 @@ export default function QueueCard({ kind, eventId, initial, serverNow, open, sha
         {err && <p className="gd-err" role="alert">{err}</p>}
       </div>
   );
-  if (ask) return <AskSlot to="gate">{body}</AskSlot>;
+  if (ask) return <AskSlot to={kind}>{body}</AskSlot>;
   return (
     <section className={`gd${isHot(c) ? ' hot' : ''}`} aria-labelledby={`q-${kind}`}>
       {c ? <LineBand id={`q-${kind}`} icon={Q.icon} title={Q.title} c={c} label={c.report.label} now={now} /> :

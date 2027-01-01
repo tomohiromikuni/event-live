@@ -9,8 +9,12 @@ import { homeOf } from './homeShop';
 export const QUEUES = {
   gate: { shop: 'q:gate', icon: '🚪', title: '入場の列', none: 'すぐ入れる' },
   pray: { shop: 'q:pray', icon: '⛩️', title: '参拝の列', none: 'すぐ参拝できる' },
+  amulet: { shop: 'q:amulet', icon: '🔔', title: 'お守りの列', none: 'すぐ買える' },
+  stall: { shop: 'q:stall', icon: '🍢', title: '屋台の列', none: 'すぐ買える' },
 } as const;
 export type QueueKind = keyof typeof QUEUES;
+/** そのページに出す列（寺社の行事は、参拝のほかに お守り・屋台も＝運営者の依頼 2027-01-01・v29.2。屋台は「飲食・屋台の混雑は扱わない」の例外） */
+export const queueKinds = (k: QueueKind): QueueKind[] => (k === 'pray' ? ['pray', 'amulet', 'stall'] : [k]);
 export const isQueueShop = (shop: string) => shop.startsWith('q:');
 /** 列の名前と「空いている」の言い方（帰りの混雑＝会場の出口・駅も） */
 export const queueOf = (shop: string) => Object.values(QUEUES).find((x) => x.shop === shop) ?? homeOf(shop);
@@ -18,7 +22,7 @@ export const queueOptions = (k: QueueKind) => GOODS_OPTIONS.map((o) => (o.value 
 
 const PRAY_RE = /初詣|初もうで|初参り|元旦祭|歳旦祭|元朝|除夜|十日えびす|十日戎|えべっさん|初えびす|節分|初午|初大師|初観音|初不動|酉の市|七五三|正月大祭/;
 /** そのイベントに出す列（どちらか1つ・無ければ null） */
-export function queueFor(e: { name: string; genre_slug: string; venue_name: string | null; start_date: string; end_date: string }): QueueKind | null {
+export function queueFor(e: { name: string; genre_slug: string; venue_name: string | null; start_date: string; end_date: string }): 'gate' | 'pray' | null {
   if ((Date.parse(e.end_date) - Date.parse(e.start_date)) / 86400_000 > 40 || /花火|駅伝|マラソン/.test(e.name)) return null;
   if (PRAY_RE.test(e.name)) return 'pray';
   return isIndoorShow(e) ? 'gate' : null;

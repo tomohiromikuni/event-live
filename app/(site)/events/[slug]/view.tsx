@@ -35,6 +35,7 @@ import { homeShops, homeWindows, homeWindowsOf, showsOf, isOn, isOver, restDay, 
 import QueueCard from '@/components/QueueCard';
 import PrayTimeCard from '@/components/PrayTimeCard';
 import { prayTime } from '@/lib/prayTime';
+import PrayQueues from '@/components/PrayQueues';
 import { QUEUES, queueFor } from '@/lib/queues';
 import { seatLink } from '@/lib/seatView';
 import { endLink } from '@/lib/endLink';
@@ -370,7 +371,7 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
   const areas = isEn ? [] : areaWords(e, stationArea(spots, venueLevel !== 'none' && (e.lat || e.lng) ? [e.lat, e.lng] : null));
   const areaLabel = areas[0] ? (areas[0] === cityShort(e.city) ? e.city : `${areas[0]}${e.city && !areas[0].includes(cityShort(e.city)) ? `（${e.city}）` : ''}`) : '';
   const faq = !isEn && !e.is_sample ? (hall ? hallFaq(e, { ends: endShows, past: endPast, sports: genre.slug === 'sports', goods: goodsOn, lockers, toilets: spots.filter((s) => s.source === 'venue').length }) : eventFaq(e, outer, categories, summary, hide, areaLabel)) : [];
-  if (faq.length && queue) faq.push({ q: `${e.name}の${QUEUES[queue].title}・待ち具合はわかりますか？`, a: `開催日に、来場者が投稿した${QUEUES[queue].title}（${QUEUES[queue].none}・少し並ぶ・長い列）を、このページで確認できます。投稿がまだ無いときは出ません。` });
+  if (faq.length && queue) faq.push(queue === 'pray' ? { q: `${e.name}の参拝・お守り・屋台の列はわかりますか？`, a: '開催日に、来場者が投稿した参拝・お守り・屋台の列（すぐ参拝できる／すぐ買える・少し並ぶ・長い列）を、このページで確認できます。投稿がまだ無いときは出ません。' } : { q: `${e.name}の${QUEUES[queue].title}・待ち具合はわかりますか？`, a: `開催日に、来場者が投稿した${QUEUES[queue].title}（${QUEUES[queue].none}・少し並ぶ・長い列）を、このページで確認できます。投稿がまだ無いときは出ません。` });
   const placeName = goodVenueName(e.venue_name) ? e.venue_name : `${e.prefecture}${e.city}`;
   const ldDesc = hall ? `${e.name}（${fmtRange(e.start_date, e.end_date)}・${e.venue_name}）の${[gWord || (queue === 'gate' && '入場の列'), lockers?.places.length && 'コインロッカーの場所と空き', !goodsOnly && '館内のトイレ'].filter(Boolean).join('、')}がわかる、来場者の投稿のページ。` : `${e.name}（${fmtRange(e.start_date, e.end_date)}・${e.prefecture}${e.city}）の駐車場・トイレ${hasShuttle ? '・シャトルバス' : ''}の場所と、来場者が投稿する当日の混雑状況。`;
   const ld = e.is_sample ? [] : [
@@ -528,7 +529,7 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
       <FirstPost lang={lang} />
       {(() => {
         const share = { event: e.name, base, path: eventPath, tags: goodsTags(e), scale: scaleOf(e) };
-        const gateCard = goods && queue && <QueueCard kind={queue} eventId={e.id} initial={goods} serverNow={nowMs} open={postable && !rest} share={share} ask={hall} />;
+        const gateCard = goods && queue === 'pray' ? <PrayQueues eventId={e.id} initial={goods} serverNow={nowMs} open={postable && !rest} share={share} /> : goods && queue && <QueueCard kind={queue} eventId={e.id} initial={goods} serverNow={nowMs} open={postable && !rest} share={share} ask={hall} />;
         const goodsCard = goods && goodsOn && <GoodsCard ask={hall} lineOnly={lineOnly} endFrom={ongoing ? goodsEndFrom({ ...e, genre_slug: genre.slug }, today) : 0} past={past} eventId={e.id} items={items} toilet={toiletOk} pickOnly={!!e.goods_pick} tip={Number(e.goods_tip ?? 0)} itemsLink={[e.goods_items_src, e.goods_src].find((u) => /^https?:/.test(u ?? '')) ?? ''} shops={goodsShops(e.goods_shops)} note={e.goods_note ?? ''} share={share} initial={goods} serverNow={nowMs} open={postable} link={[e.goods_src, e.goods_items_src].find((u) => /^https?:\/\/[^/]+\/./.test(u ?? '') && u !== e.official_url) ?? ''} />;
         const lockerCard = goods && !!lockers?.places.length && <LockerCard eventId={e.id} floor={lockers.floor} places={lockers.places} info={lockers.info} src={lockers.src} share={share} initial={goods} serverNow={nowMs} open={postable} />;
         const homeCard = (homeOn || homeSoon) && <HomeCard cards={hall} ahead={hall} eventId={e.id} floor={floorOf(raw!)?.key ?? ''} shops={homeShops(raw!)} windows={homeWin} initial={goods!} serverNow={nowMs} share={share} />;

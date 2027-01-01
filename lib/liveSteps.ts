@@ -39,4 +39,4 @@ export function startedAt(list: GoodsReport[], start: number, next: number, now:
 }
 /** グッズ・入場の列のカードの投稿が変わったときの合図（いちばん上の行をすぐ変える） */
 export const LIST_EVENT = 'evenow:mine';
-export const tellList = (key: 'goods' | 'gate' | 'home', list: GoodsReport[]) => { dispatchEvent(new CustomEvent(LIST_EVENT, { detail: { key, list } })); };
+export const tellList = (key: string, list: GoodsReport[]) => { dispatchEvent(new CustomEvent(LIST_EVENT, { detail: { key, list } })); };
