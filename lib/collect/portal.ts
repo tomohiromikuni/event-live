@@ -207,10 +207,11 @@ async function sizeStep(): Promise<string> {
   return `大きさの判定 ${rows.length}件（大 ${big}・中 ${mid}）`;
 }
 
-/** ④ 大・中を公式サイトの読み取りの列へ（警察の交通規制に載っているもの → 大 → 中 の順、同じなら大都市圏・開催が近い順） */
+/** ④ 大だけを公式サイトの読み取りの列へ（祭り・イベントは大型のみ＝運営者の判断 2027-01-01・v28.9。「中」は名簿に残すだけで、警察の交通規制に載ったら読む。警察の交通規制に載っているもの → 大 → 中 の順、同じなら大都市圏・開催が近い順） */
 async function queueStep(): Promise<string> {
+  await q("UPDATE portal_events SET status = 'mid' WHERE status = 'sized' AND size <> '大' AND police = 0");
   const rows = await q<{ slug: string; official_url: string; pref: string; size: string; police: number; name: string; start_date: string; end_date: string }>(
-    `SELECT slug, official_url, pref, size, police, name, start_date, end_date FROM portal_events WHERE status = 'sized' AND official_url <> ''
+    `SELECT slug, official_url, pref, size, police, name, start_date, end_date FROM portal_events WHERE (status = 'sized' OR (status = 'mid' AND police = 1)) AND official_url <> ''
      ORDER BY police DESC, (size = '大') DESC, (NULLIF(end_date, '')::date - NULLIF(start_date, '')::date >= 2) ASC, start_date LIMIT 30`);
   let n = 0;
   const far = addDays(todayJST(), NEAR_SEARCH_DAYS);
@@ -253,7 +254,7 @@ export async function searchNoUrlStep(): Promise<string> {
     `SELECT slug, name, pref, city, size, police, start_date, end_date FROM portal_events
       WHERE start_date <> '' AND start_date <= $2 AND end_date >= $1
         AND (size = '大' OR police = 1) -- お金のかかる名前からの検索は大型だけ（運営者の判断 2026-12：混まないものにお金を使わない）
-        AND (status = 'nourl'
+        AND (status = 'nourl' OR (status = 'mid' AND official_url = '')
           -- 「大」・警察のお知らせに載っているもので、探しても掲載に至らなかったものは、開催3週間前から1週間おきに3回まで探し直す（2026-12）
           OR (status = 'searched' AND (size = '大' OR police = 1) AND tries < 3 AND updated_at < $5 AND start_date <= $6))
       ORDER BY (status = 'nourl') DESC, (start_date <= $4 AND end_date >= $3) DESC, (size = '大') DESC, police DESC, start_date LIMIT 20`,

@@ -9,17 +9,17 @@ import { fetchHtml } from './web';
  * 日付・時刻は公式に書かれたものだけ。同じ会場・同じ日のページがすでにあれば作らない。日程・時刻が変わったら、ここで作ったページだけ直す。
  * 名古屋・福岡・札幌・アリーナなどは lib/addArenas2027.ts などで手で足している。会場を増やすときは SOURCES に1件足す。
  */
-type Day = { date: string; act: string; time: string; genre: 'music' | 'sports' };
+export type Day = { date: string; act: string; time: string; genre: 'music' | 'sports'; title?: string };
 type Src = { v: keyof typeof VENUES; slug: string; short: string; pages: (today: string) => string[]; parse: (lines: string[], url: string) => Day[] };
 
 /** 画面の文字だけを1行ずつ（コメント・スクリプトは外す） */
 export const linesOf = (html: string) => html.replace(/<!--[\s\S]*?-->/g, '').replace(/<(script|style)[\s\S]*?<\/\1>/gi, '').replace(/<[^>]+>/g, '\n')
   .replace(/&amp;/g, '&').replace(/&#0?39;|&rsquo;|&lsquo;/g, '’').replace(/&#0?38;/g, '&').replace(/&quot;/g, '"').replace(/&nbsp;/g, ' ').split('\n').map((x) => x.replace(/\s+/g, ' ').trim()).filter(Boolean);
-const months = (today: string, n: number) => Array.from({ length: n }, (_, i) => { const m = Number(today.slice(5, 7)) - 1 + i, y = Number(today.slice(0, 4)) + Math.floor(m / 12); return [y, (m % 12) + 1] as const; });
+export const months = (today: string, n: number) => Array.from({ length: n }, (_, i) => { const m = Number(today.slice(5, 7)) - 1 + i, y = Number(today.slice(0, 4)) + Math.floor(m / 12); return [y, (m % 12) + 1] as const; });
 export const p2 = (n: number | string) => String(n).padStart(2, '0');
 
 /** 検索されやすい名前に（公演の題名だけでは、だれの公演か分かりにくいもの） */
-const ALIAS: [RegExp, string][] = [[/Bruno Mars/i, 'ブルーノ・マーズ'], [/Inui Toko/i, '戌亥とこ'], [/Prema World Tour|Fujii Kaze/i, '藤井風'], [/Maroon 5/i, 'マルーン5'], [/BON JOVI/i, 'ボン・ジョヴィ'], [/SAKANAQUARIUM/i, 'サカナクション'], [/Hey! ?Say! ?JUMP/i, 'Hey! Say! JUMP'],
+const ALIAS: [RegExp, string][] = [[/Bruno Mars/i, 'ブルーノ・マーズ'], [/Inui Toko/i, '戌亥とこ'], [/Prema World Tour|Fujii Kaze/i, '藤井風'], [/まふまふ/, 'まふまふ'], [/FRUITS ZIPPER/, 'FRUITS ZIPPER'], [/HIRAIDAI/, '平井大'], [/Disney on CLASSIC/i, 'ディズニー・オン・クラシック'], [/Charlie Puth/i, 'チャーリー・プース'], [/Maroon 5/i, 'マルーン5'], [/BON JOVI/i, 'ボン・ジョヴィ'], [/SAKANAQUARIUM/i, 'サカナクション'], [/Hey! ?Say! ?JUMP/i, 'Hey! Say! JUMP'],
   [/ラブライブ[!！]フェス/, 'ラブライブ！フェス'], [/Da-iCE/, 'Da-iCE'], [/MAZZEL/, 'MAZZEL'], [/LAPOSTA/, 'LAPOSTA'], [/ライスボウル/, 'ライスボウル アメフト日本選手権'], [/WRESTLE KINGDOM/, '新日本プロレス WRESTLE KINGDOM'], [/井上尚弥/, '井上尚弥 世界タイトルマッチ']];
 export function actName(title: string): string {
   const a = ALIAS.find(([re]) => re.test(title));
@@ -103,7 +103,10 @@ export function groupDays(days: Day[]): { act: string; genre: Day['genre']; from
       const from = r[0].date, to = r.at(-1)!.date, off: string[] = [];
       for (let d = from; d < to; d = addDays(d, 1)) if (!r.some((x) => x.date === d)) off.push(`${md(d)}は休演日`);
       const same = r.every((x) => x.time === r[0].time);
-      out.push({ act, genre: r[0].genre, from, to, time: [same ? r[0].time && (r.length > 1 ? `${r.map((x) => md(x.date)).join('・')} ${r[0].time}` : r[0].time) : r.filter((x) => x.time).map((x) => `${md(x.date)} ${x.time}`).join('、'), ...off].filter(Boolean).join('（').replace(/（(.*)$/, (_, x) => `（${x.replaceAll('（', '・')}）`) });
+      // 時刻の分かる日と分からない日がまざるときは書かない（分からない日が「公演なし」と読まれるため・gateFirst.ts の noShow）
+      const mixed = r.some((x) => x.time) && r.some((x) => !x.time);
+      const main = mixed ? '' : same ? r[0].time && (r.length > 1 ? `${r.map((x) => md(x.date)).join('・')} ${r[0].time}` : r[0].time) : r.filter((x) => x.time).map((x) => `${md(x.date)} ${x.time}`).join('、'), rest = off.join('・');
+      out.push({ act, genre: r[0].genre, from, to, time: main && rest ? `${main}（${rest}）` : main || rest });
     }
   }
   return out;
@@ -129,6 +132,8 @@ export async function save(q: Q, e: E): Promise<'new' | 'fixed' | ''> {
   const [mine] = await q<{ id: number; time_text: string; start_date: string; end_date: string; summary: string }>('SELECT id, time_text, start_date, end_date, summary FROM events WHERE slug = $1', [e.slug]);
   if (mine) {
     const summary = e.what;
+    // 予定表に時刻が無い会場（ぴあアリーナなど）：手で入れた時刻は消さない
+    if (!/\d:\d\d/.test(e.time) && /\d:\d\d/.test(mine.time_text)) e = { ...e, time: mine.time_text };
     if (mine.time_text === e.time && mine.end_date === e.to && mine.summary.includes(summary)) return '';
     await q('UPDATE events SET time_text = $2, end_date = $3, summary = $4, updated_at = $5 WHERE id = $1', [mine.id, e.time, e.to, `${summary}（${v.venue}）の、グッズの列${e.genre === 'sports' ? '' : '・売り切れ'}・館内の混雑のページです。`, Date.now()]);
     return 'fixed';

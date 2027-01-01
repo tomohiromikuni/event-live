@@ -6,7 +6,7 @@ import { extractorReady } from './extract';
 import { ROSTER_TRIES, rosterActive, rosterGapDays } from './roster';
 import { notTarget } from './publish';
 import { getSetting, setSetting } from './run';
-import { addLog, addSpend, costYen, discoverSettings, listedNames, monthSpend, parseRanked, queuePage, searchOfficialPages, searchParams, METRO, themeGroupsFor, themesFor, type Target } from './discover';
+import { addLog, addSpend, costYen, discoverSettings, listedNames, monthSpend, parseRanked, queuePage, searchOfficialPages, searchParams, METRO, themesFor, type Target } from './discover';
 
 /**
  * まとめ探し（月1回・毎月16日）：対象の都道府県 × その地域・季節のテーマのグループ（`themeGroupsFor`・16日なので来月の分も・最大5つ）を、Message Batches API でまとめて検索する。
@@ -34,7 +34,8 @@ async function plan(): Promise<Target[]> {
   const today = todayJST(), to = endOfNextMonth(today);
   const { prefs } = await discoverSettings();
   const order = [...prefs.filter((p) => METRO.includes(p)), ...prefs.filter((p) => !METRO.includes(p))];
-  return order.flatMap((pref) => themeGroupsFor(pref, today).map((g) => ({ pref, theme: g.join('・'), from: today, to, max: METRO.includes(pref) ? 12 : 8 })));
+  // 祭り・イベントは大型のみ（運営者の判断 2027-01-01・v28.9：集めるのはライブ・コンサートが中心）。テーマはまとめて1県1回・5件（ほかは3件）まで＝47通り
+  return order.map((pref) => ({ pref, theme: themesFor(pref, today).join('・'), from: today, to, max: METRO.includes(pref) ? 5 : 3 })).filter((t) => t.theme);
 }
 
 /** 毎日の処理（臨時駐車場の検索・公式サイトの読み直し・ガイドマップ）のために、まとめ探しでも使い切らずに残す金額 */
@@ -350,7 +351,7 @@ export async function farPlan(today = todayJST()): Promise<Target[]> {
   const from = new Date(Date.UTC(y, m + 1, 1)).toISOString().slice(0, 10), to = new Date(Date.UTC(y, m + 2, 0)).toISOString().slice(0, 10);
   const { prefs } = await discoverSettings();
   return [...prefs.filter((p) => METRO.includes(p)), ...prefs.filter((p) => !METRO.includes(p))]
-    .map((pref) => ({ pref, theme: themesFor(pref, from).join('・'), from, to, max: 5 })).filter((t) => t.theme);
+    .map((pref) => ({ pref, theme: themesFor(pref, from).join('・'), from, to, max: 3 })).filter((t) => t.theme);
 }
 
 /**
@@ -419,6 +420,7 @@ export async function collectSweepResults(): Promise<string | null> {
     const [pref, theme] = targets[Number(r.custom_id.slice(1))] ?? ['', ''];
     // AI は大きい順に挙げる → 「大」は順位のまま、「中」は100を足して、全国の「大」をすべて取得してから「中」へ
     for (const [rank, { url, big }] of parseRanked(msg.content).entries()) {
+      if (!big && !bonus) continue; // 祭りは大型のみ（運営者の判断 2027-01-01）：「中」は読まない。年末年始の名所の先回りは今までどおり
       const ins = await q(`INSERT INTO sweep_queue (url, pref, theme, status, found_at, rank) VALUES ($1, $2, $3, 'new', $4, $5) ON CONFLICT (url) DO NOTHING RETURNING url`,
         [url, pref, theme, Date.now(), rank + (big ? 0 : 100) + bonus]);
       found += ins.length;

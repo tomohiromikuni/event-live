@@ -20,6 +20,7 @@ import { syncVenueFloors } from '@/lib/venueFloor';
 import { addDays, todayJST } from '@/lib/dates';
 import { liveCalendarStep } from '@/lib/collect/liveCalendar';
 import { fanCalendarStep } from '@/lib/collect/fanCalendar';
+import { arenaCalendarStep } from '@/lib/collect/arenaCalendar';
 import { goodsFindStep } from '@/lib/collect/goodsFind';
 
 export const dynamic = 'force-dynamic';
@@ -44,6 +45,7 @@ const JOBS: { key: string; everyMin: number; run: () => Promise<unknown> }[] = [
   { key: 'police', everyMin: 30, run: () => policeStep() }, // 直前（1週間前〜当日）の公式サイト・PDFの読み直し
   { key: 'police_search', everyMin: 30, run: () => policeSearchStep() }, // 警察のお知らせにだけ載っているイベントの公式サイトを探して掲載へ（1件・約5円）
   { key: 'live_cal2', everyMin: 24 * 60, run: () => liveCalendarStep() }, // ドーム・武道館の公演とサッカー日本代表戦を公式カレンダーから（0円・2026-12-28）
+  { key: 'arena_cal', everyMin: 24 * 60, run: () => arenaCalendarStep() }, // 大きなアリーナの公式の予定表から、ライブのページを作る（0円・2027-01-01）
   { key: 'fan_cal', everyMin: 24 * 60, run: () => fanCalendarStep() }, // にじさんじ・ホロライブ・ミュージカル『刀剣乱舞』の公式日程から（0円・2026-12-28）
   { key: 'goods_find', everyMin: 30, run: () => goodsFindStep() }, // 公式のグッズの商品名（1件 約5〜10円・この機能の月の上限600円）
   { key: 'translate', everyMin: 30, run: () => translatePending(3) },

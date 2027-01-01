@@ -90,6 +90,7 @@ export const VENUES = {
   // 2026-12-28 に追加（VTuber・2.5次元の公式日程から・lib/collect/fanCalendar.ts）。lat が 0 のものは、ページを作るときに住所から探す
   garden: { venue: '東京ガーデンシアター', pref: '東京都', city: '江東区', address: '東京都江東区有明2-1-6', lat: 35.638543, lng: 139.792928, src: 'https://www.shopping-sumitomo-rd.com/tokyo_garden_theater/', parking: '', notice: '', toilet: '' },
   messe: { venue: '幕張メッセ', pref: '千葉県', city: '千葉市美浜区', address: '千葉県千葉市美浜区中瀬2-1', lat: 35.64717, lng: 140.03413, src: 'https://www.m-messe.co.jp/', parking: '', notice: '', toilet: '' },
+  yoyogi: { venue: '国立代々木競技場 第一体育館', pref: '東京都', city: '渋谷区', address: '東京都渋谷区神南2-1-1', lat: 35.66753, lng: 139.70029, src: 'https://www.jpnsport.go.jp/yoyogi/event/', parking: '', notice: '', toilet: '' }, // 予定表から自動で（lib/collect/arenaCalendar.ts・2027-01-01）
   sundome: { venue: 'サンドーム福井', pref: '福井県', city: '越前市', address: '福井県越前市瓜生町5-1-1', lat: 0, lng: 0, src: '', parking: '', notice: '', toilet: '' },
   skyexpo: { venue: 'Aichi Sky Expo（愛知県国際展示場）', pref: '愛知県', city: '常滑市', address: '愛知県常滑市セントレア5-10-1', lat: 0, lng: 0, src: '', parking: '', notice: '', toilet: '' },
 } satisfies Record<string, V>;
