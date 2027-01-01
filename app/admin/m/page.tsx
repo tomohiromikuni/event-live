@@ -162,7 +162,7 @@ export default async function AdminMobile() {
 
       <section className="am-card am-xday">
         <div className="am-xhead"><span className="am-label">📣 本日の投稿（X）</span><span className="am-xcount">{xDrafts.length ? `${xDrafts.length}件` : 'なし'}{xPosted > 0 && <small>・済 {xPosted}</small>}</span></div>
-        {xDrafts.length === 0 && <p className="am-sub">朝6時・夕方15時ごろに自動でできます</p>}
+        {xDrafts.length === 0 && <p className="am-sub">朝6時・昼11時・夕方15時ごろに自動でできます</p>}
         <p className="am-xquota">きょうは <b>あと{xLeft}件</b> 出せます<small>（X の上限は1日{X_DAY}件・出した {xPosted}件）</small></p>
         {xLeft === 0 && <p className="am-sub">今日の分はここまでです。続きは明日どうぞ</p>}
         {xMust.length > 0 && <><p className="am-xsec must">⭐ まず出す {xMust.length}件<small>上から順に・30分に5件まで</small></p>{xMust.map(xRow)}</>}

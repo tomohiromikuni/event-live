@@ -416,9 +416,9 @@ export async function buildDrafts(opts: { liveMinUsers: number; liveGapMin: numb
       capLeft--;
     }
   }
-  // 明日のライブ・試合（夕方）：ほかの案内の数に入れず、大晦日・元日も必ず作る（運営者の依頼 2026-12-31）。続きの公演は、3日以内のものか、今日が休みで明日からまた始まるときだけ
+  // 明日のライブ・試合（昼の11時から＝前の日の昼に出した T.M.Revolution がよく見られた・運営者 2027-01-01・v31.7）：ほかの案内の数に入れず、大晦日・元日も必ず作る（運営者の依頼 2026-12-31）。続きの公演は、3日以内のものか、今日が休みで明日からまた始まるときだけ
   const off = await floorsOff(q).catch(() => new Set<string>());
-  if (h >= 15 && h < 22) {
+  if (h >= 11 && h < 22) {
     const all = (await q<Ev>(`${EV_SELECT} AND e.status = 'scheduled' AND ${notStopped('$1')} AND e.start_date <= $1 AND e.end_date >= $1`, [tomorrow]))
       .filter((e) => queueFor(e) === 'gate' && isHallGenre({ ...e, venue_name: e.venue_name ?? '' }) && !closedOn(e.time_text, tomorrow) && !noShow(e, tomorrow)
         && (e.start_date === tomorrow || spanDays(e.start_date, e.end_date) <= 3 || closedOn(e.time_text, today) || noShow(e, today)));
@@ -525,7 +525,7 @@ async function fillPool(out: Draft[], today: string, h: number, dayStart: number
 export const X_DAY = 50, X_MUST = 20;
 /**
  * 下書きを「いま出すべき順」に並べる（現地の投稿は別の枠なので入れない）。点数が大きいほど先。
- * 中止・延期 ＞ 終わるころ・入場1時間前・もうすぐ始まる（時間が決まっている）＞ 今日のライブ・試合 ＞ 駅伝など日にちの決まった行事 ＞ 三が日の有名な寺社 ＞ 明日のライブ・試合（夕方から上へ）＞ ほか（大型・都市・閲覧の多い順）。
+ * 中止・延期 ＞ 終わるころ・入場1時間前・もうすぐ始まる（時間が決まっている）＞ 今日のライブ・試合 ＞ 駅伝など日にちの決まった行事 ＞ 三が日の有名な寺社 ＞ 明日のライブ・試合（昼の11時から上へ）＞ ほか（大型・都市・閲覧の多い順）。
  * 文はいまの段階に合わせて作り直す（開演をすぎたのに「本日○時開演」と出さない）。もう終わったものは外す。
  */
 export async function rankDrafts(nowMs = Date.now()): Promise<Map<number, { score: number; timely: boolean; text: string }>> {
@@ -546,7 +546,7 @@ export async function rankDrafts(nowMs = Date.now()): Promise<Map<number, { scor
     if (r.kind === 'status') { score = 1000; timely = true; }
     else if (r.kind === 'home') { score = 950; timely = true; }
     else if (r.kind === 'gate') { score = 920; timely = true; }
-    else if (r.kind === 'pre') score = hall ? (h >= 15 ? 720 : 560) : fixed ? (h >= 15 ? 715 : 650) : Math.max(0, score - 40);
+    else if (r.kind === 'pre') score = hall ? (h >= 11 ? 720 : 560) : fixed ? (h >= 15 ? 715 : 650) : Math.max(0, score - 40);
     else {
       if (r.kind === 'today') {
         if (overForX(e, today) || timed.has(e.id)) continue; // 入場1時間前・終わるころの下書きがあるときは、そちらだけ
