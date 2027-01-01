@@ -238,13 +238,15 @@ export async function gatePlan(today = todayJST()): Promise<{ e: Ev; at: number;
  * 終わりの時刻は公式に無いことが多いので、文に「○時に終わる」とは書かない。1日2回公演はそれぞれ・年越しライブは0時をすぎてから
  */
 export const HOME_DAILY = 8;
+/** ライブ・コンサート・舞台（試合以外）：「前日・当日・終了後」の3回をセットで必ず出す（運営者の依頼 2027-01-01・v32.3） */
+const isLiveX = (e: Ev) => e.genre_slug !== 'sports' && hallPage({ ...e, venue_name: e.venue_name ?? '' });
 export function homeText(e: Ev, day: string, n = 0) {
   const st = homeShops({ ...e, venue_name: e.venue_name ?? '' }).filter((s) => s.startsWith('q:st:')).map((s) => s.slice(5));
   const see = `${st.length ? `${st.join('・')}や` : ''}会場の出口の混雑状況`;
   return together(e, turn(day, n, 6), { when: '帰りの混雑情報はこちら！', to: 'これから帰る方へ。', see, tell: '先に出たら', tags: goodsTags({ ...e, venue_name: e.venue_name ?? '' }) });
 }
 /** 「終わるころ」の予定（at＝ページが「帰り」に切り替わる時刻）。昨日始まって0時をすぎるものも */
-export async function homePlan(today = todayJST()): Promise<{ e: Ev; at: number; to: number; day: string }[]> {
+export async function homePlan(today = todayJST(), everyLive = false): Promise<{ e: Ev; at: number; to: number; day: string }[]> {
   const y = addDays(today, -1), t0 = Date.parse(`${today}T00:00:00+09:00`);
   const rows = await q<Ev>(`${EV_SELECT} AND e.status = 'scheduled' AND e.start_date <= $1 AND e.end_date >= $2`, [today, y]);
   const stopped = new Set((await q<{ id: number; day: string }>(`SELECT e.id, d.day FROM events e CROSS JOIN (VALUES ($1::text), ($2::text)) AS d(day) WHERE e.official = 1 AND NOT ${notStopped('d.day')}`, [today, y])).map((r) => `${r.id}:${r.day}`));
@@ -253,7 +255,7 @@ export async function homePlan(today = todayJST()): Promise<{ e: Ev; at: number;
   const ids = [...new Map(list.map((x) => [x.e.id, x.e])).values()];
   if (ids.length <= HOME_DAILY) return list;
   const top = new Set((await scoreEvents(ids)).slice(0, HOME_DAILY).map((x) => x.e.id));
-  return list.filter((x) => top.has(x.e.id));
+  return list.filter((x) => top.has(x.e.id) || (everyLive && isLiveX(x.e)));
 }
 
 /**
@@ -268,14 +270,14 @@ export async function endInfo(e: Ev, day: string, at: number): Promise<{ officia
     .map((x) => ({ ...x, people: Number(x.people), created_at: Number(x.created_at) }));
   return { official: s.official, got: endOf(list, s) };
 }
-export function endText(e: Ev, got: { at: number; n: number } | null, day: string, n = 0): string {
-  const w = e.genre_slug === 'sports' ? '試合' : '公演', i = turn(day, n, 2), head = headOf(e), url = link(e, 'x_auto'), t = goodsTags({ ...e, venue_name: e.venue_name ?? '' });
-  const use = ['迎えに来る人や、次に行く人の参考になります。', `次の${w}に行く人の参考になります。`];
-  const body = got && got.n > 1 ? [`終わった時間は ${hmOf(got.at)}ごろ（来場者${got.n}人の投稿）`, 'ちがっていたら、ページで教えてください！']
-    : got ? [`「${hmOf(got.at)}ごろ終わった」と投稿がありました。`, `${w}に行かれた方へ。合っていますか？\nページで教えてください！`]
-    : [['終わった時間を教えてください！', `${w}に行かれた方へ。\n何時ごろ終わったか、ページで時刻を選ぶだけ！`], [`${w}に行かれた方へ。`, '何時ごろ終わったか、ページで教えてください！']][i];
-  const make = (u: string, k: number) => [head, '', body[0], '', body[1], ...(u ? [u] : []), '', url, t.slice(0, k).join(' ')].join('\n');
-  return [make(use[i], 5), make(use[i], 3), make('', 3), make('', 2)].find((x) => xLength(x) <= DRAFT_LIMIT) ?? composePost([head, body[0], body[1]], url, t.slice(0, 2), DRAFT_LIMIT);
+export function endText(e: Ev, got: { at: number; n: number } | null): string {
+  const w = e.genre_slug === 'sports' ? '試合' : '公演', head = headOf(e), url = link(e, 'x_auto'), t = goodsTags({ ...e, venue_name: e.venue_name ?? '' });
+  const use = '次に行く人の参考になります。', thanks = 'ご協力よろしくお願い致します。';
+  const [top, ask] = got && got.n > 1 ? [`終わった時間は ${hmOf(got.at)}ごろです（来場者${got.n}人の投稿）`, 'ちがっていたら、ページで教えてください🙇‍♂️']
+    : got ? [`${w}に行かれた方へ。\n「${hmOf(got.at)}ごろ終わった」と投稿がありました`, '合っているか、ページで教えてください🙇‍♂️']
+    : [`${w}に行かれた方へ。\n終わった時間を教えてください🙇‍♂️`, '何時ごろ終わったか、ページで時刻を選ぶだけです。']; // 運営者の見本（2027-01-01）
+  const make = (rest: string[], k: number) => [head, top, '', ask, ...rest, url, t.slice(0, k).join(' ')].join('\n');
+  return [make([use, thanks], 5), make([use, thanks], 3), make([use], 3), make([], 2)].find((x) => xLength(x) <= DRAFT_LIMIT) ?? composePost([head, top, ask], url, t.slice(0, 2), DRAFT_LIMIT);
 }
 
 function statusText(e: Ev) {
@@ -421,14 +423,17 @@ export async function buildDrafts(opts: { liveMinUsers: number; liveGapMin: numb
 
   // ライブ・試合：終わるころ（ページが「帰り」に切り替わる10分前から1時間のあいだに1回）
   let hn = 0;
-  for (const { e, at, to, day } of await homePlan(today)) {
+  for (const { e, at, day } of await homePlan(today)) {
     const gone = Date.now() - at;
     if (gone >= -10 * 60_000 && gone < 60 * 60_000) out.push({ event_id: e.id, kind: 'home', text: homeText(e, day, hn), dedupe_key: `home:${e.id}:${at}`, snapshot: '' });
-    if (gone >= 0 && Date.now() < to) { // 終わった時間を教えてもらうお願い
-      const x = await endInfo(e, day, at);
-      if (x && (x.got || gone >= (x.official ? 30 : 45) * 60_000)) out.push({ event_id: e.id, kind: 'end', text: endText(e, x.got, day, hn), dedupe_key: `end:${e.id}:${at}`, snapshot: JSON.stringify({ day, at }) });
-    }
     hn++;
+  }
+  // 終わった時間を教えてもらうお願い（ライブは全部・試合は大きいものだけ）
+  for (const { e, at, to, day } of await homePlan(today, true)) {
+    const gone = Date.now() - at;
+    if (gone < 0 || Date.now() >= to) continue;
+    const x = await endInfo(e, day, at);
+    if (x && (x.got || gone >= (x.official ? 30 : 45) * 60_000)) out.push({ event_id: e.id, kind: 'end', text: endText(e, x.got), dedupe_key: `end:${e.id}:${at}`, snapshot: JSON.stringify({ day, at }) });
   }
 
   // フェス・大きな展示場の催し：開催中は毎朝1回、投稿の呼びかけ（7日に1回の決まりは使わない）
@@ -454,6 +459,15 @@ export async function buildDrafts(opts: { liveMinUsers: number; liveGapMin: numb
       out.push({ event_id: e.id, kind: 'pre', text: preText(e, today, n++, off), dedupe_key: `pre:${e.id}:${e.start_date === tomorrow ? e.start_date : tomorrow}`, snapshot: FEST_MARK });
   }
   const preKeys = out.filter((d) => d.kind === 'pre').map((d) => d.dedupe_key);
+  // 今日のライブ：当日案内を必ず（前日・当日・終了後のセット・ほかの案内の数に入れない・v32.3）
+  if (h >= 6 && h < 21) {
+    const all = (await q<Ev>(`${EV_SELECT} AND e.status = 'scheduled' AND ${notStopped('$1')} AND e.start_date <= $1 AND e.end_date >= $1`, [today]))
+      .filter((e) => isLiveX(e) && !closedOn(e.time_text, today) && !noShow(e, today) && !overForX(e, today) && !out.some((d) => d.kind === 'today' && d.event_id === e.id));
+    for (const { e } of await scoreEvents(all)) {
+      const text = dayText(e, today, out.length, off);
+      if (text) out.push({ event_id: e.id, kind: 'today', text, dedupe_key: `today:${e.id}:${today}`, snapshot: FEST_MARK });
+    }
+  }
   const done = new Set(out.filter((d) => d.kind === 'today').map((d) => d.event_id)); // 上で作ったものは、ふつうの当日案内を重ねない
 
   // 大晦日：今日開催のもの（期間14日以内）を全部、朝から一度に出す（運営者の依頼 2026-12-31。40件の上限・7日に1回の決まりは使わない）
@@ -549,10 +563,36 @@ async function fillPool(out: Draft[], today: string, h: number, dayStart: number
 }
 
 /** 下書きに控えた公演（日・時間帯のはじめ）から、いまの投稿に合わせた「終わった時間」の文 */
-async function endDraft(e: Ev, snapshot: string, n: number): Promise<string | null> {
+async function endDraft(e: Ev, snapshot: string): Promise<string | null> {
   let s: { day?: string; at?: number } = {}; try { s = JSON.parse(snapshot || '{}'); } catch { /* 古い形 */ }
   const x = s.day && s.at ? await endInfo(e, s.day, s.at) : null;
-  return x ? endText(e, x.got, s.day!, n) : null;
+  return x ? endText(e, x.got) : null;
+}
+
+/**
+ * スマホの管理ページの「🎤 ライブの3回セット」：今日と明日のライブごとに、前日・当日・終了後を X に出したか。
+ * posted＝出した・draft＝下書きあり・none＝出していない（出す時間がすぎた）・later＝これから（at＝目安の時刻）・unknown＝開演時刻が未確認なので終了後は出ない
+ */
+export type SetState = { s: 'posted' | 'draft' | 'none' | 'later' | 'unknown'; at?: number };
+export async function liveSets(nowMs = Date.now()): Promise<{ id: number; name: string; tomorrow: boolean; pre: SetState; day: SetState; end: SetState }[]> {
+  const today = todayJST(nowMs), tomorrow = addDays(today, 1), t0 = Date.parse(`${today}T00:00:00+09:00`), D = 86400_000, res = [];
+  for (const d of [today, tomorrow]) {
+    const evs = (await q<Ev>(`${EV_SELECT} AND e.status = 'scheduled' AND ${notStopped('$1')} AND e.start_date <= $1 AND e.end_date >= $1`, [d])).filter((e) => isLiveX(e) && !closedOn(e.time_text, d) && !noShow(e, d));
+    if (!evs.length) continue;
+    const t = d === today ? t0 : t0 + D;
+    const posts = await q<{ event_id: number; kind: string; status: string; at: number }>(`SELECT event_id, kind, status, GREATEST(COALESCE(posted_at, 0), created_at) AS at FROM sns_posts
+      WHERE event_id IN (${evs.map((e) => e.id).join(',')}) AND status IN ('draft', 'posted') AND GREATEST(COALESCE(posted_at, 0), created_at) >= $1`, [t - D]);
+    for (const e of evs) {
+      const of = (kinds: string[], from: number): SetState['s'] => { const l = posts.filter((p) => p.event_id === e.id && kinds.includes(p.kind) && Number(p.at) >= from); return l.some((p) => p.status === 'posted') ? 'posted' : l.length ? 'draft' : 'none'; };
+      const wins = homeWindowsOf({ ...e, venue_name: e.venue_name ?? '' }, d), at = wins.length ? wins[wins.length - 1][0] + 45 * 60_000 : 0;
+      const pre = of(['pre', 'new'], t - D), day = d === today ? of(['today', 'gate', 'again'], t) : 'none', end = d === today ? of(['end'], t) : 'none';
+      res.push({ id: e.id, name: e.name, tomorrow: d === tomorrow,
+        pre: pre === 'none' && d === tomorrow && nowMs < t0 + 11 * 3600_000 ? { s: 'later' as const, at: t0 + 11 * 3600_000 } : { s: pre },
+        day: day === 'none' && nowMs < t + 6 * 3600_000 ? { s: 'later' as const, at: t + 6 * 3600_000 } : { s: day },
+        end: end !== 'none' ? { s: end } : !at ? { s: 'unknown' as const } : nowMs < at + 15 * 60_000 ? { s: 'later' as const, at } : { s: 'none' as const } });
+    }
+  }
+  return res;
 }
 
 /** X の無料アカウントで1日に出せる数と、スマホの管理ページで「まず出す」数（運営者の依頼 2027-01-01） */
@@ -565,7 +605,7 @@ export const X_DAY = 50, X_MUST = 20;
 export async function rankDrafts(nowMs = Date.now()): Promise<Map<number, { score: number; timely: boolean; text: string }>> {
   const today = todayJST(nowMs), h = new Date(nowMs + 9 * 3600_000).getUTCHours(), t0 = Date.parse(`${today}T00:00:00+09:00`), res = new Map<number, { score: number; timely: boolean; text: string }>();
   const rows = await q<{ id: number; event_id: number; kind: SnsKind; text: string; snapshot: string }>(`SELECT id, event_id, kind, text, snapshot FROM sns_posts WHERE status = 'draft' AND kind <> 'live'
-    AND (kind NOT IN ('pre', 'today') OR created_at >= $1) AND (kind NOT IN ('gate', 'home', 'end') OR created_at >= $2)`, [t0, nowMs - 90 * 60_000]);
+    AND (kind NOT IN ('pre', 'today') OR created_at >= $1) AND (kind NOT IN ('gate', 'home') OR created_at >= $2) AND (kind <> 'end' OR created_at >= $3)`, [t0, nowMs - 90 * 60_000, nowMs - 120 * 60_000]);
   if (!rows.length) return res;
   const ids = [...new Set(rows.map((r) => r.event_id))], evs = new Map((await q<Ev>(`${EV_SELECT} AND e.id IN (${ids.map((_, i) => `$${i + 1}`).join(', ')})`, ids)).map((e) => [e.id, e]));
   const base = new Map((await scoreEvents([...evs.values()])).map((x) => [x.e.id, Math.min(400, x.score)]));
@@ -583,7 +623,7 @@ export async function rankDrafts(nowMs = Date.now()): Promise<Map<number, { scor
     else if (r.kind === 'home' || r.kind === 'end') {
       if (last.get(e.id) !== r.id) continue;
       score = r.kind === 'end' ? 960 : 950; timely = true;
-      if (r.kind === 'end') text = await endDraft(e, r.snapshot, r.id) ?? text; // 開いたときの投稿に合わせる
+      if (r.kind === 'end') text = await endDraft(e, r.snapshot) ?? text; // 開いたときの投稿に合わせる
     }
     else if (r.kind === 'gate') { score = 920; timely = true; }
     else if (r.kind === 'pre') score = hall ? (h >= 11 ? 720 : 560) : fixed ? (h >= 15 ? 715 : 650) : Math.max(0, score - 40);

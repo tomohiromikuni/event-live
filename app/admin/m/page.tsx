@@ -14,7 +14,7 @@ import { XPostLink } from '@/components/admin/XPostLink';
 import StoryButton from '@/components/admin/StoryButton';
 import { STORY_COLS, storyOf, type StoryRow } from '@/lib/sns/story';
 import { showTimes, startsSoon } from '@/lib/gateFirst';
-import { closedOn, gatePlan, homePlan, hotAgain, rewordDrafts, KIND_LABEL, rankDrafts, X_DAY, X_MUST } from '@/lib/sns/compose';
+import { closedOn, gatePlan, homePlan, hotAgain, liveSets, rewordDrafts, KIND_LABEL, rankDrafts, X_DAY, X_MUST } from '@/lib/sns/compose';
 import { BubbleMark } from '@/components/Logo';
 import { GscSummary, indexRequestState, SC_HOME } from '../IndexRequests';
 import MIndexList from './MIndexRow';
@@ -110,6 +110,8 @@ export default async function AdminMobile() {
   // これからできる「入場1時間前」の投稿（いつ見ればよいか分かるように・2026-12-29）
   const gates = (await gatePlan(today).catch(() => [])).filter((g) => g.at - Date.now() > 75 * 60_000);
   const homes = (await homePlan(today).catch(() => [])).filter((g) => g.at - Date.now() > 10 * 60_000); // これからできる「終わるころ」の投稿（2026-12-31）
+  const sets = await liveSets().catch(() => []); // ライブごとの「前日・当日・終了後」（運営者の依頼 2027-01-01）
+  const setMark = (x: (typeof sets)[number]['pre']) => (x.s === 'posted' ? '✅' : x.s === 'draft' ? '📝' : x.s === 'later' ? `${hm(x.at!)}〜` : x.s === 'unknown' ? '未確認' : '—');
   const again = await hotAgain().catch(() => []); // よく見られているものを、もう一度 X に（運営者の依頼 2026-12-31）
   const xRow = (d: (typeof xDrafts)[number]) => (
           <div key={d.id} className={`am-xrow${d.soon ? ' soon' : ''}`}>
@@ -168,6 +170,9 @@ export default async function AdminMobile() {
         {xMust.length > 0 && <><p className="am-xsec must">⭐ まず出す {xMust.length}件<small>上から順に・30分に5件まで</small></p>{xMust.map(xRow)}</>}
         {xMust.length === 0 && mustDone > 0 && <p className="am-xsec must">✅ まず出す分は、ぜんぶ出しました</p>}
         {xRest.length > 0 && <details className="am-xrest"><summary>✋ 自分で選ぶ（候補 {xRest.length}件）</summary><p className="am-sub">{Math.max(0, xLeft - xMust.length) ? `この中から、あと${Math.min(xRest.length, xLeft - xMust.length)}件まで出せます` : '上の分で、今日の上限になります'}</p>{xRest.map(xRow)}</details>}
+        {sets.length > 0 && <details className="am-gates am-sets"><summary>🎤 ライブの3回セット（前日・当日・終了後）{sets.length}件</summary>
+          <table><thead><tr><th>ライブ</th><th>前日</th><th>当日</th><th>終了後</th></tr></thead><tbody>{sets.map((x) => <tr key={`${x.id}-${x.tomorrow}`}><td>{x.tomorrow && <small>明日</small>}{x.name}</td><td>{setMark(x.pre)}</td><td>{setMark(x.day)}</td><td>{setMark(x.end)}</td></tr>)}</tbody></table>
+          <p>✅ 出した・📝 下書きあり・— 出していません・時刻は下書きが出る目安・未確認＝開演時刻が分からず、終了後は出ません</p></details>}
         {gates.length > 0 && <details className="am-gates"><summary>⏰ 入場1時間前の投稿：つぎは {hm(gates[0].at - 60 * 60e3)}ごろ（のこり{gates.length}件）</summary><ul>{gates.map((g) => <li key={g.e.id}><b>{hm(g.at - 60 * 60e3)}ごろ</b> {g.e.name}</li>)}</ul></details>}
         {homes.length > 0 && <details className="am-gates"><summary>🚶 終わるころの投稿：つぎは {hm(homes[0].at)}ごろ（のこり{homes.length}件）</summary><ul>{homes.map((g) => <li key={`${g.e.id}-${g.at}`}><b>{hm(g.at)}ごろ</b> {g.e.name}</li>)}</ul><p>そのあと「終わった時間を教えてください」の下書きも出ます（だれかが時刻を投稿したとき。無ければ45分ほどあと）</p></details>}
         {again.length > 0 && <div className="am-again">

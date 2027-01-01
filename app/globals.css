@@ -2324,6 +2324,7 @@ button.gi-r { cursor: pointer; } .gi-r > i { font-style: normal; flex: none; }
 .gd-so .gi-any { width: 100%; min-height: 44px; margin-top: 8px; border: 2px solid #b9b3a6; border-radius: 10px; background: #fff; color: #5b556e; font: inherit; font-weight: 700; font-size: 13px; } .gi-any:disabled { color: #15803d; }
 .gi-h { margin-top: 12px; } .gi-h ul { list-style: none; margin: 0; padding: 0; } .gi-h li + li { border-top: 1px solid #f6d9d5; } .gi-h li > span:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; } .gi-h .gi-o { width: 100%; margin: 0; }
 .gi-h .gd-v b { white-space: nowrap; font-size: 12.5px; padding: 3px 10px; } .gi-h .gd-v b.out { background: #b91c1c; } .gi-h .gd-v b.may { background: #fff; color: #9a3412; box-shadow: inset 0 0 0 1.5px #c2703a; }
+.am-sets table { width: 100%; border-collapse: collapse; font-size: 12px; } .am-sets th, .am-sets td { padding: 6px 3px; border-bottom: 1px solid #eadfcd; text-align: center; width: 17%; } .am-sets th:first-child, .am-sets td:first-child { text-align: left; width: 49%; } .am-sets td small { margin-right: 4px; color: #d91e63; }
 .am-gates { margin: 4px 0 8px; font-size: 13px; font-weight: 700; line-height: 1.5; } .am-gates summary { cursor: pointer; padding: 6px 0; } .am-gates ul { margin: 2px 0 0; padding: 0; list-style: none; } .am-gates li { padding: 3px 0; }
 /* 帰りの混雑（v24.7・終わるころだけページのいちばん上） */
 .hm-h { margin: -12px -14px 4px; padding: 10px 14px; background: #ffe08a; border-bottom: 2px solid var(--ink); border-radius: 13.5px 13.5px 0 0; }
