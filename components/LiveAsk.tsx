@@ -1,4 +1,5 @@
 'use client';
+import Ico from '@/components/Ico';
 import { useState } from 'react';
 import { askFirst } from './FirstPost';
 import AskSlot, { tellAsked } from './AskSlot';
@@ -15,7 +16,7 @@ const Q: Record<Kind, [string, string]> = {
 export default function LiveAsk({ kind, eventId, event, word, late = 0, onPosted }: { kind: Kind; eventId: number; event: string; word: '公演' | '試合'; /** 開演の時刻から何分たったか（まだ来ていない分は出さない） */ late?: number; onPosted: (r: GoodsReport) => void }) {
   const [busy, setBusy] = useState(false), [err, setErr] = useState(''), [mine, setMine] = useState<GoodsReport | null>(null), [thanks, setThanks] = useState(false);
   const what = kind === 'start' && word === '試合' ? '試合の始まり' : Q[kind][1];
-  const opts = kind === 'open' ? [{ n: 0, t: '🚪 入場が始まった' }] : [...LATES.filter((n) => !n || n <= late + 3), ...(late < 90 ? [NOT_YET] : [])].map((n) => ({ n, t: lateLabel(n) }));
+  const opts = kind === 'open' ? [{ n: 0, t: '入場が始まった' }] : [...LATES.filter((n) => !n || n <= late + 3), ...(late < 90 ? [NOT_YET] : [])].map((n) => ({ n, t: lateLabel(n) }));
   async function send(n: number) {
     if (busy || !(await askFirst())) return;
     setBusy(true); setErr('');
@@ -28,7 +29,7 @@ export default function LiveAsk({ kind, eventId, event, word, late = 0, onPosted
   return (
     <div className="la">
       <p className="la-q"><b>{kind === 'start' && word === '試合' ? '試合は、何分遅れで始まりましたか？' : Q[kind][0]}</b></p>
-      <div className={kind === 'open' ? 'one' : undefined}>{opts.map((o) => <button key={o.n} type="button" disabled={busy} aria-pressed={mine?.people === o.n} onClick={() => void send(o.n)}>{o.t}</button>)}</div>
+      <div className={kind === 'open' ? 'one' : undefined}>{opts.map((o) => <button key={o.n} type="button" disabled={busy} aria-pressed={mine?.people === o.n} onClick={() => void send(o.n)}>{kind === 'open' && <><Ico n="gate" /> </>}{o.t}</button>)}</div>
       {mine && <p className="la-ok">✅ 「{stepLabel(mine)}」で投稿しました</p>}
       {err && <p className="gd-err" role="alert">{err}</p>}
       {thanks && mine && <PostedSheet event={event} what={what} r={mine} label={stepLabel(mine)} onClose={() => { setThanks(false); tellAsked(kind === 'open' ? 'gate' : kind); }} />}

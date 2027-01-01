@@ -1,4 +1,5 @@
 'use client';
+import Ico from '@/components/Ico';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { askFirst } from './FirstPost';
@@ -126,7 +127,7 @@ export default function HomeCard({ eventId, floor, shops: every, windows, initia
         <div className="sheet-backdrop hm-bk" onClick={() => setGate('')} />
         <div className="sheet hm hm-g" ref={box} role="dialog" aria-modal="true" aria-label={`${gate}の混み具合`}>
           <div className="sheet-xbar"><button type="button" className="sheet-x" aria-label="閉じる" onClick={() => setGate('')}>✕</button></div>
-          <span className="fl-badge">{floorLabel(at1.floor, true)}</span><h3>🚪 {gate}</h3>
+          <span className="fl-badge">{floorLabel(at1.floor, true)}</span><h3><Ico n="exit" /> {gate}</h3>
           {gc && <p className={`hm-now${gc.stale ? ' old' : ''}`} style={gc.stale ? undefined : { background: levelColor(gc.report.level) }}><b>{gc.stale && '⚠️ '}{gc.report.label}</b><small>{gc.people && <strong>{gc.people}</strong>}{gc.stale ? '' : `${gc.count}人の投稿・`}{relTime(gc.report.created_at, now)}</small></p>}
           {easy && <p className="hm-easy">いま空いている出口：{easy.g.name}（{easy.c.report.label}）</p>}
           {gateOk ? <PostedLine onOpen={() => { setLast(exShop(gate)); setThanks(true); setGate(''); }} /> : gc?.report.value !== 'long' && <p className="hm-any big">いま見た状況をタップ</p>}
@@ -147,7 +148,7 @@ export default function HomeCard({ eventId, floor, shops: every, windows, initia
         const out = shop === OUT_SHOP, w = homeOf(shop)!;
         return (
           <div key={shop} className="hm-r">
-            <p className="hm-t"><b><span aria-hidden>{w.icon}</span> {out ? w.title : shop.slice(5)}</b>{out && gates.length > 0 && <span className="gd-n">{gates.length}か所</span>}</p>
+            <p className="hm-t"><b><span aria-hidden><Ico n={w.icon} /></span> {out ? w.title : shop.slice(5)}</b>{out && gates.length > 0 && <span className="gd-n">{gates.length}か所</span>}</p>
             {out && gates.length > 0 && <><p className="hm-names">{gates.map((g) => <span key={g.name}>{g.name}</span>)}</p>
               <button type="button" className="hm-see" onClick={() => setMap(true)}>🗺️ 出口の場所を図で見る ›</button></>}
             <p className="hm-kinds" aria-label="出る様子">{GOODS_OPTIONS.map((o) => <span key={o.value}><u style={{ background: levelColor(o.level) }} />{homeLabel(shop, o.value)}</span>)}</p>
@@ -163,12 +164,12 @@ export default function HomeCard({ eventId, floor, shops: every, windows, initia
     <Box className={cards ? 'hm-cards' : `gd hm${rows.some((x) => isHot(x.c)) || byGate.some((x) => isHot(x.c)) ? ' hot' : ''}`} {...(cards ? {} : { 'aria-labelledby': 'home-h' })}>
       {cards ? rows.map((x, i) => <AskSlot key={x.shop} to={x.shop}><div className="gd hm">{inner(x)}</div>{(last ? x.shop === last : i === 0) && after}</AskSlot>
 ) : <>
-        <div className="hm-h"><h2 id="home-h"><span aria-hidden>🚶</span> 帰りの混雑</h2><p>いまの様子をタップで知らせ合えます</p></div>
+        <div className="hm-h"><h2 id="home-h"><span aria-hidden><Ico n="home" /></span> 帰りの混雑</h2><p>いまの様子をタップで知らせ合えます</p></div>
         {rows.map((x) => {
           const { shop, c } = x, out = shop === OUT_SHOP;
           return (
             <div key={shop} className={`hm-r${isHot(c) ? ' hot' : ''}`}>
-              <p className="hm-t"><b><span aria-hidden>{homeOf(shop)!.icon}</span> {out ? homeOf(shop)!.title : shop.slice(5)}</b>
+              <p className="hm-t"><b><span aria-hidden><Ico n={homeOf(shop)!.icon} /></span> {out ? homeOf(shop)!.title : shop.slice(5)}</b>
                 {c ? <span className="gd-v">{c.stale ? <b className="old">⚠️ {c.report.label}</b> : <b style={{ background: levelColor(c.report.level) }}>{c.report.label}</b>}<small>{c.up && '📈 '}{c.people && <strong>{c.people}・</strong>}{c.stale ? '' : `${c.count}人の投稿・`}{relTime(c.report.created_at, now)}{c.lasting && `・${c.lasting}続く`}</small></span> : !(out && byGate.length) && <NoLine list={list} shop={shop} now={now} />}</p>
               {inner(x)}
             </div>

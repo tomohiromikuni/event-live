@@ -1,4 +1,5 @@
 'use client';
+import Ico from '@/components/Ico';
 import { askFirst } from './FirstPost';
 import { useState, type Dispatch, type SetStateAction } from 'react';
 import { useRouter } from 'next/navigation';
@@ -128,7 +129,7 @@ export default function GoodsSold({ eventId, shop, items, link, tip, pickOnly, l
   return (
     <>
       {sold.length > 0 && (
-        <div className="gi-h"><h3>🏷️ 売り切れの報告</h3><ul>{(more ? sold : sold.slice(0, 5)).map((x) => {
+        <div className="gi-h"><h3><Ico n="soldout" /> 売り切れの報告</h3><ul>{(more ? sold : sold.slice(0, 5)).map((x) => {
           const s = st.get(x.name)!;
           return <li key={x.name}><span>{x.name}</span>{pill(x.name)}
             {s.opts.length > 0 && !/^全/.test(s.label) && <p className="gi-o">{s.opts.map((o) => <i key={o.name} className={o.n > 1 ? undefined : 'w'}>{o.name}{o.n > 1 ? '' : 'かも'}</i>)}</p>}{me(x)}</li>;
@@ -139,7 +140,7 @@ export default function GoodsSold({ eventId, shop, items, link, tip, pickOnly, l
       {active && (
         <AskSlot to={ask ? 'sold' : undefined}><div className="gd-so">
           <div className="gd-sr" hidden={ask && items.length > 0}><p><b>グッズの売り切れ</b><small>{total ? <><strong>{total.n}人が投稿</strong>・{relTime(total.at, now)}{!sold.length && <><br />どの商品かは、まだ分かりません</>}</> : '見かけたら教えてください'}</small></p>
-            <button type="button" disabled={busy} aria-expanded={opened} onClick={() => { if (last && !items.length) setThanks(true); else if (!opened && !items.length) void sendAny().then((id) => { if (id) setOpened(true); }); else setOpened(!opened); }}><span aria-hidden>🏷️</span>売り切れあり</button></div>
+            <button type="button" disabled={busy} aria-expanded={opened} onClick={() => { if (last && !items.length) setThanks(true); else if (!opened && !items.length) void sendAny().then((id) => { if (id) setOpened(true); }); else setOpened(!opened); }}><span aria-hidden><Ico n="soldout" /></span>売り切れあり</button></div>
           {last && <PostedLine onOpen={() => setThanks(true)} />}
           {opened && !thanks && (items.length > 0 || !last) && panel}
           {err && <p className="gd-err" role="alert">{err}</p>}

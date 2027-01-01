@@ -1,4 +1,5 @@
 'use client';
+import Ico from '@/components/Ico';
 import { askFirst } from './FirstPost';
 import { Confetti, useSwipeClose } from './sheetBits';
 import { cleanNote } from '@/lib/noteClean';
@@ -999,7 +1000,7 @@ export default function EventLive(p: Props) {
             const n = p.spots.filter((s) => s.source === 'venue').length;
             return (
               <button type="button" className="hall-t" aria-expanded={toiletOpen} aria-controls="inside" onClick={() => setToiletOpen(!toiletOpen)}>
-                <i aria-hidden>🚻</i><span><b>{p.postable ? 'いまのトイレの列' : '館内のトイレ'}</b><small>{r ? `${floorTitle(p.spots.find((s) => s.id === r.spot_id)?.name ?? '')}` : !p.postable ? `${n}か所・館内図で見る${p.soon ? '・当日は列の様子も' : ''}` : floorLast ? `最後の投稿 ${rel(floorLast, now)}・${lab(floorAll.find((x) => x.created_at === floorLast)?.label ?? '')}` : 'まだ投稿なし・最初の1人になりませんか？'}</small></span>
+                <i aria-hidden><Ico n="toilet" /></i><span><b>{p.postable ? 'いまのトイレの列' : '館内のトイレ'}</b><small>{r ? `${floorTitle(p.spots.find((s) => s.id === r.spot_id)?.name ?? '')}` : !p.postable ? `${n}か所・館内図で見る${p.soon ? '・当日は列の様子も' : ''}` : floorLast ? `最後の投稿 ${rel(floorLast, now)}・${lab(floorAll.find((x) => x.created_at === floorLast)?.label ?? '')}` : 'まだ投稿なし・最初の1人になりませんか？'}</small></span>
                 {r && <span className="gd-v"><b style={{ background: levelColor(r.level) }}>{lab(r.label)}</b><small>{rel(r.created_at, now)}</small></span>}<em aria-hidden style={{ fontStyle: 'normal' }}>{toiletOpen ? '▴' : '▾'}</em>
               </button>
             );

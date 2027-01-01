@@ -17,7 +17,7 @@ export default function GoodsShare({ eventId, r, s, items, queue }: { queue?: { 
   // 押した瞬間に共有の画面を開けるように（iPhone は待つと開けない）、先に作っておく
   useEffect(() => {
     let on = true;
-    goodsImage({ icon: queue?.icon ?? '🛍️', title: queue?.title ?? (r.value === GOODS_SOLD.value || r.value === GOODS_END.value ? 'グッズ売り場' : isPickup(r.shop) ? 'グッズ受け取りの列' : 'グッズ売り場の列'), event: s.event, shop: queue ? '' : r.shop, label: r.label, color: levelColor(r.level), people, time }).then((f) => { if (on) setFile(f); }).catch(() => {});
+    goodsImage({ icon: queue?.icon ?? 'goods', title: queue?.title ?? (r.value === GOODS_SOLD.value || r.value === GOODS_END.value ? 'グッズ売り場' : isPickup(r.shop) ? 'グッズ受け取りの列' : 'グッズ売り場の列'), event: s.event, shop: queue ? '' : r.shop, label: r.label, color: levelColor(r.level), people, time }).then((f) => { if (on) setFile(f); }).catch(() => {});
     return () => { on = false; };
   }, [s.event, r.value, r.shop, r.label, r.level, people, time, queue?.icon, queue?.title]);
 

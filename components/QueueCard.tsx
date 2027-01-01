@@ -1,4 +1,5 @@
 'use client';
+import Ico from '@/components/Ico';
 import { askFirst } from './FirstPost';
 import PostedSheet, { PostedLine } from './PostedSheet';
 import { useEffect, useState } from 'react';
@@ -47,7 +48,7 @@ export default function QueueCard({ kind, eventId, initial, serverNow, open, sha
   const people = (n: number) => done && send({ id: done.id, people: n }, '人数を送れませんでした（投稿はできています）', (r) => { setDone({ ...done, people: n }); setList((l) => l.map((x) => (x.id === done.id ? { ...x, people: n, size: r.size ?? x.size } : x))); });
 
   if (!open && ask) return null;
-  if (!open) return <section className="gd" aria-label={Q.title}><p className="gd-pre in"><b><span aria-hidden>{Q.icon}</span> {Q.title}</b><span>当日、列の様子がここに出ます</span></p></section>;
+  if (!open) return <section className="gd" aria-label={Q.title}><p className="gd-pre in"><b><span aria-hidden><Ico n={Q.icon} /></span> {Q.title}</b><span>当日、列の様子がここに出ます</span></p></section>;
   const c = goodsNow(list, Q.shop, now, share.scale), mine = done && list.find((r) => r.id === done.id);
   const body = (
       <div className="gd-in">
@@ -67,7 +68,7 @@ export default function QueueCard({ kind, eventId, initial, serverNow, open, sha
   return (
     <section className={`gd${isHot(c) ? ' hot' : ''}`} aria-labelledby={`q-${kind}`}>
       {c ? <LineBand id={`q-${kind}`} icon={Q.icon} title={Q.title} c={c} label={c.report.label} now={now} /> :
-      <div className="gd-h"><h2 id={`q-${kind}`}><span aria-hidden>{Q.icon}</span>{Q.title}</h2><NoLine list={list} shop={Q.shop} now={now} /></div>}
+      <div className="gd-h"><h2 id={`q-${kind}`}><span aria-hidden><Ico n={Q.icon} /></span>{Q.title}</h2><NoLine list={list} shop={Q.shop} now={now} /></div>}
       {body}
     </section>
   );

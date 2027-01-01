@@ -7,7 +7,7 @@ import { homeLabel, homeOf, STALL_SHOP } from './homeShop';
  * 入場＝ライブ・スタジアムの試合・展示場の催し、参拝＝初詣・除夜の鐘・十日えびす・節分などの寺社の行事。
  */
 export const QUEUES = {
-  gate: { shop: 'q:gate', icon: '🚪', title: '入場の列', none: 'すぐ入れる' },
+  gate: { shop: 'q:gate', icon: 'gate', title: '入場の列', none: 'すぐ入れる' },
   pray: { shop: 'q:pray', icon: '⛩️', title: '参拝の列', none: 'すぐ参拝できる' },
   amulet: { shop: 'q:amulet', icon: '🔔', title: 'お守りの列', none: 'すぐ買える' },
   stall: { shop: STALL_SHOP, icon: '🍢', title: '屋台の混雑', none: '空いている' },

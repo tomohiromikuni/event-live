@@ -1,4 +1,5 @@
 'use client';
+import Ico from '@/components/Ico';
 import { Ajinomoto, ARENA_JUMPS, Ariake, BigSight, Budokan, Escon, GlionArena, Hamasta, IgArena, SkyExpo, GardenTheater, Hanazono, KArena, KitaMesse, Kokugikan, Koshien, MarineMesse, OsakaJo, PayPayDome, PiaArena, PortMesse, SaitamaArena, TokyoDome, ToyotaArena, Vantelin, Yokoari } from './FloorArenas';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { floorFit, floorIcon, floorLabel, floorSex, FT, MK, MK_HALLS, type Floor, type FloorSex, type FloorToilet } from '@/lib/venueFloor';
@@ -535,7 +536,7 @@ export default function VenueFloor({ floor, pins: every, lang, kind: given, onKi
       </div>}
       {!exitOnly && kinds.length > 0 && <>
         {ask && !exit && <p className="vf-ask">{FT.askSex[lang]}</p>}
-        <div className="vf-kinds" role="group">{kinds.map((k) => <button key={k} type="button" className={`k-${k}${kind === k && !exit ? ' on' : ''}`} aria-pressed={kind === k && !exit} aria-label={k === 'u' ? FT.multi[lang] : undefined} onClick={() => pickKind(onLevel && kind === k ? '' : k)}>{k === 'u' ? <span className="fl-sex s-u"><i aria-hidden dangerouslySetInnerHTML={{ __html: floorIcon('u', 19) }} /></span> : <SexMark sex={k} lang={lang} />}</button>)}{gates.length > 0 && <button type="button" className={`k-x${exit ? ' on' : ''}`} aria-pressed={exit} onClick={toExit}><span aria-hidden>🚪</span>出口</button>}</div>
+        <div className="vf-kinds" role="group">{kinds.map((k) => <button key={k} type="button" className={`k-${k}${kind === k && !exit ? ' on' : ''}`} aria-pressed={kind === k && !exit} aria-label={k === 'u' ? FT.multi[lang] : undefined} onClick={() => pickKind(onLevel && kind === k ? '' : k)}>{k === 'u' ? <span className="fl-sex s-u"><i aria-hidden dangerouslySetInnerHTML={{ __html: floorIcon('u', 19) }} /></span> : <SexMark sex={k} lang={lang} />}</button>)}{gates.length > 0 && <button type="button" className={`k-x${exit ? ' on' : ''}`} aria-pressed={exit} onClick={toExit}><span aria-hidden><Ico n="exit" /></span>出口</button>}</div>
         {onLevel ? kind && <FloorOnly kind={kind} n={pins.length} lang={lang} onClear={() => pickKind('')} />
           : exit ? null : kind === 'u' ? <FloorOnly kind={kind} n={pins.length} lang={lang} /> : !split && <p className="vf-unsplit">{FT.unsplit[lang]}</p>}
       </>}
@@ -552,7 +553,7 @@ export default function VenueFloor({ floor, pins: every, lang, kind: given, onKi
             {doors.map((g) => (
               <button key={g.id} type="button" data-id={g.id} className="vf-pin vx" style={{ '--x': `${g.x}px`, '--y': `${g.y}px`, '--dx': `${Math.round(g.dx)}px`, '--dy': `${Math.round(g.dy)}px` } as CSSProperties} aria-label={`${g.name}${g.c ? `：${g.c.report.label}` : ''}`} onClick={() => pick(g.id)}>
                 <span className="vx-b" style={{ borderColor: g.c && !g.c.stale ? levelColor(g.c.report.level) : '#94a3b8' }}>
-                  {!(ahead && !g.c) && <span className={`vx-s${!g.c ? ' ask' : g.c.stale ? ' old' : ''}`} style={g.c && !g.c.stale ? { background: levelColor(g.c.report.level) } : undefined}>{g.c ? `${g.c.stale ? '⚠️ ' : ''}${g.c.report.label}` : '列は？'}</span>}🚪{g.short}
+                  {!(ahead && !g.c) && <span className={`vx-s${!g.c ? ' ask' : g.c.stale ? ' old' : ''}`} style={g.c && !g.c.stale ? { background: levelColor(g.c.report.level) } : undefined}>{g.c ? `${g.c.stale ? '⚠️ ' : ''}${g.c.report.label}` : '列は？'}</span>}<Ico n="exit" />{g.short}
                 </span>
               </button>
             ))}

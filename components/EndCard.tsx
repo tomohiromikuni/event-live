@@ -1,4 +1,5 @@
 'use client';
+import Ico from '@/components/Ico';
 import { useState } from 'react';
 import { askFirst } from './FirstPost';
 import AskSlot, { tellAsked } from './AskSlot';
@@ -43,7 +44,7 @@ export default function EndCard({ eventId, event, word, shows, past, radar, list
         const like = p && (p.shows[i] ?? p.shows[p.shows.length - 1]);
         return (
           <div key={s.start} className="ed-r">
-            <p className="ed-h"><b><span aria-hidden>⏱️</span> {multi ? `${i + 1}回目の終わり` : '終わる時間'}</b>
+            <p className="ed-h"><b><span aria-hidden><Ico n="end" /></span> {multi ? `${i + 1}回目の終わり` : '終わる時間'}</b>
               {got ? <strong>{hmOf(got.at)}ごろ{fin}{got.n > 1 ? '' : 'かも'}</strong> : s.official ? <strong>{hmOf(s.official)}{fin}予定</strong> : like && like.n > 1 ? <strong>同じ長さなら {hmOf(s.start + like.mins * 60_000)}ごろ</strong> : <em>まだ分かりません</em>}</p>
             {got ? <p className="ed-p">来場者 {got.n}人の投稿{s.official ? `・公式の予定は ${hmOf(s.official)}` : ''}</p> : s.official ? <p className="ed-p">公式の案内です。前後することがあります</p> : null}
           </div>

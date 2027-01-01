@@ -1,4 +1,5 @@
 'use client';
+import Ico from '@/components/Ico';
 import { askFirst } from './FirstPost';
 import PostedSheet, { PostedLine } from './PostedSheet';
 import GoodsShare, { type GoodsShareInfo } from './GoodsShare';
@@ -53,7 +54,7 @@ export default function LockerCard({ eventId, floor, places, info, src, initial,
   const shown = all || places.length <= FIRST + 1 ? sorted : sorted.filter((p, i) => i < FIRST || p.k === at);
   return (
     <section className="gd lk" id="locker" aria-labelledby="lk-h">
-      <div className="gd-h"><h2 id="lk-h"><span aria-hidden>🔐</span>コインロッカーの空き</h2><span className="gd-n">{places.length}か所{total ? `・全${total}個` : ''}</span></div>
+      <div className="gd-h"><h2 id="lk-h"><span aria-hidden><Ico n="locker" /></span>コインロッカーの空き</h2><span className="gd-n">{places.length}か所{total ? `・全${total}個` : ''}</span></div>
       <p className="lk-i">{info}{!open && '。当日、空きの様子がここに出ます'}</p>
       {shown.map((p) => {
         const c = st.get(p.k), shop = lockerShop(p.k), mine = done?.shop === shop ? done.value : '', on = at === p.k;
@@ -69,7 +70,7 @@ export default function LockerCard({ eventId, floor, places, info, src, initial,
                 {open ? <>
                   {mine ? <PostedLine onOpen={() => setThanks(true)} /> : <p className="gd-q">いま見た状況をタップ</p>}
                   <div className="gd-g">{LOCKER_OPTIONS.map((o) => <button key={o.value} type="button" disabled={busy} aria-pressed={mine === o.value} onClick={() => void tap(shop, o.value)}><u style={{ background: levelColor(o.level) }} />{o.label}</button>)}</div>
-                  {thanks && done && mine && <PostedSheet key={done.r.id} event={share.event} what={`コインロッカー（${p.name}）`} r={done.r} onClose={() => setThanks(false)}><GoodsShare eventId={eventId} r={done.r} s={share} items={[]} queue={{ icon: '🔐', title: `コインロッカー（${p.name}）` }} /></PostedSheet>}
+                  {thanks && done && mine && <PostedSheet key={done.r.id} event={share.event} what={`コインロッカー（${p.name}）`} r={done.r} onClose={() => setThanks(false)}><GoodsShare eventId={eventId} r={done.r} s={share} items={[]} queue={{ icon: 'locker', title: `コインロッカー（${p.name}）` }} /></PostedSheet>}
                   {err && <p className="gd-err" role="alert">{err}</p>}
                 </> : !p.at && <p className="gd-q">空きの投稿は、開催日に受け付けます</p>}
               </div>

@@ -47,17 +47,17 @@ function rowsOf(e: EventCard, all: GoodsReport[], home: boolean, now: number): R
   };
   if (home) {
     const st = homeShops(e), name = (s: string) => (homeOf(s)?.title ?? '帰り').replace(/^帰りの/, '');
-    line(st.filter((s) => s.startsWith('q:st:')), '🚉', name);
-    line(st.filter((s) => !s.startsWith('q:st:')), '🚪', name);
+    line(st.filter((s) => s.startsWith('q:st:')), 'station', name);
+    line(st.filter((s) => !s.startsWith('q:st:')), 'exit', name);
     if (out.length) return out;
   }
   if (hasGoods(e)) {
     const named = goodsShops(e.goods_shops), shops = named.length ? named : [''];
-    line(shops, '🛍️', (s) => (isPickup(s) ? 'グッズ受け取りの列' : 'グッズの列'));
+    line(shops, 'goods', (s) => (isPickup(s) ? 'グッズ受け取りの列' : 'グッズの列'));
     if (!isSoccer(e)) {
       const sold = goodsSoldItems(all, null, goodsItems(e.goods_items)), any = shops.map((s) => goodsSold(all, s)).filter((x) => x);
       const at = sold.length ? Math.max(...sold.map((x) => x.at)) : Math.max(0, ...any.map((x) => x!.at));
-      if (at) out.push({ icon: '🏷️', title: sold.length && sold.every((x) => x.label.endsWith('かも')) ? '売り切れかも' : '売り切れ', label: sold.length ? `${sold[0].item}${sold.length > 1 ? ` ほか${sold.length - 1}点` : ''}` : '報告あり', ago: relTime(at, now), color: '#fff', hot: false, old: false });
+      if (at) out.push({ icon: 'soldout', title: sold.length && sold.every((x) => x.label.endsWith('かも')) ? '売り切れかも' : '売り切れ', label: sold.length ? `${sold[0].item}${sold.length > 1 ? ` ほか${sold.length - 1}点` : ''}` : '報告あり', ago: relTime(at, now), color: '#fff', hot: false, old: false });
     }
   }
   if (queueFor(e) === 'gate') line([QUEUES.gate.shop], QUEUES.gate.icon, () => QUEUES.gate.title);

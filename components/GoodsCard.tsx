@@ -1,4 +1,5 @@
 'use client';
+import Ico from '@/components/Ico';
 import { askFirst } from './FirstPost';
 import PostedSheet, { PostedLine } from './PostedSheet';
 import { useEffect, useRef, useState } from 'react';
@@ -85,7 +86,7 @@ export default function GoodsCard({ eventId, shops, initial, serverNow, open, li
 
   const title = shops.length > 0 && shops.every(isPickup) ? 'グッズ受け取りの列' : 'グッズ売り場の列';
   if (!open) return (
-    <section className="gd" aria-label={title}><p className="gd-pre in"><b><span aria-hidden>🛍️</span> {title}</b><span>{note ? `🕒 ${note}・` : ''}当日、{lineOnly || title === 'グッズ受け取りの列' ? '列' : '列と売り切れ'}の様子がここに出ます</span></p>{items.length > 0 && itemsLink && <p className="gd-f"><a href={itemsLink} target="_blank" rel="noopener noreferrer">公式のグッズのページ ↗</a></p>}{before}</section>
+    <section className="gd" aria-label={title}><p className="gd-pre in"><b><span aria-hidden><Ico n="goods" /></span> {title}</b><span>{note ? `🕒 ${note}・` : ''}当日、{lineOnly || title === 'グッズ受け取りの列' ? '列' : '列と売り切れ'}の様子がここに出ます</span></p>{items.length > 0 && itemsLink && <p className="gd-f"><a href={itemsLink} target="_blank" rel="noopener noreferrer">公式のグッズのページ ↗</a></p>}{before}</section>
   );
 
   const cur = (shop: string) => goodsNow(list, shop, now, share.scale);
@@ -142,9 +143,9 @@ export default function GoodsCard({ eventId, shops, initial, serverNow, open, li
   }
   return (
     <section className={`gd${isHot(one) ? ' hot' : ''}`} aria-labelledby="gd-h">
-      {one ? <LineBand id="gd-h" icon="🛍️" title={title} c={one} label={labelOf(shops[0] ?? '', one)} now={now} /> : <div className="gd-h"><h2 id="gd-h"><span aria-hidden>🛍️</span>{title}</h2>{shops.length > 1 ? <span className="gd-n">{shops.length}か所</span> : <NoLine list={list} shop={shops[0] ?? ''} now={now} />}</div>}
+      {one ? <LineBand id="gd-h" icon="goods" title={title} c={one} label={labelOf(shops[0] ?? '', one)} now={now} /> : <div className="gd-h"><h2 id="gd-h"><span aria-hidden><Ico n="goods" /></span>{title}</h2>{shops.length > 1 ? <span className="gd-n">{shops.length}か所</span> : <NoLine list={list} shop={shops[0] ?? ''} now={now} />}</div>}
       {out.length > 0 && <button type="button" className="gd-tp" onClick={(e) => e.currentTarget.closest('section')?.querySelector('.gi-h')?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' })}>
-        <span>{[out.filter((x) => !x.may), out.filter((x) => x.may)].map((l, k) => l.length > 0 && <span key={k}><b className={k ? 'may' : undefined}>🏷️ 売り切れ{k > 0 && 'かも'}</b>{l.slice(0, 3).map((x, n) => <i key={x.name}>{n > 0 && '・'}{x.name}{x.part && <small>（一部）</small>}</i>)}{l.length > 3 && <small> ほか{l.length - 3}点</small>}</span>)}</span><em aria-hidden>›</em></button>}
+        <span>{[out.filter((x) => !x.may), out.filter((x) => x.may)].map((l, k) => l.length > 0 && <span key={k}><b className={k ? 'may' : undefined}><Ico n="soldout" /> 売り切れ{k > 0 && 'かも'}</b>{l.slice(0, 3).map((x, n) => <i key={x.name}>{n > 0 && '・'}{x.name}{x.part && <small>（一部）</small>}</i>)}{l.length > 3 && <small> ほか{l.length - 3}点</small>}</span>)}</span><em aria-hidden>›</em></button>}
       {(shops.length === 1 || note) && <p className="gd-one">{shops.length === 1 && <span>📍 {shops[0]}</span>}{note && <span>🕒 {note}</span>}</p>}
       {shops.length > 1 ? shops.map((s) => (
         <div key={s} className={`gd-s${isHot(cur(s)) ? ' hot' : ''}`}>

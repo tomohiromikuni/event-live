@@ -1,4 +1,5 @@
 'use client';
+import Ico from '@/components/Ico';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { GOODS_END, goodsNow, isPickup, itemSold, lastLine, type GoodsItem, type GoodsReport, type LineNow, type Scale } from '@/lib/goods';
 import { levelColor, relTime } from '@/lib/freshness';
@@ -22,7 +23,7 @@ const BOARD: Record<Phase, Key[]> = { pre: [], gate: ['goods', 'sold', 'gate'], 
 const ASKS: Record<Phase, string[]> = { pre: [], gate: ['goods', 'gate', 'sold'], show: ['goods', 'start', 'sold'], home: ['end'] };
 /** 下の「くわしく」 */
 const MORE: Record<Phase, Key[]> = { pre: ['goods', 'end', 'live', 'locker', 'home'], gate: ['goods', 'live', 'locker', 'end', 'home'], show: ['live', 'goods', 'end', 'locker', 'home'], home: ['home', 'goods', 'end', 'live'] }; // 帰りにコインロッカーは出さない（運営者の依頼 2026-12-31）
-const ICON: Record<Key, string> = { gate: '🚪', goods: '🛍️', locker: '🔐', start: '🎵', end: '⏱️', sold: '🏷️', live: '🚻', home: '🚶' };
+const ICON: Record<Key, string> = { gate: 'gate', goods: 'goods', locker: 'locker', start: 'start', end: 'end', sold: 'soldout', live: 'toilet', home: 'home' };
 type State = { pill?: string; color?: string; old?: boolean; more?: string; at?: number; ago?: string; sub?: string; note?: string };
 
 /**
@@ -110,7 +111,7 @@ export default function LivePage({ info, rest, word, shops, soldItems, soldOk, s
   type Row = { id: string; icon: string; name: string; s: State; go: () => void };
   const ask = (t: string) => { setTopic(t); jump('ask', 'center'); };
   const rows: Row[] = [...BOARD[v].filter(has).map((k): Row => ({ id: k, icon: ICON[k], name: name(k), s: state(k), go: () => (asks.includes(k) && k !== 'sold' ? ask(k) : toMore(k === 'sold' ? 'goods' : k)) })),
-    ...homes.map((h): Row => ({ id: h, icon: h === OUT_SHOP ? '🚪' : '🚉', name: hname(h), s: line(h === OUT_SHOP ? [h, ...new Set(list.filter((r) => r.shop.startsWith(`${OUT_SHOP}:`)).map((r) => r.shop))] : [h]), go: () => ask(h) }))];
+    ...homes.map((h): Row => ({ id: h, icon: h === OUT_SHOP ? 'exit' : 'station', name: hname(h), s: line(h === OUT_SHOP ? [h, ...new Set(list.filter((r) => r.shop.startsWith(`${OUT_SHOP}:`)).map((r) => r.shop))] : [h]), go: () => ask(h) }))];
   const full = rows.filter((r) => r.s.pill || r.s.note).sort((a, b) => newest(a.s, b.s)), none = rows.filter((r) => !r.s.pill && !r.s.note);
 
   // ② 会場にいる方へ
@@ -149,7 +150,7 @@ export default function LivePage({ info, rest, word, shops, soldItems, soldOk, s
     const i = more.indexOf(k), s = k === 'live' ? null : state(k), up = !!open[k] || (k === 'home' && v === 'home');
     return (
       <div key={k} id={`more-${k}`} className={`lv-i row${i === 0 ? ' first' : ''}${i === more.length - 1 ? ' last' : ''}`} hidden={i < 0} style={{ scrollMarginTop: 76 }}>
-        {s && !(k === 'home' && v === 'home') && <button type="button" className="lv-b" aria-expanded={up} onClick={() => setOpen({ ...open, [k]: !up })}><i aria-hidden>{ICON[k]}</i><span>{k === 'goods' ? (sold.length ? 'グッズ・売り切れの一覧' : 'グッズのこと') : name(k)}{k !== 'goods' && s.sub && <small>{s.sub}</small>}</span>
+        {s && !(k === 'home' && v === 'home') && <button type="button" className="lv-b" aria-expanded={up} onClick={() => setOpen({ ...open, [k]: !up })}><i aria-hidden><Ico n={ICON[k]} /></i><span>{k === 'goods' ? (sold.length ? 'グッズ・売り切れの一覧' : 'グッズのこと') : name(k)}{k !== 'goods' && s.sub && <small>{s.sub}</small>}</span>
           {s.pill && k === 'end' && <span className="lv-s"><b style={{ background: s.color }}>{s.pill}</b></span>}<em aria-hidden>{up ? '▴' : '▾'}</em></button>}
         <div hidden={!!s && !up}>{k === 'end' ? <EndCard {...ends} word={word} list={list} now={now} asking={going && phase === 'home'} onPosted={add} /> : items[k as Slot]}</div>
       </div>
@@ -160,8 +161,8 @@ export default function LivePage({ info, rest, word, shops, soldItems, soldOk, s
     <div className="lv" ref={box}>
       {rest && <p className="lv-nx">{rest}</p>}
       {timeCard}
-      {v === 'home' && shows.length > 0 && (ahead || (going && !told.end)) && <div className="lv-ep"><i aria-hidden>⏱️</i><p><b>{ahead ? '終わったら、終わりの時間をぜひ投稿してください' : '終わりの時間を、ぜひ投稿してください'}</b><span>次回開催時の参考になります</span></p>{going && <button type="button" onClick={() => ask('end')}>投稿 ›</button>}</div>}
-      {v === 'home' && !going && !later && <p className="lv-nx"><span aria-hidden>🚶</span> 帰りの混雑の投稿は終わりました</p>}
+      {v === 'home' && shows.length > 0 && (ahead || (going && !told.end)) && <div className="lv-ep"><i aria-hidden><Ico n="end" /></i><p><b>{ahead ? '終わったら、終わりの時間をぜひ投稿してください' : '終わりの時間を、ぜひ投稿してください'}</b><span>次回開催時の参考になります</span></p>{going && <button type="button" onClick={() => ask('end')}>投稿 ›</button>}</div>}
+      {v === 'home' && !going && !later && <p className="lv-nx"><span aria-hidden><Ico n="home" /></span> 帰りの混雑の投稿は終わりました</p>}
       {!live && v !== 'home' && seeds.length > 0 && <section className="bq"><div className="lv-hd"><h2>{times.day ? `${times.day}、ここで分かること` : '当日、ここで分かること'}</h2></div>
         <div className="bq-in"><p className="bq-seeds">{seeds.map((x) => <span key={x}>{x}</span>)}</p><p>会場に着いたら、1つ押すだけ。見たままの様子を、みんなで教え合えます。</p></div></section>}
       {live && !ahead && (full.length > 0 || (!asks.length && rows.length > 0)) && <section className="bq bd" aria-label={v === 'home' ? '帰りの様子' : '会場の様子'}>
@@ -173,7 +174,7 @@ export default function LivePage({ info, rest, word, shops, soldItems, soldOk, s
       {/* 枠はいつも置いておく（各カードのボタンが、この中に出る） */}
       <section className="aq" id="ask" aria-label="会場にいる方へ" hidden={!asks.length}>
         <div className="aq-h"><h2><span aria-hidden>📣</span> いま会場にいる方へ</h2><p>見たままを1つ押すだけ。{seen > 0 ? `きょう${seen.toLocaleString()}人が見ました` : '登録はいりません'}</p></div>
-        {asks.length > 1 && <><div className="aq-s"><i aria-hidden>1</i>教えるものを選ぶ</div><div className="aq-t" style={{ gridTemplateColumns: `repeat(${asks.length === 4 ? 2 : Math.min(3, asks.length)}, minmax(0, 1fr))` }} role="group" aria-label="教えること">{asks.map((t) => <button key={t} type="button" aria-pressed={t0 === t} onClick={() => setTopic(t)}><i aria-hidden>{doneAt(t) ? '✅' : ICON[t as Key] ?? (t === OUT_SHOP ? '🚪' : '🚉')}</i>{label(t)}</button>)}</div></>}
+        {asks.length > 1 && <><div className="aq-s"><i aria-hidden>1</i>教えるものを選ぶ</div><div className="aq-t" style={{ gridTemplateColumns: `repeat(${asks.length === 4 ? 2 : Math.min(3, asks.length)}, minmax(0, 1fr))` }} role="group" aria-label="教えること">{asks.map((t) => <button key={t} type="button" aria-pressed={t0 === t} onClick={() => setTopic(t)}><i aria-hidden><Ico n={doneAt(t) ? '✅' : ICON[t as Key] ?? (t === OUT_SHOP ? 'exit' : 'station')} /></i>{label(t)}</button>)}</div></>}
         {allDone ? <p className="aq-ok" role="status">🎉 ぜんぶ教えていただき、ありがとうございます！</p> : null}
         {t0 && <><h3>{asks.length > 1 && <i aria-hidden>2</i>}<b>{quest(t0)}</b></h3><p className="aq-n">{nudge(t0)}</p></>}
         {['goods', 'gate', 'sold', 'start', 'end', ...homeShops].map((t) => <div key={t} id={slotId(t)} className={`aq-b${t === 'sold' ? ' sold' : ''}`} hidden={t !== t0} />)}
@@ -184,7 +185,7 @@ export default function LivePage({ info, rest, word, shops, soldItems, soldOk, s
       {more.length > 0 && !ahead && <h2 className="lv-more">くわしく</h2>}
       {[...more, ...(['goods', 'end', 'live', 'locker', 'home'] as Key[]).filter((k) => has(k) && !more.includes(k))].map(detail)}
       {items.bare && items.live}
-      {wait && <button type="button" className="lv-go" onClick={() => { go('home'); setTimeout(() => box.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60); }}><b>🚶 帰りの情報に切り替わりました</b><span>見る ›</span></button>}
+      {wait && <button type="button" className="lv-go" onClick={() => { go('home'); setTimeout(() => box.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60); }}><b><Ico n="home" /> 帰りの情報に切り替わりました</b><span>見る ›</span></button>}
     </div>
   );
 }

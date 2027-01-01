@@ -1,3 +1,4 @@
+import Ico from '@/components/Ico';
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import { FavList } from '@/components/Favorites';
@@ -20,10 +21,10 @@ export const metadata: Metadata = {
 
 /** ライブの日にわかること（実際にページで見られるものだけ） */
 const LIVE_INFO = [
-  { icon: '🚪', title: '入場の列', items: 'すぐ入れるか、何人くらい並んでいるか', bg: '#ffd23f' },
-  { icon: '🛍️', title: 'グッズ', items: '列の長さと、売り切れた商品', bg: '#ffb3c9' },
-  { icon: '🚻', title: '館内のトイレ', items: '場所と列（女性用・男性用）', bg: '#a5e8f5' },
-  { icon: '🚶', title: '終演と帰り', items: '終わった時間・駅と出口の混雑', bg: '#c9f2d0' },
+  { icon: 'gate', title: '入場の列', items: 'すぐ入れるか、何人くらい並んでいるか', bg: '#ffd23f' },
+  { icon: 'goods', title: 'グッズ', items: '列の長さと、売り切れた商品', bg: '#ffb3c9' },
+  { icon: 'toilet', title: '館内のトイレ', items: '場所と列（女性用・男性用）', bg: '#a5e8f5' },
+  { icon: 'home', title: '終演と帰り', items: '終わった時間・駅と出口の混雑', bg: '#c9f2d0' },
 ];
 const md = (d: string) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
 const wd = (d: string) => '日月火水木金土'[new Date(`${d}T00:00:00Z`).getUTCDay()];
@@ -81,10 +82,10 @@ export default async function Home() {
               <span className="tl-h">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={`/themes/sm/${themeFor(e)?.key ?? 'live'}.webp`} alt="" width={66} height={66} />
-                <span className="tl-x"><b className="tl-n">{name}</b><span className="tl-m">{venue}</span><span className="tl-t">{home ? '🚶 いまは帰りの時間帯' : time}</span></span>
+                <span className="tl-x"><b className="tl-n">{name}</b><span className="tl-m">{venue}</span><span className="tl-t">{home ? <><Ico n="home" /> いまは帰りの時間帯</> : time}</span></span>
                 <i aria-hidden="true">›</i>
               </span>
-              {rows.map((r) => <span key={r.title} className={`tl-r${r.old ? ' old' : ''}`}><span>{r.icon} {r.title}</span><b style={r.old ? undefined : r.icon === '🏷️' ? { color: '#a3123f', padding: 0 } : { background: r.color }}>{r.label}</b><small>{r.ago}</small></span>)}
+              {rows.map((r) => <span key={r.title} className={`tl-r${r.old ? ' old' : ''}`}><span><Ico n={r.icon} /> {r.title}</span><b style={r.old ? undefined : r.icon === 'soldout' ? { color: '#a3123f', padding: 0 } : { background: r.color }}>{r.label}</b><small>{r.ago}</small></span>)}
               {!rows.length && <span className="tl-r none"><span>🙋 まだ投稿なし</span><b>最初の1人になりませんか？</b></span>}
             </Link>
           ))}
@@ -111,7 +112,7 @@ export default async function Home() {
       <section className="section">
         <div className="section-head"><h2>ライブの日にわかること</h2></div>
         <div className="home-info">
-          {LIVE_INFO.map((x) => <div key={x.title} className="home-info-item"><span className="wk-i" style={{ background: x.bg }} aria-hidden="true">{x.icon}</span><strong>{x.title}</strong><span className="hi-items">{x.items}</span></div>)}
+          {LIVE_INFO.map((x) => <div key={x.title} className="home-info-item"><span className="wk-i" style={{ background: x.bg }} aria-hidden="true"><Ico n={x.icon} /></span><strong>{x.title}</strong><span className="hi-items">{x.items}</span></div>)}
         </div>
       </section>
 

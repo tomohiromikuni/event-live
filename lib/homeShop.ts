@@ -13,4 +13,4 @@ export const ST_LABELS: Record<string, string> = { none: '空いている', some
 /** 神社・お寺の屋台：列ではなく混雑のようす（空いている／混んでいる／かなり混雑・人数は聞かない・運営者の依頼 2027-01-01）。言葉は帰りの駅と同じ */
 export const STALL_SHOP = 'q:stall';
 export const homeLabel = (shop: string, value: string): string | undefined => (shop === STALL_SHOP ? ST_LABELS[value] : isOut(shop) ? OUT_LABELS[value] : isHomeShop(shop) ? ST_LABELS[value] : undefined);
-export const homeOf = (shop: string) => (shop === OUT_SHOP ? { shop, icon: '🚪', title: '会場の出口', none: OUT_LABELS.none } : isExit(shop) ? { shop, icon: '🚪', title: `会場の出口（${exitName(shop)}）`, none: OUT_LABELS.none } : isHomeShop(shop) ? { shop, icon: '🚉', title: `帰りの${shop.slice(5)}`, none: ST_LABELS.none } : undefined);
+export const homeOf = (shop: string) => (shop === OUT_SHOP ? { shop, icon: 'exit', title: '会場の出口', none: OUT_LABELS.none } : isExit(shop) ? { shop, icon: 'exit', title: `会場の出口（${exitName(shop)}）`, none: OUT_LABELS.none } : isHomeShop(shop) ? { shop, icon: 'station', title: `帰りの${shop.slice(5)}`, none: ST_LABELS.none } : undefined);

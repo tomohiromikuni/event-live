@@ -1,3 +1,4 @@
+import { ICONS } from '@/components/Ico';
 /** インスタのストーリーズ用の画像（1080×1920）を、端末の中で描く。サーバーには送らない・保存しない（2026-12-28） */
 export async function goodsImage(d: { icon: string; title: string; event: string; shop: string; label: string; color: string; people: string; time: string }): Promise<File | null> {
   const W = 1080, H = 1920, cv = document.createElement('canvas');
@@ -17,7 +18,10 @@ export async function goodsImage(d: { icon: string; title: string; event: string
   let names = wrap(d.event, 62); if (names.length > 3) names = [...names.slice(0, 2), `${names[2].slice(0, -1)}…`];
   names.forEach((l, i) => text(l, 440 + i * 80, 62));
   const y = 440 + names.length * 80;
-  text(`${d.icon} ${d.title}`, y + 60, 66);
+  // 絵（public/icons）があれば見出しの左に描く。読めなければ見出しだけ
+  const im = ICONS.includes(d.icon) ? await new Promise<HTMLImageElement | null>((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = `/icons/${d.icon}.webp`; }) : null;
+  if (im) { let px = 66; font(px); while (c.measureText(d.title).width > 760 && px > 26) font(--px); const w = c.measureText(d.title).width, x = (W - w - 104) / 2; c.drawImage(im, x, y - 10, 88, 88); c.fillStyle = ink; c.textAlign = 'left'; c.fillText(d.title, x + 104, y + 60); }
+  else text(ICONS.includes(d.icon) ? d.title : `${d.icon} ${d.title}`, y + 60, 66);
   if (d.shop) text(d.shop, y + 130, 40, '#5b556e', 700);
   font(118); const bw = Math.min(880, c.measureText(d.label).width + 130);
   box((W - bw) / 2, y + 190, bw, 210, 105, d.color); text(d.label, y + 336, 118, '#fff');

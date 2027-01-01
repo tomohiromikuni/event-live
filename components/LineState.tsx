@@ -1,4 +1,5 @@
 'use client';
+import Ico from '@/components/Ico';
 import { useState } from 'react';
 import { GOODS_OPTIONS, lastLine, LINE_DOWN, LINE_UP, type GoodsReport, type LineNow } from '@/lib/goods';
 import { levelColor, relTime } from '@/lib/freshness';
@@ -11,7 +12,7 @@ export function LineBand({ id, icon, title, c, label, now }: { id: string; icon:
   const st = c.report.shop.startsWith('q:st:');
   return (
     <div className={`gd-bn${c.stale ? ' old' : ''}`} style={c.stale ? undefined : { background: levelColor(c.report.level) }}>
-      <h2 id={id}><small><span aria-hidden>{icon}</span> {title}</small>{c.stale && '⚠️ '}{label}</h2>
+      <h2 id={id}><small><span aria-hidden><Ico n={icon} /></span> {title}</small>{c.stale && '⚠️ '}{label}</h2>
       <p>{c.people && <b>{c.people}</b>}{c.stale ? `${relTime(c.report.created_at, now)}の投稿` : `${c.count}人の投稿・${relTime(c.report.created_at, now)}`}</p>
       {c.less ? <em>↘️ 「{c.less.label}」の投稿も・{relTime(c.less.created_at, now)}</em> : c.up ? <em>📈 さらに{st ? '混んで' : '伸びて'}います</em> : c.down ? <em>📉 少し減っています</em> : c.lasting && <em>🕒 {c.lasting}続いています</em>}
     </div>
