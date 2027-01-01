@@ -18,7 +18,7 @@ export async function GET() {
        (SELECT COUNT(*)::int FROM spots s JOIN spot_categories c ON c.id = s.category_id WHERE s.event_id = events.id AND s.source = 'official_temp' AND c.slug = 'parking' AND s.note NOT LIKE '%常設%') AS tp,
        (SELECT COUNT(*)::int FROM spots s JOIN spot_categories c ON c.id = s.category_id WHERE s.event_id = events.id AND s.source = 'official_temp' AND c.slug = 'toilet' AND s.note NOT LIKE '%常設%') AS tt
      FROM events
-     WHERE published = 1 AND is_sample = 0 AND end_date >= $1 ORDER BY start_date ASC, id ASC LIMIT 300`, [today]).catch(() => []);
+     WHERE published = 1 AND is_sample = 0 AND end_date >= $1 ORDER BY start_date ASC, id ASC LIMIT 600`, [today]).catch(() => []);
   const d = (s: string) => s.replaceAll('-', '/');
   const lines = [
     '# イベナウ！（EVENOW）',
