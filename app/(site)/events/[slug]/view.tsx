@@ -328,7 +328,7 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
   </>;
   // 写真の上の見出し：載っているものだけを、段階ごとに（グッズ・入場の列・トイレが無いページでは、その言葉を出さない）
   const colsOf = (...w: (string | false | undefined)[]) => { const x = w.filter(Boolean); return x.length ? `${x.join('と')}の列` : 'イベント'; };
-  const heroWords = { gate: colsOf(queue === 'gate' && '入場', goodsOn && 'グッズ'), show: colsOf(goodsOn && 'グッズ', !goodsOnly && 'トイレ'), home: `${hall && homeShops(raw!).some((s) => s.startsWith('q:st:')) ? '駅と出口' : '会場の出口'}の混雑` };
+  const heroWords = { gate: colsOf(queue === 'gate' && '入場', goodsOn && 'グッズ'), show: colsOf(!goodsOnly && 'トイレ', goodsOn && 'グッズ'), home: `${hall && homeShops(raw!).some((s) => s.startsWith('q:st:')) ? '駅と出口' : '会場の出口'}の混雑` };
   const seat = lang === 'ja' && !e.is_sample ? seatLink(hallE) : undefined;
   const items = lineOnly ? [] : goodsItems(e.goods_items);
   const toiletOk = !goodsOnly && !hide.has('toilet') && spots.some((s) => categories.find((c) => c.id === s.category_id)?.slug === 'toilet'); // グッズを投稿した人に、トイレの列もお願いする

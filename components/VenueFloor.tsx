@@ -1,7 +1,7 @@
 'use client';
 import Ico from '@/components/Ico';
 import { Ajinomoto, ARENA_JUMPS, Ariake, BigSight, Budokan, Escon, GlionArena, Hamasta, IgArena, SkyExpo, GardenTheater, Hanazono, KArena, KitaMesse, Kokugikan, Koshien, MarineMesse, OsakaJo, PayPayDome, PiaArena, PortMesse, SaitamaArena, TokyoDome, ToyotaArena, Vantelin, Yokoari } from './FloorArenas';
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { floorFit, floorIcon, floorLabel, floorSex, FT, MK, MK_HALLS, type Floor, type FloorSex, type FloorToilet } from '@/lib/venueFloor';
 import { IX, IX_62, IX_63, IX_C2 } from '@/lib/venueFloorIntex';
 import { SD } from '@/lib/venueFloorSapporo';
@@ -17,7 +17,7 @@ import { levelColor } from '@/lib/freshness';
  * 建物の並び・向き・大きさの比は会場のフロアマップと同じ（公式と見比べて迷わないように・運営者の指摘 2026-12-26）。
  * 最初は全体を見せ、押した所・ボタンの所へ寄る。トイレを押すと、いつもの施設のシートが開く
  */
-export type FloorPin = { id: number; x: number; y: number; level: number; title: string; html: string; label: string; side?: 'up' | 'left' | 'right'; sex?: FloorSex };
+export type FloorPin = { id: number; x: number; y: number; level: number; title: string; html: string; label: string; side?: 'up' | 'left' | 'right'; sex?: FloorSex; /** 30分以内の投稿の混み具合（階のボタンの丸） */ lv?: number };
 const INK = '#1b1530', SOFT = '#4b4560';
 
 function T({ x, y, s = 11, c = INK, w = 700, a = 'middle', children }: { x: number; y: number; s?: number; c?: string; w?: number; a?: 'start' | 'middle' | 'end'; children: ReactNode }) {
@@ -306,19 +306,20 @@ const MAX_K = 2.4;
  * 図を指で動かす（1本指で移動・2本指で拡大縮小・2回続けて押すと拡大。パソコンはドラッグとホイール）。
  * 枠の中のスクロールは使わない：うしろの画面のスクロールとぶつかって、とても動かしにくかったため（運営者の指摘 2026-12-26）
  */
-export function usePanZoom(w: number, h: number, onWhole: (v: boolean) => void, onPick: (id: number) => void) {
+export function usePanZoom(w: number, h: number, onWhole: (v: boolean) => void, onPick: (id: number) => void, /** 余白を切って大きく見せる範囲（公演中のトイレ） */ crop?: RefObject<[number, number, number, number] | null>) {
   const box = useRef<HTMLDivElement>(null), canvas = useRef<HTMLDivElement>(null);
   const v = useRef({ k: 0.3, x: 0, y: 0 }), raf = useRef(0), moved = useRef(false), fitted = useRef(true);
   const cb = useRef(onWhole); cb.current = onWhole;
   const pick = useRef(onPick); pick.current = onPick;
-  const fitK = () => { const b = box.current; return b ? Math.min(b.clientWidth / w, b.clientHeight / h) : 0.3; };
+  const fitK = () => { const b = box.current; const r = crop?.current; return b ? r ? Math.min(MAX_K, b.clientWidth / (r[2] - r[0]), b.clientHeight / (r[3] - r[1])) : Math.min(b.clientWidth / w, b.clientHeight / h) : 0.3; };
   const put = (k: number, x: number, y: number) => {
     const b = box.current, c = canvas.current;
     if (!b || !c) return;
     k = Math.min(MAX_K, Math.max(fitK(), k));
     // 図が枠の外へ行ってしまわないように（枠より小さいときは真ん中）
     const lim = (p: number, size: number, frame: number) => (size <= frame ? (frame - size) / 2 : Math.min(36, Math.max(frame - size - 36, p)));
-    x = lim(x, w * k, b.clientWidth); y = lim(y, h * k, b.clientHeight);
+    if (crop?.current && k <= fitK() * 1.001) { const r = crop.current; x = b.clientWidth / 2 - ((r[0] + r[2]) / 2) * k; y = b.clientHeight / 2 - ((r[1] + r[3]) / 2) * k; }
+    else { x = lim(x, w * k, b.clientWidth); y = lim(y, h * k, b.clientHeight); }
     v.current = { k, x, y };
     c.style.transform = `translate(${x}px, ${y}px)`;
     c.style.setProperty('--k', String(k)); c.style.setProperty('--p', String(Math.min(1.35, Math.max(0.42, k))));
@@ -343,7 +344,9 @@ export function usePanZoom(w: number, h: number, onWhole: (v: boolean) => void, 
     };
     step();
   };
-  const whole = () => go(fitK(), w / 2, h / 2);
+  const whole = () => { const r = crop?.current; go(fitK(), r ? (r[0] + r[2]) / 2 : w / 2, r ? (r[1] + r[3]) / 2 : h / 2); };
+  /** 範囲が変わった（階を切り替えた）とき、全体を見ていれば合わせ直す */
+  const refit = () => { if (fitted.current) { stop(); put(0, 0, 0); } };
   const region = (r: [number, number, number, number]) => {
     const b = box.current; if (!b) return;
     go(Math.min(1.5, Math.max(NAME_K + 0.04, Math.min((b.clientWidth - 16) / (r[2] - r[0]), (b.clientHeight - 16) / (r[3] - r[1])))), (r[0] + r[2]) / 2, (r[1] + r[3]) / 2);
@@ -403,11 +406,11 @@ export function usePanZoom(w: number, h: number, onWhole: (v: boolean) => void, 
      * ブラウザの「押したボタン」は使わない：印は大きさ0のボタンなので、iPhone では離れた別のトイレが選ばれることがあった（2026-12-26 修正）
      */
     const tap = (q: { x: number; y: number }) => {
-      const p = at({ clientX: q.x, clientY: q.y }), c = v.current, t = performance.now(), small = c.k < NAME_K;
+      const p = at({ clientX: q.x, clientY: q.y }), c = v.current, t = performance.now(), small = c.k < NAME_K, roomy = !!crop?.current;
       const x = (p.x - c.x) / c.k, y = (p.y - c.y) / c.k;
-      let best = 0, near = small ? 20 : 30;
+      let best = 0, near = roomy ? 26 : small ? 20 : 30;
       for (const el of b.querySelectorAll<HTMLElement>('.vf-pin')) {
-        const r = el.getBoundingClientRect(), n = el.classList.contains('vx') ? el.firstElementChild?.getBoundingClientRect() : small ? null : el.querySelector(':scope > em')?.getBoundingClientRect();
+        const r = el.getBoundingClientRect(), n = el.classList.contains('vx') ? el.firstElementChild?.getBoundingClientRect() : roomy && el.querySelector('.mk-badge') ? el.querySelector('.mk-badge')!.getBoundingClientRect() : small ? null : el.querySelector(':scope > em')?.getBoundingClientRect();
         const onName = n && q.x >= n.left - 2 && q.x <= n.right + 2 && q.y >= n.top - 2 && q.y <= n.bottom + 2;
         const far = onName ? 0 : Math.hypot(r.x - q.x, r.y - q.y);
         if (far < near) { near = far; best = Number(el.dataset.id); }
@@ -433,7 +436,7 @@ export function usePanZoom(w: number, h: number, onWhole: (v: boolean) => void, 
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [w, h]);
-  return { box, canvas, whole, region };
+  return { box, canvas, whole, region, refit };
 }
 
 /** 施設の画面の上に出す小さな館内図：押したトイレのまわりと、その場所（まちがえて別のトイレを開いていないか一目で分かるように） */
@@ -475,7 +478,7 @@ export const FloorOnly = ({ kind, n, lang, free, onClear }: { kind: FloorSex; n:
   <p className="vf-only on"><span>{FT[kind === 'f' ? 'onlyF' : kind === 'm' ? 'onlyM' : 'onlyU'][lang].replace('{n}', String(n))}</span>{free && <small>{FT.free[lang]}</small>}{onClear && <button type="button" onClick={onClear}>{FT.clear[lang]}</button>}</p>
 );
 
-export default function VenueFloor({ floor, pins: every, lang, kind: given, onKind, onPick, onClose, onBig, onLevel, ask = false, share: say, noTitle = false, exitOnly = false, ahead = false }: { /** 帰りの時間帯の前の下見（場所だけ・投稿はまだ） */ ahead?: boolean; /** 出口だけの図（帰りの混雑のカードから） */ exitOnly?: boolean; /** 図の上の呼びかけ（黄色い帯・2行）。main＝1行目・sub＝2行目 */ share?: { main: string; sub: string }; /** 上に同じ題の行があるとき */ noTitle?: boolean; /** まだ女性用・男性用を選んでいない端末：タブの上で1行聞く（画面をふさがない） */ ask?: boolean; /** 絞り込み（ページの一覧とそろえるとき） */ kind?: FloorSex; onKind?: (k: FloorSex) => void; floor: Floor; pins: FloorPin[]; lang: Lang; onPick: (id: number) => void; /** 下から出る画面のとき */ onClose?: () => void; /** ページの中に出すとき（「大きく」を押した） */ onBig?: () => void; /** 管理画面の見くらべ：階が変わったら知らせる（題・注意書きは出さない） */ onLevel?: (n: number) => void }) {
+export default function VenueFloor({ floor, pins: every, lang, kind: given, onKind, onPick, onClose, onBig, onLevel, ask = false, share: say, noTitle = false, exitOnly = false, ahead = false, main, children }: { /** 公演中のトイレ（v31.5）：図を大きく・札を大きく・階のボタンに色の丸。sel＝いま選んでいるトイレ */ main?: { sel: number | null }; /** 図のすぐ下に出すもの */ children?: ReactNode; /** 帰りの時間帯の前の下見（場所だけ・投稿はまだ） */ ahead?: boolean; /** 出口だけの図（帰りの混雑のカードから） */ exitOnly?: boolean; /** 図の上の呼びかけ（黄色い帯・2行）。main＝1行目・sub＝2行目 */ share?: { main: string; sub: string }; /** 上に同じ題の行があるとき */ noTitle?: boolean; /** まだ女性用・男性用を選んでいない端末：タブの上で1行聞く（画面をふさがない） */ ask?: boolean; /** 絞り込み（ページの一覧とそろえるとき） */ kind?: FloorSex; onKind?: (k: FloorSex) => void; floor: Floor; pins: FloorPin[]; lang: Lang; onPick: (id: number) => void; /** 下から出る画面のとき */ onClose?: () => void; /** ページの中に出すとき（「大きく」を押した） */ onBig?: () => void; /** 管理画面の見くらべ：階が変わったら知らせる（題・注意書きは出さない） */ onLevel?: (n: number) => void }) {
   const Draw = DRAW[floor.key];
   const ja = lang === 'ja';
   const [, mo, d] = floor.checked.split('-').map(Number);
@@ -494,7 +497,8 @@ export default function VenueFloor({ floor, pins: every, lang, kind: given, onKi
   useEffect(() => { if (exitOnly && gates.length) toExit(); }, [gates.length > 0]);
   const pick = (id: number) => { if (id < 0) pickExit(gates[-id - 1].name); else onPick(id); };
   const share = exit && ahead ? undefined : exit ? { main: '出口の混み具合を、みんなで共有しよう！', sub: '出たゲートを押して、混み具合を選ぶだけ' } : say;
-  const pz = usePanZoom(floor.w, floor.h, setAll, pick);
+  const crop = useRef<[number, number, number, number] | null>(null);
+  const pz = usePanZoom(floor.w, floor.h, setAll, pick, main ? crop : undefined);
   const pickKind = (k: FloorSex) => {
     setWantExit(false);
     (onKind ?? setOwn)(k);
@@ -505,9 +509,22 @@ export default function VenueFloor({ floor, pins: every, lang, kind: given, onKi
   const lv = (n: number) => floorLabel(n, ja);
   // 全体を見ているとき、「列は？」がほかの札・トイレの印と重なる所は出さない。9か所以上の階は、札だらけになるので1つも出さない（どちらも寄ると出る）
   const shown = exit ? [] : pins.filter((p) => p.level === level || p.level === 0);
-  const tight = new Set<number>(), put: { x: number; y: number; w: number }[] = [], k = Math.min(320 / floor.w, 330 / floor.h);
+  const tight = new Set<number>(), dn = new Set<number>(), put: { x: number; y: number; w: number }[] = [], k = Math.min(320 / floor.w, 330 / floor.h);
   const asks = (p: FloorPin) => p.html.includes('mk-badge ask');
-  for (const p of [...shown.filter((x) => !asks(x)), ...shown.filter(asks)]) {
+  // 公演中の大きな図：印と札の大きさは、その階のトイレの数で決める。札がほかの札・印と重なるときは印の下へ、それでも重なる「列は？」は出さない（寄ると出る）
+  const [fit, setFit] = useState({ k: 0, x: 0, y: 0 }), mk = fit.k, size = !main ? '' : shown.length <= 5 ? 'm1' : shown.length <= 10 ? 'm2' : 'm3';
+  const R = size === 'm1' ? 17 : size === 'm2' ? 14 : 11, BW = size === 'm1' ? 76 : size === 'm2' ? 66 : 56, BH = size === 'm1' ? 36 : size === 'm2' ? 32 : 28;
+  if (main && mk) {
+    const boxes: number[][] = [[fit.x, fit.y, fit.x + 88, fit.y + 42]], hit = (a: number[], b: number[]) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
+    for (const p of [...shown.filter((x) => !asks(x)), ...shown.filter(asks)]) {
+      if (!p.html.includes('mk-badge')) continue;
+      const x = p.x * mk, y = p.y * mk, w = asks(p) ? BW * .66 : BW, h = asks(p) ? BH * .62 : BH;
+      const up = [x - w / 2, y - R - 3 - h, x + w / 2, y - R - 3], low = [x - w / 2, y + R + 3, x + w / 2, y + R + 3 + h];
+      const bad = (b: number[]) => boxes.some((o) => hit(o, b)) || shown.some((o) => o !== p && hit([o.x * mk - R, o.y * mk - R, o.x * mk + R, o.y * mk + R], b));
+      if (!bad(up)) boxes.push(up); else if (!bad(low)) { dn.add(p.id); boxes.push(low); } else if (asks(p)) tight.add(p.id); else boxes.push(up);
+    }
+  }
+  if (!main) for (const p of [...shown.filter((x) => !asks(x)), ...shown.filter(asks)]) {
     if (!p.html.includes('mk-badge')) continue;
     const x = p.x * k, y = p.y * k, w = asks(p) ? 36 : 60;
     if (asks(p) && (shown.length > 8 || put.some((o) => Math.abs(o.x - x) < (o.w + w) / 2 && Math.abs(o.y - y) < 24) || shown.some((o) => o !== p && Math.abs(o.x * k - x) < 24 && y - o.y * k > 4 && y - o.y * k < 28))) tight.add(p.id); else put.push({ x, y, w });
@@ -519,6 +536,28 @@ export default function VenueFloor({ floor, pins: every, lang, kind: given, onKi
   const has = (k: FloorSex) => floor.toilets.some((x) => floorSex(x) === k), split = has('f') || has('m');
   const kinds = (['f', 'm', 'u'] as FloorSex[]).filter((k) => (k !== 'u' && !onLevel) || has(k));
   useEffect(() => { onLevel?.(level); }, [level, onLevel]);
+  // 図のまわりの余白を切る（描いた線と、この階のトイレの印が全部入る範囲）
+  useLayoutEffect(() => {
+    const svg = pz.canvas.current?.querySelector('svg'), b = pz.box.current;
+    if (!main || !svg || !b) return;
+    const r = svg.getBBox(), at = every.filter((p) => p.level === level || p.level === 0);
+    const k0 = Math.min(b.clientWidth / Math.max(1, r.width), b.clientHeight / Math.max(1, r.height)) || .4, mx = 42 / k0, my = 56 / k0;
+    const x0 = Math.min(r.x - 6, ...at.map((p) => p.x - mx)), y0 = Math.min(r.y - 6, ...at.map((p) => p.y - my)), x1 = Math.max(r.x + r.width + 6, ...at.map((p) => p.x + mx)), y1 = Math.max(r.y + r.height + 6, ...at.map((p) => p.y + 24 / k0));
+    crop.current = [x0, y0, x1, y1];
+    const fk = Math.min(b.clientWidth / (x1 - x0), b.clientHeight / (y1 - y0));
+    setFit({ k: fk, x: ((x0 + x1) / 2) * fk - b.clientWidth / 2, y: ((y0 + y1) / 2) * fk - b.clientHeight / 2 }); // x・y＝枠の左上（「⤢ 大きく」のボタンに札を重ねない）
+    pz.refit();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [!!main, level, every.length]);
+  // 下の一覧から選んだトイレの階へ移る
+  const sel = main?.sel ?? null;
+  useEffect(() => {
+    const p = sel ? every.find((x) => x.id === sel) : undefined;
+    if (!p) return;
+    if (p.level && p.level !== level) { setLevel(p.level); pz.whole(); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sel]);
+  const dot = (n: number) => { const l = pins.filter((p) => p.level === n && p.lv != null).map((p) => p.lv!); return l.length ? levelColor(Math.min(...l)) : undefined; };
   return (
     <>
       {onClose && <div className="sheet-xbar"><button type="button" className="sheet-x" aria-label={ja ? '閉じる' : 'Close'} onClick={onClose}>✕</button></div>}
@@ -528,10 +567,11 @@ export default function VenueFloor({ floor, pins: every, lang, kind: given, onKi
         {(exit ? gateLevels : floor.levels).map((n) => (
           <button key={n} type="button" className={level === n ? 'on' : ''} aria-pressed={level === n} onClick={() => setLevel(n)}>
             {lv(n)}<small>{exit ? `${gates.filter((g) => g.floor === n).length}か所` : ja && floor.levels.length <= 5 ? `${pins.filter((p) => p.level === n).length}か所` : pins.filter((p) => p.level === n).length}</small>
+            {main && !exit && <i aria-hidden style={{ background: dot(n) ?? '#d6d1c4' }} />}
           </button>
         ))}
       </div>
-      {!exit && <div className={`vf-jump${(JUMPS[floor.key] ?? []).length === 4 ? " four" : ""}`}>
+      {!exit && !main && <div className={`vf-jump${(JUMPS[floor.key] ?? []).length === 4 ? " four" : ""}`}>
         {(JUMPS[floor.key] ?? []).map((j) => <button key={j.ja} type="button" onClick={() => { if (j.level) setLevel(j.level); pz.region(j.at); }}>{ja ? j.ja : j.en}</button>)}
       </div>}
       {!exitOnly && kinds.length > 0 && <>
@@ -541,12 +581,12 @@ export default function VenueFloor({ floor, pins: every, lang, kind: given, onKi
           : exit ? null : kind === 'u' ? <FloorOnly kind={kind} n={pins.length} lang={lang} /> : !split && <p className="vf-unsplit">{FT.unsplit[lang]}</p>}
       </>}
       {exit && <p className="vf-unsplit">{ahead && '混み具合は、終わるころから出ます。'}公演によって使えない出口があります</p>}
-      <div className="vf-box">
+      <div className={`vf-box ${size}`}>
         <div className="vf-scroll" ref={pz.box} role="group" aria-label={ja ? '館内図' : 'Floor map'}>
           <div className="vf-canvas whole" ref={pz.canvas} style={{ '--w': `${floor.w}px`, '--h': `${floor.h}px` } as CSSProperties}>
             <svg viewBox={`0 0 ${floor.w} ${floor.h}`} aria-hidden="true">{Draw && <Draw ja={ja} level={level} />}</svg>
             {shown.map((p) => (
-              <button key={p.id} type="button" data-id={p.id} className={`vf-pin ${p.side ?? ''}${tight.has(p.id) ? ' tight' : ''}`} style={{ '--x': `${p.x}px`, '--y': `${p.y}px` } as CSSProperties} aria-label={p.title} onClick={() => onPick(p.id)}>
+              <button key={p.id} type="button" data-id={p.id} className={`vf-pin ${p.side ?? ''}${tight.has(p.id) ? ' tight' : ''}${dn.has(p.id) ? ' dn' : ''}${sel === p.id ? ' sel' : ''}`} style={{ '--x': `${p.x}px`, '--y': `${p.y}px` } as CSSProperties} aria-label={p.title} onClick={() => onPick(p.id)}>
                 <span dangerouslySetInnerHTML={{ __html: p.html }} /><em>{p.label}</em>
               </button>
             ))}
@@ -561,8 +601,9 @@ export default function VenueFloor({ floor, pins: every, lang, kind: given, onKi
         </div>
         {onBig && <button type="button" className="vf-whole vf-big" onClick={onBig}>⤢ {FT.big[lang]}</button>}
         {!all && <button type="button" className="vf-whole" onClick={pz.whole}>{FT.whole[lang]}</button>}
-        {!exit && <span className="vf-hint">👆 {FT.zoom[lang]}</span>}
+        {!exit && !main && <span className="vf-hint">👆 {FT.zoom[lang]}</span>}
       </div>
+      {children}
       {!onLevel && <>
         {!exit && <p className="vf-note">{FT.num[lang]}</p>}
         <p className="vf-note small">{FT.own[lang]} {floor.posted && <>{ja ? 'もとにしたもの：' : 'Based on: '}{FT.posted[lang]} ／ </>}<a href={floor.guide} target="_blank" rel="noopener noreferrer">{floor.posted ? FT.site[lang] : FT.official[lang]} ↗</a>{ja ? `（${mo}/${d} 確認）` : ` (${mo}/${d})`}</p>

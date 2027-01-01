@@ -316,8 +316,8 @@ export default function EventLive(p: Props) {
   const tab = tabRaw; // 館内図のある会場では、折りたたみ「会場の外を見る」の中の切り替え（駐車場・バス・外のトイレ）
   const [parkOpen, setParkOpen] = useState(false);
   const liveMain = useContext(LiveMain);
-  const [toiletOpen, setToiletOpen] = useState(liveMain);
-  useEffect(() => { setToiletOpen(liveMain); }, [liveMain]); // 公演中は開いておく・ほかの段階では1行に // hall のとき：館内のトイレを開いているか
+  const [toiletOpen, setToiletOpen] = useState(false);
+  useEffect(() => { setToiletOpen(false); }, [liveMain]); // 公演中は大きなカード・ほかの段階では1行に // hall のとき：館内のトイレを開いているか
   const tabsRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const fromHash = () => {
@@ -488,12 +488,17 @@ export default function EventLive(p: Props) {
     const old = r && freshness(r.created_at, now) === 'stale';
     const badge = !r || (old && ageMinutes(r.created_at, now) >= 60) ? (p.postable ? `<span class="mk-badge ask">${escapeHtml(FT.askLine[lang])}</span>` : '') : old ? `<span class="mk-badge old">⚠️ ${escapeHtml(rel(r.created_at, now))}</span>`
       : `<span class="mk-badge" style="background:${levelColor(r.level)}">${escapeHtml(lab(r.label))}<em class="mk-time">${escapeHtml(rel(r.created_at, now))}</em></span>`;
-    return { id: s.id, x: x.x, y: x.y, side: x.side, level: x.floor, sex: floorSex(x), title: nm(s.name), label: lang === 'ja' ? x.short : x.shortEn,
+    return { id: s.id, x: x.x, y: x.y, side: x.side, level: x.floor, sex: floorSex(x), title: nm(s.name), label: lang === 'ja' ? x.short : x.shortEn, lv: r && !old ? r.level : undefined,
       html: `<span class="mk${old ? ' stale' : ''} s-${floorSex(x) || floorKind}" style="border-color:${levelColor(r?.level)}">${floorIcon(floorSex(x) || floorKind)}${badge}</span>` };
   });
   // 館内図の上の呼びかけ（運営者の判断 2026-12-29）。中止・延期・「今日は終了」の日は出さない。投稿の数は手元にある分＝3時間以内（lib/freshness.ts の FEED_HOURS）
   const floorIds = new Set(floorSpots.map((s) => s.id)), floorAll = reports.filter((r) => floorIds.has(r.spot_id)), floorReports = floorAll.filter((r) => now - r.created_at < FEED_HOURS * 3600_000);
   const floorLast = floorAll.reduce((m, r) => Math.max(m, r.created_at), 0);
+  // 公演中は館内のトイレを大きく（運営者の判断・見本で決定 2027-01-01・v31.5）：図のトイレを押すと、すぐ下に3つのボタン
+  const [mainSel, setMainSel] = useState<number | null>(null), [mainAll, setMainAll] = useState(false);
+  const mainSpot = mainSel ? floorSpots.find((s) => s.id === mainSel && floorFit(floorSex(floorToilet(s.ext_id)!), floorKind)) : undefined;
+  const mainPick = (id: number) => { if (!p.postable) { setSelected(id); return; } setMainSel(id); setTimeout(() => document.getElementById('tl-q')?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'nearest' }), 80); };
+  const freeNow = floorSpots.flatMap((s) => { const x = floorToilet(s.ext_id)!, r = latestBySpot.get(s.id); return r && r.level === 0 && freshness(r.created_at, now) === 'fresh' && floorFit(floorSex(x), floorKind) ? [{ s, x, r }] : []; }).sort((a, b) => b.r.created_at - a.r.created_at).slice(0, 3);
   const floorShare = p.postable ? { main: FT.share[lang], sub: floorReports.length ? FT.shareNow[lang].replace('{n}', String(floorReports.length)).replace('{t}', rel(floorLast, now)) : FT.shareHow[lang] }
     : p.soon ? { main: FT.shareSoon[lang], sub: FT.shareSoonHow[lang] } : undefined;
   const openFloor = () => {
@@ -511,7 +516,7 @@ export default function EventLive(p: Props) {
       if (data.ok) {
         setReports((rs) => [{ ...data.report, event_id: p.eventId, mine: true, who: rs.find((x) => x.mine)?.who ?? 'me' }, ...rs]);
         setNow(Date.now() + skew);
-        setSelected(null);
+        setSelected(null); setMainSel(null);
         const sp = spotById.get(spotId);
         setThanksHold(false);
         setThanks({ id: data.report.id, spotId, spot: sp?.name ?? '', label: data.report.label, level: data.report.level, at: data.report.created_at, sex: data.report.sex });
@@ -994,7 +999,26 @@ export default function EventLive(p: Props) {
       {!indoor && tab === 'toilet' && sexTabs}
       {indoor && floor ? (
         <>
-          {p.hall && (() => {
+          {p.hall && liveMain && (
+            <div className="tl" id="inside" style={{ scrollMarginTop: 70 }}>
+              <div className="tl-h"><i aria-hidden><Ico n="toilet" /></i><div><h2>{p.postable ? 'いまのトイレの列' : '館内のトイレ'}</h2><small>{p.postable ? '色で混み具合がわかります' : p.soon ? '当日は、ここに列の様子が出ます' : `${floorPins.length}か所`}</small></div></div>
+              <div className="tl-in">
+                <VenueFloor floor={floor} pins={floorPins} lang={lang} ask={sexAsk} kind={floorKind} onKind={(k) => { setMainSel(null); setFloorKind(k); }} onPick={mainPick} noTitle main={{ sel: mainSel }} onBig={() => { setFloorMove(''); setFloorOpen(true); }}>
+                  {p.postable && (mainSpot ? (
+                    <div className="tl-q" id="tl-q" style={{ scrollMarginBottom: 14 }}>
+                      <p className="n"><FloorBadge toilet={floorToilet(mainSpot.ext_id)!} lang={lang} /><b>{floorTitle(mainSpot.name)}</b></p>
+                      <h3>ここの列は、いまどうですか？</h3>
+                      <div className="option-band ppl" role="group" aria-label="列の様子">{(catById.get(mainSpot.category_id)?.options ?? []).map((o) => <button key={o.value} type="button" className="band-btn" disabled={posting} onClick={() => void post(mainSpot.id, o.value)}><LineIco v={o.value} />{o.label.split(/[・（(]/)[0]}</button>)}</div>
+                      <p className="tl-x"><button type="button" onClick={() => setSelected(mainSpot.id)}>このトイレのくわしい情報 ›</button><button type="button" onClick={() => setMainSel(null)}>やめる</button></p>
+                    </div>
+                  ) : <p className="tl-tap">👆 使ったトイレを押して、列を教える</p>)}
+                  {freeNow.length > 0 && <div className="tl-f"><h3>いま空いているトイレ</h3>{freeNow.map(({ s, x, r }) => <button key={s.id} type="button" onClick={() => { setMainSel(s.id); setTimeout(() => document.querySelector('.tl .vf-lv')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80); }}><span><FloorBadge toilet={x} lang={lang} /><b>{floorTitle(s.name)}</b></span><strong style={{ background: levelColor(0) }}>{lab(r.label)}<small>{rel(r.created_at, now)}</small></strong></button>)}</div>}
+                  <button type="button" className="tl-all" aria-expanded={mainAll} onClick={() => setMainAll(!mainAll)}>{mainAll ? '一覧を閉じる ▴' : `全部のトイレの一覧 ▾`}</button>
+                </VenueFloor>
+              </div>
+            </div>
+          )}
+          {p.hall && !liveMain && (() => {
             // いま分かっている混み具合（30分以内の投稿の、いちばん新しいもの）を1行に
             const r = p.spots.filter((s) => s.source === 'venue').map((s) => latestBySpot.get(s.id)).filter((x): x is Report => !!x && freshness(x.created_at, now) === 'fresh').sort((a, b) => b.created_at - a.created_at)[0];
             const n = p.spots.filter((s) => s.source === 'venue').length;
@@ -1005,11 +1029,11 @@ export default function EventLive(p: Props) {
               </button>
             );
           })()}
-          {(!p.hall || toiletOpen) && <div className="topic-card map-card indoor-card" id="inside" style={{ scrollMarginTop: 70 }}>
+          {(!p.hall || (toiletOpen && !liveMain)) && <div className="topic-card map-card indoor-card" id="inside" style={{ scrollMarginTop: 70 }}>
             <VenueFloor floor={floor} pins={floorPins} lang={lang} ask={sexAsk} kind={floorKind} onKind={setFloorKind} onPick={setSelected} share={floorShare} noTitle={p.hall && !!floorShare} onBig={() => { setFloorMove(''); setFloorOpen(true); }} />
           </div>}
           {/* 閉じているときも一覧は HTML に残す（検索エンジンのため） */}
-          <div hidden={p.hall && !toiletOpen}>{TOPICS.filter((x) => x.id === 'toilet').map((x) => topicCard(x))}</div>
+          <div hidden={p.hall && !(liveMain ? mainAll : toiletOpen)}>{TOPICS.filter((x) => x.id === 'toilet').map((x) => topicCard(x))}</div>
           {!p.hall && <details className="topic-card around-card" id="around" open={parkOpen} onToggle={(e) => setParkOpen(e.currentTarget.open)} style={{ scrollMarginTop: 70 }}>
             <summary><span aria-hidden>🗺️</span><b>{t('会場の外を見る')}</b>
               <small>{outTopics.map((x) => (x.id === 'shuttle' ? t('バス') : t(x.title))).join(lang === 'ja' ? '・' : ' / ')}</small></summary>
