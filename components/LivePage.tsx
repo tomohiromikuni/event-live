@@ -21,25 +21,25 @@ const BOARD: Record<Phase, Key[]> = { pre: [], gate: ['goods', 'sold', 'gate'], 
 /** 「会場にいる方へ」で聞く順。1つ投稿すると次へ（帰りは、あとに出口と駅） */
 const ASKS: Record<Phase, string[]> = { pre: [], gate: ['goods', 'gate', 'sold'], show: ['goods', 'start', 'sold'], home: ['end'] };
 /** 下の「くわしく」 */
-const MORE: Record<Phase, Key[]> = { pre: ['goods', 'end', 'live', 'locker'], gate: ['goods', 'live', 'locker', 'end'], show: ['live', 'goods', 'end', 'locker'], home: ['goods', 'end', 'live'] }; // 帰りにコインロッカーは出さない（運営者の依頼 2026-12-31）
+const MORE: Record<Phase, Key[]> = { pre: ['goods', 'end', 'live', 'locker', 'home'], gate: ['goods', 'live', 'locker', 'end', 'home'], show: ['live', 'goods', 'end', 'locker', 'home'], home: ['home', 'goods', 'end', 'live'] }; // 帰りにコインロッカーは出さない（運営者の依頼 2026-12-31）
 const ICON: Record<Key, string> = { gate: '🚪', goods: '🛍️', locker: '🔐', start: '🎵', end: '⏱️', sold: '🏷️', live: '🚻', home: '🚶' };
 type State = { pill?: string; color?: string; old?: boolean; ago?: string; sub?: string; note?: string };
 
 /**
  * ライブ・試合のページの並び（運営者の依頼 2027-01-01・v29.2「なるべく分かりやすく、投稿したくなるつくりに・くわしい内容は下へ」）：
- * ①いまの様子（短い行だけ）②会場にいる方へ＝1つずつ聞いて、大きなボタンを押すだけ（投稿すると次の質問へ）③Liveタイムライン（目安） ④くわしく（売り切れの一覧・トイレ・ロッカーなど・折りたたみ）。
+ * いちばん上に段階と時間の線（見るだけ・components/DayTimes.tsx・v30.1）、①いまの様子（色の帯）②会場にいる方へ＝1つずつ聞いて、大きなボタンを押すだけ（投稿すると次の質問へ）③くわしく（売り切れの一覧・トイレ・ロッカーなど・折りたたみ）。
  * 段階（入場前 → 公演中 → 帰り）は時刻で自動で変わる。開いたままの画面でも変えるが、押している途中・下のほうを読んでいるときは動かさず、画面の下に知らせを出す。
  * 投稿のボタンは各カードの中身（人数・お礼・共有）をそのまま使い、②の枠の中に出す（components/AskSlot.tsx）。部品は段階が変わっても作り直さない。
  */
-export default function LivePage({ info, steps, rest, word, shops, soldItems, soldOk, scale, lockers, serverNow, initial, items, ends, times, homeShops, goodsMore, seen }: { /** 帰りの駅・会場の出口（q:st:駅名・q:out） */ homeShops: string[]; /** グッズの「くわしく」に出すものがある（前回の売り切れ・公式のリンクなど） */ goodsMore: boolean; /** きょうこのページを見た人（実際の数・少ないうちは 0） */ seen: number;
+export default function LivePage({ info, rest, word, shops, soldItems, soldOk, scale, lockers, serverNow, initial, items, ends, times, homeShops, goodsMore, seen }: { /** 帰りの駅・会場の出口（q:st:駅名・q:out） */ homeShops: string[]; /** グッズの「くわしく」に出すものがある（前回の売り切れ・公式のリンクなど） */ goodsMore: boolean; /** きょうこのページを見た人（実際の数・少ないうちは 0） */ seen: number;
   ends: { eventId: number; event: string; shows: Show[]; past: PastEnd | null; radar?: EndLink };
-  /** 開場・グッズ販売の時刻など（components/DayTimes.tsx） */ times: { opens: number[]; goods: number; note: string; facts: string[]; day: string };
-  info: PhaseInfo; /** 段階の帯を出すか（開催時間が分かるときだけ） */ steps: boolean; /** 期間の途中の、公演の無い日の一言 */ rest?: string; word: '公演' | '試合';
+  /** 開場・グッズ販売の時刻など（components/DayTimes.tsx） */ times: { opens: number[]; goods: number; day: string };
+  info: PhaseInfo; /** 期間の途中の、公演の無い日の一言 */ rest?: string; word: '公演' | '試合';
   shops: string[]; /** 売り切れを出す商品（列だけの催しは空） */ soldItems: GoodsItem[]; /** 売り切れの投稿を受け付ける（列だけのサッカーは false） */ soldOk: boolean; scale: Scale; lockers: number; serverNow: number; initial: GoodsReport[]; items: Partial<Record<Slot, ReactNode>> & { /** トイレが無いページ（館内図の無い会場） */ bare?: boolean };
 }) {
   const [skew] = useState(() => (typeof window === 'undefined' ? 0 : serverNow - Date.now()));
   const [now, setNow] = useState(serverNow), [phase, setPhase] = useState(() => phaseAt(serverNow, info));
-  const [view, setView] = useState<Phase | null>(null); // 帯を押して、ほかの段階を見ているとき
+  const [view, setView] = useState<Phase | null>(null); // 線の丸を動かして、ほかの段階を見ているとき
   const [open, setOpen] = useState<Partial<Record<Key, boolean>>>({}), [list, setList] = useState(initial);
   const [topic, setTopic] = useState(''), [told, setTold] = useState<Record<string, number>>({}); // いま聞いていること・投稿したこと
   const [wait, setWait] = useState(false); // 切り替わったことを、画面の下で知らせている
@@ -74,7 +74,8 @@ export default function LivePage({ info, steps, rest, word, shops, soldItems, so
   const sold = soldItems.length && live ? (shops.length ? shops : ['']).filter((s) => !isPickup(s)).flatMap((s) => soldItems.flatMap((x) => { const y = itemSold(list, s, x); return y ? [y] : []; })) : [];
   const has = (k: Key) => (k === 'sold' ? sold.length > 0 && !!items.goods : k === 'start' ? startOn : k === 'end' ? shows.length > 0 : !!items[k] && !(k === 'live' && items.bare));
   const going = v === 'home' && live && homeNow(now, info), homes = going && items.home ? [...homeShops].sort((a, b) => Number(a === OUT_SHOP) - Number(b === OUT_SHOP)) : [];
-  const more = MORE[v].filter((k) => has(k) && (k !== 'goods' || goodsMore || sold.length > 0));
+  const later = !info.on || info.home.some(([a]) => a > now), ahead = view === 'home' && phase !== 'home';
+  const more = (ahead ? ['home' as Key] : MORE[v]).filter((k) => has(k) && (k !== 'home' || (later && !going)) && (k !== 'goods' || goodsMore || sold.length > 0));
 
   const trend = (c: LineNow | null) => (!c ? '' : c.up ? '📈 さらに伸びています' : c.less ? `↘️ 「${c.less.label}」の投稿も` : c.down ? '📉 少し減っています' : c.lasting ? `🕒 ${c.lasting}続いています` : '');
   const line = (ks: string[]): State => {
@@ -84,10 +85,11 @@ export default function LivePage({ info, steps, rest, word, shops, soldItems, so
     return { pill: end ? `販売終了${x!.count > 1 ? '' : 'かも'}` : x!.report.label, color: levelColor(x!.report.level), old: x!.stale, ago: `${x!.stale ? '⚠️ ' : ''}${relTime(x!.report.created_at, now)}`, sub: [ks.length > 1 && s.replace(/^q:out:?/, ''), x!.people, !x!.stale && `${x!.count}人の投稿`].filter(Boolean).join('・'), note: trend(x) };
   };
   const state = (k: Key): State => {
+    if (k === 'home') return { sub: homeShops.filter((h) => h !== OUT_SHOP).map((h) => h.slice(5)).join('・') || undefined };
     if (k === 'locker') return { sub: `${lockers}か所` };
     if (k === 'end') {
-      const s = (v === 'home' || v === 'show' ? show : nextShow) ?? shows[shows.length - 1], g = live ? endOf(list, s) : null, i = shows.indexOf(s), p = ends.past?.shows[i] ?? ends.past?.shows[ends.past.shows.length - 1];
-      return g ? { pill: `${hmOf(g.at)}ごろ`, color: '#2446c8', sub: `${g.n}人の投稿${g.n > 1 ? '' : '・終わったかも'}` } : s.official ? { pill: hmOf(s.official), color: '#2446c8', sub: '公式の予定' } : p && p.n > 1 ? { pill: `${hmOf(s.start + p.mins * 60_000)}ごろ`, color: '#2446c8', sub: '前回と同じ長さなら' } : { sub: v === 'home' && live ? '何時ごろ終わったか、教えてください' : 'まだ分かりません' };
+      const s = (phase === 'home' || phase === 'show' ? show : nextShow) ?? shows[shows.length - 1], g = live ? endOf(list, s) : null, i = shows.indexOf(s), p = ends.past?.shows[i] ?? ends.past?.shows[ends.past.shows.length - 1];
+      return g ? { pill: `${hmOf(g.at)}ごろ`, color: '#2446c8', sub: `${g.n}人の投稿${g.n > 1 ? '' : '・終わったかも'}` } : s.official ? { pill: hmOf(s.official), color: '#2446c8', sub: '公式の予定' } : p && p.n > 1 ? { pill: `${hmOf(s.start + p.mins * 60_000)}ごろ`, color: '#2446c8', sub: '前回と同じ長さなら' } : { sub: phase === 'home' && live ? '何時ごろ終わったか、教えてください' : 'まだ分かりません' };
     }
     if (k === 'start') {
       const s = show && startedAt(list, show.start, show.next, now);
@@ -99,7 +101,7 @@ export default function LivePage({ info, steps, rest, word, shops, soldItems, so
     const s = line(['q:gate']), n = nextShow, o = n && openedAt(list, n.start, times.opens[shows.indexOf(n)] ?? 0);
     return o ? { ...s, note: `${o.n > 1 ? '入場が始まりました' : '入場が始まったかも'}（${hmOf(o.at)}）` } : s;
   };
-  const name = (k: Key) => (k === 'gate' ? '入場の列' : k === 'goods' ? (shops.length && shops.every(isPickup) ? 'グッズ受け取りの列' : 'グッズの列') : k === 'locker' ? 'コインロッカー' : k === 'start' ? (word === '公演' ? '開演' : '試合開始') : k === 'sold' ? '売り切れ' : v === 'home' && live ? '終わった時間' : '終わる時間');
+  const name = (k: Key) => (k === 'gate' ? '入場の列' : k === 'goods' ? (shops.length && shops.every(isPickup) ? 'グッズ受け取りの列' : 'グッズの列') : k === 'home' ? '帰りの駅・出口' : k === 'locker' ? 'コインロッカー' : k === 'start' ? (word === '公演' ? '開演' : '試合開始') : k === 'sold' ? '売り切れ' : phase === 'home' && live ? '終わった時間' : '終わる時間');
   const jump = (id: string, block: ScrollLogicalPosition = 'center') => setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block }), 60);
   const toMore = (k: Key) => { setOpen((o) => ({ ...o, [k]: true })); jump(`more-${k}`, 'start'); };
   const hname = (s: string) => (s === OUT_SHOP ? '会場の出口' : s.slice(5));
@@ -142,13 +144,12 @@ export default function LivePage({ info, steps, rest, word, shops, soldItems, so
   };
   const gi = nextShow ? shows.indexOf(nextShow) : -1, canOpen = live && !!nextShow && now >= openFrom(nextShow.start, times.opens[gi] ?? 0);
 
-  const step = (p: Phase, icon: string, label: string) => <button type="button" aria-pressed={v === p} aria-current={info.on && phase === p ? 'step' : undefined} onClick={() => { setView(p === phase ? null : p); setOpen({}); }}><span aria-hidden>{icon}</span> {label}{info.on && phase === p && <i>いま</i>}</button>;
-  const later = !info.on || info.home.some(([a]) => a > now), timeCard = shows.length > 0 && v !== 'home' && <DayTimes event={ends.event} shows={shows} {...times} radar={ends.radar} past={ends.past} list={list} now={now} word={word} on={live} />;
+  const timeCard = shows.length > 0 && <DayTimes home={has('home')} view={view} onView={(p) => { setView(p); setOpen({}); }} phase={phase} over={live && phase === 'home' && !homeNow(now, info)} auto={live && phase !== 'home'} shows={shows} opens={times.opens} goods={times.goods} day={times.day} radar={ends.radar} past={ends.past} list={list} now={now} word={word} on={live} />;
   const detail = (k: Key) => {
-    const i = more.indexOf(k), s = k === 'live' ? null : state(k), up = !!open[k];
+    const i = more.indexOf(k), s = k === 'live' ? null : state(k), up = !!open[k] || (k === 'home' && v === 'home');
     return (
       <div key={k} id={`more-${k}`} className={`lv-i row${i === 0 ? ' first' : ''}${i === more.length - 1 ? ' last' : ''}`} hidden={i < 0} style={{ scrollMarginTop: 76 }}>
-        {s && <button type="button" className="lv-b" aria-expanded={up} onClick={() => setOpen({ ...open, [k]: !up })}><i aria-hidden>{ICON[k]}</i><span>{k === 'goods' ? (sold.length ? 'グッズ・売り切れの一覧' : 'グッズのこと') : name(k)}{k !== 'goods' && s.sub && <small>{s.sub}</small>}</span>
+        {s && !(k === 'home' && v === 'home') && <button type="button" className="lv-b" aria-expanded={up} onClick={() => setOpen({ ...open, [k]: !up })}><i aria-hidden>{ICON[k]}</i><span>{k === 'goods' ? (sold.length ? 'グッズ・売り切れの一覧' : 'グッズのこと') : name(k)}{k !== 'goods' && s.sub && <small>{s.sub}</small>}</span>
           {s.pill && k === 'end' && <span className="lv-s"><b style={{ background: s.color }}>{s.pill}</b></span>}<em aria-hidden>{up ? '▴' : '▾'}</em></button>}
         <div hidden={!!s && !up}>{k === 'end' ? <EndCard {...ends} word={word} list={list} now={now} asking={going && phase === 'home'} onPosted={add} /> : items[k as Slot]}</div>
       </div>
@@ -158,13 +159,12 @@ export default function LivePage({ info, steps, rest, word, shops, soldItems, so
   return (
     <div className="lv" ref={box}>
       {rest && <p className="lv-nx">{rest}</p>}
-      {steps && (info.on || has('home')) && <div className="lv-st" role="group" aria-label="いまの段階（押すと、ほかの段階の内容を見られます）">
-        {step(info.on ? 'gate' : 'pre', '🚪', '入場前')}{step('show', word === '公演' ? '🎵' : '🏟️', `${word}中`)}{has('home') && step('home', '🚶', '帰り')}</div>}
-      {steps && phase !== 'home' && !rest && (phase !== 'show' || has('home')) && <p className="lv-au"><span aria-hidden>🔄</span> {phase === 'show' ? '終わるころ、「帰り」に自動で変わります' : `時間になると「${word}中」${has('home') ? '「帰り」' : ''}に自動で変わります`}</p>}
+      {timeCard}
+      {view && view !== phase && <div className="lv-pv" role="status"><p>{ahead ? '🚶 終わるころ、帰りの情報に変わります' : v === 'show' ? `🎵 ${word}中の内容です` : '🚪 入場前の内容です'}</p><button type="button" onClick={() => { setView(null); setOpen({}); }}>‹ もどる</button></div>}
       {v === 'home' && !going && !later && <p className="lv-nx"><span aria-hidden>🚶</span> 帰りの混雑の投稿は終わりました</p>}
       {!live && v !== 'home' && seeds.length > 0 && <section className="bq"><div className="lv-hd"><h2>{times.day ? `${times.day}、ここで分かること` : '当日、ここで分かること'}</h2></div>
         <div className="bq-in"><p className="bq-seeds">{seeds.map((x) => <span key={x}>{x}</span>)}</p><p>会場に着いたら、1つ押すだけ。見たままの様子を、みんなで教え合えます。</p></div></section>}
-      {live && (full.length > 0 || (!asks.length && rows.length > 0)) && <section className="bq bd" aria-label={v === 'home' ? '帰りの様子' : '会場の様子'}>
+      {live && !ahead && (full.length > 0 || (!asks.length && rows.length > 0)) && <section className="bq bd" aria-label={v === 'home' ? '帰りの様子' : '会場の様子'}>
         <div className="lv-hd"><h2>{v === 'home' ? (going ? 'いまの帰りの様子' : '帰りの様子') : 'いまの会場の様子'}</h2><small>来場者の投稿</small></div>
         <div className="bq-in">
           {full.map((r) => <BoardRow key={r.id} icon={r.icon} name={r.name} {...r.s} go={r.go} />)}
@@ -180,11 +180,9 @@ export default function LivePage({ info, steps, rest, word, shops, soldItems, so
       </section>
       {startOn && show && <AskSlot to="start"><LiveAsk key={show.start} kind="start" eventId={ends.eventId} event={ends.event} word={word} late={(now - show.start) / 60_000} onPosted={add} /></AskSlot>}
       {canOpen && <AskSlot to="gate"><LiveAsk key={nextShow!.start} kind="open" eventId={ends.eventId} event={ends.event} word={word} onPosted={add} /></AskSlot>}
-      <div hidden={v !== 'home' || going}>{items.home}</div>
       <div hidden>{items.gate}</div>
-      {timeCard}
-      {more.length > 0 && <h2 className="lv-more">くわしく</h2>}
-      {[...more, ...(['goods', 'end', 'live', 'locker'] as Key[]).filter((k) => has(k) && !more.includes(k))].map(detail)}
+      {more.length > 0 && !ahead && <h2 className="lv-more">くわしく</h2>}
+      {[...more, ...(['goods', 'end', 'live', 'locker', 'home'] as Key[]).filter((k) => has(k) && !more.includes(k))].map(detail)}
       {items.bare && items.live}
       {wait && <button type="button" className="lv-go" onClick={() => { go('home'); setTimeout(() => box.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60); }}><b>🚶 帰りの情報に切り替わりました</b><span>見る ›</span></button>}
     </div>
