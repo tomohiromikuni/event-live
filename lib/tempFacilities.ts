@@ -283,7 +283,8 @@ export async function importTempFacilities(eventId: number): Promise<string> {
   // 手で確かめたお知らせ（notice_keep）は消さず、読んだもののうしろに残す
   if (notice && ev.notice_keep) notice.text = [...new Set([...noticeItems(notice.text), ...noticeItems(ev.notice_keep)])].slice(0, 3).join('／');
   if (notice) await q('UPDATE events SET notice = $1, notice_src = $2, notice_at = $3 WHERE id = $4', [notice.text, notice.src, notice.text ? Date.now() : 0, eventId]);
-  if (goods) await q('UPDATE events SET goods_shops = $1, goods_note = $2, goods_src = $3 WHERE id = $4 AND goods_manual = 0', [goods.shops, goods.time, goods.src, eventId]);
+  // 見つからなかった項目は、もう入っているものを残す（公式サイトのトップに無くても、グッズの案内のページで確かめたものがあるため・2027-01-01）
+  if (goods && (goods.shops || goods.time)) await q("UPDATE events SET goods_shops = COALESCE(NULLIF($1, ''), goods_shops), goods_note = COALESCE(NULLIF($2, ''), goods_note), goods_src = COALESCE(NULLIF($3, ''), goods_src) WHERE id = $4 AND goods_manual = 0", [goods.shops, goods.time, goods.src, eventId]);
   if (!items.length) return notice?.text ? `公式のお知らせ：${notice.text}` : '';
   const r = await saveTempItems(q, eventId, items, '公式サイト');
   return r.added ? `公式サイトから 仮設トイレ・臨時駐車場など ${r.added}件 を追加しました（地図に${r.onMap}件・一覧のみ${r.added - r.onMap}件）` : '';
