@@ -1,6 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { askFirst } from './FirstPost';
+import AskSlot, { tellAsked } from './AskSlot';
 import PostedSheet from './PostedSheet';
 import type { GoodsReport } from '@/lib/goods';
 import { LATES, lateLabel, NOT_YET, stepLabel, WAITS, waitLabel } from '@/lib/liveSteps';
@@ -27,11 +28,11 @@ export default function LiveAsk({ kind, eventId, event, word, late = 0, onPosted
   }
   return (
     <div className="la">
-      <p><b>{kind === 'start' && word === '試合' ? '試合は、何分遅れで始まりましたか？' : Q[kind][0]}</b></p>
+      <p className="la-q"><b>{kind === 'start' && word === '試合' ? '試合は、何分遅れで始まりましたか？' : Q[kind][0]}</b></p>
       <div className={kind === 'open' ? 'one' : undefined}>{opts.map((o) => <button key={o.n} type="button" disabled={busy} aria-pressed={mine?.people === o.n} onClick={() => void send(o.n)}>{o.t}</button>)}</div>
       {mine && <p className="la-ok">✅ 「{stepLabel(mine)}」で投稿しました</p>}
       {err && <p className="gd-err" role="alert">{err}</p>}
-      {thanks && mine && <PostedSheet event={event} what={what} r={mine} label={stepLabel(mine)} onClose={() => setThanks(false)} />}
+      {thanks && mine && <PostedSheet event={event} what={what} r={mine} label={stepLabel(mine)} onClose={() => { setThanks(false); tellAsked(kind === 'open' ? 'gate' : kind); }} />}
     </div>
   );
 }

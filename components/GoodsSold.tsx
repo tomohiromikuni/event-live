@@ -4,6 +4,7 @@ import { useState, type Dispatch, type SetStateAction } from 'react';
 import { useRouter } from 'next/navigation';
 import { QUICK_ITEMS, badCount, GOODS_BAD, GOODS_SIZES, GOODS_SOLD, goodsGroups, goodsSold, itemSold, partLabel, type GoodsItem, type GoodsReport } from '@/lib/goods';
 import { clockTime, relTime } from '@/lib/freshness';
+import AskSlot, { tellAsked } from './AskSlot';
 import GoodsShare, { type GoodsShareInfo } from './GoodsShare';
 import SoldWhat from './SoldWhat';
 import ToiletAsk from './ToiletAsk';
@@ -13,9 +14,9 @@ import ToiletAsk from './ToiletAsk';
  * 上：報告のあった商品だけ（🙋 私も確認・👎 誤った情報）。下：「売り切れあり」→ 商品を選ぶ（いくつでも・もう一度押すと取り消し）・無ければ名前を書く・どれか分からないときは「分からない」。
  * 商品名が無い公演は、押すとすぐ「売り切れあり」として送り、名前を書いてもらう。一覧を開いただけでは送らない。
  */
-export default function GoodsSold({ eventId, shop, items, link, tip, pickOnly, list, setList, now, active, share, toilet }: { eventId: number; shop: string; items: GoodsItem[]; link: string; /** 1＝来場者が書いた商品だけ・2＝公式の一覧に足した */ tip: number; pickOnly: boolean; list: GoodsReport[]; setList: Dispatch<SetStateAction<GoodsReport[]>>; now: number; /** ボタンを出す（売り場が複数のときは、開いている売り場だけ） */ active: boolean; share: GoodsShareInfo; toilet: boolean }) {
+export default function GoodsSold({ eventId, shop, items, link, tip, pickOnly, list, setList, now, active, share, toilet, ask = false }: { /** 売り切れの投稿を「会場にいる方へ」の枠に出す（ライブのページ） */ ask?: boolean; eventId: number; shop: string; items: GoodsItem[]; link: string; /** 1＝来場者が書いた商品だけ・2＝公式の一覧に足した */ tip: number; pickOnly: boolean; list: GoodsReport[]; setList: Dispatch<SetStateAction<GoodsReport[]>>; now: number; /** ボタンを出す（売り場が複数のときは、開いている売り場だけ） */ active: boolean; share: GoodsShareInfo; toilet: boolean }) {
   const router = useRouter();
-  const [opened, setOpened] = useState(false);
+  const [opened, setOpened] = useState(ask && items.length > 0);
   const [asking, setAsking] = useState(''); // サイズ・種類を選ぶ前の商品
   const [mine, setMine] = useState<Record<string, { value: string; size: string }>>({}); // 自分の答え（商品ごと）
   const [any, setAny] = useState<GoodsReport | null>(null); // 商品を決めない「売り切れあり」の投稿（名前を書くときに要る）
@@ -42,7 +43,7 @@ export default function GoodsSold({ eventId, shop, items, link, tip, pickOnly, l
     const r = await post({ value: GOODS_SOLD.value });
     if (!r.ok || !r.report) return null;
     const p = r.report;
-    setAny(p); setLast((l) => l ?? p); setList((l) => [p, ...l.filter((x) => x.id !== p.id)]);
+    tellAsked('sold', true); setAny(p); setLast((l) => l ?? p); setList((l) => [p, ...l.filter((x) => x.id !== p.id)]);
     return p.id;
   }
   /** value が空なら取り消し */
@@ -51,6 +52,7 @@ export default function GoodsSold({ eventId, shop, items, link, tip, pickOnly, l
     const r = await post({ item, value, size });
     if (!r.ok) return;
     setAsking('');
+    if (value === GOODS_SOLD.value) tellAsked('sold', true);
     if (r.gone) {
       setList((l) => l.filter((x) => !(x.shop === shop && x.item === item)));
       setMine((m) => { const n = { ...m }; delete n[item]; return n; });
@@ -121,8 +123,8 @@ export default function GoodsSold({ eventId, shop, items, link, tip, pickOnly, l
       )}
       {gone && <p className="gi-gone" role="status">👎 が集まったため、「{gone}」の投稿を消しました。教えてくれてありがとうございます。</p>}
       {active && (
-        <div className="gd-so">
-          <div className="gd-sr"><p><b>グッズの売り切れ</b><small>{total ? <><strong>{total.n}人が投稿</strong>・{relTime(total.at, now)}{!sold.length && <><br />どの商品かは、まだ分かりません</>}</> : '見かけたら教えてください'}</small></p>
+        <AskSlot to={ask ? 'sold' : undefined}><div className="gd-so">
+          <div className="gd-sr" hidden={ask && items.length > 0}><p><b>グッズの売り切れ</b><small>{total ? <><strong>{total.n}人が投稿</strong>・{relTime(total.at, now)}{!sold.length && <><br />どの商品かは、まだ分かりません</>}</> : '見かけたら教えてください'}</small></p>
             <button type="button" disabled={busy} aria-expanded={opened} onClick={() => { if (!opened && !items.length) void sendAny().then((id) => { if (id) setOpened(true); }); else setOpened(!opened); }}><span aria-hidden>🏷️</span>売り切れあり</button></div>
           {opened && (
             <div className="gi gi-p">
@@ -139,7 +141,7 @@ export default function GoodsSold({ eventId, shop, items, link, tip, pickOnly, l
           {last && <div className="gd-thx" role="status"><b>🎉 投稿ありがとうございます！</b><span>{names.length ? `「${names.slice(0, 3).join('」「')}」${names.length > 3 ? 'など' : ''}の売り切れ` : '売り切れあり'}を、参加者に共有しました。</span></div>}
           {last && <GoodsShare eventId={eventId} r={last} s={share} items={names} />}
           {last && toilet && <ToiletAsk />}
-        </div>
+        </div></AskSlot>
       )}
     </>
   );
