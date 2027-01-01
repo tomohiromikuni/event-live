@@ -1,5 +1,5 @@
 'use client';
-import Ico from '@/components/Ico';
+import Ico, { IcoText } from '@/components/Ico';
 import { askFirst } from './FirstPost';
 import { Confetti, useSwipeClose } from './sheetBits';
 import { cleanNote } from '@/lib/noteClean';
@@ -744,8 +744,8 @@ export default function EventLive(p: Props) {
                 <div className="pin-menu">
                   <div className="small">{t('いる場所に何がありますか？（位置はこの1回だけ送ります）')}</div>
                   <div className="pin-btns">
-                    {!(p.hide ?? []).includes('toilet') && <button type="button" className="chip-btn" onClick={() => reportPin('toilet')}>{t('🚻 トイレ')}</button>}
-                    <button type="button" className="chip-btn" onClick={() => reportPin('parking')}>{t('🅿️ 駐車場')}</button>
+                    {!(p.hide ?? []).includes('toilet') && <button type="button" className="chip-btn" onClick={() => reportPin('toilet')}><IcoText t={t('🚻 トイレ')} /></button>}
+                    <button type="button" className="chip-btn" onClick={() => reportPin('parking')}><IcoText t={t('🅿️ 駐車場')} /></button>
                     <button type="button" className="chip-btn ghost" onClick={() => setPinMenu(false)}>{t('やめる')}</button>
                   </div>
                 </div>
@@ -834,7 +834,7 @@ export default function EventLive(p: Props) {
             })()}
             {!inside && spots.length > 1 && (me || distBase) && spots.some(placed) && (
               <div className="near-bar">
-                {me ? <span className="near-on">{t('📍 自分から近い順')}</span> : <span className="near-on venue">{t(level === 'vague' ? '🚩 会場付近から近い順' : '🚩 会場から近い順')}</span>}
+                {me ? <span className="near-on">{t('📍 自分から近い順')}</span> : <span className="near-on venue"><IcoText t={t(level === 'vague' ? '🚩 会場付近から近い順' : '🚩 会場から近い順')} /></span>}
                 {!me && meFar && <span className="muted small">{t('会場から離れているので、会場からの方角で表示しています')}</span>}
               </div>
             )}
@@ -870,7 +870,7 @@ export default function EventLive(p: Props) {
               const body = (
                 <>
                   <div style={{ whiteSpace: 'pre-wrap' }}>{officialText || <span className="none">{t('未確認')}</span>}</div>
-                  {traffic && <div className="tc-traffic">{t('🚧 交通規制：')}{traffic}</div>}
+                  {traffic && <div className="tc-traffic"><IcoText t={t('🚧 交通規制：')} />{traffic}</div>}
                 </>
               );
               return long ? (

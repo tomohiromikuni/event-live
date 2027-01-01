@@ -117,7 +117,7 @@ export default async function Home() {
       </section>
 
       <section className="section">
-        <div className="section-head"><h2>ライブ以外のイベント</h2><Link href="/search">すべて見る</Link></div>
+        <div className="section-head"><h2><Ico n="firework" /> ライブ以外のイベント</h2><Link href="/search">すべて見る</Link></div>
         <p className="home-lead small muted">祭り・花火・スポーツなどは、駐車場・トイレの場所と混み具合がわかります。</p>
         <ul className="home-ny">
           {nySeason && <li><Link href={NEWYEAR_PATH}>🎍 初詣の駐車場・トイレ</Link></li>}

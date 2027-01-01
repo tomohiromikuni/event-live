@@ -1,3 +1,4 @@
+import Ico from '@/components/Ico';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -77,11 +78,11 @@ export default async function VenuePage({ params }: P) {
         </section>
       )}
       <section className="section">
-        <div className="section-head"><h2>🅿️ 近くの駐車場</h2></div>
+        <div className="section-head"><h2><Ico n="parking" /> 近くの駐車場</h2></div>
         {list('parking').length ? <ul className="venue-list">{rows('parking')}</ul> : <p className="muted small">地図のデータに駐車場がありません。</p>}
       </section>
       <section className="section">
-        <div className="section-head"><h2>🚻 近くのトイレ</h2></div>
+        <div className="section-head"><h2><Ico n="toilet" /> 近くのトイレ</h2></div>
         {list('toilet').length ? <ul className="venue-list">{rows('toilet')}</ul> : <p className="muted small">地図のデータにトイレがありません。</p>}
       </section>
       <p className="muted small">施設の情報は <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a> の協力者によるものです。イベント当日は、臨時の駐車場・仮設トイレや交通規制があることがあります。各イベントのページと公式の案内をご確認ください。</p>

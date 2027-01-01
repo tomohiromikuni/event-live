@@ -501,7 +501,7 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
       {raw?.official && raw.lead_ver ? <OrgNoticeCard initial={notices} serverNow={nowMs} lang={lang} /> : null}
 
       {/* 公式の大事なお知らせ（中止・変更・駐車場の閉鎖など・運営者の依頼 2026-12）：公式サイトを読んだときの短いまとめと確認した日・公式へのリンク。日本語版のみ */}
-      {noticeTop && <p className="official-notice"><span className="on-label">⚠️ {noticeLabel}</span>{noticeBody}</p>}
+      {noticeTop && <p className="official-notice"><span className="on-label"><Ico n="notice" /> {noticeLabel}</span>{noticeBody}</p>}
       {!isEn && myViews >= MIN_VIEWS_TO_SHOW && (
         <a className="my-views" href="/me">
           <span aria-hidden="true">🙌</span>
@@ -582,11 +582,11 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
       {/* 開催概要・まとめ（案A1・運営者の判断 2026-12）：1枚のカードに折りたたみの行を2つ。中身はページの中に残るので検索エンジンには読まれる */}
       <div className="more-card">
         {/* ライブ・試合のページ：下の情報はここに1行ずつ（v25.5） */}
-        {hasNotice && !noticeTop && <details className="mc-row"><summary><span className="mc-ic" style={{ background: '#fff1e6' }} aria-hidden>⚠️</span><span className="mc-tx"><h2>公式のお知らせ</h2><small>{noticeN}件{e.notice_at ? `・${new Date(Number(e.notice_at) + 9 * 3600_000).toISOString().slice(5, 10).replace('-', '/').replace(/^0/, '')} 確認` : ''}</small></span><span className="mc-go" aria-hidden data-open="開く ▾" data-close="閉じる ▴" /></summary><div className="mc-body"><div className="official-notice">{noticeBody}</div></div></details>}
+        {hasNotice && !noticeTop && <details className="mc-row"><summary><span className="mc-ic" style={{ background: '#fff1e6' }} aria-hidden><Ico n="notice" /></span><span className="mc-tx"><h2>公式のお知らせ</h2><small>{noticeN}件{e.notice_at ? `・${new Date(Number(e.notice_at) + 9 * 3600_000).toISOString().slice(5, 10).replace('-', '/').replace(/^0/, '')} 確認` : ''}</small></span><span className="mc-go" aria-hidden data-open="開く ▾" data-close="閉じる ▴" /></summary><div className="mc-body"><div className="official-notice">{noticeBody}</div></div></details>}
         {hall && seat && <a className="mc-row mc-a" href={seat.url} target="_blank" rel="noopener noreferrer"><span className="mc-ic" style={{ background: '#e6f6f4' }} aria-hidden><Ico n="stage" /></span><span className="mc-tx"><b>席からの見え方（3D）</b><small>{seat.title}・ファンが作った非公式のサイト（目安）</small></span><span className="mc-go" aria-hidden>↗</span></a>}
         <details className="mc-row" id="info" style={{ scrollMarginTop: 70 }}>
           <summary>
-            <span className="mc-ic" style={{ background: '#fde7ee' }} aria-hidden>📋</span>
+            <span className="mc-ic" style={{ background: '#fde7ee' }} aria-hidden><Ico n="info" /></span>
             <span className="mc-tx"><h2>{t('開催概要')}</h2><small>{isEn ? tx('Dates, venue, access and source') : '日時・会場・アクセス・情報元'}</small></span>
             <span className="mc-go" aria-hidden data-open={isEn ? '▾' : '開く ▾'} data-close={isEn ? '▴' : '閉じる ▴'} />
           </summary>
@@ -596,18 +596,18 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
         {!isEn && (summary || faq.length > 0) && (
           <details className="mc-row">
             <summary>
-              <span className="mc-ic" style={{ background: '#e8eefe' }} aria-hidden>{hall ? '❓' : '🅿️'}</span>
+              <span className="mc-ic" style={{ background: '#e8eefe' }} aria-hidden><Ico n={hall ? 'faq' : 'parking'} /></span>
               <span className="mc-tx"><h2>{hall ? 'よくある質問' : hide.has('toilet') ? '駐車場のまとめ' : '駐車場・トイレのまとめ'}</h2><small>{hall ? (goodsOn ? '会場・グッズなど' : '会場・トイレなど') : faq.length > 0 ? 'よくある質問も' : '載っている情報から'}</small></span>
               <span className="mc-go" aria-hidden data-open="開く ▾" data-close="閉じる ▴" />
             </summary>
             <div className="mc-body crowd-summary">
               <h3 className="cs-name">{e.name}{hall ? '' : hide.has('toilet') ? 'の駐車場' : 'の駐車場・トイレ'}</h3>
-              {summary && summary.parking.length > 0 && <><h3>🅿️ 駐車場</h3>{summary.parking.map((x) => <p key={x}>{x}</p>)}</>}
-              {summary && summary.toilet.length > 0 && <><h3>🚻 トイレ</h3>{summary.toilet.map((x) => <p key={x}>{x}</p>)}</>}
+              {summary && summary.parking.length > 0 && <><h3><Ico n="parking" /> 駐車場</h3>{summary.parking.map((x) => <p key={x}>{x}</p>)}</>}
+              {summary && summary.toilet.length > 0 && <><h3><Ico n="toilet" /> トイレ</h3>{summary.toilet.map((x) => <p key={x}>{x}</p>)}</>}
               {/* よくある質問（載っているデータだけ・構造化データ FAQPage と同じ中身・2026-12） */}
               {faq.length > 0 && (
                 <section className="faq" id="faq">
-                  <h3>❓ よくある質問</h3>
+                  <h3><Ico n="faq" /> よくある質問</h3>
                   <dl>{faq.map((f) => <div key={f.q}><dt>Q. {f.q}</dt><dd>A. {f.a}</dd></div>)}</dl>
                 </section>
               )}
@@ -616,17 +616,17 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
             </div>
           </details>
         )}
-        {hall && shareCard && <details className="mc-row"><summary><span className="mc-ic" style={{ background: '#e8eefe' }} aria-hidden><Ico n="tell" /></span><span className="mc-tx"><h2>みんなに伝える</h2><small>X・LINE・リンクのコピー</small></span><span className="mc-go" aria-hidden data-open="開く ▾" data-close="閉じる ▴" /></summary><div className="mc-body mc-share">{shareCard}</div></details>}
+        {hall && shareCard && <details className="mc-row"><summary><span className="mc-ic" style={{ background: '#e8eefe' }} aria-hidden><Ico n="share" /></span><span className="mc-tx"><h2>みんなに伝える</h2><small>X・LINE・リンクのコピー</small></span><span className="mc-go" aria-hidden data-open="開く ▾" data-close="閉じる ▴" /></summary><div className="mc-body mc-share">{shareCard}</div></details>}
         {hall && wantCard}
       </div>
 
       {/* このページに関するお問い合わせ（独立した1行のカード・案A1・2026-12。種類はお問い合わせページで選ぶ。日本語版のみ） */}
       {hall && lang === 'ja' && !e.is_sample && !!e.published && (
-        <div className="lv-foot"><details><summary>主催者・関係者の方へ</summary>{organizer}</details><a href={`/contact?event=${encodeURIComponent(e.slug)}`} rel="nofollow">お問い合わせ（内容の誤り・掲載の停止）</a></div>
+        <div className="lv-foot"><details><summary><Ico n="organizer" /> 主催者・関係者の方へ</summary>{organizer}</details><a href={`/contact?event=${encodeURIComponent(e.slug)}`} rel="nofollow">お問い合わせ（内容の誤り・掲載の停止）</a></div>
       )}
       {!hall && lang === 'ja' && !e.is_sample && (
         <a className="ask-card" href={`/contact?event=${encodeURIComponent(e.slug)}`} rel="nofollow">
-          <span className="mc-ic" style={{ background: '#f1efe9' }} aria-hidden>✉️</span>
+          <span className="mc-ic" style={{ background: '#f1efe9' }} aria-hidden><Ico n="mail" /></span>
           <span className="mc-tx"><b>このページに関するお問い合わせ</b><small>開催場所の違い・内容の誤り・掲載の停止</small></span>
           <span className="mc-go" aria-hidden>›</span>
         </a>

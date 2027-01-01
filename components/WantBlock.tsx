@@ -1,4 +1,5 @@
 'use client';
+import { IcoText } from '@/components/Ico';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { checkNote, WANTS, type Want } from '@/lib/wantOptions';
 
@@ -54,7 +55,7 @@ export default function WantBlock({ eventId, options, row = false }: { eventId: 
       <h2 id="want-h">ほかに何が知りたいですか？</h2>
       <p className="want-sub">押すだけ・いくつでも。次に載せる情報の参考にします</p>
       <div className="want-g">
-        {options.map((w) => <button key={w} type="button" className="want-c" aria-pressed={picks.includes(w)} onClick={() => tap(w)}>{WANTS[w]}</button>)}
+        {options.map((w) => <button key={w} type="button" className="want-c" aria-pressed={picks.includes(w)} onClick={() => tap(w)}><IcoText t={WANTS[w]} /></button>)}
         {/* 「その他」は書いて送ったときに数える（押しただけでは送らない） */}
         <button type="button" className="want-c" aria-pressed={other} aria-expanded={other} onClick={() => { setOther(!other); setErr(''); }}>{WANTS.other}</button>
       </div>

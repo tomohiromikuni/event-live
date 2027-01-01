@@ -335,7 +335,7 @@ export default function LeafletMap(props: Props) {
       onAdd() {
         const b = lib.DomUtil.create('button', 'locate-btn home-btn');
         b.type = 'button'; const tx = makeTx(cbRef.current.lang ?? 'ja'), ja = (cbRef.current.lang ?? 'ja') === 'ja';
-        b.type = 'button'; b.textContent = ja ? '🚩 会場へ' : tx('🚩 Venue'); b.title = ja ? '会場の表示に戻る' : tx('Back to the venue');
+        b.type = 'button'; b.innerHTML = (ja ? '🚩 会場へ' : tx('🚩 Venue')).replace('🚩', '<img class="ico" src="/icons/venue.webp" alt="" width="24" height="24">'); b.title = ja ? '会場の表示に戻る' : tx('Back to the venue');
         // 館内図のある会場は「会場内へ」＝会場に吸い込まれて館内図が開く（運営者の依頼 2026-12-26・lib/venueDive.ts）
         const go = cbRef.current.onVenueClick;
         if (go) { b.classList.add('go-in'); b.textContent = `🚪 ${FT.into[cbRef.current.lang ?? 'ja']}`; b.title = FT.into[cbRef.current.lang ?? 'ja']; }
@@ -396,7 +396,7 @@ export default function LeafletMap(props: Props) {
   }
 
   function flagIcon(label: string, left: boolean) {
-    return libRef.current!.divIcon({ className: 'venue-pin-wrap', html: `<div class="venue-pin${left ? ' left' : ''}${cbRef.current.onVenueClick ? ' tap' : ''}"><span class="vp-head"><span class="vp-flag">🚩</span></span><span class="vp-label">${label}</span></div>`, iconSize: [0, 0], iconAnchor: [0, 0] });
+    return libRef.current!.divIcon({ className: 'venue-pin-wrap', html: `<div class="venue-pin${left ? ' left' : ''}${cbRef.current.onVenueClick ? ' tap' : ''}"><span class="vp-head"><span class="vp-flag"><img class="ico" src="/icons/venue.webp" alt="" width="24" height="24"></span></span><span class="vp-label">${label}</span></div>`, iconSize: [0, 0], iconAnchor: [0, 0] });
   }
 
   /**

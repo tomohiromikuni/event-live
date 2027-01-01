@@ -1,3 +1,4 @@
+import Ico from '@/components/Ico';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { SITE_NAME } from '@/lib/site';
@@ -39,10 +40,10 @@ export default function Organizers() {
           </ul>
           <h3>あると、来場者がとても助かります</h3>
           <ul>
-            <li>🅿️ <strong>駐車場</strong>：臨時駐車場の場所・台数・料金（無いときは「駐車場なし」）</li>
-            <li>🚻 <strong>トイレ</strong>：仮設トイレの場所</li>
-            <li>🚌 <strong>シャトルバス</strong>：乗り場・運行時間・料金</li>
-            <li>🚧 <strong>交通規制</strong>：場所と時間</li>
+            <li><Ico n="parking" /> <strong>駐車場</strong>：臨時駐車場の場所・台数・料金（無いときは「駐車場なし」）</li>
+            <li><Ico n="toilet" /> <strong>トイレ</strong>：仮設トイレの場所</li>
+            <li><Ico n="bus" /> <strong>シャトルバス</strong>：乗り場・運行時間・料金</li>
+            <li><Ico n="roadblock" /> <strong>交通規制</strong>：場所と時間</li>
             <li>🔗 <strong>公式サイト・会場図</strong>のURL</li>
           </ul>
         </div>
