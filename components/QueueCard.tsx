@@ -1,5 +1,5 @@
 'use client';
-import Ico from '@/components/Ico';
+import Ico, { LineIco } from '@/components/Ico';
 import { askFirst } from './FirstPost';
 import PostedSheet, { PostedLine } from './PostedSheet';
 import { useEffect, useState } from 'react';
@@ -54,7 +54,7 @@ export default function QueueCard({ kind, eventId, initial, serverNow, open, sha
       <div className="gd-in">
         {!done && kind !== 'stall' && c?.report.value === 'long' ? <LineFollow busy={busy} none={Q.none} ups={upPeople(Q.shop, share.scale, c.peopleN)} downs={downPeople(Q.shop, share.scale, c.peopleN)} onTap={(v, t, u) => void tap(v, t, u)} /> : <>
         {done ? <PostedLine onOpen={() => setThanks(true)} /> : <p className="gd-q">いま見た状況をタップ</p>}
-        <div className="gd-g">{queueOptions(kind).map((o) => <button key={o.value} type="button" disabled={busy} aria-pressed={done?.value === o.value} onClick={() => void tap(o.value)}><u style={{ background: levelColor(o.level) }} />{o.label}</button>)}</div>
+        <div className="gd-g">{queueOptions(kind).map((o) => <button key={o.value} type="button" disabled={busy} aria-pressed={done?.value === o.value} onClick={() => void tap(o.value)}><LineIco v={o.value} />{o.label}</button>)}</div>
         </>}
         {thanks && done && mine && <PostedSheet key={done.id} event={share.event} what={Q.title} r={mine} ask={kind !== 'stall' && asksPeople(list, mine, Q.shop, now, share.scale)} onClose={() => { setThanks(false); tellAsked(kind); }}>
           {kind !== 'stall' && asksPeople(list, mine, Q.shop, now, share.scale) && <PeopleAsk opts={peopleAskFor(Q.shop, share.scale, askFrom(list, mine, Q.shop, now, share.scale))} people={done.people} busy={busy} onPick={(n) => void people(n)} />}

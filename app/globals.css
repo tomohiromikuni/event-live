@@ -2529,3 +2529,6 @@ button.gi-r { cursor: pointer; } .gi-r > i { font-style: normal; flex: none; }
 .tl-t img.ico { width: 1.35em; height: 1.35em; border: 0; border-radius: 0; background: none; flex: none; }
 .mc-ic .ico, .ho-i .ico { width: 26px; height: 26px; vertical-align: middle; } .aq-h h2 .ico { width: 1.5em; height: 1.5em; } .pop .ico { width: 1.5em; height: 1.5em; }
 .venue-pin .vp-flag .ico { width: 20px; height: 20px; display: block; } .lv-foot summary .ico { width: 20px; height: 20px; }
+.gd-g button:has(.ln-i), .aq-b .gd-g button:has(.ln-i) { flex-direction: column; gap: 5px; padding-top: 7px; padding-bottom: 7px; }
+.gd-g .ln-i { display: block; margin: 0; height: 29px; width: auto; max-width: 100%; object-fit: contain; } @media (max-width: 360px) { .gd-g .ln-i { height: 24px; } }
+.gd-g button[aria-pressed='true'] .ln-i { filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff); }

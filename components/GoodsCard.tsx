@@ -1,5 +1,5 @@
 'use client';
-import Ico from '@/components/Ico';
+import Ico, { LineIco } from '@/components/Ico';
 import { askFirst } from './FirstPost';
 import PostedSheet, { PostedLine } from './PostedSheet';
 import { useEffect, useRef, useState } from 'react';
@@ -109,7 +109,7 @@ export default function GoodsCard({ eventId, shops, initial, serverNow, open, li
         {!mine && cur(shop)?.report.value === 'long' ? <LineFollow busy={busy} none={isPickup(shop) ? PICKUP_NONE : GOODS_OPTIONS[0].label} ups={upPeople(shop, share.scale, cur(shop)!.peopleN)} downs={downPeople(shop, share.scale, cur(shop)!.peopleN)} onTap={(v, t, u) => void tap(shop, v, t, u)} /> : <>
         {mine ? <PostedLine onOpen={() => setThanks(true)} /> : <p className="gd-q">いま見た状況をタップ</p>}
         <div className="gd-g">
-          {GOODS_OPTIONS.map((o) => <button key={o.value} type="button" disabled={busy} aria-pressed={mine?.value === o.value} onClick={() => void tap(shop, o.value)}><u style={{ background: levelColor(o.level) }} />{o.value === 'none' && isPickup(shop) ? PICKUP_NONE : o.label}</button>)}
+          {GOODS_OPTIONS.map((o) => <button key={o.value} type="button" disabled={busy} aria-pressed={mine?.value === o.value} onClick={() => void tap(shop, o.value)}><LineIco v={o.value} />{o.value === 'none' && isPickup(shop) ? PICKUP_NONE : o.label}</button>)}
         </div>
         </>}
         {endFrom > 0 && !lineOnly && !isPickup(shop) && now >= endFrom && <button type="button" className="gd-end" disabled={busy} aria-pressed={mine?.value === GOODS_END.value} onClick={() => void tap(shop, GOODS_END.value)}>{GOODS_END.label}</button>}

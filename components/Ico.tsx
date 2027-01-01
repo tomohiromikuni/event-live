@@ -15,3 +15,6 @@ export function IcoText({ t }: { t: string }) {
 export default function Ico({ n }: { n: string }) {
   return ICONS.includes(n) ? <img className="ico" src={`/icons/${n}.webp`} alt="" width={24} height={24} /> : <>{n}</>;
 }
+/** 混み具合のボタンの絵（運営者が作ったもの・案B＝顔も同じ色・2027-01-01・v31.2）：1人（緑）・3人（オレンジ）・大勢（赤） */
+const LINE_W: Record<string, number> = { none: 120, some: 241, long: 333 };
+export const LineIco = ({ v }: { v: string }) => <img className="ln-i" src={`/icons/line-${v}.webp`} alt="" width={LINE_W[v]} height={120} />;

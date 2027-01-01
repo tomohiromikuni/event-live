@@ -1,5 +1,5 @@
 'use client';
-import Ico from '@/components/Ico';
+import Ico, { LineIco } from '@/components/Ico';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { askFirst } from './FirstPost';
@@ -96,7 +96,7 @@ export default function HomeCard({ eventId, floor, shops: every, windows, initia
   const easy = gc && !gc.stale && gc.report.level > 0 ? byGate.find((x) => x.g.name !== gate && !x.c.stale && x.c.report.level < gc.report.level) : undefined;
   const btns = (shop: string, m: { value: string } | null | undefined, c?: { report: GoodsReport; peopleN: number } | null) => !m && c?.report.value === 'long'
     ? <LineFollow busy={busy} none={homeLabel(shop, 'none')!} home={{ long: homeLabel(shop, 'long')!, some: homeLabel(shop, 'some')!, st: shop.startsWith('q:st:') }} ups={upPeople(shop, share.scale, c.peopleN)} downs={downPeople(shop, share.scale, c.peopleN)} onTap={(v, t, u) => void tap(shop, v, t, u)} />
-    : <div className="gd-g">{GOODS_OPTIONS.map((o) => <button key={o.value} type="button" disabled={busy} aria-pressed={m?.value === o.value} onClick={() => void tap(shop, o.value)}><u style={{ background: levelColor(o.level) }} />{homeLabel(shop, o.value)}</button>)}</div>;
+    : <div className="gd-g">{GOODS_OPTIONS.map((o) => <button key={o.value} type="button" disabled={busy} aria-pressed={m?.value === o.value} onClick={() => void tap(shop, o.value)}><LineIco v={o.value} />{homeLabel(shop, o.value)}</button>)}</div>;
   const gateOk = gm && now - gm.at < ASK_AGAIN;
   /** 1つの駅・出口の中身（カードの見出しの下） */
   const inner = ({ shop, mine: m, c }: (typeof rows)[number]) => {
