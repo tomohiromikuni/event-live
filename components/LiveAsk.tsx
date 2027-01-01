@@ -1,7 +1,6 @@
 'use client';
 import { useState } from 'react';
 import { askFirst } from './FirstPost';
-import AskSlot, { tellAsked } from './AskSlot';
 import PostedSheet from './PostedSheet';
 import type { GoodsReport } from '@/lib/goods';
 import { LATES, lateLabel, NOT_YET, stepLabel } from '@/lib/liveSteps';
@@ -31,7 +30,7 @@ export default function LiveAsk({ kind, eventId, event, word, late = 0, onPosted
       <div className={kind === 'open' ? 'one' : undefined}>{opts.map((o) => <button key={o.n} type="button" disabled={busy} aria-pressed={mine?.people === o.n} onClick={() => void send(o.n)}>{o.t}</button>)}</div>
       {mine && <p className="la-ok">✅ 「{stepLabel(mine)}」で投稿しました</p>}
       {err && <p className="gd-err" role="alert">{err}</p>}
-      {thanks && mine && <PostedSheet event={event} what={what} r={mine} label={stepLabel(mine)} onClose={() => { setThanks(false); tellAsked(kind === 'open' ? 'gate' : kind); }} />}
+      {thanks && mine && <PostedSheet event={event} what={what} r={mine} label={stepLabel(mine)} onClose={() => setThanks(false)} />}
     </div>
   );
 }

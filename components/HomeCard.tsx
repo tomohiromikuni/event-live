@@ -8,7 +8,6 @@ import { exShop, homeOf, isExit, homeLabel, OUT_SHOP } from '@/lib/homeShop';
 import { PICK_EXIT, setExitNow } from '@/lib/exitStore';
 import { EXITS } from '@/lib/venueExits';
 import { FLOORS, floorLabel } from '@/lib/venueFloor';
-import AskSlot, { tellAsked } from './AskSlot';
 import { tellList } from '@/lib/liveSteps';
 import VenueFloor from './VenueFloor';
 import { levelColor, relTime } from '@/lib/freshness';
@@ -21,7 +20,7 @@ import GoodsShare, { type GoodsShareInfo } from './GoodsShare';
  * 押している途中で動かないよう、出し入れは画面を開いたとき・戻ってきたときだけ（投稿ボタンを押した人の画面では消さない）
  * 館内図にゲートがある会場（lib/venueExits.ts）は、出口ごとの様子も（v24.9）：投稿のあった出口を空いている順に並べ、図のゲートを押して投稿する
  */
-export default function HomeCard({ eventId, floor, shops: every, windows, initial, serverNow, share, cards = false, ahead = false }: { /** 帰りの時間帯の前でも、駅名と出口の名前だけ先に見せる（投稿はまだできない・運営者の依頼 2026-12-31） */ ahead?: boolean; /** ライブ・試合のページ（components/LivePage.tsx）：投稿のボタンは「会場にいる方へ」の枠に。出し入れは LivePage に合わせる（v25.5） */ cards?: boolean; eventId: number; /** 館内図の key（無い会場は空） */ floor: string; shops: string[]; windows: [number, number][]; initial: GoodsReport[]; serverNow: number; share: GoodsShareInfo }) {
+export default function HomeCard({ eventId, floor, shops: every, windows, initial, serverNow, share, cards = false, ahead = false }: { /** 帰りの時間帯の前でも、駅名と出口の名前だけ先に見せる（投稿はまだできない・運営者の依頼 2026-12-31） */ ahead?: boolean; /** ライブ・試合のページ（components/LivePage.tsx）：駅と出口を1枚ずつのカードに。出し入れは LivePage に合わせる（v25.5） */ cards?: boolean; eventId: number; /** 館内図の key（無い会場は空） */ floor: string; shops: string[]; windows: [number, number][]; initial: GoodsReport[]; serverNow: number; share: GoodsShareInfo }) {
   const at = (n: number) => windows.some(([a, b]) => a <= n && n < b);
   const [skew] = useState(() => (typeof window === 'undefined' ? 0 : serverNow - Date.now()));
   const [show, setShow] = useState(at(serverNow)), [now, setNow] = useState(serverNow);
@@ -135,7 +134,7 @@ export default function HomeCard({ eventId, floor, shops: every, windows, initia
           <p className="hm-any">公演によって使えない出口があります。会場の案内に従ってください。</p>
         </div>
       </>, document.body)}
-      {thanks && mine && <PostedSheet key={mine.id} event={share.event} what={homeOf(last)?.title ?? ''} r={mine} ask={asksPeople(list, mine, last, now, share.scale)} onClose={() => { setThanks(false); tellAsked(isExit(last) ? OUT_SHOP : last); }}>
+      {thanks && mine && <PostedSheet key={mine.id} event={share.event} what={homeOf(last)?.title ?? ''} r={mine} ask={asksPeople(list, mine, last, now, share.scale)} onClose={() => setThanks(false)}>
         {asksPeople(list, mine, last, now, share.scale) && <PeopleAsk opts={peopleAskFor(last, share.scale, askFrom(list, mine, last, now, share.scale))} people={mine.people} busy={busy} onPick={(n) => void people(mine.id, n)} />}
         {err && <p className="gd-err" role="alert">{err}</p>}
         <GoodsShare eventId={eventId} r={mine} s={share} items={[]} queue={homeOf(last)} /></PostedSheet>}
@@ -161,8 +160,17 @@ export default function HomeCard({ eventId, floor, shops: every, windows, initia
   const Box = cards ? 'div' : 'section';
   return (
     <Box className={cards ? 'hm-cards' : `gd hm${rows.some((x) => isHot(x.c)) || byGate.some((x) => isHot(x.c)) ? ' hot' : ''}`} {...(cards ? {} : { 'aria-labelledby': 'home-h' })}>
-      {cards ? rows.map((x, i) => <AskSlot key={x.shop} to={x.shop}><div className="gd hm">{inner(x)}</div>{(last ? x.shop === last : i === 0) && after}</AskSlot>
-) : <>
+      {cards ? [...rows].sort((a, b) => Number(a.shop === OUT_SHOP) - Number(b.shop === OUT_SHOP)).map((x, i, l) => {
+        const out = x.shop === OUT_SHOP, name = out ? homeOf(x.shop)!.title : x.shop.slice(5), id = `hm-${i}`;
+        return (
+          <section key={x.shop} className={`gd hm${isHot(x.c) || (out && byGate.some((g) => isHot(g.c))) ? ' hot' : ''}`} aria-labelledby={id}>
+            {x.c ? <LineBand id={id} icon={homeOf(x.shop)!.icon} title={name} c={x.c} label={x.c.report.label} now={now} />
+              : <div className="gd-h"><h2 id={id}><span aria-hidden>{homeOf(x.shop)!.icon}</span>{name}</h2>{!(out && byGate.length) && <NoLine list={list} shop={x.shop} now={now} />}</div>}
+            {inner(x)}
+            {(last ? x.shop === last : i === l.length - 1) && after}
+          </section>
+        );
+      }) : <>
         <div className="hm-h"><h2 id="home-h"><span aria-hidden>🚶</span> 帰りの混雑</h2><p>いまの様子をタップで知らせ合えます</p></div>
         {rows.map((x) => {
           const { shop, c } = x, out = shop === OUT_SHOP;
