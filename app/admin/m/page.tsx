@@ -83,11 +83,11 @@ export default async function AdminMobile() {
     WHERE p.status = 'draft' AND p.kind = 'live' ORDER BY p.created_at DESC LIMIT 5`).catch(() => []);
   // 本日の X 投稿（当日案内・前日案内・中止など＝現地の投稿以外の下書き。運営者の依頼 2026-12：閲覧数の上に）
   const xRows = await q<StoryRow & { id: number }>(`SELECT p.id, p.text, p.kind, ${STORY_COLS} FROM sns_posts p JOIN events e ON e.id = p.event_id JOIN genres g ON g.id = e.genre_id
-    WHERE p.status = 'draft' AND p.kind <> 'live' ORDER BY CASE p.kind WHEN 'status' THEN 0 WHEN 'home' THEN 1 WHEN 'gate' THEN 1 WHEN 'pre' THEN CASE WHEN g.slug IN ('music', 'sports') THEN 2 ELSE 4 END WHEN 'today' THEN 3 ELSE 4 END, p.created_at, p.id LIMIT 200`).catch(() => []);
+    WHERE p.status = 'draft' AND p.kind <> 'live' ORDER BY CASE p.kind WHEN 'status' THEN 0 WHEN 'home' THEN 1 WHEN 'end' THEN 1 WHEN 'gate' THEN 1 WHEN 'pre' THEN CASE WHEN g.slug IN ('music', 'sports') THEN 2 ELSE 4 END WHEN 'today' THEN 3 ELSE 4 END, p.created_at, p.id LIMIT 200`).catch(() => []);
   const hm = (t: number) => new Date(t + 9 * 3600e3).toISOString().slice(11, 16).replace(/^0/, '');
   // 本日のインスタ（運営者の依頼 2026-12-31）：X に出す前のものも、出したものも全部。これから始まるライブ・試合を早い順に先に、明日のものは後ろに
   const igRows = (await q<StoryRow & { id: number }>(`SELECT p.id, p.text, p.kind, ${STORY_COLS} FROM sns_posts p JOIN events e ON e.id = p.event_id JOIN genres g ON g.id = e.genre_id
-    WHERE (p.status = 'draft' OR (p.status = 'posted' AND p.posted_at >= $1)) AND p.kind NOT IN ('live', 'status', 'home') AND e.published = 1 AND e.end_date >= $2
+    WHERE (p.status = 'draft' OR (p.status = 'posted' AND p.posted_at >= $1)) AND p.kind NOT IN ('live', 'status', 'home', 'end') AND e.published = 1 AND e.end_date >= $2
     ORDER BY CASE p.kind WHEN 'pre' THEN 1 ELSE 0 END, p.created_at, p.id LIMIT 200`, [todayMs, today]).catch(() => []))
     .filter((d, i, a) => a.findIndex((x) => x.slug === d.slug) === i).flatMap((d) => {
       const s = storyOf(d, today); if (!s) return [];
@@ -97,7 +97,7 @@ export default async function AdminMobile() {
   const igRow = (d: (typeof igRows)[number]) => <div key={d.slug} className="am-igrow"><span className="am-igname">{d.at ? <small>{hm(d.at)}〜</small> : d.pre ? <small>明日</small> : null}{d.s.name}</span><StoryButton id={d.slug} story={d.s} /></div>;
   const ig = (d: StoryRow & { id: number }) => { const s = storyOf(d, today); return s && <StoryButton id={`live${d.id}`} story={s} />; };
   // 1時間以内に始まるものは赤くして、いちばん上に（運営者の依頼 2026-12-31）
-  const xAll = xRows.map((d) => ({ ...d, soon: d.kind === 'status' || d.kind === 'home' || d.status !== 'scheduled' || closedOn(d.time_text, today) ? null : startsSoon(d) }));
+  const xAll = xRows.map((d) => ({ ...d, soon: d.kind === 'status' || d.kind === 'home' || d.kind === 'end' || d.status !== 'scheduled' || closedOn(d.time_text, today) ? null : startsSoon(d) }));
   const xPosted = (await q<{ n: number }>("SELECT COUNT(*)::int AS n FROM sns_posts WHERE status = 'posted' AND posted_at >= $1", [todayMs]).catch(() => [{ n: 0 }]))[0]?.n ?? 0;
   // まず出す20件と、自分で選ぶ分（運営者の依頼 2027-01-01）：いま大事な順。時間の決まっているもの（入場1時間前・終わるころなど）は20件を超えても必ず上に
   const rank = await rankDrafts().catch(() => null);
@@ -169,7 +169,7 @@ export default async function AdminMobile() {
         {xMust.length === 0 && mustDone > 0 && <p className="am-xsec must">✅ まず出す分は、ぜんぶ出しました</p>}
         {xRest.length > 0 && <details className="am-xrest"><summary>✋ 自分で選ぶ（候補 {xRest.length}件）</summary><p className="am-sub">{Math.max(0, xLeft - xMust.length) ? `この中から、あと${Math.min(xRest.length, xLeft - xMust.length)}件まで出せます` : '上の分で、今日の上限になります'}</p>{xRest.map(xRow)}</details>}
         {gates.length > 0 && <details className="am-gates"><summary>⏰ 入場1時間前の投稿：つぎは {hm(gates[0].at - 60 * 60e3)}ごろ（のこり{gates.length}件）</summary><ul>{gates.map((g) => <li key={g.e.id}><b>{hm(g.at - 60 * 60e3)}ごろ</b> {g.e.name}</li>)}</ul></details>}
-        {homes.length > 0 && <details className="am-gates"><summary>🚶 終わるころの投稿：つぎは {hm(homes[0].at)}ごろ（のこり{homes.length}件）</summary><ul>{homes.map((g) => <li key={`${g.e.id}-${g.at}`}><b>{hm(g.at)}ごろ</b> {g.e.name}</li>)}</ul></details>}
+        {homes.length > 0 && <details className="am-gates"><summary>🚶 終わるころの投稿：つぎは {hm(homes[0].at)}ごろ（のこり{homes.length}件）</summary><ul>{homes.map((g) => <li key={`${g.e.id}-${g.at}`}><b>{hm(g.at)}ごろ</b> {g.e.name}</li>)}</ul><p>そのあと「終わった時間を教えてください」の下書きも出ます（だれかが時刻を投稿したとき。無ければ45分ほどあと）</p></details>}
         {again.length > 0 && <div className="am-again">
           <p className="am-again-t">🔁 よく見られています・もう一度出せます</p>
           {again.map((a) => <div key={a.id} className="am-xrow">

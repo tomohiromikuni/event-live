@@ -23,10 +23,10 @@ function inWindow(kind: string, h: number) {
  */
 export async function runSnsCron() {
   const s = await snsSettings();
-  // 古くなった下書きは片づける（前日・当日の案内は作った日のうち、現地の投稿は1時間、入場1時間前・終わるころの案内は90分、中止・延期は7日で取り消し）
+  // 古くなった下書きは片づける（前日・当日の案内は作った日のうち、現地の投稿は1時間、入場1時間前・終わるころ・終わった時間の案内は90分、中止・延期は7日で取り消し）
   const now = Date.now(), dayStart = Date.parse(`${todayJST()}T00:00:00+09:00`);
   await q(`UPDATE sns_posts SET status = 'canceled', updated_at = $1 WHERE status = 'draft' AND (
-      (kind IN ('pre', 'today') AND created_at < $2) OR (kind = 'live' AND created_at < $3) OR (kind = 'status' AND created_at < $4) OR (kind = 'new' AND created_at < $5) OR (kind IN ('gate', 'home') AND created_at < $6))`,
+      (kind IN ('pre', 'today') AND created_at < $2) OR (kind = 'live' AND created_at < $3) OR (kind = 'status' AND created_at < $4) OR (kind = 'new' AND created_at < $5) OR (kind IN ('gate', 'home', 'end') AND created_at < $6))`,
     [now, dayStart, now - 3600_000, now - 7 * 86400_000, now - 2 * 86400_000, now - 90 * 60_000]).catch(() => {});
   await rewordDrafts();
   const created = await saveDrafts(await buildDrafts(s));

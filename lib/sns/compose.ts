@@ -1,11 +1,12 @@
-import { goodsShops, goodsTags, hasGoods, isPickup, sameAct } from '../goods';
+import { goodsShops, goodsTags, hasGoods, isPickup, sameAct, type GoodsReport } from '../goods';
+import { END_SHOP, endOf, hmOf } from '../showEnd';
 import { queueFor } from '../queues';
 import { gateWindows, noShow, showTimes, startsSoon } from '../gateFirst';
 import { RUSH_FIRST, shrineRank } from '../indexRank';
 import { homeNow, phaseAt } from '../livePhase';
 import { floorsOff } from '../venueFloor';
 import { floorOf, hallPage, isHallGenre, lockersOf } from '../hall';
-import { homeShops, homeWindowsOf, isOver } from '../homeward';
+import { homeShops, homeWindowsOf, isOver, showsOf } from '../homeward';
 import { isLockerShop, lockerName } from '../lockers';
 import { withSex } from '../toiletSex';
 import { isDayOff } from '../holidays';
@@ -29,8 +30,8 @@ import { BIG_EVENT_SQL } from '../tempFacilities';
  * 種類：pre（前日案内）／ today（当日案内）／ live（現地の投稿）／ status（中止・延期）
  * 同じ下書きは二度作らない（dedupe_key がDBで一意）。取り消した下書きも同じキーで残るので、作り直されない。
  */
-export type SnsKind = 'pre' | 'today' | 'live' | 'status' | 'new' | 'gate' | 'home' | 'again'; // again＝よく見られているので、もう一度（2026-12-31）。 home＝ライブ・試合の終わるころ（2026-12-31）。 gate＝ライブ・試合の入場の1時間前（2026-12-29）。 new＝ページを作ったお知らせ（2日で取り消し・2026-12）
-export const KIND_LABEL: Record<SnsKind, string> = { pre: '前日案内', today: '当日案内', live: '現地の投稿', status: '中止・延期', new: 'ページのお知らせ', gate: '入場1時間前', home: '終わるころ', again: 'もう一度' };
+export type SnsKind = 'pre' | 'today' | 'live' | 'status' | 'new' | 'gate' | 'home' | 'end' | 'again'; // end＝終わった時間を教えてもらうお願い（2027-01-01）。 // again＝よく見られているので、もう一度（2026-12-31）。 home＝ライブ・試合の終わるころ（2026-12-31）。 gate＝ライブ・試合の入場の1時間前（2026-12-29）。 new＝ページを作ったお知らせ（2日で取り消し・2026-12）
+export const KIND_LABEL: Record<SnsKind, string> = { pre: '前日案内', today: '当日案内', live: '現地の投稿', status: '中止・延期', new: 'ページのお知らせ', gate: '入場1時間前', home: '終わるころ', end: '終わった時間', again: 'もう一度' };
 
 type Ev = {
   id: number; slug: string; name: string; prefecture: string; start_date: string; end_date: string; status: string; hashtags: string;
@@ -243,16 +244,38 @@ export function homeText(e: Ev, day: string, n = 0) {
   return together(e, turn(day, n, 6), { when: '帰りの混雑情報はこちら！', to: 'これから帰る方へ。', see, tell: '先に出たら', tags: goodsTags({ ...e, venue_name: e.venue_name ?? '' }) });
 }
 /** 「終わるころ」の予定（at＝ページが「帰り」に切り替わる時刻）。昨日始まって0時をすぎるものも */
-export async function homePlan(today = todayJST()): Promise<{ e: Ev; at: number; day: string }[]> {
+export async function homePlan(today = todayJST()): Promise<{ e: Ev; at: number; to: number; day: string }[]> {
   const y = addDays(today, -1), t0 = Date.parse(`${today}T00:00:00+09:00`);
   const rows = await q<Ev>(`${EV_SELECT} AND e.status = 'scheduled' AND e.start_date <= $1 AND e.end_date >= $2`, [today, y]);
   const stopped = new Set((await q<{ id: number; day: string }>(`SELECT e.id, d.day FROM events e CROSS JOIN (VALUES ($1::text), ($2::text)) AS d(day) WHERE e.official = 1 AND NOT ${notStopped('d.day')}`, [today, y])).map((r) => `${r.id}:${r.day}`));
   const list = rows.filter((e) => hallPage({ ...e, venue_name: e.venue_name ?? '' })).flatMap((e) => [y, today].filter((d) => !closedOn(e.time_text, d) && !stopped.has(`${e.id}:${d}`))
-    .flatMap((day) => homeWindowsOf({ ...e, venue_name: e.venue_name ?? '' }, day).filter(([a]) => a >= t0 && a < t0 + 30 * 3600_000).map(([at]) => ({ e, at, day })))).sort((a, b) => a.at - b.at);
+    .flatMap((day) => homeWindowsOf({ ...e, venue_name: e.venue_name ?? '' }, day).filter(([a]) => a >= t0 && a < t0 + 30 * 3600_000).map(([at, to]) => ({ e, at, to, day })))).sort((a, b) => a.at - b.at);
   const ids = [...new Map(list.map((x) => [x.e.id, x.e])).values()];
   if (ids.length <= HOME_DAILY) return list;
   const top = new Set((await scoreEvents(ids)).slice(0, HOME_DAILY).map((x) => x.e.id));
   return list.filter((x) => top.has(x.e.id));
+}
+
+/**
+ * ライブ・試合の「終わった時間」を教えてもらうお願い（運営者の依頼 2027-01-01・v32.2）：公演ごとに1回。だれかが終わった時間を投稿したらすぐ、
+ * 投稿がまだ無ければ、公式の終演時刻か、ページが「帰り」に切り替わって45分たったころ（＝公演は開演から2時間45分）に作る。
+ * 本当に終わったかは分からないので「終わりました」とは書かない。来場者の投稿があるときだけ、その時刻と人数を書く（1人なら「合っていますか？」）。
+ */
+export async function endInfo(e: Ev, day: string, at: number): Promise<{ official: number; got: { at: number; n: number } | null } | null> {
+  const s = showsOf({ ...e, venue_name: e.venue_name ?? '' }, day).filter((x) => x.start < at).pop();
+  if (!s) return null;
+  const list = (await q<GoodsReport>("SELECT id, shop, value, people, created_at, client_id AS who FROM goods_reports WHERE event_id = $1 AND shop = $2 AND hidden = 0 AND created_at >= $3", [e.id, END_SHOP, s.start]))
+    .map((x) => ({ ...x, people: Number(x.people), created_at: Number(x.created_at) }));
+  return { official: s.official, got: endOf(list, s) };
+}
+export function endText(e: Ev, got: { at: number; n: number } | null, day: string, n = 0): string {
+  const w = e.genre_slug === 'sports' ? '試合' : '公演', i = turn(day, n, 2), head = headOf(e), url = link(e, 'x_auto'), t = goodsTags({ ...e, venue_name: e.venue_name ?? '' });
+  const use = ['迎えに来る人や、次に行く人の参考になります。', `次の${w}に行く人の参考になります。`];
+  const body = got && got.n > 1 ? [`終わった時間は ${hmOf(got.at)}ごろ（来場者${got.n}人の投稿）`, 'ちがっていたら、ページで教えてください！']
+    : got ? [`「${hmOf(got.at)}ごろ終わった」と投稿がありました。`, `${w}に行かれた方へ。合っていますか？\nページで教えてください！`]
+    : [['終わった時間を教えてください！', `${w}に行かれた方へ。\n何時ごろ終わったか、ページで時刻を選ぶだけ！`], [`${w}に行かれた方へ。`, '何時ごろ終わったか、ページで教えてください！']][i];
+  const make = (u: string, k: number) => [head, '', body[0], '', body[1], ...(u ? [u] : []), '', url, t.slice(0, k).join(' ')].join('\n');
+  return [make(use[i], 5), make(use[i], 3), make('', 3), make('', 2)].find((x) => xLength(x) <= DRAFT_LIMIT) ?? composePost([head, body[0], body[1]], url, t.slice(0, 2), DRAFT_LIMIT);
 }
 
 function statusText(e: Ev) {
@@ -398,9 +421,13 @@ export async function buildDrafts(opts: { liveMinUsers: number; liveGapMin: numb
 
   // ライブ・試合：終わるころ（ページが「帰り」に切り替わる10分前から1時間のあいだに1回）
   let hn = 0;
-  for (const { e, at, day } of await homePlan(today)) {
+  for (const { e, at, to, day } of await homePlan(today)) {
     const gone = Date.now() - at;
     if (gone >= -10 * 60_000 && gone < 60 * 60_000) out.push({ event_id: e.id, kind: 'home', text: homeText(e, day, hn), dedupe_key: `home:${e.id}:${at}`, snapshot: '' });
+    if (gone >= 0 && Date.now() < to) { // 終わった時間を教えてもらうお願い
+      const x = await endInfo(e, day, at);
+      if (x && (x.got || gone >= (x.official ? 30 : 45) * 60_000)) out.push({ event_id: e.id, kind: 'end', text: endText(e, x.got, day, hn), dedupe_key: `end:${e.id}:${at}`, snapshot: JSON.stringify({ day, at }) });
+    }
     hn++;
   }
 
@@ -521,6 +548,13 @@ async function fillPool(out: Draft[], today: string, h: number, dayStart: number
   }
 }
 
+/** 下書きに控えた公演（日・時間帯のはじめ）から、いまの投稿に合わせた「終わった時間」の文 */
+async function endDraft(e: Ev, snapshot: string, n: number): Promise<string | null> {
+  let s: { day?: string; at?: number } = {}; try { s = JSON.parse(snapshot || '{}'); } catch { /* 古い形 */ }
+  const x = s.day && s.at ? await endInfo(e, s.day, s.at) : null;
+  return x ? endText(e, x.got, s.day!, n) : null;
+}
+
 /** X の無料アカウントで1日に出せる数と、スマホの管理ページで「まず出す」数（運営者の依頼 2027-01-01） */
 export const X_DAY = 50, X_MUST = 20;
 /**
@@ -530,21 +564,27 @@ export const X_DAY = 50, X_MUST = 20;
  */
 export async function rankDrafts(nowMs = Date.now()): Promise<Map<number, { score: number; timely: boolean; text: string }>> {
   const today = todayJST(nowMs), h = new Date(nowMs + 9 * 3600_000).getUTCHours(), t0 = Date.parse(`${today}T00:00:00+09:00`), res = new Map<number, { score: number; timely: boolean; text: string }>();
-  const rows = await q<{ id: number; event_id: number; kind: SnsKind; text: string }>(`SELECT id, event_id, kind, text FROM sns_posts WHERE status = 'draft' AND kind <> 'live'
-    AND (kind NOT IN ('pre', 'today') OR created_at >= $1) AND (kind NOT IN ('gate', 'home') OR created_at >= $2)`, [t0, nowMs - 90 * 60_000]);
+  const rows = await q<{ id: number; event_id: number; kind: SnsKind; text: string; snapshot: string }>(`SELECT id, event_id, kind, text, snapshot FROM sns_posts WHERE status = 'draft' AND kind <> 'live'
+    AND (kind NOT IN ('pre', 'today') OR created_at >= $1) AND (kind NOT IN ('gate', 'home', 'end') OR created_at >= $2)`, [t0, nowMs - 90 * 60_000]);
   if (!rows.length) return res;
   const ids = [...new Set(rows.map((r) => r.event_id))], evs = new Map((await q<Ev>(`${EV_SELECT} AND e.id IN (${ids.map((_, i) => `$${i + 1}`).join(', ')})`, ids)).map((e) => [e.id, e]));
   const base = new Map((await scoreEvents([...evs.values()])).map((x) => [x.e.id, Math.min(400, x.score)]));
   const seen = new Map((await q<{ event_id: number; v: number }>('SELECT event_id, views::int AS v FROM event_views WHERE day = $1', [today])).map((r) => [r.event_id, r.v])); // きょうよく見られているものを少し上へ
   const posted = new Set((await q<{ event_id: number }>("SELECT event_id FROM sns_posts WHERE status = 'posted' AND posted_at >= $1", [t0])).map((r) => r.event_id));
-  const off = await floorsOff(q).catch(() => new Set<string>()), timed = new Set(rows.filter((r) => r.kind === 'gate' || r.kind === 'home').map((r) => r.event_id));
+  const off = await floorsOff(q).catch(() => new Set<string>()), timed = new Set(rows.filter((r) => r.kind === 'gate' || r.kind === 'home' || r.kind === 'end').map((r) => r.event_id));
+  const last = new Map<number, number>(); // 「終わるころ」と「終わった時間」が両方残っていれば、新しいほうだけ
+  for (const r of rows) if (r.kind === 'home' || r.kind === 'end') last.set(r.event_id, Math.max(last.get(r.event_id) ?? 0, r.id));
   for (const r of rows) {
     const e = evs.get(r.event_id);
     if (!e) continue;
     const hall = hallPage({ ...e, venue_name: e.venue_name ?? '' }) && !EXPO_LIKE.test(e.name), shrine = shrineRank(e.name), fixed = RUSH_FIRST.test(e.name) && !HATSU.test(e.name);
     let score = base.get(e.id) ?? 0, text = r.text, timely = false;
     if (r.kind === 'status') { score = 1000; timely = true; }
-    else if (r.kind === 'home') { score = 950; timely = true; }
+    else if (r.kind === 'home' || r.kind === 'end') {
+      if (last.get(e.id) !== r.id) continue;
+      score = r.kind === 'end' ? 960 : 950; timely = true;
+      if (r.kind === 'end') text = await endDraft(e, r.snapshot, r.id) ?? text; // 開いたときの投稿に合わせる
+    }
     else if (r.kind === 'gate') { score = 920; timely = true; }
     else if (r.kind === 'pre') score = hall ? (h >= 11 ? 720 : 560) : fixed ? (h >= 15 ? 715 : 650) : Math.max(0, score - 40);
     else {
