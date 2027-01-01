@@ -11,7 +11,7 @@ import type { GoodsShareInfo } from './GoodsShare';
 
 const KINDS = queueKinds('pray');
 /**
- * 神社・お寺の列（運営者の依頼 2027-01-01「屋台・お守り・参拝の列を、ライブの列みたいな感じで」）：①いまの様子（投稿のあるものだけ短い行で）②境内にいる方へ＝1つずつ聞いて、大きなボタンを押すだけ。
+ * 神社・お寺の列（運営者の依頼 2027-01-01「屋台・お守り・参拝の列を、ライブの列みたいな感じで」。屋台だけは列でなく混雑のようす）：①いまの様子（投稿のあるものだけ短い行で）②境内にいる方へ＝1つずつ聞いて、大きなボタンを押すだけ。
  * 投稿のしくみは入場の列と同じ（components/QueueCard.tsx の ask）。屋台が出ているかは分からないので「あります」とは書かない。
  */
 export default function PrayQueues({ eventId, initial, serverNow, open, share }: { eventId: number; initial: GoodsReport[]; serverNow: number; open: boolean; share: GoodsShareInfo }) {
@@ -61,7 +61,7 @@ export default function PrayQueues({ eventId, initial, serverNow, open, share }:
         <div className="aq-h"><h2><span aria-hidden>📣</span> 境内にいる方へ</h2><small>登録不要・押すだけ</small></div>
         <div className="aq-t" ref={tabs} role="group" aria-label="教えること">{KINDS.map((k) => <button key={k} type="button" aria-pressed={topic === k} onClick={() => setTopic(k)}>{doneAt(k) && '✅ '}{QUEUES[k].title}</button>)}</div>
         {KINDS.every((k) => doneAt(k)) && <p className="aq-ok" role="status">🎉 ぜんぶ教えていただき、ありがとうございます！</p>}
-        <h3><span>{QUEUES[topic].title}は、</span><span>いまどうですか？</span></h3><p className="aq-n">{nudge}</p>
+        <h3><span>{topic === 'stall' ? '屋台' : QUEUES[topic].title}は、</span><span>いまどうですか？</span></h3><p className="aq-n">{nudge}</p>
         {KINDS.map((k) => <div key={k} id={slotId(k)} className="aq-b" hidden={k !== topic} />)}
       </section>
       {KINDS.map((k) => <QueueCard key={k} ask kind={k} eventId={eventId} initial={initial} serverNow={serverNow} open share={share} />)}

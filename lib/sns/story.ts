@@ -33,7 +33,7 @@ export function storyOf(e: StoryRow, today: string): Story | null {
   const hall = hallPage(e), word = goodsWord(e), wc = !hiddenCats(e.hide_cats).has('toilet') && (!hall || !!floorOf(e));
   const home = homeShops(e);
   const items = ([
-    queue === 'gate' && ['🚪', '入場の列'], queue === 'pray' && ['⛩️', '参拝・お守り・屋台の列'],
+    queue === 'gate' && ['🚪', '入場の列'], queue === 'pray' && ['⛩️', '参拝・お守りの列・屋台の混雑'],
     word && ['🛍️', word],
     !hall && !noCar(e) && ['🅿️', '駐車場の空き'],
     wc && ['🚻', 'トイレの列'],
