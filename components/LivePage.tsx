@@ -27,7 +27,7 @@ type State = { pill?: string; color?: string; old?: boolean; ago?: string; sub?:
 
 /**
  * ライブ・試合のページの並び（運営者の依頼 2027-01-01・v29.2「なるべく分かりやすく、投稿したくなるつくりに・くわしい内容は下へ」）：
- * いちばん上に段階と時間の線（見るだけ・components/DayTimes.tsx・v30.1）、①いまの様子（色の帯）②会場にいる方へ＝1つずつ聞いて、大きなボタンを押すだけ（投稿すると次の質問へ）③くわしく（売り切れの一覧・トイレ・ロッカーなど・折りたたみ）。
+ * いちばん上に段階と時間（components/DayTimes.tsx・v30.3）、①いまの様子（色の帯）②会場にいる方へ＝1つずつ聞いて、大きなボタンを押すだけ（投稿すると次の質問へ）③くわしく（売り切れの一覧・トイレ・ロッカーなど・折りたたみ）。
  * 段階（入場前 → 公演中 → 帰り）は時刻で自動で変わる。開いたままの画面でも変えるが、押している途中・下のほうを読んでいるときは動かさず、画面の下に知らせを出す。
  * 投稿のボタンは各カードの中身（人数・お礼・共有）をそのまま使い、②の枠の中に出す（components/AskSlot.tsx）。部品は段階が変わっても作り直さない。
  */
@@ -39,7 +39,7 @@ export default function LivePage({ info, rest, word, shops, soldItems, soldOk, s
 }) {
   const [skew] = useState(() => (typeof window === 'undefined' ? 0 : serverNow - Date.now()));
   const [now, setNow] = useState(serverNow), [phase, setPhase] = useState(() => phaseAt(serverNow, info));
-  const [view, setView] = useState<Phase | null>(null); // 線の丸を動かして、ほかの段階を見ているとき
+  const [view, setView] = useState<Phase | null>(null); // 段を押して、ほかの段階を見ているとき
   const [open, setOpen] = useState<Partial<Record<Key, boolean>>>({}), [list, setList] = useState(initial);
   const [topic, setTopic] = useState(''), [told, setTold] = useState<Record<string, number>>({}); // いま聞いていること・投稿したこと
   const [wait, setWait] = useState(false); // 切り替わったことを、画面の下で知らせている
