@@ -94,7 +94,9 @@ export default function LivePage({ info, rest, word, shops, soldItems, soldOk, s
     }
     if (k === 'start') {
       const s = show && startedAt(list, show.start, show.next, now);
-      return { sub: show ? `${hmOf(show.start)}の予定${s ? `・${s.n}人の投稿` : ''}` : '', ...(s && { pill: `${lateLabel(s.late)}${s.n > 1 || s.late === NOT_YET ? '' : 'かも'}`, color: levelColor(s.late > 0 || s.late === NOT_YET ? 1 : 0), ago: relTime(s.at, now), at: s.at }) };
+      if (!s || !show) return { sub: show ? `${hmOf(show.start)}の予定` : '' };
+      const may = s.n > 1 || s.late === NOT_YET ? '' : 'かも', on = s.late > 0; // 時刻の行は幅が足りないので「かも」は下の小さい文へ
+      return { sub: `${on ? `${lateLabel(s.late)}${may}` : `${hmOf(show.start)}の予定`}・${s.n}人の投稿`, pill: on ? `${hmOf(show.start + s.late * 60_000)}ごろ` : `${lateLabel(s.late)}${may}`, color: levelColor(on || s.late === NOT_YET ? 1 : 0), ago: relTime(s.at, now), at: s.at };
     }
     if (k === 'sold') { const l = [...sold].sort((a, b) => b.at - a.at), all = [...new Set(l.map((x) => x.item))]; return { pill: all[0], more: all.length > 1 ? `ほか${all.length - 1}件` : undefined, sub: l.every((x) => x.label.endsWith('かも')) ? '売り切れかも' : undefined, color: levelColor(3), ago: relTime(l[0].at, now), at: l[0].at }; }
     if (!live) return { sub: '' };
@@ -135,7 +137,7 @@ export default function LivePage({ info, rest, word, shops, soldItems, soldOk, s
   }, [skew]);
   const endGot = going && show ? endOf(list, show) : null;
   const label = (t: string) => (t === 'goods' ? (sells ? 'グッズの列' : '受け取りの列') : t === 'gate' ? '入場の列' : t === 'sold' ? '売り切れ' : t === 'start' ? name('start') : t === 'end' ? '終わった時間' : hname(t));
-  const quest = (t: string) => (t === 'sold' ? '売り切れはありましたか？' : t === 'start' ? '何分遅れで始まりましたか？' : t === 'end' ? (endGot ? `${hmOf(endGot.at)}ごろで合っていますか？` : '何時ごろ終わりましたか？') : t === OUT_SHOP ? '出口は、いまどうですか？' : `${label(t)}は、いまどうですか？`);
+  const quest = (t: string) => (t === 'sold' ? '売り切れはありましたか？' : t === 'start' ? 'もう始まりましたか？' : t === 'end' ? (endGot ? `${hmOf(endGot.at)}ごろで合っていますか？` : '何時ごろ終わりましたか？') : t === OUT_SHOP ? '出口は、いまどうですか？' : `${label(t)}は、いまどうですか？`);
   // 投稿したくなる一言。数・時刻は実際のものだけ
   const nudge = (t: string) => {
     if (t === 'sold') return sold.length ? 'ほかにも見かけたら教えてください' : 'これから買う人が、いちばん知りたい情報です';
@@ -179,7 +181,7 @@ export default function LivePage({ info, rest, word, shops, soldItems, soldOk, s
         {t0 && <><h3>{asks.length > 1 && <i aria-hidden>2</i>}<b>{quest(t0)}</b></h3><p className="aq-n">{nudge(t0)}</p></>}
         {['goods', 'gate', 'sold', 'start', 'end', ...homeShops].map((t) => <div key={t} id={slotId(t)} className={`aq-b${t === 'sold' ? ' sold' : ''}`} hidden={t !== t0} />)}
       </section>
-      {startOn && show && <AskSlot to="start"><LiveAsk key={show.start} kind="start" eventId={ends.eventId} event={ends.event} word={word} late={(now - show.start) / 60_000} onPosted={add} /></AskSlot>}
+      {startOn && show && <AskSlot to="start"><LiveAsk key={show.start} kind="start" eventId={ends.eventId} event={ends.event} word={word} start={show.start} late={(now - show.start) / 60_000} onPosted={add} /></AskSlot>}
       {canOpen && <AskSlot to="gate"><LiveAsk key={nextShow!.start} kind="open" eventId={ends.eventId} event={ends.event} word={word} onPosted={add} /></AskSlot>}
       <div hidden>{items.gate}</div>
       {more.length > 0 && !ahead && <h2 className="lv-more">くわしく</h2>}

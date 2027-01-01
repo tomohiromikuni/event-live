@@ -2,15 +2,17 @@ import type { GoodsReport } from './goods';
 
 /**
  * ライブ・試合のページで足した、列のほかの投稿（運営者の依頼・見本で決定 2027-01-01・v29.2）。
- * 「入場が始まった」「何分遅れで始まったか」。グッズの列と同じ表（goods_reports の shop を下の名前・people に分）＝今日の投稿で見て消せる。
+ * 「入場が始まった」「何時ごろ始まったか」（時刻で答えてもらい、予定からの分で残す・運営者の判断 2027-01-01・v31.4）。グッズの列と同じ表（goods_reports の shop を下の名前・people に分）＝今日の投稿で見て消せる。
  * 画面でも使うので、サーバーだけのものは読まない。
  */
 export const OPEN_SHOP = 'q:open', START_SHOP = 'q:start';
 export const isStepShop = (s: string) => s === OPEN_SHOP || s === START_SHOP;
-export const LATES = [0, 5, 10, 15, 20, 30];
+export const LATES = [5, 10, 15, 20, 30];
+/** 受け付ける遅れ（5分刻み・3時間半まで） */
+export const okLate = (n: number) => Number.isInteger(n) && n >= 0 && n <= 210 && n % 5 === 0;
 /** まだ始まらない（people に入れる） */
 export const NOT_YET = -1;
-export const lateLabel = (n: number) => (n === NOT_YET ? 'まだ始まらない' : n === 0 ? '時間どおり' : `${n}分${n >= 30 ? '以上' : ''}遅れ`);
+export const lateLabel = (n: number) => (n === NOT_YET ? 'まだ始まらない' : n === 0 ? '時間どおり' : `${n}分遅れ`);
 export const stepTitle = (s: string) => (s === OPEN_SHOP ? '🚪 入場' : '🎵 開演');
 export const stepLabel = (r: { shop: string; people: number }) => (r.shop === OPEN_SHOP ? '始まった' : lateLabel(r.people));
 /** 入場が始まったと押せる時間帯：開場の1時間前（開場の時刻が分からなければ、始まりの3時間前）から始まりまで */

@@ -4,7 +4,7 @@ import { todayJST } from './dates';
 import { homeShops, homeWindows, isOn, showDay, showsOf } from './homeward';
 import { END_SHOP, END_VALUE, endAt, endOf, inShow, type PastEnd } from './showEnd';
 import { homeLabel, isHomeShop } from './homeShop';
-import { isStepShop, LATES, NOT_YET, OPEN_SHOP, openFrom, START_MS, START_SHOP, stepLabel } from './liveSteps';
+import { isStepShop, NOT_YET, okLate, OPEN_SHOP, openFrom, START_MS, START_SHOP, stepLabel } from './liveSteps';
 import { hallPage } from './hall';
 import { showTimes } from './gateFirst';
 import { currentNotices, stopsToday } from './orgNotice';
@@ -115,7 +115,7 @@ export async function postStep(eventId: number, step: string, n: number): Promis
     shop = OPEN_SHOP; from = openFrom(s.start, o ?? 0);
   } else if (step === 'start') {
     const s = shows.filter((x) => x.start <= now).pop();
-    if (!LATES.includes(n) && n !== NOT_YET) return bad;
+    if (!okLate(n) && n !== NOT_YET) return bad;
     if (!s || now > Math.min(s.start + START_MS, s.next) || (n !== NOT_YET && now < s.start + (n - 4) * 60_000)) return { ok: false, error: '始まりの様子は、開演の時刻から押せます' };
     shop = START_SHOP; from = s.start - 300_000;
   } else return bad;

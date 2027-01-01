@@ -18,7 +18,7 @@ export default function DayTimes({ home, view, onView, phase, over, auto, radar,
   const guess = !!like && like.n > 1;
   const cells: Cell[] = [
     { label: '開場', text: opens[i] ? hmOf(opens[i]) : '未確認' },
-    { label: word === '公演' ? '開演' : '開始', text: hmOf(s.start), sub: st && st.late !== NOT_YET ? `${lateLabel(st.late)}${st.n > 1 ? '' : 'かも'}` : undefined },
+    { label: word === '公演' ? '開演' : '開始', text: st && st.late > 0 ? `${hmOf(s.start + st.late * 60_000)}ごろ` : hmOf(s.start), sub: st && st.late !== NOT_YET ? `${lateLabel(st.late)}${st.n > 1 ? '' : 'かも'}` : undefined },
     got ? { text: `${hmOf(got.at)}ごろ`, sub: `${got.n}人の投稿` } : s.official ? { label: '終了予定', text: hmOf(s.official) }
       : guess ? { text: `${hmOf(s.start + like.mins * 60_000)}ごろ`, sub: '前回と同じなら' } : { label: '終わり', text: '未確認' }];
   const steps = [['gate', 'before', '入場前'], ['show', word === '公演' ? 'show' : soccer ? 'match' : '🏟️', `${word}中`], ['home', 'home', '帰り']] as const;
