@@ -33,7 +33,7 @@ export function LineFollow({ busy, none, ups, downs, onTap, home }: { busy: bool
     const l = step === 'up' ? ups : downs, tr = step === 'up' ? LINE_UP : LINE_DOWN;
     return (
       <div className="gd-p gd-up" role="group" aria-label="いま何人くらいか">
-        <p role="status">{step === 'up' ? '📈' : '📉'} いま、だいたい何人？</p>
+        <p role="status">{step === 'up' ? '📈' : '📉'} いま、だいたい何人ですか？</p>
         {l.length > 0 && <div style={{ gridTemplateColumns: `repeat(${Math.min(3, l.length)}, minmax(0, 1fr))` }}>{l.map((x) => <button key={x.value} type="button" disabled={busy} onClick={() => onTap('long', tr, x.value)}>{x.ask}</button>)}</div>}
         {step === 'down' && <button type="button" className="gd-up-s" disabled={busy} onClick={() => onTap('some')}><u style={{ background: levelColor(some.level) }} />もう「{home?.some ?? some.label}」くらい</button>}
         <p className="gd-up-b"><button type="button" onClick={() => setStep('')}>‹ もどる</button><button type="button" disabled={busy} onClick={() => onTap('long', tr, 0)}>人数は分からない</button></p>
@@ -58,7 +58,7 @@ export function PeopleAsk({ opts, people, busy, onPick }: { opts: readonly { val
   const [pick, setPick] = useState(0);
   const now = opts.find((x) => x.value === people)?.ask, ok = pick > 0 && pick === people, top = opts[opts.length - 1]?.value > people;
   return (
-    <div className="gd-p"><p>だいたい何人くらい？<small>（任意）</small></p>
+    <div className="gd-p"><p>だいたい何人くらいですか？<small>（任意）</small></p>
       <div>{opts.map((x) => <button key={x.value} type="button" disabled={busy} aria-pressed={ok && pick === x.value} onClick={() => { setPick(x.value); onPick(x.value); }}>{x.ask}</button>)}</div>
       {now && <p className={ok ? 'gd-pn ok' : 'gd-pn'} role="status">{ok ? `✅ 「${now}」で投稿しました` : `いまは「${now}」で出ています。${/以上/.test(now) && top ? 'もっと多ければ' : 'ちがえば'}押してください`}</p>}
     </div>

@@ -13,18 +13,19 @@ export type Want = keyof typeof WANTS;
 
 /**
  * そのイベントで聞く選択肢（6つ・画面ではこのあとに「その他」＝書き込み欄が付く）。イベントの種類ごとに変える（運営者の依頼 2026-12-29）：
- * 名前の言葉で上から順に見て、最初に合ったものを使う。もうページで見られるもの（入場・グッズ・参拝の列、ロッカー、トイレ、駐車場）は聞かない。
+ * 名前の言葉で上から順に見て、最初に合ったものを使う。もうページで見られるもの（入場・グッズ・参拝・お守り・屋台の列、ロッカー、トイレ、駐車場）は聞かない。
  */
 const BY_NAME: [RegExp, Want[]][] = [
   [/コミックマーケット|コミケ|COMIC|コミティア|同人/i, ['dealer', 'dress', 'cloak', 'food', 'rest', 'station']],
   [/ドッグ|わんこ|愛犬/, ['dog', 'food', 'photo', 'rest', 'trash', 'quiet']],
-  [/十日(えびす|ゑびす|恵比|戎)|十日ゑびす|えびす|ゑびす|戎神社|恵比須/, ['lucky', 'quiet', 'stall', 'road', 'station', 'trash']],
+  [/十日(えびす|ゑびす|恵比|戎)|十日ゑびす|えびす|ゑびす|戎神社|恵比須/, ['lucky', 'quiet', 'rest', 'road', 'station', 'trash']],
   [/だるま|市$|フリーマーケット|マルシェ|ボロ市|歳の市|がらくた|クリエーターズ|手作り/, ['soldout', 'quiet', 'food', 'rest', 'trash', 'station']],
-  [/節分|豆まき/, ['beans', 'view', 'stall', 'quiet', 'station', 'nurse']],
+  [/節分|豆まき/, ['beans', 'view', 'rest', 'quiet', 'station', 'nurse']],
   [/初日の出/, ['view', 'warm', 'cold', 'road', 'home', 'rest']],
-  [/除夜|除夕|年越|二年まいり/, ['wait', 'allnight', 'warm', 'stall', 'cold', 'road']],
+  [/除夜|除夕|年越|二年まいり/, ['wait', 'allnight', 'warm', 'rest', 'cold', 'road']],
   [/花火/, ['view', 'exit', 'station', 'stall', 'cold', 'trash']],
-  [/初詣|元旦|元朝|歳旦|例大祭|参拝|神社|大社|神宮|八幡宮|天満宮|大師|不動尊/, ['charm', 'quiet', 'stall', 'road', 'station', 'rest']],
+  [/初詣|元旦|元朝|歳旦/, ['charm', 'quiet', 'photo', 'road', 'station', 'rest']],
+  [/例大祭|参拝|神社|大社|神宮|八幡宮|天満宮|大師|不動尊/, ['charm', 'quiet', 'stall', 'road', 'station', 'rest']],
   [/イルミ|ライトアップ|ILLUMINATION|クリスマス|ドリミネーション|ランタン/i, ['lights', 'photo', 'quiet', 'food', 'cold', 'warm']],
   [/雪まつり|冬まつり|氷|かまくら|スノー/, ['cold', 'warm', 'photo', 'food', 'kids', 'road']],
   [/桜|梅|紅葉|菜の花|フラワー|園芸|GREEN×EXPO|チューリップ|ひまわり|あじさい/, ['bloom', 'photo', 'quiet', 'food', 'rest', 'road']],

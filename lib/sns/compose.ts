@@ -124,7 +124,7 @@ function fromLine(e: Ev, on: string, word: '本日' | '明日', nowMs = Date.now
 function prayText(e: Ev, tomorrow: boolean, today: string, n: number): string | null {
   const i = turn(today, n, 6), tips = prayTips(e, today, i), on = tomorrow ? addDays(today, 1) : today, url = link(e, 'x_auto'), tg = tags(e, tomorrow ? 'tomorrow' : 'today');
   const when = /初詣/.test(e.name) ? hatsuLine(on, tomorrow) : tomorrow ? 'いよいよ明日！' : e.time_text ? fromLine(e, on, '本日') : '本日開催！';
-  const see = [`参拝列${noCar(e) ? '' : 'や駐車場'}の「いま」も、参拝者同士で共有できます！`, `参拝列の「いま」を、参拝者同士で知らせ合えます！`][i % 2];
+  const see = [`参拝・お守り・屋台の列の「いま」も、参拝者同士で共有できます！`, `参拝・お守り・屋台の列の「いま」を、参拝者同士で知らせ合えます！`][i % 2];
   const call = i % 2 ? '着いたら、次の人に教えてあげよう！' : '現地の状況を投稿して、みんなで共有しよう！';
   const make = (tip: string, w: boolean, c: boolean, k: number) => `${headOf(e)}\n\n${w ? `${when}\n\n` : ''}${tip}\n\n${see}${c ? `\n${call}` : ''}\n${url}\n${tg.slice(0, k).join(' ')}`;
   return tips.flatMap((t) => [make(t, true, true, 3), make(t, true, false, 3), make(t, false, true, 3), make(t, false, false, 3), make(t, false, false, 2)]).find((x) => xLength(x) <= DRAFT_LIMIT) ?? null;
@@ -264,8 +264,8 @@ function statusText(e: Ev) {
 }
 
 /** グッズ売り場の列の投稿も、現地の投稿として並べる（地点の番号は重ならないようにマイナス） */
-const GOODS_REPS = `UNION ALL SELECT -1 - ABS(hashtext(shop) % 1000000) - CASE WHEN value = 'soldout' THEN 2000000 ELSE 0 END AS spot_id, CASE WHEN shop LIKE 'lk:%' THEN shop WHEN shop = 'q:gate' THEN '入場の列' WHEN shop = 'q:pray' THEN '参拝の列' WHEN shop = 'q:out' THEN '会場の出口' WHEN shop LIKE 'q:out:%' THEN '会場の出口（' || substr(shop, 7) || '）' WHEN shop LIKE 'q:st:%' THEN '帰りの' || substr(shop, 6) ELSE CASE WHEN shop ~ '受け?取' THEN 'グッズ' ELSE 'グッズ売り場' END || CASE WHEN shop = '' THEN '' ELSE '（' || shop || '）' END END, value,
-  CASE WHEN shop LIKE 'q:out%' THEN CASE value WHEN 'none' THEN 'すぐ出られる' WHEN 'some' THEN '少し待つ' ELSE 'かなり待つ' END WHEN shop LIKE 'q:st:%' THEN CASE value WHEN 'none' THEN '空いている' WHEN 'some' THEN '混んでいる' ELSE 'かなり混雑' END ELSE CASE value WHEN 'none' THEN CASE shop WHEN 'q:gate' THEN 'すぐ入れる' WHEN 'q:pray' THEN 'すぐ参拝できる' ELSE CASE WHEN shop ~ '受け?取' THEN 'すぐ受け取れる' ELSE '並ばず買える' END END WHEN 'some' THEN '少し並ぶ' WHEN 'long' THEN '長い列' WHEN 'soldout' THEN '売り切れが出ています' WHEN 'ended' THEN '販売は終わっていた' WHEN 'lk_free' THEN '空きあり' WHEN 'lk_few' THEN '残りわずか' WHEN 'lk_full' THEN '空きなし' ELSE '販売していない' END END,
+const GOODS_REPS = `UNION ALL SELECT -1 - ABS(hashtext(shop) % 1000000) - CASE WHEN value = 'soldout' THEN 2000000 ELSE 0 END AS spot_id, CASE WHEN shop LIKE 'lk:%' THEN shop WHEN shop = 'q:gate' THEN '入場の列' WHEN shop = 'q:pray' THEN '参拝の列' WHEN shop = 'q:amulet' THEN 'お守りの列' WHEN shop = 'q:stall' THEN '屋台の列' WHEN shop = 'q:out' THEN '会場の出口' WHEN shop LIKE 'q:out:%' THEN '会場の出口（' || substr(shop, 7) || '）' WHEN shop LIKE 'q:st:%' THEN '帰りの' || substr(shop, 6) ELSE CASE WHEN shop ~ '受け?取' THEN 'グッズ' ELSE 'グッズ売り場' END || CASE WHEN shop = '' THEN '' ELSE '（' || shop || '）' END END, value,
+  CASE WHEN shop LIKE 'q:out%' THEN CASE value WHEN 'none' THEN 'すぐ出られる' WHEN 'some' THEN '少し待つ' ELSE 'かなり待つ' END WHEN shop LIKE 'q:st:%' THEN CASE value WHEN 'none' THEN '空いている' WHEN 'some' THEN '混んでいる' ELSE 'かなり混雑' END ELSE CASE value WHEN 'none' THEN CASE shop WHEN 'q:gate' THEN 'すぐ入れる' WHEN 'q:pray' THEN 'すぐ参拝できる' WHEN 'q:amulet' THEN 'すぐ買える' WHEN 'q:stall' THEN 'すぐ買える' ELSE CASE WHEN shop ~ '受け?取' THEN 'すぐ受け取れる' ELSE '並ばず買える' END END WHEN 'some' THEN '少し並ぶ' WHEN 'long' THEN '長い列' WHEN 'soldout' THEN '売り切れが出ています' WHEN 'ended' THEN '販売は終わっていた' WHEN 'lk_free' THEN '空きあり' WHEN 'lk_few' THEN '残りわずか' WHEN 'lk_full' THEN '空きなし' ELSE '販売していない' END END,
   CASE value WHEN 'none' THEN 0 WHEN 'some' THEN 1 WHEN 'long' THEN 3 WHEN 'lk_free' THEN 0 WHEN 'lk_few' THEN 1 WHEN 'lk_full' THEN 3 ELSE 4 END, created_at, client_id, '' FROM goods_reports WHERE event_id = $1 AND hidden = 0 AND shop <> 'q:end' AND (item = '' OR value = 'soldout') AND created_at >= $2`;
 type Rep = { spot_id: number; spot_name: string; value: string; label: string; level: number; created_at: number; client_id: string; sex: string };
 /** 地点ごとにまとめる（トイレは女性用と男性用を分ける＝lib/toiletSex.ts） */
@@ -566,7 +566,7 @@ export async function rankDrafts(nowMs = Date.now()): Promise<Map<number, { scor
 }
 
 /** 文の書き方を変えたら上げる：まだ出していない今日の案内の下書きを、新しい文に1回だけ書きかえる */
-const WORD_VER = '9';
+const WORD_VER = '10';
 export async function rewordDrafts(): Promise<number> {
   const { getSetting, setSetting } = await import('../collect/run');
   if ((await getSetting('x_word_ver', '')) === WORD_VER) return 0;
