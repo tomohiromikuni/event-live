@@ -10,7 +10,7 @@ const OG_IMAGE = { url: '/og.png', width: 1200, height: 630, alt: `${SITE_NAME}�
 const TAG = UNOFFICIAL ? '【非公式】' : '';
 export const metadata: Metadata = {
   // サービス名のカナ「イベナウ！」にそろえる（CLAUDE.md の表記の決まり・2026-12）。外国語版は各ページで英字の EVENOW を使う
-  title: { default: `${SITE_NAME_KANA}（${SITE_NAME}）｜イベント会場の駐車場・トイレの混雑が「今」わかる${TAG}`, template: `%s｜${SITE_NAME_KANA}${TAG}` },
+  title: { default: `${SITE_NAME_KANA}（${SITE_NAME}）｜ライブのグッズ・入場の列と混雑が「今」わかる${TAG}`, template: `%s｜${SITE_NAME_KANA}${TAG}` },
   description: `${UNOFFICIAL ? '非公式・' : ''}${SITE_DESCRIPTION}`,
   metadataBase: new URL(siteUrl()),
   // SNS 共有用の画像（1200×630）。元データは docs/og-image.html

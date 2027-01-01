@@ -22,7 +22,7 @@ export function orgJsonLd() {
 export function siteJsonLd() {
   return {
     '@type': 'WebSite', '@id': `${siteUrl()}/#site`, name: 'イベナウ！', alternateName: ['EVENOW', 'イベナウ'], url: `${siteUrl()}/`, inLanguage: 'ja',
-    description: '全国のイベント会場の駐車場・トイレ・シャトルバスの場所と、来場者が投稿する当日の混雑状況がわかる非公式の情報サービス。',
+    description: 'ライブ会場の入場・グッズの列や売り切れ、終演後の混雑と、全国のイベント会場の駐車場・トイレの混雑状況を、来場者の投稿で知らせ合う非公式の情報サービス。',
     publisher: { '@id': `${siteUrl()}/#org` },
   };
 }
