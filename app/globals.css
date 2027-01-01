@@ -2559,3 +2559,10 @@ button.gi-r { cursor: pointer; } .gi-r > i { font-style: normal; flex: none; }
 .tl-all { margin-top: 10px; min-height: 44px; border: 2px dashed #a8a2b8; border-radius: 12px; background: #fff; color: var(--ink); font: inherit; font-size: 14px; font-weight: 900; cursor: pointer; }
 /* ①教えるものを選ぶ：選択中は黒でなく赤（見出しと同じ色・運営者の依頼 2027-01-01・v31.8） */
 .aq-t button[aria-pressed='true'] { background: #d91e63; color: #fff; }
+
+/* スマホの管理ページ：ライブ一覧（2027-01-01） */
+.lv-ms { display: flex; gap: 6px; overflow-x: auto; margin: 10px 0 0; padding-bottom: 4px; } .lv-ms a { flex: none; padding: 7px 12px; border: 2px solid var(--ink); border-radius: 999px; background: #fff; color: var(--ink); text-decoration: none; font-size: 14px; font-weight: 900; } .lv-ms a.on { background: var(--brand); color: #fff; } .lv-ms small { margin-left: 4px; font-size: 11px; }
+.admin-m .lv-day { padding: 10px 14px; } .lv-d { margin: 0; font-size: 18px; font-weight: 900; } .lv-d small { margin-left: 2px; font-size: 12px; color: var(--muted); } .lv-d i { margin: 0 6px; padding: 1px 8px; border-radius: 999px; background: var(--brand); color: #fff; font-size: 12px; font-style: normal; }
+.lv-r { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-top: 1.5px dashed var(--border); } .admin-main .lv-r > a:first-child { flex: 1; min-width: 0; color: var(--ink); text-decoration: none; } .lv-r b { display: block; font-size: 15px; line-height: 1.4; overflow-wrap: anywhere; } .lv-r a > span { display: block; font-size: 12px; color: var(--muted); } .lv-r em { font-style: normal; color: #b45309; }
+.admin-main .lv-g { flex: none; padding: 8px 10px; border: 2px solid var(--ink); border-radius: 12px; background: #ffd23f; color: var(--ink); font-size: 12px; font-weight: 900; text-decoration: none; white-space: nowrap; } .admin-main .lv-g.ok { padding: 0; border: 0; background: none; color: #15803d; }
+.admin-m .lv-ms a, .admin-m a.lv-g, .admin-m .am-want-k a { color: var(--ink) !important; } .admin-m .lv-ms a.on { color: #fff !important; }

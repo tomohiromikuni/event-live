@@ -200,6 +200,7 @@ export default async function AdminMobile() {
           <p className="am-sub">非公開 <b>{num(pubNow?.hidden ?? 0)}</b>件（終わっていないもの）</p>
           <p className="am-sub">今日増えた <b className={fresh?.pub ? 'am-up' : ''}>+{fresh?.pub ?? 0}</b>件{(fresh?.n ?? 0) > (fresh?.pub ?? 0) ? `（取り込み ${fresh?.n}件のうち）` : ''}</p>
         </div>
+        <a href="/admin/m/lives" className="am-row am-tap"><span className="am-label">🎤 ライブ一覧<small>日付順</small></span><b><small>見る</small> ›</b></a>
         <a href="/admin/m/views" className="am-tap am-block">
           <div className="am-row"><span className="am-label">👀 閲覧数</span><b>{num(v?.views ?? 0)}<small>回</small></b></div>
           <p className="am-sub">見た人 <b>{num(v?.visitors ?? 0)}</b>人</p>
