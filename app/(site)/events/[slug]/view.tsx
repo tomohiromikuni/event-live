@@ -32,7 +32,7 @@ import LiveOrder from '@/components/LiveOrder';
 import { gateWindows, goodsEndFrom, showTimes } from '@/lib/gateFirst';
 import HomeCard from '@/components/HomeCard';
 import { isExit } from '@/lib/homeShop';
-import { homeShops, homeWindows, homeWindowsOf, showsOf, isOn, isOver, restDay, showDay } from '@/lib/homeward';
+import { homeShops, homeWindows, homeWindowsOf, showsOf, untimed, isOn, isOver, restDay, showDay } from '@/lib/homeward';
 import QueueCard from '@/components/QueueCard';
 import PrayTimeCard from '@/components/PrayTimeCard';
 import { prayTime } from '@/lib/prayTime';
@@ -309,11 +309,11 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
   const goods = lang === 'ja' && !e.is_sample && e.published && e.status === 'scheduled' && !stopped && (goodsOn || lockers || queue) ? (ongoing ? await recentGoods(e.id).catch(() => []) : []) : null;
   // 帰りの混雑（終わるころだけ・ライブと試合と展示場の催し・lib/homeward.ts）
   const rest = ongoing ? restDay(raw!) : null; // 期間の途中の休演日
-  const homeWin = ongoing && goods ? homeWindows(raw!) : [], homeOn = postable && homeWin.length > 0;
+  const homeWin = ongoing && goods ? homeWindows(raw!, undefined, true) : [], homeOn = postable && homeWin.length > 0;
   // 帰りの時間帯の前：駅名と出口の名前だけ先に見せる（運営者の依頼 2026-12-31）。その日の時間帯が終わったあとは出さない
-  const homeDay = !ongoing ? e.start_date : rest ? rest.next : today, homeSoon = hall && !!goods && !homeOn && homeWindowsOf(raw!, homeDay).some(([, b]) => b > nowMs);
+  const homeDay = !ongoing ? e.start_date : rest ? rest.next : today, homeSoon = hall && !!goods && !homeOn && (untimed(raw!, homeDay) || homeWindowsOf(raw!, homeDay).some(([, b]) => b > nowMs));
   // ライブ・試合のページの段階（入場前 → 公演中 → 帰り・v25.5）
-  const phase: PhaseInfo = { on: postable && !rest, gate: ongoing ? gateWindows(raw!, today) : [], home: homeOn ? homeWin : [], over: ongoing && !rest ? Math.max(0, ...homeWindowsOf(raw!, today).map(([, b]) => b)) : 0 };
+  const phase: PhaseInfo = { on: postable && !rest, gate: ongoing ? gateWindows(raw!, today) : [], home: homeOn ? homeWin : [], over: ongoing && !rest ? Math.max(0, ...homeWindowsOf(raw!, today).map(([, b]) => b)) : 0, free: ongoing && !rest && untimed(raw!, today) };
   // 公式のお知らせ：ライブ・試合のページでは下の行に。中止・延期・変更だけは写真のすぐ下（運営者の相談 2026-12-31）
   const hasNotice = !isEn && !!e.notice?.trim(), noticeTop = hasNotice && (!hall || /中止|延期|変更/.test(e.notice!));
   const noticeLabel = <>公式のお知らせ{e.notice_at ? `（${new Date(Number(e.notice_at) + 9 * 3600_000).toISOString().slice(5, 10).replace('-', '/').replace(/^0/, '')} 確認）` : ''}</>, noticeN = hasNotice ? noticeItems(e.notice!).length + (e.crowd_info?.trim() ? 1 : 0) : 0;
@@ -543,7 +543,7 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
         if (hall) {
           // その日の開場（公演ごと）・グッズ販売の時刻は、公式の文に書かれているものだけ
           const at = (m: number) => Date.parse(`${homeDay}T00:00:00+09:00`) + m * 60_000, op = showTimes(raw!.time_text ?? '', homeDay).open.map(at), note = goodsOn ? (e.goods_note ?? '').trim() : '', sale = note ? showTimes(note, homeDay).start[0] : undefined;
-          const times = { opens: endShows.map((s, i) => op.filter((o) => o < s.start && o > (endShows[i - 1]?.start ?? 0)).pop() ?? 0), goods: sale === undefined ? 0 : at(sale), day: ongoing && !rest ? '' : md(homeDay) };
+          const times = { opens: !endShows.length ? op.slice(0, 1) : endShows.map((s, i) => op.filter((o) => o < s.start && o > (endShows[i - 1]?.start ?? 0)).pop() ?? 0), goods: sale === undefined ? 0 : at(sale), day: ongoing && !rest ? '' : md(homeDay) };
           return <LivePage info={phase} rest={rest ? `きょうは公演がありません。次は ${md(rest.next)} です` : undefined} word={genre.slug === 'sports' ? '試合' : '公演'} scale={share.scale} soldItems={goodsOn ? items : []} soldOk={goodsOn && !lineOnly} times={times} homeShops={homeCard ? homeShops(raw!).filter((s) => !isExit(s)) : []} seen={views && views.today >= 30 ? views.today : 0}
             goodsMore={!!past || !!note || goodsShops(e.goods_shops).length > 0 || (!ongoing && items.length > 0) || [e.goods_src, e.goods_items_src].some((u) => /^https?:\/\/[^/]+\/./.test(u ?? '') && u !== e.official_url)}
             shops={goodsShops(e.goods_shops)} lockers={lockers?.places.length ?? 0} serverNow={nowMs} initial={goods ?? []} ends={{ eventId: e.id, event: e.name, shows: endShows, past: endPast, radar: genre.slug === 'sports' ? undefined : endLink(raw!.name, raw!.venue_name ?? '') }} items={{ home: homeCard || null, gate: gateCard || null, goods: goodsCard || null, locker: lockerCard || null, live: main, bare: goodsOnly }} />;

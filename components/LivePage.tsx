@@ -77,7 +77,7 @@ export default function LivePage({ info, rest, word, shops, soldItems, soldOk, s
   const has = (k: Key) => (k === 'sold' ? sold.length > 0 && !!items.goods : k === 'start' ? startOn : k === 'end' ? shows.length > 0 : !!items[k] && !(k === 'live' && items.bare));
   const going = v === 'home' && live && homeNow(now, info), homes = going && items.home ? [...homeShops].sort((a, b) => Number(a === OUT_SHOP) - Number(b === OUT_SHOP)) : [];
   const main = v === 'show' && has('live'); // 公演中は、館内のトイレを段階の枠のすぐ下に大きく（運営者の判断 2027-01-01・v31.5）
-  const later = !info.on || info.home.some(([a]) => a > now), ahead = view === 'home' && phase !== 'home';
+  const later = !info.on || !!info.free || info.home.some(([a]) => a > now), ahead = view === 'home' && phase !== 'home' && !going;
   const more = (ahead ? ['home' as Key] : MORE[v]).filter((k) => has(k) && (k !== 'home' || (later && !going)) && (k !== 'goods' || goodsMore || sold.length > 0));
 
   const trend = (c: LineNow | null) => (!c ? '' : c.up ? '📈 さらに伸びています' : c.less ? `↘️ 「${c.less.label}」の投稿も` : c.down ? '📉 少し減っています' : c.lasting ? `🕒 ${c.lasting}続いています` : '');
@@ -120,7 +120,7 @@ export default function LivePage({ info, rest, word, shops, soldItems, soldOk, s
 
   // ② 会場にいる方へ
   const sells = !!items.goods && !(shops.length && shops.every(isPickup)), selling = sells && soldOk;
-  const asks: string[] = !live || v !== phase ? [] : [...ASKS[v].filter((t) => (t === 'goods' ? !!items.goods : t === 'gate' ? !!items.gate : t === 'sold' ? selling : t === 'start' ? startOn : going && shows.length > 0)), ...[...homes].reverse()];
+  const asks: string[] = !live || (v !== phase && !going) ? [] : [...ASKS[v].filter((t) => (t === 'goods' ? !!items.goods : t === 'gate' ? !!items.gate : t === 'sold' ? selling : t === 'start' ? startOn : going && shows.length > 0)), ...[...homes].reverse()];
   const doneAt = (t: string) => { const at = told[t]; return !!at && (!/^(goods|gate|q:)/.test(t) || now - at < ASK_AGAIN); }; // 列・混雑は、5分たったらまた聞く
   // 始まってすぐ（40分）は開演の遅れを先に。見ている途中で変わらないよう、段階が変わったときだけ決める
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -149,7 +149,7 @@ export default function LivePage({ info, rest, word, shops, soldItems, soldOk, s
   };
   const gi = nextShow ? shows.indexOf(nextShow) : -1, canOpen = live && !!nextShow && now >= openFrom(nextShow.start, times.opens[gi] ?? 0);
 
-  const timeCard = shows.length > 0 && <DayTimes soccer={isSoccer({ name: ends.event, genre_slug: 'sports' })} home={has('home')} view={view} onView={(p) => { setView(p); setOpen({}); }} phase={phase} over={live && phase === 'home' && !homeNow(now, info)} auto={live && phase !== 'home'} shows={shows} opens={times.opens} goods={times.goods} day={times.day} radar={ends.radar} past={ends.past} list={list} now={now} word={word} on={live} />;
+  const timeCard = <DayTimes free={!!info.free} soccer={isSoccer({ name: ends.event, genre_slug: 'sports' })} home={has('home')} view={view} onView={(p) => { setView(p); setOpen({}); }} phase={phase} over={live && phase === 'home' && !homeNow(now, info)} auto={live && phase !== 'home'} shows={shows} opens={times.opens} goods={times.goods} day={times.day} radar={ends.radar} past={ends.past} list={list} now={now} word={word} on={live} />;
   const detail = (k: Key) => {
     const i = k === 'live' && main ? 99 : more.indexOf(k), s = k === 'live' ? null : state(k), up = !!open[k] || (k === 'home' && v === 'home');
     return (

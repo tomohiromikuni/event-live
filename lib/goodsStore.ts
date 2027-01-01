@@ -56,7 +56,7 @@ export async function postGoods(eventId: number, shop: string, value: string, tr
   if (locker || queue) { /* 場所は上で確かめた */ } else if (shops.length ? !shops.includes(shop) : shop !== '') return { ok: false, error: '売り場の案内が変わりました。ページを読み直してください' };
   const why = await closed(eventId, e);
   if (why) return { ok: false, error: why };
-  if (home && !homeWindows(e, Date.now() - 15 * 60_000).some(([a]) => a <= Date.now())) return { ok: false, error: '帰りの混雑は、終わるころから投稿できます' };
+  if (home && !homeWindows(e, Date.now() - 15 * 60_000, true).some(([a]) => a <= Date.now())) return { ok: false, error: '帰りの混雑は、終わるころから投稿できます' };
   if ((isPickup(shop) || isSoccer(e)) && (value === GOODS_SOLD.value || value === GOODS_END.value)) return { ok: false, error: '投稿できませんでした' };
   if (value === GOODS_END.value) { const from = goodsEndFrom(e, todayJST()); if (!from || Date.now() < from) return { ok: false, error: '「販売は終わっていた」は、始まってから押せます' }; }
   const cid = await getOrCreateClientId(), iph = await ipHash(), now = Date.now();

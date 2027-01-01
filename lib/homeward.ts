@@ -51,8 +51,18 @@ export function showsOf(e: E, day: string): Show[] {
   const st = shows ? start : start.slice(-1);
   return st.map((m, i) => { const nx = st[i + 1] ?? m + 14 * 60, o = end.find((x) => x > m && x <= nx); return { start: at(m), next: at(nx), official: o === undefined ? 0 : at(o) }; });
 }
-/** 昨日の公演（終わりが0時をすぎるもの）と今日の公演 */
-export const homeWindows = (e: E, now = Date.now()): [number, number][] => (homeShops(e).length ? [addDays(todayJST(now), -1), todayJST(now)].flatMap((d) => homeWindowsOf(e, d)).filter(([, b]) => b > now) : []);
+/** 開演も終わりも公式に未確認の日（大相撲は目安の時間帯があるので除く）。終わるころが分からないので、「帰り」は来場者が段を押して選ぶ（v31.6） */
+export function untimed(e: E, day: string): boolean {
+  if (!hallPage(e) || /大相撲/.test(e.name) || day < e.start_date || day > e.end_date || noShow(e, day)) return false;
+  const { start, end } = showTimes(e.time_text ?? '', day);
+  return !start.length && !end.length;
+}
+/** 昨日の公演（終わりが0時をすぎるもの）と今日の公演。free＝時刻が未確認の日も、昼の12時から帰りの投稿を受け付ける（自動の切り替え・X の文・トップの表示には使わない） */
+export const homeWindows = (e: E, now = Date.now(), free = false): [number, number][] => {
+  if (!homeShops(e).length) return [];
+  const t = todayJST(now), t0 = Date.parse(`${t}T00:00:00+09:00`);
+  return [...[addDays(t, -1), t].flatMap((d) => homeWindowsOf(e, d)), ...(free && untimed(e, t) ? [[t0 + 12 * H, t0 + 24 * H] as [number, number]] : [])].filter(([, b]) => b > now);
+};
 
 /**
  * 年越しライブなど、公演が0時をすぎて続くとき（期間の途中の日も）：帰りの時間帯が終わるまでは、まだ「開催中（その日）」として扱う（ページを「終了しました」にしない・投稿も受け付ける）。
