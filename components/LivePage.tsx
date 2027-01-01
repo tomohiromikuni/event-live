@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { GOODS_END, goodsNow, isPickup, itemSold, lastLine, type GoodsItem, type GoodsReport, type LineNow, type Scale } from '@/lib/goods';
 import { levelColor, relTime } from '@/lib/freshness';
-import BoardRow from './BoardRow';
+import BoardRow, { newest } from './BoardRow';
 import EndCard from './EndCard';
 import type { EndLink } from '@/lib/endLink';
 import DayTimes from './DayTimes';
@@ -23,7 +23,7 @@ const ASKS: Record<Phase, string[]> = { pre: [], gate: ['goods', 'gate', 'sold']
 /** 下の「くわしく」 */
 const MORE: Record<Phase, Key[]> = { pre: ['goods', 'end', 'live', 'locker', 'home'], gate: ['goods', 'live', 'locker', 'end', 'home'], show: ['live', 'goods', 'end', 'locker', 'home'], home: ['home', 'goods', 'end', 'live'] }; // 帰りにコインロッカーは出さない（運営者の依頼 2026-12-31）
 const ICON: Record<Key, string> = { gate: '🚪', goods: '🛍️', locker: '🔐', start: '🎵', end: '⏱️', sold: '🏷️', live: '🚻', home: '🚶' };
-type State = { pill?: string; color?: string; old?: boolean; ago?: string; sub?: string; note?: string };
+type State = { pill?: string; color?: string; old?: boolean; more?: string; at?: number; ago?: string; sub?: string; note?: string };
 
 /**
  * ライブ・試合のページの並び（運営者の依頼 2027-01-01・v29.2「なるべく分かりやすく、投稿したくなるつくりに・くわしい内容は下へ」）：
@@ -80,9 +80,9 @@ export default function LivePage({ info, rest, word, shops, soldItems, soldOk, s
   const trend = (c: LineNow | null) => (!c ? '' : c.up ? '📈 さらに伸びています' : c.less ? `↘️ 「${c.less.label}」の投稿も` : c.down ? '📉 少し減っています' : c.lasting ? `🕒 ${c.lasting}続いています` : '');
   const line = (ks: string[]): State => {
     const c = ks.map((s) => ({ s, c: goodsNow(list, s, now, scale) })).filter((x) => !!x.c).sort((a, b) => Number(a.c!.stale) - Number(b.c!.stale) || b.c!.report.level - a.c!.report.level || b.c!.report.created_at - a.c!.report.created_at)[0];
-    if (!c) { const r = ks.map((s) => lastLine(list, s, now)).filter((x) => !!x).sort((a, b) => b!.created_at - a!.created_at)[0]; return r ? { sub: `最後の投稿 ${relTime(r.created_at, now)}`, pill: r.label, old: true } : { sub: 'まだ投稿なし' }; }
+    if (!c) { const r = ks.map((s) => lastLine(list, s, now)).filter((x) => !!x).sort((a, b) => b!.created_at - a!.created_at)[0]; return r ? { sub: '最後の投稿', ago: relTime(r.created_at, now), pill: r.label, old: true, at: r.created_at } : { sub: 'まだ投稿なし' }; }
     const { s, c: x } = c, end = x!.report.value === GOODS_END.value;
-    return { pill: end ? `販売終了${x!.count > 1 ? '' : 'かも'}` : x!.report.label, color: levelColor(x!.report.level), old: x!.stale, ago: `${x!.stale ? '⚠️ ' : ''}${relTime(x!.report.created_at, now)}`, sub: [ks.length > 1 && s.replace(/^q:out:?/, ''), x!.people, !x!.stale && `${x!.count}人の投稿`].filter(Boolean).join('・'), note: trend(x) };
+    return { pill: end ? `販売終了${x!.count > 1 ? '' : 'かも'}` : x!.report.label, color: levelColor(x!.report.level), old: x!.stale, ago: `${x!.stale ? '⚠️ ' : ''}${relTime(x!.report.created_at, now)}`, sub: [ks.length > 1 && s.replace(/^q:out:?/, ''), x!.people, !x!.stale && `${x!.count}人の投稿`].filter(Boolean).join('・'), note: trend(x), at: x!.report.created_at };
   };
   const state = (k: Key): State => {
     if (k === 'home') return { sub: homeShops.filter((h) => h !== OUT_SHOP).map((h) => h.slice(5)).join('・') || undefined };
@@ -93,9 +93,9 @@ export default function LivePage({ info, rest, word, shops, soldItems, soldOk, s
     }
     if (k === 'start') {
       const s = show && startedAt(list, show.start, show.next, now);
-      return { sub: show ? `${hmOf(show.start)}の予定${s ? `・${s.n}人の投稿` : ''}` : '', ...(s && { pill: `${lateLabel(s.late)}${s.n > 1 || s.late === NOT_YET ? '' : 'かも'}`, color: levelColor(s.late > 0 || s.late === NOT_YET ? 1 : 0), ago: relTime(s.at, now) }) };
+      return { sub: show ? `${hmOf(show.start)}の予定${s ? `・${s.n}人の投稿` : ''}` : '', ...(s && { pill: `${lateLabel(s.late)}${s.n > 1 || s.late === NOT_YET ? '' : 'かも'}`, color: levelColor(s.late > 0 || s.late === NOT_YET ? 1 : 0), ago: relTime(s.at, now), at: s.at }) };
     }
-    if (k === 'sold') { const at = Math.max(...sold.map((x) => x.at)), all = [...new Set(sold.map((x) => x.item))]; return { sub: `${all.slice(0, 3).join('・')}${all.length > 3 ? ` ほか${all.length - 3}点` : ''}`, pill: sold.every((x) => x.label.endsWith('かも')) ? 'かも' : `${all.length}点`, color: levelColor(3), ago: relTime(at, now) }; }
+    if (k === 'sold') { const l = [...sold].sort((a, b) => b.at - a.at), all = [...new Set(l.map((x) => x.item))]; return { pill: all[0], more: all.length > 1 ? `ほか${all.length - 1}件` : undefined, sub: l.every((x) => x.label.endsWith('かも')) ? '売り切れかも' : undefined, color: levelColor(3), ago: relTime(l[0].at, now), at: l[0].at }; }
     if (!live) return { sub: '' };
     if (k === 'goods') return line(shops.length ? shops : ['']);
     const s = line(['q:gate']), n = nextShow, o = n && openedAt(list, n.start, times.opens[shows.indexOf(n)] ?? 0);
@@ -111,7 +111,7 @@ export default function LivePage({ info, rest, word, shops, soldItems, soldOk, s
   const ask = (t: string) => { setTopic(t); jump('ask', 'center'); };
   const rows: Row[] = [...BOARD[v].filter(has).map((k): Row => ({ id: k, icon: ICON[k], name: name(k), s: state(k), go: () => (asks.includes(k) && k !== 'sold' ? ask(k) : toMore(k === 'sold' ? 'goods' : k)) })),
     ...homes.map((h): Row => ({ id: h, icon: h === OUT_SHOP ? '🚪' : '🚉', name: hname(h), s: line(h === OUT_SHOP ? [h, ...new Set(list.filter((r) => r.shop.startsWith(`${OUT_SHOP}:`)).map((r) => r.shop))] : [h]), go: () => ask(h) }))];
-  const full = rows.filter((r) => r.s.pill || r.s.note), none = rows.filter((r) => !r.s.pill && !r.s.note);
+  const full = rows.filter((r) => r.s.pill || r.s.note).sort((a, b) => newest(a.s, b.s)), none = rows.filter((r) => !r.s.pill && !r.s.note);
 
   // ② 会場にいる方へ
   const sells = !!items.goods && !(shops.length && shops.every(isPickup)), selling = sells && soldOk;

@@ -1,5 +1,5 @@
 'use client';
-import BoardRow from './BoardRow';
+import BoardRow, { newest } from './BoardRow';
 import { useEffect, useRef, useState } from 'react';
 import { goodsNow, lastLine, type GoodsReport } from '@/lib/goods';
 import { levelColor, relTime } from '@/lib/freshness';
@@ -43,10 +43,10 @@ export default function PrayQueues({ eventId, initial, serverNow, open, share }:
   const ask = (k: (typeof KINDS)[number]) => { setTopic(k); setTimeout(() => document.getElementById('ask')?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' }), 60); };
   const rows = KINDS.map((k) => {
     const c = goodsNow(list, QUEUES[k].shop, now, share.scale), last = c ? null : lastLine(list, QUEUES[k].shop, now);
-    return { k, pill: c?.report.label ?? last?.label, old: c ? c.stale : true, color: levelColor(c?.report.level ?? 0), ago: c ? `${c.stale ? '⚠️ ' : ''}${relTime(c.report.created_at, now)}` : last ? relTime(last.created_at, now) : '',
+    return { k, at: c?.report.created_at ?? last?.created_at, pill: c?.report.label ?? last?.label, old: c ? c.stale : true, color: levelColor(c?.report.level ?? 0), ago: c ? `${c.stale ? '⚠️ ' : ''}${relTime(c.report.created_at, now)}` : last ? relTime(last.created_at, now) : '',
       sub: c ? [c.people, !c.stale && `${c.count}人の投稿`].filter(Boolean).join('・') : '最後の投稿', note: c?.up ? '📈 さらに伸びています' : c?.less ? `↘️ 「${c.less.label}」の投稿も` : c?.down ? '📉 少し減っています' : c?.lasting ? `🕒 ${c.lasting}続いています` : '' };
   });
-  const full = rows.filter((r) => r.pill), none = rows.filter((r) => !r.pill), t = rows.find((r) => r.k === topic)!;
+  const full = rows.filter((r) => r.pill).sort(newest), none = rows.filter((r) => !r.pill), t = rows.find((r) => r.k === topic)!;
   const at = list.reduce((m, r) => (r.shop === QUEUES[topic].shop ? Math.max(m, r.created_at) : m), 0);
   const nudge = !at ? (topic === 'stall' ? 'だいたいの様子で大丈夫です。最初の1人になりませんか？' : 'まだ投稿がありません。最初の1人になりませんか？') : now - at < 600_000 && t.pill ? `いまは「${t.pill}」と出ています` : `最後の投稿は${relTime(at, now)}です`;
   return (
