@@ -11,7 +11,7 @@ import LiveAsk from './LiveAsk';
 import { useUndone } from './UndoPost';
 import AskSlot, { ASKED, slotId } from './AskSlot';
 import { ASK_AGAIN } from './LineState';
-import { OUT_SHOP } from '@/lib/homeShop';
+import { OUT_SHOP, homeIcon } from '@/lib/homeShop';
 import { endOf, END_SHOP, hmOf, type PastEnd, type Show } from '@/lib/showEnd';
 import { lateLabel, LIST_EVENT, NOT_YET, openedAt, openFrom, startedAt, START_MS } from '@/lib/liveSteps';
 import { LiveMain } from '@/lib/liveMain';
@@ -116,7 +116,7 @@ export default function LivePage({ info, rest, word, shops, soldItems, soldOk, s
   type Row = { id: string; icon: string; name: string; s: State; go: () => void };
   const ask = (t: string) => { setTopic(t); jump('ask', 'center'); };
   const rows: Row[] = [...BOARD[v].filter(has).map((k): Row => ({ id: k, icon: ICON[k], name: name(k), s: state(k), go: () => (asks.includes(k) && k !== 'sold' ? ask(k) : toMore(k === 'sold' ? 'goods' : k)) })),
-    ...homes.map((h): Row => ({ id: h, icon: h === OUT_SHOP ? 'exit' : 'station', name: hname(h), s: line(h === OUT_SHOP ? [h, ...new Set(list.filter((r) => r.shop.startsWith(`${OUT_SHOP}:`)).map((r) => r.shop))] : [h]), go: () => ask(h) }))];
+    ...homes.map((h): Row => ({ id: h, icon: homeIcon(h), name: hname(h), s: line(h === OUT_SHOP ? [h, ...new Set(list.filter((r) => r.shop.startsWith(`${OUT_SHOP}:`)).map((r) => r.shop))] : [h]), go: () => ask(h) }))];
   const full = rows.filter((r) => r.s.pill || r.s.note).sort((a, b) => newest(a.s, b.s)), none = rows.filter((r) => !r.s.pill && !r.s.note);
 
   // ② 会場にいる方へ

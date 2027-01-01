@@ -272,12 +272,14 @@ export async function endInfo(e: Ev, day: string, at: number): Promise<{ officia
 }
 export function endText(e: Ev, got: { at: number; n: number } | null): string {
   const w = e.genre_slug === 'sports' ? '試合' : '公演', head = headOf(e), url = link(e, 'x_auto'), t = goodsTags({ ...e, venue_name: e.venue_name ?? '' });
-  const use = '次に行く人の参考になります。', thanks = 'ご協力よろしくお願い致します。';
-  const [top, ask] = got && got.n > 1 ? [`終わった時間は ${hmOf(got.at)}ごろです（来場者${got.n}人の投稿）`, 'ちがっていたら、ページで教えてください🙇‍♂️']
-    : got ? [`${w}に行かれた方へ。\n「${hmOf(got.at)}ごろ終わった」と投稿がありました`, '合っているか、ページで教えてください🙇‍♂️']
-    : [`${w}に行かれた方へ。\n終わった時間を教えてください🙇‍♂️`, '何時ごろ終わったか、ページで時刻を選ぶだけです。']; // 運営者の見本（2027-01-01）
+  // 終わった時間のほか、帰りの駅・シャトルバス（運行の案内があるときだけ）・出口の混雑も（運営者の依頼 2027-01-01・v32.6）
+  const all = homeShops({ ...e, venue_name: e.venue_name ?? '' }), st = [...all.filter((s) => s.startsWith('q:st:')).map((s) => s.slice(5)), '出口'], spots = st.length > 3 ? [st[0], ...st.slice(-2)] : st;
+  const at = spots.join('・'), use = '次に行く人・これから帰る人の参考になります。', thanks = 'ご協力よろしくお願い致します。';
+  const [top, ask] = got && got.n > 1 ? [`終わった時間は ${hmOf(got.at)}ごろ（来場者${got.n}人の投稿）`, `${at}の混雑も教えてください🙇‍♂️\nページで押すだけです。`]
+    : got ? [`${w}に行かれた方へ。\n「${hmOf(got.at)}ごろ終わった」と投稿がありました`, `合っているかと、${at}の混雑を教えてください🙇‍♂️`]
+    : [`${w}に行かれた方へ。\n終わった時間を教えてください🙇‍♂️`, `${at}の混雑も、ページで押すだけです。`]; // 運営者の見本（2027-01-01）
   const make = (rest: string[], k: number) => [head, top, '', ask, ...rest, url, t.slice(0, k).join(' ')].join('\n');
-  return [make([use, thanks], 5), make([use, thanks], 3), make([use], 3), make([], 2)].find((x) => xLength(x) <= DRAFT_LIMIT) ?? composePost([head, top, ask], url, t.slice(0, 2), DRAFT_LIMIT);
+  return [make([use, thanks], 5), make([use, thanks], 3), make([use], 3), make([thanks], 3), make([thanks], 2), make([], 2)].find((x) => xLength(x) <= DRAFT_LIMIT) ?? composePost([head, top, ask], url, t.slice(0, 2), DRAFT_LIMIT);
 }
 
 function statusText(e: Ev) {

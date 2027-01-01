@@ -33,8 +33,8 @@ export async function recentGoods(eventId: number): Promise<GoodsReport[]> {
 }
 
 type Res = { ok: true; report?: GoodsReport; removed?: number; /** 「誤った情報」が集まって、この商品の投稿を消した */ gone?: boolean } | { ok: false; error: string };
-const event = (id: number) => one<{ name: string; genre_slug: string; venue_name: string; start_date: string; end_date: string; status: string; goods_on: number; goods_shops: string; goods_items: string; prefecture: string; time_text: string }>(
-  `SELECT e.name, g.slug AS genre_slug, e.venue_name, e.start_date, e.end_date, e.status, e.goods_on, e.goods_shops, e.goods_items, e.prefecture, e.time_text
+const event = (id: number) => one<{ name: string; genre_slug: string; venue_name: string; start_date: string; end_date: string; status: string; goods_on: number; goods_shops: string; goods_items: string; prefecture: string; time_text: string; shuttle_info: string; hide_cats: string }>(
+  `SELECT e.name, g.slug AS genre_slug, e.venue_name, e.start_date, e.end_date, e.status, e.goods_on, e.goods_shops, e.goods_items, e.prefecture, e.time_text, e.shuttle_info, e.hide_cats
    FROM events e JOIN genres g ON g.id = e.genre_id WHERE e.id = $1 AND e.published = 1`, [id]);
 /** いま投稿できないときの理由（中止・開催日でない・主催者が今日は中止／終了） */
 const closed = async (eventId: number, e: Parameters<typeof isOn>[0] & { status: string }) => e.status !== 'scheduled' ? 'このイベントは中止・延期のため投稿できません'

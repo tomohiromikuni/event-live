@@ -4,7 +4,7 @@ import { addDays, todayJST } from './dates';
 import { noShow, showTimes } from './gateFirst';
 import { hallPage } from './hall';
 import { homeShops, homeWindows, isOn, isOver, restDay, showDay } from './homeward';
-import { homeOf } from './homeShop';
+import { BUS_SHOP, homeOf } from './homeShop';
 import { recentGoods } from './goodsStore';
 import { goodsItems, goodsName, goodsNow, goodsShops, goodsSold, goodsSoldItems, hasGoods, isPickup, isSoccer, lastLine, scaleOf, type GoodsReport } from './goods';
 import { QUEUES, queueFor } from './queues';
@@ -47,7 +47,7 @@ function rowsOf(e: EventCard, all: GoodsReport[], home: boolean, now: number): R
   };
   if (home) {
     const st = homeShops(e), name = (s: string) => (homeOf(s)?.title ?? '帰り').replace(/^帰りの/, '');
-    line(st.filter((s) => s.startsWith('q:st:')), 'station', name);
+    line(st.filter((s) => s.startsWith('q:st:') && s !== BUS_SHOP), 'station', name); line(st.filter((s) => s === BUS_SHOP), 'bus', name);
     line(st.filter((s) => !s.startsWith('q:st:')), 'exit', name);
     if (out.length) return out;
   }
