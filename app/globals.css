@@ -2452,3 +2452,14 @@ button.gi-r { cursor: pointer; } .gi-r > i { font-style: normal; flex: none; }
 .am-xquota { margin: 6px 0 0; font-size: 15px; font-weight: 700; } .am-xquota b { font-size: 18px; font-weight: 900; color: #d3202f; } .am-xquota small { display: block; color: var(--muted); font-size: 12px; }
 .am-xsec { margin: 12px 0 0; padding: 6px 10px; border-radius: 10px; background: #ffe58a; font-weight: 900; font-size: 16px; } .am-xsec small { margin-left: 8px; font-size: 11.5px; white-space: nowrap; font-weight: 700; } .am-xsec + .am-xrow { border-top: 0; margin-top: 2px; }
 .am-xrest { margin-top: 12px; } .am-xrest > summary { cursor: pointer; padding: 11px 12px; border: 2px solid #222; border-radius: 10px; background: #fff; font-weight: 900; font-size: 15px; }
+/* 参拝の混みやすい時間（v29.1） */
+.ptm { background: #fff; border: 2.5px solid var(--ink); border-radius: 16px; box-shadow: 3px 4px 0 var(--ink); padding: 12px 14px; margin: 14px 0; }
+.ptm h2 { margin: 0; font-size: 17px; font-weight: 900; }
+.ptm > div { margin-top: 8px; padding-top: 8px; border-top: 1.5px dashed #d9d3c4; }
+.ptm > div > b { font-size: 12.5px; font-weight: 900; color: #b45309; }
+.ptm p { display: flex; align-items: flex-start; gap: 8px; margin: 4px 0 0; font-size: 14.5px; font-weight: 700; line-height: 1.5; }
+.ptm p i { flex: none; width: 76px; text-align: center; font-style: normal; font-size: 12px; font-weight: 900; border-radius: 99px; padding: 2px 0; color: #fff; }
+.ptm i.busy { background: #dc2626; } .ptm i.calm { background: #15803d; }
+.ptm small { font-size: 12px; font-weight: 700; color: #5b556e; } .ptm > div > small { display: block; margin-top: 6px; }
+.ptm ul { list-style: none; margin: 2px 0 0; padding: 0; } .ptm li { display: flex; align-items: center; gap: 10px; font-size: 14.5px; font-weight: 700; padding: 3px 0; }
+.ptm li > span { width: 58px; } .ptm li em { display: flex; align-items: center; gap: 6px; flex: 1; font-style: normal; font-weight: 900; } .ptm li u { width: 11px; height: 11px; border-radius: 50%; }

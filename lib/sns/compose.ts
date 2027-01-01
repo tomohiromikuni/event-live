@@ -11,6 +11,7 @@ import { withSex } from '../toiletSex';
 import { isDayOff } from '../holidays';
 import { spanDays, yearEndWindow } from '../priority';
 import 'server-only';
+import { prayTips } from '../prayTime';
 import crypto from 'node:crypto';
 import { q } from '../db';
 import { addDays, todayJST } from '../dates';
@@ -33,12 +34,12 @@ export const KIND_LABEL: Record<SnsKind, string> = { pre: '前日案内', today:
 
 type Ev = {
   id: number; slug: string; name: string; prefecture: string; start_date: string; end_date: string; status: string; hashtags: string;
-  genre_slug: string; venue_name: string | null; hide_cats: string; time_text: string; notice: string; police?: number; goods_on?: number; goods_shops?: string; parking_info: string; shuttle_info: string; traffic_info: string; toilet_info: string; food_info: string;
+  genre_slug: string; venue_name: string | null; hide_cats: string; time_text: string; notice: string; police?: number; goods_on?: number; goods_shops?: string; parking_info: string; shuttle_info: string; traffic_info: string; toilet_info: string; food_info: string; crowd_info?: string;
 };
 export type Draft = { event_id: number; kind: SnsKind; text: string; dedupe_key: string; snapshot: string };
 
 const EV_SELECT = `SELECT e.id, e.slug, e.name, e.prefecture, e.start_date, e.end_date, e.status, e.hashtags, g.slug AS genre_slug, e.venue_name, e.hide_cats, e.time_text, e.notice, e.police, e.goods_on, e.goods_shops,
-  e.parking_info, e.shuttle_info, e.traffic_info, e.toilet_info, e.food_info
+  e.parking_info, e.shuttle_info, e.traffic_info, e.toilet_info, e.food_info, e.crowd_info
   FROM events e JOIN genres g ON g.id = e.genre_id WHERE e.published = 1 AND e.is_sample = 0`;
 
 /** 主催者のお知らせで、その日が中止・終了になっているものは「開催」の下書きを作らない（2026-12） */
@@ -119,11 +120,22 @@ function fromLine(e: Ev, on: string, word: '本日' | '明日', nowMs = Date.now
   if (e.start_date !== e.end_date || s.shows || s.open.length || s.start.length !== 1 || !lead || Number(lead[1]) * 60 + Number(lead[2]) !== m || Date.parse(`${on}T00:00:00+09:00`) + m * 60_000 <= nowMs) return whenLine(e, on, word, nowMs);
   return `${word}${lead[1]}:${lead[2]}から！`;
 }
+/** 初詣・十日えびすなど：混みやすい時間・狙いめを入れた文（公式の案内 → 無ければ一般的な目安・運営者の依頼 2027-01-01・v29.1）。入れるものが無い・長すぎるときは null */
+function prayText(e: Ev, tomorrow: boolean, today: string, n: number): string | null {
+  const i = turn(today, n, 6), tips = prayTips(e, today, i), on = tomorrow ? addDays(today, 1) : today, url = link(e, 'x_auto'), tg = tags(e, tomorrow ? 'tomorrow' : 'today');
+  const when = /初詣/.test(e.name) ? hatsuLine(on, tomorrow) : tomorrow ? 'いよいよ明日！' : e.time_text ? fromLine(e, on, '本日') : '本日開催！';
+  const see = [`参拝列${noCar(e) ? '' : 'や駐車場'}の「いま」も、参拝者同士で共有できます！`, `参拝列の「いま」を、参拝者同士で知らせ合えます！`][i % 2];
+  const call = i % 2 ? '着いたら、次の人に教えてあげよう！' : '現地の状況を投稿して、みんなで共有しよう！';
+  const make = (tip: string, w: boolean, c: boolean, k: number) => `${headOf(e)}\n\n${w ? `${when}\n\n` : ''}${tip}\n\n${see}${c ? `\n${call}` : ''}\n${url}\n${tg.slice(0, k).join(' ')}`;
+  return tips.flatMap((t) => [make(t, true, true, 3), make(t, true, false, 3), make(t, false, true, 3), make(t, false, false, 3), make(t, false, false, 2)]).find((x) => xLength(x) <= DRAFT_LIMIT) ?? null;
+}
 /**
  * 前日の案内（運営者の見本 2026-12-31）：【名前】→「いよいよ明日開催！」→「○○などの情報をまとめています。」→「当日は来場者が投稿する、グッズ列・入場列などの混雑情報も確認できます！」
  * 書くのは、そのページに本当に載っているものだけ（ライブ・試合のページに駐車場は載せていない）。off＝館内図を消してある会場
  */
 export function preText(e: Ev, today: string, n = 0, off: Set<string> = new Set()): string {
+  const pt = prayText(e, true, today, n);
+  if (pt) return pt;
   const v = { ...e, venue_name: e.venue_name ?? '' }, hide = hiddenCats(e.hide_cats), on = addDays(today, 1), i = turn(today, n, 3);
   const hall = hallPage(v), f = floorOf(v), wc = !hide.has('toilet') && (hall ? !!f && !off.has(f.key) : true), line = queueFor(e);
   const shops = goodsShops(e.goods_shops), goods = hasGoods(v) && (shops.length && shops.every(isPickup) ? 'グッズ受け取り列' : 'グッズ列');
@@ -141,6 +153,8 @@ export function preText(e: Ev, today: string, n = 0, off: Set<string> = new Set(
 }
 /** ふつうのイベント（花火・祭り・初詣など）の案内。n＝その日の何件目か */
 function guideText(e: Ev, ctx: 'tomorrow' | 'today', day: string, n: number) {
+  const pt = prayText(e, ctx === 'tomorrow', day, n);
+  if (pt) return pt;
   const pray = queueFor(e) === 'pray', wc = !hiddenCats(e.hide_cats).has('toilet');
   const what = [pray && '参拝列', !noCar(e) && '駐車場', wc && 'トイレ'].filter(Boolean) as string[];
   const see = (what.length > 2 ? `${what[0]}や${what.slice(1).join('・')}` : what.join('や') || '会場まわり') + 'の混雑状況';
@@ -552,7 +566,7 @@ export async function rankDrafts(nowMs = Date.now()): Promise<Map<number, { scor
 }
 
 /** 文の書き方を変えたら上げる：まだ出していない今日の案内の下書きを、新しい文に1回だけ書きかえる */
-const WORD_VER = '8';
+const WORD_VER = '9';
 export async function rewordDrafts(): Promise<number> {
   const { getSetting, setSetting } = await import('../collect/run');
   if ((await getSetting('x_word_ver', '')) === WORD_VER) return 0;

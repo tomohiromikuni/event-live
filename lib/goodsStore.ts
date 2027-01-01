@@ -189,3 +189,23 @@ export async function setGoodsPeople(id: number, people: number): Promise<{ ok: 
   const r = await one<{ event_id: number; size: string }>("UPDATE goods_reports SET people = $1, size = CASE WHEN size IN ('up', 'down') THEN size WHEN $5::int = 1 THEN $6 WHEN size = $6 THEN '' ELSE size END WHERE id = $2 AND client_id = $3 AND value = 'long' AND created_at >= $4 RETURNING event_id, size", [people, id, cid, Date.now() - 600_000, more ? 1 : 0, LINE_MORE]);
   return r ? { ok: true, event_id: r.event_id, size: r.size } : { ok: false };
 }
+
+/** 参拝の列の、時間帯ごとの実際の投稿（今日の1時間以上前の分と、前の日まで・新しい2日分）。同じ時間に意見が割れたら、その時間は出さない */
+export type PrayDay = { day: string; label: string; hours: { hour: number; label: string; level: number; n: number }[] };
+export async function prayHours(eventId: number, now = Date.now()): Promise<PrayDay[]> {
+  const rows = (await q<GoodsReport>(`SELECT ${row} FROM goods_reports WHERE event_id = $1 AND shop = 'q:pray' AND item = '' AND hidden = 0 AND created_at >= $2 AND created_at < $4 ORDER BY created_at DESC LIMIT 3000`,
+    [eventId, now - 5 * 86400_000, SALT, now - 3600_000])).map(full);
+  const today = todayJST(), by = new Map<string, Map<number, GoodsReport[]>>();
+  for (const r of rows) {
+    const day = jstDay(r.created_at), h = Number(jstHm(r.created_at).split(':')[0]), m = by.get(day) ?? new Map<number, GoodsReport[]>();
+    m.set(h, [...(m.get(h) ?? []), r]); by.set(day, m);
+  }
+  return [...by].map(([day, m]) => ({
+    day, label: day === today ? 'きょう' : `${Number(day.slice(5, 7))}/${Number(day.slice(8))}`,
+    hours: [...m].sort((a, b) => a[0] - b[0]).flatMap(([hour, rs]) => {
+      const last = rs.filter((r, i) => rs.findIndex((x) => x.who === r.who) === i); // 1人1票（いちばん新しいもの）
+      const votes = [...Map.groupBy(last, (r) => r.value).values()].sort((a, b) => b.length - a.length);
+      return votes[1]?.length === votes[0].length ? [] : [{ hour, label: votes[0][0].label, level: votes[0][0].level, n: votes[0].length }];
+    }),
+  })).filter((d) => d.hours.length).slice(0, 2);
+}

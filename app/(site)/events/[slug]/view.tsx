@@ -24,7 +24,7 @@ import { siteUrl } from '@/lib/site';
 import ShareBlock from '@/components/ShareBlock';
 import GoodsCard from '@/components/GoodsCard';
 import { goodsItems, goodsShops, isPickup, isSoccer, goodsWord, goodsTags, scaleOf, hasGoods } from '@/lib/goods';
-import { pastEnds, pastGoods, recentGoods } from '@/lib/goodsStore';
+import { pastEnds, pastGoods, prayHours, recentGoods } from '@/lib/goodsStore';
 import LockerCard from '@/components/LockerCard';
 import { floorOf, hallPage, isHallGenre, lockersOf } from '@/lib/hall';
 import LiveOrder from '@/components/LiveOrder';
@@ -32,6 +32,8 @@ import { gateWindows, goodsEndFrom, showTimes } from '@/lib/gateFirst';
 import HomeCard from '@/components/HomeCard';
 import { homeShops, homeWindows, homeWindowsOf, showsOf, isOn, isOver, restDay, showDay } from '@/lib/homeward';
 import QueueCard from '@/components/QueueCard';
+import PrayTimeCard from '@/components/PrayTimeCard';
+import { prayTime } from '@/lib/prayTime';
 import { QUEUES, queueFor } from '@/lib/queues';
 import { seatLink } from '@/lib/seatView';
 import { endLink } from '@/lib/endLink';
@@ -312,11 +314,14 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
   // 公式のお知らせ：ライブ・試合のページでは下の行に。中止・延期・変更だけは写真のすぐ下（運営者の相談 2026-12-31）
   const hasNotice = !isEn && !!e.notice?.trim(), noticeTop = hasNotice && (!hall || /中止|延期|変更/.test(e.notice!));
   const noticeLabel = <>公式のお知らせ{e.notice_at ? `（${new Date(Number(e.notice_at) + 9 * 3600_000).toISOString().slice(5, 10).replace('-', '/').replace(/^0/, '')} 確認）` : ''}</>, noticeN = hasNotice ? noticeItems(e.notice!).length + (e.crowd_info?.trim() ? 1 : 0) : 0;
+  // 参拝の混みやすい時間（初詣・十日えびすなど・v29.1）。公式の混みやすい時間もこのカードにまとめる
+  const prayOn = lang === 'ja' && queue === 'pray' && e.status === 'scheduled' && !stopped, prayT = prayOn ? prayTime({ ...hallE, start_date: e.start_date, end_date: e.end_date, crowd_info: e.crowd_info }, today) : null;
+  const prayDays = prayOn && ongoing ? await prayHours(e.id).catch(() => []) : [], prayCard = prayT || prayDays.length ? <PrayTimeCard t={prayT} days={prayDays} /> : null;
   const noticeBody = hasNotice && <>
           {noticeItems(e.notice!).slice(0, -1).map((x) => <span key={x}>・{x}</span>)}
           <span>{noticeItems(e.notice!).length > 1 ? '・' : ''}{noticeItems(e.notice!).at(-1)}{(e.notice_src || e.official_url) && <> <a href={e.notice_src || e.official_url} target="_blank" rel="noopener noreferrer">公式で見る ↗</a></>}</span>
           {/* 混みやすい時間も同じ枠に（公式の案内は1つに・運営者の依頼 2026-12-29） */}
-          {e.crowd_info?.trim() && <span className="on-crowd"><b>⏰ 混みやすい時間</b>{e.crowd_info}</span>}
+          {!prayCard && e.crowd_info?.trim() && <span className="on-crowd"><b>⏰ 混みやすい時間</b>{e.crowd_info}</span>}
   </>;
   // 写真の上の見出し：載っているものだけを、段階ごとに（グッズ・入場の列・トイレが無いページでは、その言葉を出さない）
   const colsOf = (...w: (string | false | undefined)[]) => { const x = w.filter(Boolean); return x.length ? `${x.join('と')}の列` : 'イベント'; };
@@ -501,7 +506,8 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
         </a>
       )}
       {/* お知らせが無いときだけ、混みやすい時間を独立した枠で（公式の案内だけ・推測しない・日本語版のみ） */}
-      {!isEn && !e.notice?.trim() && e.crowd_info?.trim() && (
+      {prayCard}
+      {!isEn && !prayCard && !e.notice?.trim() && e.crowd_info?.trim() && (
         <p className="crowd-official"><span className="co-label">⏰ 混みやすい時間（公式の案内）</span><span>{e.crowd_info}</span></p>
       )}
       {prev && (
