@@ -181,7 +181,7 @@ export default function LivePage({ info, rest, word, shops, soldItems, soldOk, s
       {/* 枠はいつも置いておく（各カードのボタンが、この中に出る） */}
       <section className="aq o2" id="ask" aria-label="会場にいる方へ" hidden={!asks.length}>
         <div className="aq-h"><h2><span aria-hidden><Ico n="tell" /></span> いま会場にいる方へ</h2><p>見たままを1つ押すだけ。{seen > 0 ? `きょう${seen.toLocaleString()}人が見ました` : '登録はいりません'}</p></div>
-        {asks.length > 1 && <><div className="aq-s"><i aria-hidden>1</i>教えるものを選ぶ</div><div className="aq-t" style={{ gridTemplateColumns: `repeat(${asks.length === 4 ? 2 : Math.min(3, asks.length)}, minmax(0, 1fr))` }} role="group" aria-label="教えること">{asks.map((t) => <button key={t} type="button" aria-pressed={t0 === t} onClick={() => setTopic(t)}><i aria-hidden><Ico n={doneAt(t) ? '✅' : ICON[t as Key] ?? (t === OUT_SHOP ? 'exit' : 'station')} /></i>{label(t)}</button>)}</div></>}
+        {asks.length > 1 && <><div className="aq-s"><i aria-hidden>1</i>教えるものを選ぶ</div><div className="aq-t" style={{ gridTemplateColumns: `repeat(${asks.length === 4 ? 2 : Math.min(3, asks.length)}, minmax(0, 1fr))` }} role="group" aria-label="教えること">{asks.map((t) => <button key={t} type="button" aria-pressed={t0 === t} onClick={() => setTopic(t)}><i aria-hidden><Ico n={doneAt(t) ? '✅' : ICON[t as Key] ?? (homeIcon(t))} /></i>{label(t)}</button>)}</div></>}
         {allDone ? <p className="aq-ok" role="status"><Ico n="thanks" /> ぜんぶ教えていただき、ありがとうございます！</p> : null}
         {t0 && <><h3>{asks.length > 1 && <i aria-hidden>2</i>}<b>{quest(t0)}</b></h3><p className="aq-n">{nudge(t0)}</p></>}
         {['goods', 'gate', 'sold', 'start', 'end', ...homeShops].map((t) => <div key={t} id={slotId(t)} className={`aq-b${t === 'sold' ? ' sold' : ''}`} hidden={t !== t0} />)}
