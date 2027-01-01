@@ -117,6 +117,8 @@ export default function LivePage({ info, steps, rest, word, shops, soldItems, so
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const lead = useMemo(() => (v === 'show' && startOn && now < show!.start + 40 * 60_000 ? 'start' : asks[0] ?? ''), [v, phase]);
   const t0 = asks.includes(topic) ? topic : asks.includes(lead) ? lead : asks[0] ?? '', allDone = asks.length > 0 && asks.every(doneAt);
+  const tabs = useRef<HTMLDivElement>(null);
+  useEffect(() => { const b = tabs.current?.querySelector<HTMLElement>('[aria-pressed="true"]'); if (b) tabs.current!.scrollTo({ left: b.offsetLeft - tabs.current!.offsetLeft - 60 }); }, [t0]); // 次の質問へ進んだら、そのボタンが見えるように
   const latestAsks = useRef<{ asks: string[]; done: (t: string) => boolean }>({ asks, done: doneAt });
   useEffect(() => { latestAsks.current = { asks, done: doneAt }; });
   useEffect(() => {
@@ -172,7 +174,7 @@ export default function LivePage({ info, steps, rest, word, shops, soldItems, so
       {/* 枠はいつも置いておく（各カードのボタンが、この中に出る） */}
       <section className="aq" id="ask" aria-label="会場にいる方へ" hidden={!asks.length}>
         <div className="aq-h"><h2><span aria-hidden>📣</span> 会場にいる方へ</h2><small>{seen > 0 ? `きょう ${seen.toLocaleString()}人が見ました` : '登録不要・押すだけ'}</small></div>
-        {asks.length > 1 && <div className="aq-t" role="group" aria-label="教えること">{asks.map((t) => <button key={t} type="button" aria-pressed={t0 === t} onClick={() => setTopic(t)}>{doneAt(t) && '✅ '}{label(t)}</button>)}</div>}
+        {asks.length > 1 && <div className="aq-t" ref={tabs} role="group" aria-label="教えること">{asks.map((t) => <button key={t} type="button" aria-pressed={t0 === t} onClick={() => setTopic(t)}>{doneAt(t) && '✅ '}{label(t)}</button>)}</div>}
         {allDone ? <p className="aq-ok" role="status">🎉 ぜんぶ教えてくれて、ありがとう！</p> : null}
         {t0 && <><h3>{quest(t0)}</h3><p className="aq-n">{nudge(t0)}</p></>}
         {['goods', 'gate', 'sold', 'wait', 'start', 'end', ...homeShops].map((t) => <div key={t} id={slotId(t)} className={`aq-b${t === 'sold' ? ' sold' : ''}`} hidden={t !== t0} />)}
