@@ -160,7 +160,6 @@ export default function LivePage({ info, rest, word, shops, soldItems, soldOk, s
     <div className="lv" ref={box}>
       {rest && <p className="lv-nx">{rest}</p>}
       {timeCard}
-      {view && view !== phase && <div className="lv-pv" role="status"><p>{ahead ? '🚶 終わるころ、帰りの情報に変わります' : v === 'show' ? `🎵 ${word}中の内容です` : '🚪 入場前の内容です'}</p><button type="button" onClick={() => { setView(null); setOpen({}); }}>‹ もどる</button></div>}
       {v === 'home' && shows.length > 0 && (ahead || (going && !told.end)) && <div className="lv-ep"><i aria-hidden>⏱️</i><p><b>{ahead ? '終わったら、終わりの時間をぜひ投稿してください' : '終わりの時間を、ぜひ投稿してください'}</b><span>次回開催時の参考になります</span></p>{going && <button type="button" onClick={() => ask('end')}>投稿 ›</button>}</div>}
       {v === 'home' && !going && !later && <p className="lv-nx"><span aria-hidden>🚶</span> 帰りの混雑の投稿は終わりました</p>}
       {!live && v !== 'home' && seeds.length > 0 && <section className="bq"><div className="lv-hd"><h2>{times.day ? `${times.day}、ここで分かること` : '当日、ここで分かること'}</h2></div>

@@ -28,7 +28,8 @@ export default function DayTimes({ home, view, onView, phase, over, auto, radar,
       <div className="dt-g" role="group" aria-label="見る段階">{steps.map(([k, e, t], x) => <button key={k} type="button" disabled={k === 'home' && !home && base !== 'home'} aria-pressed={v === k} aria-current={on && k === base ? 'step' : undefined}
         className={`${on && k === base ? 'now' : on && x < at ? 'past' : ''}${v === k && (k !== base || !on) ? ' sel' : ''}`} onClick={() => { if (k !== v) onView(k === base ? null : k); }}>{on && !over && k === base && <i>いま</i>}<span aria-hidden>{e}</span> {t}</button>)}</div>
       <ol>{cells.map((c, x) => <li key={x}>{c.label && <span>{c.label}</span>} <b>{c.text}</b>{c.sub && <small>{c.sub}</small>}</li>)}</ol>
-      {(shows.length > 1 || (!i && goods > 0 && goods < s.start)) && <p className="dt-n">{!i && goods > 0 && goods < s.start && <span>🛍️ グッズ販売 {hmOf(goods)}から</span>}{shows.length > 1 && <span>{shows.length}回公演（{shows.map((x) => hmOf(x.start)).join('・')}）の{i + 1}回目</span>}</p>}
+      {!i && goods > 0 && goods < s.start && <p className="dt-gs"><span><span aria-hidden>🛍️</span> グッズ販売</span> <b>{hmOf(goods)}〜</b></p>}
+      {shows.length > 1 && <p className="dt-n">{shows.length}回公演（{shows.map((x) => hmOf(x.start)).join('・')}）の{i + 1}回目</p>}
       <p className="dt-f"><span>{!on ? `📅 ${day ? `${day}の予定` : '当日の予定'}・押すと見られます` : over ? `${word}は終わりました` : auto ? '🔄 自動で変わる・押しても見られる' : '👆 押すと、ほかの内容も見られます'}</span>{link && <a href={radar.url} target="_blank" rel="noopener noreferrer">{radar.venue ? '会場の過去の終演' : '過去の終演時刻'} ↗</a>}</p>
     </section>
   );
