@@ -88,6 +88,12 @@ const SOURCES: Src[] = [
       }
       return out;
     } },
+  // ベルーナドーム（v32.5）：予定表に時刻は無い＝空欄のまま（手で入れた時刻は消さない）。「貸切」「メンテナンス」・野球は入れない
+  { v: 'belluna', slug: 'belluna-dome', short: 'ベルーナドーム', pages: (d) => months(d, 7).map(([y, m]) => `https://bellunadome.seibulions.co.jp/schedule/${y}${p2(m)}/all/index.html`),
+    parse: (ls) => ls.flatMap((x, i): Day[] => {
+      const d = /^(\d\d)\.(\d\d)$/.exec(x), y = ls[i + 1] ?? '', title = (ls[i + 3] ?? '').replace(/&#0?39;/g, '’');
+      return d && /^20\d\d$/.test(y) && ls[i + 2] === 'コンサート' && title && title !== '詳細' ? [{ date: `${y}-${d[1]}-${d[2]}`, act: actName(title), genre: 'music', time: '' }] : [];
+    }) },
 ];
 
 export const md = (d: string) => `${Number(d.slice(5, 7))}/${Number(d.slice(8))}`;

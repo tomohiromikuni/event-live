@@ -93,7 +93,7 @@ export function soonLives(list: EventCard[], today = todayJST()): { day: string;
   return [...by].sort(([a], [b]) => a.localeCompare(b)).map(([day, items]) => ({ day, items }));
 }
 
-const MAIN = ['東京ドーム', '日本武道館', '京セラドーム', '横浜アリーナ', '有明アリーナ', 'Kアリーナ', '大阪城ホール', 'バンテリンドーム', 'PayPayドーム', 'ぴあアリーナ', 'GMOアリーナ'];
+const MAIN = ['東京ドーム', '日本武道館', '京セラドーム', '横浜アリーナ', '有明アリーナ', 'Kアリーナ', '大阪城ホール', 'バンテリンドーム', 'PayPayドーム', 'ベルーナドーム', 'ぴあアリーナ', 'GMOアリーナ'];
 /** これからライブのある会場（よく使われる会場を先に・あとは公演の多い順） */
 export function liveVenues(list: EventCard[]): string[] {
   const n = new Map<string, number>();

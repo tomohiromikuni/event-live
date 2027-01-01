@@ -85,6 +85,9 @@ export const VENUES = {
     toilet: 'スタジアムの中のトイレは、上の館内図の1階・2階・4階にあります。おむつ替えは、1階・2階・4階などのベビーケアルームで（使えるかは催しごとにちがいます）。スタジアムのまわり（北西・東・南東）に、だれでも使えるトイレが1か所ずつあります。男性用・女性用・車いす使用者用、7時〜21時（公式）。' },
   spdome: { venue: '大和ハウス プレミストドーム（札幌ドーム）', pref: '北海道', city: '札幌市豊平区', address: '北海道札幌市豊平区羊ケ丘1番地', lat: 43.01513, lng: 141.40972, src: 'https://www.sapporo-dome.co.jp/schedule/', parking: '', notice: '',
     toilet: '館内のトイレは、1階・2階・3階・地下2階などにあります。車いす・オストメイト対応、おむつ替えの場所も公式のフロアマップにのっています。' },
+  // ベルーナドーム（運営者「ベルーナドームは？」2027-01-01・v32.5）：館内図は作らない（規約）。駐車場・ロッカー・バスは公式の「アクセス」「よくあるご質問」（2027-01-01 確認）
+  belluna: { venue: 'ベルーナドーム', pref: '埼玉県', city: '所沢市', address: '埼玉県所沢市上山口2135', lat: 35.76861, lng: 139.42056, src: 'https://bellunadome.seibulions.co.jp/schedule/',
+    parking: 'コンサートなどの大型イベントの日は駐車場に限りがあるため、公式は電車での来場をお願いしています。コンサートの日は路線バスの運行はありません。最寄りの駅は西武球場前駅。', notice: '公式は電車での来場をお願いしています（駐車場に限りがあります）／ドームの中にロッカーはありません（西武鉄道の駅のロッカーへ）', toilet: '' },
   suita: { venue: 'パナソニックスタジアム吹田', pref: '大阪府', city: '吹田市', address: '大阪府吹田市千里万博公園3-3', lat: 34.80261, lng: 135.53817, src: 'https://www.suitacityfootballstadium.jp/', parking: '', notice: '', toilet: '' },
   hiroshima: { venue: 'エディオンピースウイング広島', pref: '広島県', city: '広島市中区', address: '広島県広島市中区基町15-2-1', lat: 34.40156, lng: 132.45337, src: 'https://hiroshima-stadiumpark.jp/', parking: '', notice: '', toilet: '' },
   // 2026-12-28 に追加（VTuber・2.5次元の公式日程から・lib/collect/fanCalendar.ts）。lat が 0 のものは、ページを作るときに住所から探す
@@ -221,7 +224,19 @@ const EVENTS: E[] = [
   // 2026-12-28 に会場の公式サイトの予定表で確認（運営者の依頼「カウントダウンのやつとかだしたい」）
   { v: 'tdome', slug: 'hey-say-jump-tokyo-dome', like: 'Hey! ?Say! ?JUMP', name: 'Hey! Say! JUMP 東京ドーム公演', what: 'Hey! Say! JUMP DOME TOUR 2026-2027 Juliet の東京公演', from: '2026-12-29', to: '2027-01-01', time: '12/29・30・1/1 とも 17:00開演（12/31は休演日）' },
   { v: 'tdome', slug: 'starto-countdown-tokyo-dome', like: 'COUNTDOWN CONCERT|カウコン|STARTO', name: 'STARTO カウントダウンコンサート（東京ドーム）', what: 'COUNTDOWN CONCERT 2026-2027 STARTO to WORLD（カウコン）', from: '2026-12-31', to: '2026-12-31', time: '21:45開演', notice: '東京ドーム駐車場は23:00まで（24時間なのはラクーア駐車場・年末の営業は公式で確認を）' },
+  // ベルーナドーム（2027-01-01・日付は会場の予定表、時刻は主催者の公式。会場の予定表に音楽中心はまだ無いので主催者の発表から）
+  { v: 'belluna', slug: 'bruno-mars-belluna-dome', like: 'Bruno Mars|ブルーノ', name: 'ブルーノ・マーズ ベルーナドーム公演', what: 'Bruno Mars – The Romantic Tour の埼玉公演', from: '2027-01-15', to: '2027-01-16', time: '1/15 15:30開場・17:30開演、1/16 15:00開場・17:00開演', url: 'https://www.livenationhip.co.jp/all-events/bruno-mars-tickets-ae147754' },
+  { v: 'belluna', slug: 'befirst-belluna-dome', like: 'BE:FIRST', name: 'BE:FIRST ベルーナドーム公演', what: 'BE:FIRST 5th Anniversary DOME TOUR 2027 の埼玉公演', from: '2027-03-06', to: '2027-03-07', time: '両日とも 14:30開場・17:00開演', url: 'https://befirst.tokyo/tour/dometour2027/' },
+  { v: 'belluna', slug: 'show-ongakuchushin-belluna-dome', like: '音楽中心', name: 'SHOW! 音楽中心 in JAPAN ベルーナドーム公演', what: 'K-POPフェス「2027 SHOW! 音楽中心 in JAPAN」', from: '2027-03-13', to: '2027-03-14', time: '両日とも 15:30開場・17:30開演', url: 'https://prtimes.com/main/html/rd/p/000000020.000117603.html' },
 ];
+
+/** ブルーノ・マーズの全会場：グッズ販売の時間（主催者の公式・2026-12-31 発表・v32.5）。自動の読み取り・手の入力がもうあるものは変えない */
+export async function brunoGoods(q: Q) {
+  const T: [string, string, string][] = [['バンテリンドーム', '2027-01-04', '両日 12:30〜'], ['プレミストドーム|札幌ドーム', '2027-01-10', '両日 10:30〜13:00（先行）、開場後も'], ['ベルーナドーム', '2027-01-15', '1/15 12:00〜、1/16 11:30〜'],
+    ['京セラドーム', '2027-01-19', '1/19 12:00〜、1/20 13:00〜'], ['PayPayドーム', '2027-01-23', '両日 12:00〜'], ['東京ドーム', '2027-01-27', '両日 12:00〜']];
+  for (const [v, d, note] of T) await q("UPDATE events SET goods_note = $3, goods_src = CASE WHEN goods_src = '' THEN $4 ELSE goods_src END, updated_at = $5 WHERE name ~ 'ブルーノ・マーズ' AND venue_name ~ $1 AND start_date = $2 AND goods_note = '' AND goods_manual = 0",
+    [v, d, note, 'https://www.livenationhip.co.jp/all-events/bruno-mars-tickets-ae147754', Date.now()]);
+}
 
 export async function addArenas2027(q: Q, only?: (keyof typeof VENUES)[]) {
   const genres = new Map((await q<{ id: number; slug: string }>("SELECT id, slug FROM genres WHERE slug IN ('music', 'sports', 'marche')")).map((g) => [g.slug, g.id]));

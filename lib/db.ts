@@ -936,6 +936,8 @@ UPDATE events SET lat = 33.88961, lng = 130.88548, loc_src = 'manual', city = '�
   // V151：地方の8会場を足したので、次の定期実行ですぐ読む（運営者の了承 2027-01-01）
   "DELETE FROM app_settings WHERE key = 'tick_last_arena_cal'",
   "DELETE FROM app_settings WHERE key = 'tick_last_arena_cal'", // V152：ららアリーナ・Asueアリーナ大阪を足した
+  // V153：ベルーナドームの3公演と、ブルーノ・マーズ全会場のグッズ販売の時間（運営者の依頼 2027-01-01）
+  async (q) => { const { addArenas2027, brunoGoods } = await import('./addArenas2027'); await addArenas2027(q, ['belluna']); await brunoGoods(q); },
 ];
 
 export type Param = string | number | null;
