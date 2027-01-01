@@ -21,12 +21,14 @@ const STATIONS: [RegExp, string[]][] = [
   [/クロコくんホール|ガイシホール/, ['笠寺駅']], [/ワールド記念ホール/, ['市民広場駅']], [/エコパアリーナ/, ['愛野駅']], [/ららアリーナ/, ['南船橋駅', '船橋競馬場駅']], [/Asue ?アリーナ/, ['朝潮橋駅']],
   [/代々木.*第[一1]体育館/, ['原宿駅', '明治神宮前駅']], [/PayPayドーム/, ['唐人町駅']], [/北九州メッセ|西日本総合展示場/, ['小倉駅']], [/プレミストドーム|札幌ドーム/, ['福住駅']],
 ];
+/** 会場のアクセスの案内にある近い駅（2つまで・分からない会場は空） */
+export const stationsOf = (venue?: string | null): string[] => STATIONS.find(([re]) => re.test(venue ?? ''))?.[1] ?? [];
 type E = { name: string; venue_name?: string | null; prefecture: string; genre_slug?: string; time_text?: string | null; start_date: string; end_date: string; shuttle_info?: string | null; hide_cats?: string | null };
 /** 展示場の催し（ライブは除く） */
 const isExpo = (e: E) => !hallPage(e) && EXPO_RE.test(e.venue_name ?? '') && isIndoorShow({ genre_slug: e.genre_slug ?? '', venue_name: e.venue_name ?? null, start_date: e.start_date, end_date: e.end_date });
 /** 公式にシャトルバスの運行が書かれている（「なし」「未定」だけのもの・主催者がバスを外したページは除く） */
 const hasBus = (e: E) => !!e.shuttle_info?.trim() && !/(運行|バス)[^。]{0,8}(ありません|なし|無し|行いません|いたしません)|未定|未確認/.test(e.shuttle_info) && !/shuttle/.test(e.hide_cats ?? '');
-export const homeShops = (e: E): string[] => (hallPage(e) || isExpo(e) ? [OUT_SHOP, ...(EXITS[floorOf(e)?.key ?? ''] ?? []).map((x) => exShop(x.name)), ...(STATIONS.find(([re]) => re.test(e.venue_name ?? ''))?.[1] ?? []).map(stShop), ...(hasBus(e) ? [BUS_SHOP] : [])] : []);
+export const homeShops = (e: E): string[] => (hallPage(e) || isExpo(e) ? [OUT_SHOP, ...(EXITS[floorOf(e)?.key ?? ''] ?? []).map((x) => exShop(x.name)), ...stationsOf(e.venue_name).map(stShop), ...(hasBus(e) ? [BUS_SHOP] : [])] : []);
 
 const LONG = /RIZIN|格闘|BOXING|ボクシング|プロレス|WRESTLE|フェス|\bFES|COUNTDOWN JAPAN|RADIO CRAZY/i, H = 3600_000;
 /** 終わりの時刻が書かれていないときに、帰りの情報に切り替えるまでの時間（開演から）：大晦日の格闘技は7時間・格闘技やフェス4時間半・アメフト2時間半・試合1時間半・公演2時間 */

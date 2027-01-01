@@ -26,12 +26,14 @@ import GoodsCard from '@/components/GoodsCard';
 import { goodsItems, goodsShops, isPickup, isSoccer, goodsWord, goodsTags, scaleOf, hasGoods } from '@/lib/goods';
 import { pastEnds, pastGoods, prayHours, recentGoods } from '@/lib/goodsStore';
 import LockerCard from '@/components/LockerCard';
+import { GoodsPlaceRow, LockerRow } from '@/components/PlaceRows';
+import LiveBadge from '@/components/LiveBadge';
 import { floorOf, hallPage, isHallGenre, lockersOf } from '@/lib/hall';
 import LiveOrder from '@/components/LiveOrder';
 import { gateWindows, goodsEndFrom, showTimes } from '@/lib/gateFirst';
 import HomeCard from '@/components/HomeCard';
 import { isExit } from '@/lib/homeShop';
-import { homeShops, homeWindows, homeWindowsOf, showsOf, untimed, isOn, isOver, restDay, showDay } from '@/lib/homeward';
+import { homeShops, stationsOf, homeWindows, homeWindowsOf, showsOf, untimed, isOn, isOver, restDay, showDay } from '@/lib/homeward';
 import QueueCard from '@/components/QueueCard';
 import PrayTimeCard from '@/components/PrayTimeCard';
 import { prayTime } from '@/lib/prayTime';
@@ -433,10 +435,19 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
   const organizer = <OrganizerCard url={`${base}/events/${e.slug}`} name={e.name} slug={e.slug} official={!!raw?.official} />;
 
   // 下の1行ずつのカード（ライブ・試合のページでは LivePage の「くわしく」の中・v32.9）
+  const share = { event: e.name, base, path: eventPath, tags: goodsTags(e), scale: scaleOf(e) };
+  const lockerCard = goods && !!lockers?.places.length && <LockerCard eventId={e.id} floor={lockers.floor} places={lockers.places} info={lockers.info} src={lockers.src} share={share} initial={goods} serverNow={nowMs} open={postable} />;
+  // 下の一覧の「コインロッカー」「グッズ売り場の場所」（運営者の依頼 2027-01-01・v33.2）
+  const lk = lockers ?? (hall ? lockersOf(hallE) : undefined); // 館内図がまだ入っていない新しいページでも、公式で分かる場所は出す
+  const places = hall && lang === 'ja' && !e.is_sample, goodsPlaces = goodsOn ? goodsShops(e.goods_shops).filter((s) => !isPickup(s) && !/^当日/.test(s) && !(e.venue_name ?? '').includes(s)) : [];
   const moreCard = (
       <div className="more-card">
         {/* ライブ・試合のページ：下の情報はここに1行ずつ（v25.5） */}
         {hasNotice && !noticeTop && <details className="mc-row"><summary><span className="mc-ic" style={{ background: '#fff1e6' }} aria-hidden><Ico n="notice" /></span><span className="mc-tx"><h2>公式のお知らせ</h2><small>{noticeN}件{e.notice_at ? `・${new Date(Number(e.notice_at) + 9 * 3600_000).toISOString().slice(5, 10).replace('-', '/').replace(/^0/, '')} 確認` : ''}</small></span><span className="mc-go" aria-hidden data-open="開く ▾" data-close="閉じる ▴" /></summary><div className="mc-body"><div className="official-notice">{noticeBody}</div></div></details>}
+        {places && <LockerRow venue={e.venue_name ?? ''} pref={e.prefecture} count={lk?.places.length ?? 0} none={lk ? !lk.places.length : /ロッカーは(ありません|無い|なし)/.test(e.notice ?? '')} note={lk?.info} src={lk?.src ?? e.notice_src} stations={stationsOf(e.venue_name)}>
+          {lockerCard || (lk && <><ul>{lk.places.map((p) => <li key={p.k}>{p.name}{p.note && <small>{p.note}</small>}</li>)}</ul><p className="pl-n">{lk.info}。<a href={lk.src} target="_blank" rel="noopener noreferrer">公式の案内 ↗</a></p></>)}
+        </LockerRow>}
+        {places && <GoodsPlaceRow shops={goodsPlaces} time={(e.goods_note ?? '').trim()} src={[e.goods_src, e.goods_items_src].find((u) => /^https?:\/\/[^/]+\/./.test(u ?? '') && u !== e.official_url)} />}
         {hall && seat && <a className="mc-row mc-a" href={seat.url} target="_blank" rel="noopener noreferrer"><span className="mc-ic" style={{ background: '#e6f6f4' }} aria-hidden><Ico n="stage" /></span><span className="mc-tx"><b>席からの見え方（3D）</b><small>ファンが作った非公式サイト</small></span><span className="mc-go" aria-hidden>↗</span></a>}
         <details className="mc-row" id="info" style={{ scrollMarginTop: 70 }}>
           <summary>
@@ -530,7 +541,7 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
             </div>
           )}
           <div className="hero-ov">
-            <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}><StatusBadges e={e} lang={lang} /></div>
+            <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>{hall && lang === 'ja' && phase.on ? <LiveBadge initial={phaseAt(nowMs, phase)} free={phase.free} /> : <StatusBadges e={e} lang={lang} />}</div>
             <h1>{e.name}{lang === 'ja' && raw?.official ? <span className="official-chip">公認</span> : null}</h1>
             {isEn && en?.name && <div className="hero-ja" lang="ja">{raw!.name}</div>}
             <div className="hero-meta one-line">📅 {shortRange}{place ? ` ・ 📍 ${place}` : ''}</div>
@@ -569,10 +580,8 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
       {/* グッズ売り場の列（ライブ・フェス・展示場の催しだけ・運営者の判断 2026-12-28・日本語版のみ・地図には出さない） */}
       {/* 始まる前は入場の列、始まったらグッズが先・ライブとスポーツはそのあとにトイレ → コインロッカー（公式で場所が分かるものだけ）（運営者の依頼 2026-12-28）。前の日までと参拝の列は、グッズが先のまま */}
       {(() => {
-        const share = { event: e.name, base, path: eventPath, tags: goodsTags(e), scale: scaleOf(e) };
         const gateCard = goods && queue === 'pray' ? <PrayQueues eventId={e.id} initial={goods} serverNow={nowMs} open={postable && !rest} share={share} /> : goods && queue && <QueueCard kind={queue} eventId={e.id} initial={goods} serverNow={nowMs} open={postable && !rest} share={share} ask={hall} />;
         const goodsCard = goods && goodsOn && <GoodsCard ask={hall} lineOnly={lineOnly} endFrom={ongoing ? goodsEndFrom({ ...e, genre_slug: genre.slug }, today) : 0} past={past} eventId={e.id} items={items} toilet={toiletOk} pickOnly={!!e.goods_pick} tip={Number(e.goods_tip ?? 0)} itemsLink={[e.goods_items_src, e.goods_src].find((u) => /^https?:/.test(u ?? '')) ?? ''} shops={goodsShops(e.goods_shops)} note={e.goods_note ?? ''} share={share} initial={goods} serverNow={nowMs} open={postable} link={[e.goods_src, e.goods_items_src].find((u) => /^https?:\/\/[^/]+\/./.test(u ?? '') && u !== e.official_url) ?? ''} />;
-        const lockerCard = goods && !!lockers?.places.length && <LockerCard eventId={e.id} floor={lockers.floor} places={lockers.places} info={lockers.info} src={lockers.src} share={share} initial={goods} serverNow={nowMs} open={postable} />;
         const homeCard = (homeOn || homeSoon) && <HomeCard cards={hall} ahead={hall} eventId={e.id} floor={floorOf(raw!)?.key ?? ''} shops={homeShops(raw!)} windows={homeWin} initial={goods!} serverNow={nowMs} share={share} />;
         const main = <EventLive hall={hall} goodsOnly={goodsOnly} eventId={e.id} eventSlug={e.slug} eventName={e.name} canvas={{ w: e.map_w, h: e.map_h }} geo={e.map_mode === 'geo'} simple={e.map_mode === 'simple'} center={e.lat || e.lng ? [e.lat, e.lng] : undefined} venueLevel={venueLevel} venuePrev={raw?.loc_src === 'prev'} venueName={goodVenueName(e.venue_name) && e.venue_name.length <= 20 ? e.venue_name : undefined} areaName={areas[0] ? (areas[0] === cityShort(e.city) ? e.city : areas[0]) : undefined} categories={categories} spots={spots} shapes={shapes}
         initialReports={reports} serverNow={nowMs} postable={postable} soon={e.status === 'scheduled' && !ongoing} stopped={!!stopped} postBlockedReason={blocked}
@@ -583,10 +592,10 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
         if (hall) {
           // その日の開場（公演ごと）・グッズ販売の時刻は、公式の文に書かれているものだけ
           const at = (m: number) => Date.parse(`${homeDay}T00:00:00+09:00`) + m * 60_000, op = showTimes(raw!.time_text ?? '', homeDay).open.map(at), note = goodsOn ? (e.goods_note ?? '').trim() : '', sale = note ? showTimes(note, homeDay).start[0] : undefined;
-          const times = { opens: !endShows.length ? op.slice(0, 1) : endShows.map((s, i) => op.filter((o) => o < s.start && o > (endShows[i - 1]?.start ?? 0)).pop() ?? 0), goods: sale === undefined ? 0 : at(sale), day: ongoing && !rest ? '' : md(homeDay) };
+          const times = { opens: !endShows.length ? op.slice(0, 1) : endShows.map((s, i) => op.filter((o) => o < s.start && o > (endShows[i - 1]?.start ?? 0)).pop() ?? 0), goods: sale === undefined ? 0 : at(sale), day: ongoing && !rest ? '' : md(homeDay), places: goodsPlaces };
           return <LivePage info={phase} rest={rest ? `きょうは公演がありません。次は ${md(rest.next)} です` : undefined} word={genre.slug === 'sports' ? '試合' : '公演'} scale={share.scale} soldItems={goodsOn ? items : []} soldOk={goodsOn && !lineOnly} times={times} homeShops={homeCard ? homeShops(raw!).filter((s) => !isExit(s)) : []} foot={moreCard}
             goodsMore={!!past || !!note || goodsShops(e.goods_shops).length > 0 || (!ongoing && items.length > 0) || [e.goods_src, e.goods_items_src].some((u) => /^https?:\/\/[^/]+\/./.test(u ?? '') && u !== e.official_url)}
-            shops={goodsShops(e.goods_shops)} lockers={lockers?.places.length ?? 0} serverNow={nowMs} initial={goods ?? []} ends={{ eventId: e.id, event: e.name, shows: endShows, past: endPast, radar: genre.slug === 'sports' ? undefined : endLink(raw!.name, raw!.venue_name ?? '') }} items={{ home: homeCard || null, gate: gateCard || null, goods: goodsCard || null, locker: lockerCard || null, live: main, bare: goodsOnly }} />;
+            shops={goodsShops(e.goods_shops)} serverNow={nowMs} initial={goods ?? []} ends={{ eventId: e.id, event: e.name, shows: endShows, past: endPast, radar: genre.slug === 'sports' ? undefined : endLink(raw!.name, raw!.venue_name ?? '') }} items={{ home: homeCard || null, gate: gateCard || null, goods: goodsCard || null, live: main, bare: goodsOnly }} />;
         }
         return <>{homeCard}<LiveOrder serverNow={nowMs} windows={queue !== 'gate' ? [] : ongoing ? gateWindows(e, today) : [[0, 9e15]] /* 前の日までも入場の列が先（運営者の依頼 2026-12-28） */} gate={gateCard} goods={goodsCard} locker={lockerCard} live={main} /></>;
       })()}
