@@ -6,6 +6,7 @@ import { QUICK_ITEMS, badCount, GOODS_BAD, GOODS_SIZES, GOODS_SOLD, goodsGroups,
 import { clockTime, relTime } from '@/lib/freshness';
 import AskSlot, { tellAsked } from './AskSlot';
 import GoodsShare, { type GoodsShareInfo } from './GoodsShare';
+import PostedSheet, { PostedLine } from './PostedSheet';
 import SoldWhat from './SoldWhat';
 import ToiletAsk from './ToiletAsk';
 
@@ -22,6 +23,7 @@ export default function GoodsSold({ eventId, shop, items, link, tip, pickOnly, l
   const [any, setAny] = useState<GoodsReport | null>(null); // 商品を決めない「売り切れあり」の投稿（名前を書くときに要る）
   const [wrote, setWrote] = useState<string[]>([]); // 自分が書いた商品名（X・インスタ用）
   const [last, setLast] = useState<GoodsReport | null>(null);
+  const [thanks, setThanks] = useState(false); // お礼の画面（列と同じ・運営者の依頼 2027-01-01）
   const [gone, setGone] = useState(''); // 「誤った情報」が集まって消えた商品
   const [more, setMore] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -43,7 +45,7 @@ export default function GoodsSold({ eventId, shop, items, link, tip, pickOnly, l
     const r = await post({ value: GOODS_SOLD.value });
     if (!r.ok || !r.report) return null;
     const p = r.report;
-    tellAsked('sold', true); setAny(p); setLast((l) => l ?? p); setList((l) => [p, ...l.filter((x) => x.id !== p.id)]);
+    tellAsked('sold', true); setAny(p); setLast((l) => l ?? p); setThanks(true); setList((l) => [p, ...l.filter((x) => x.id !== p.id)]);
     return p.id;
   }
   /** value が空なら取り消し */
@@ -62,7 +64,7 @@ export default function GoodsSold({ eventId, shop, items, link, tip, pickOnly, l
     const id = r.report?.id ?? r.removed;
     setList((l) => [...(r.report ? [r.report] : []), ...l.filter((x) => x.id !== id)]);
     setMine((m) => { const n = { ...m }; if (value) n[item] = { value, size }; else delete n[item]; return n; });
-    if (value === GOODS_SOLD.value) setLast(r.report ?? null); else if (last?.item === item) setLast(any);
+    if (value === GOODS_SOLD.value) { setLast(r.report ?? null); setThanks(!!r.report); } else if (last?.item === item) setLast(any);
   }
   const press = (x: GoodsItem) => {
     const m = mine[x.name];
@@ -111,6 +113,18 @@ export default function GoodsSold({ eventId, shop, items, link, tip, pickOnly, l
   };
   const groups = goodsGroups(items), plain = groups.length === 1 && !groups[0].cat, total = goodsSold(list, shop);
   const names = [...Object.entries(mine).filter(([, m]) => m.value === GOODS_SOLD.value).map(([n, m]) => n + (m.size ? `（${partLabel(m.size, items.find((x) => x.name === n)?.sized ?? '')}）` : '')), ...wrote.filter((w) => !mine[w])];
+  /** 商品を選ぶ所（投稿のあとは、お礼の画面の中に出す） */
+  const panel = (
+    <div className="gi gi-p">
+      {items.length > 0 && <>
+        <p className="gi-q">{last ? 'ほかにもあれば、続けて押してください' : '売り切れていた商品を押してください'}<small>（いくつでも・もう一度押すと取り消し）</small></p>
+        {plain ? <ul>{items.map(row)}</ul> : groups.map((g, i) => <details key={g.cat} className="gi-g" open={(i === 0 && g.items.length <= 12) || g.items.some((x) => mine[x.name])}><summary><b>{g.cat}</b><small>{g.items.length}点</small></summary><ul>{g.items.map(row)}</ul></details>)}
+      </>}
+      <SoldWhat quick={items.length && tip !== 1 ? [] : QUICK_ITEMS.filter((n) => !items.some((x) => x.name === n))} label={items.length ? '一覧に無い商品' : 'なんの商品でしたか？'} getId={sendAny} onSent={(t, rep) => { setWrote((l) => [...l, t]); if (rep) { setList((l) => [rep, ...l.filter((x) => x.id !== rep.id)]); setMine((m) => ({ ...m, [t]: { value: rep.value, size: '' } })); } router.refresh(); }} />
+      {items.length > 0 && !last && <button type="button" className="gi-any" disabled={busy} onClick={() => void sendAny()}>どの商品か分からない</button>}
+      {items.length > 0 && <p className="gd-f">商品名は{tip === 1 ? '来場者の投稿' : tip ? '公式の案内と来場者の投稿' : '公式の案内'}より{pickOnly && '（一部だけ）'}。{link && <a href={link} target="_blank" rel="noopener noreferrer">公式のグッズのページ ↗</a>}</p>}
+    </div>
+  );
   return (
     <>
       {sold.length > 0 && (
@@ -125,23 +139,19 @@ export default function GoodsSold({ eventId, shop, items, link, tip, pickOnly, l
       {active && (
         <AskSlot to={ask ? 'sold' : undefined}><div className="gd-so">
           <div className="gd-sr" hidden={ask && items.length > 0}><p><b>グッズの売り切れ</b><small>{total ? <><strong>{total.n}人が投稿</strong>・{relTime(total.at, now)}{!sold.length && <><br />どの商品かは、まだ分かりません</>}</> : '見かけたら教えてください'}</small></p>
-            <button type="button" disabled={busy} aria-expanded={opened} onClick={() => { if (!opened && !items.length) void sendAny().then((id) => { if (id) setOpened(true); }); else setOpened(!opened); }}><span aria-hidden>🏷️</span>売り切れあり</button></div>
-          {opened && (
-            <div className="gi gi-p">
-              {items.length > 0 && <>
-                <p className="gi-q">売り切れていた商品を押してください<small>（いくつでも・もう一度押すと取り消し）</small></p>
-                {plain ? <ul>{items.map(row)}</ul> : groups.map((g, i) => <details key={g.cat} className="gi-g" open={i === 0 && g.items.length <= 12}><summary><b>{g.cat}</b><small>{g.items.length}点</small></summary><ul>{g.items.map(row)}</ul></details>)}
-              </>}
-              <SoldWhat posted={!!any} quick={items.length && tip !== 1 ? [] : QUICK_ITEMS.filter((n) => !items.some((x) => x.name === n))} label={items.length ? '一覧に無い商品' : 'なんの商品でしたか？'} getId={sendAny} onSent={(t, rep) => { setWrote((l) => [...l, t]); if (rep) { setList((l) => [rep, ...l.filter((x) => x.id !== rep.id)]); setMine((m) => ({ ...m, [t]: { value: rep.value, size: '' } })); } router.refresh(); }} />
-              {items.length > 0 && <button type="button" className="gi-any" disabled={busy || !!any} onClick={() => void sendAny()}>{any ? '✅ 「売り切れあり」を投稿しました' : 'どの商品か分からない'}</button>}
-              {items.length > 0 && <p className="gd-f">商品名は{tip === 1 ? '来場者の投稿' : tip ? '公式の案内と来場者の投稿' : '公式の案内'}より{pickOnly && '（一部だけ）'}。{link && <a href={link} target="_blank" rel="noopener noreferrer">公式のグッズのページ ↗</a>}</p>}
-            </div>
-          )}
+            <button type="button" disabled={busy} aria-expanded={opened} onClick={() => { if (last && !items.length) setThanks(true); else if (!opened && !items.length) void sendAny().then((id) => { if (id) setOpened(true); }); else setOpened(!opened); }}><span aria-hidden>🏷️</span>売り切れあり</button></div>
+          {last && <PostedLine onOpen={() => setThanks(true)} />}
+          {opened && !thanks && (items.length > 0 || !last) && panel}
           {err && <p className="gd-err" role="alert">{err}</p>}
-          {last && <div className="gd-thx" role="status"><b>🎉 投稿ありがとうございます！</b><span>{names.length ? `「${names.slice(0, 3).join('」「')}」${names.length > 3 ? 'など' : ''}の売り切れ` : '売り切れあり'}を、参加者に共有しました。</span></div>}
-          {last && <GoodsShare eventId={eventId} r={last} s={share} items={names} />}
-          {last && toilet && <ToiletAsk />}
         </div></AskSlot>
+      )}
+      {thanks && last && (
+        <PostedSheet event={share.event} what="グッズ" r={last} label={names.length ? `${names.slice(0, 3).join('・')}${names.length > 3 ? 'など' : ''}の売り切れ` : '売り切れあり'} ask onClose={() => { setThanks(false); tellAsked('sold'); }}>
+          {panel}
+          {err && <p className="gd-err" role="alert">{err}</p>}
+          <GoodsShare eventId={eventId} r={last} s={share} items={names} />
+          {toilet && <ToiletAsk />}
+        </PostedSheet>
       )}
     </>
   );

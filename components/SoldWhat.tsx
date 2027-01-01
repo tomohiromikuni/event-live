@@ -3,7 +3,7 @@ import { useId, useState } from 'react';
 import type { GoodsReport } from '@/lib/goods';
 
 /** 「売り切れあり」を押した人にだけ「なんの商品か教えてください」（運営者の依頼 2026-12-28）。自動で確かめて、すぐ一覧にのる */
-export default function SoldWhat({ label, posted, quick, getId, onSent }: { label: string; /** 「売り切れあり」がもう投稿できている */ posted: boolean; /** 押すだけで選べる商品 */ quick: string[]; /** 「売り切れあり」の投稿の番号（まだなら投稿する） */ getId: () => Promise<number | null>; onSent: (t: string, r?: GoodsReport) => void }) {
+export default function SoldWhat({ label, quick, getId, onSent }: { label: string; /** 押すだけで選べる商品 */ quick: string[]; /** 「売り切れあり」の投稿の番号（まだなら投稿する） */ getId: () => Promise<number | null>; onSent: (t: string, r?: GoodsReport) => void }) {
   const key = useId();
   const [text, setText] = useState('');
   const [sent, setSent] = useState<string[]>([]);
@@ -23,7 +23,6 @@ export default function SoldWhat({ label, posted, quick, getId, onSent }: { labe
   }
   return (
     <form className="gd-w" onSubmit={(e) => { e.preventDefault(); void send(); }}>
-      {posted && !sent.length && <p className="gd-ok" role="status">✅ 「売り切れあり」を投稿しました</p>}
       <label htmlFor={key}>{label}<small>（分かれば）</small></label>
       {sent.length > 0 && <p role="status">✅ 「{sent.at(-1)}」の売り切れを投稿しました。ありがとうございます！<br />ほかにもあれば、続けてどうぞ。</p>}
       {quick.length > 0 && <div className="gd-q">{quick.map((x) => <button key={x} type="button" disabled={!!busy || sent.includes(x)} aria-pressed={sent.includes(x)} onClick={() => void send(x)}>{sent.includes(x) ? '✅ ' : ''}{busy === x ? '送信中' : x}</button>)}</div>}
