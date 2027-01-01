@@ -19,9 +19,9 @@ import { homeNow, PHASE_EVENT, phaseAt, type Phase, type PhaseInfo } from '@/lib
 type Slot = 'home' | 'gate' | 'goods' | 'live' | 'locker';
 type Key = Slot | 'sold' | 'start' | 'end';
 /** 上の「いまの様子」に並べるもの（帰りは、あとに駅と出口） */
-const BOARD: Record<Phase, Key[]> = { pre: [], gate: ['goods', 'sold', 'gate'], show: ['start', 'end', 'goods', 'sold'], home: ['end'] };
+const BOARD: Record<Phase, Key[]> = { pre: [], gate: ['gate', 'goods', 'sold'], show: ['start', 'end', 'goods', 'sold'], home: ['end'] };
 /** 「会場にいる方へ」で、最初から出すもの（絞った形・運営者の判断 2027-01-01・v32.9：投稿は100人に1人くらいなので、聞くことを減らす） */
-const FIRST: Record<Phase, string[]> = { pre: [], gate: ['goods', 'gate'], show: ['goods'], home: ['end'] };
+const FIRST: Record<Phase, string[]> = { pre: [], gate: ['gate', 'goods'], show: ['goods'], home: ['end'] };
 /** 「ほかも教える」の中（帰りは、あとに出口と駅） */
 const OTHER: Record<Phase, string[]> = { pre: [], gate: [], show: ['start'], home: [] };
 /** 下の「くわしく」 */
@@ -118,7 +118,7 @@ export default function LivePage({ info, rest, word, shops, soldItems, soldOk, s
   const ask = (t: string) => { if (!firsts.includes(t)) setOthers(true); jump(`q-${t}`); };
   const rows: Row[] = [...BOARD[v].filter(has).map((k): Row => ({ id: k, icon: ICON[k], name: name(k), s: state(k), go: () => (asks.includes(k) ? ask(k) : toMore(k === 'sold' ? 'goods' : k)) })),
     ...homes.map((h): Row => ({ id: h, icon: homeIcon(h), name: hname(h), s: line(h === OUT_SHOP ? [h, ...new Set(list.filter((r) => r.shop.startsWith(`${OUT_SHOP}:`)).map((r) => r.shop))] : [h]), go: () => ask(h) }))];
-  const full = rows.filter((r) => r.s.pill || r.s.note).sort((a, b) => newest(a.s, b.s)); // 投稿の無いものは出さない（v32.9）
+  const full = rows.filter((r) => r.s.pill || r.s.note).sort((a, b) => (v === 'gate' ? Number(!!a.s.old) - Number(!!b.s.old) : newest(a.s, b.s))); // 入場前は入場の列をいつも上に（運営者の依頼 2027-01-01・v33.1）。 投稿の無いものは出さない（v32.9）
 
   // ② 会場にいる方へ
   const sells = !!items.goods && !(shops.length && shops.every(isPickup)), selling = sells && soldOk;
@@ -136,7 +136,7 @@ export default function LivePage({ info, rest, word, shops, soldItems, soldOk, s
   useUndone((d) => { if (d.kind === 'goods') setList((l) => l.filter((r) => r.id !== d.id)); });
   const endGot = going && show ? endOf(list, show) : null;
   const quest = (t: string) => (t === 'goods' ? `${sells ? 'グッズ' : '受け取り'}の列はどうですか？` : t === 'gate' ? '入場の列はどうですか？' : t === 'start' ? 'もう始まりましたか？' : t === 'end' ? (endGot ? `${hmOf(endGot.at)}ごろで合っていますか？` : '何時ごろ終わりましたか？') : t === OUT_SHOP ? '出口はどうですか？' : `${hname(t)}はどうですか？`);
-  const topics = ['goods', 'gate', 'start', 'end', ...[OUT_SHOP, ...homeShops.filter((h) => h !== OUT_SHOP).reverse()].filter((h) => homeShops.includes(h))];
+  const topics = ['gate', 'goods', 'start', 'end', ...[OUT_SHOP, ...homeShops.filter((h) => h !== OUT_SHOP).reverse()].filter((h) => homeShops.includes(h))];
   // 「くわしく」は、当日だけ折りたたむ（前の日までは、見に来た人がそのまま読めるように開いておく）
   const fold = live && !ahead && asks.length > 0, lower = !fold || deep;
   const gi = nextShow ? shows.indexOf(nextShow) : -1, canOpen = live && !!nextShow && now >= openFrom(nextShow.start, times.opens[gi] ?? 0);
