@@ -2567,6 +2567,10 @@ button.gi-r { cursor: pointer; } .gi-r > i { font-style: normal; flex: none; }
 .admin-main .lv-g { flex: none; padding: 8px 10px; border: 2px solid var(--ink); border-radius: 12px; background: #ffd23f; color: var(--ink); font-size: 12px; font-weight: 900; text-decoration: none; white-space: nowrap; } .admin-main .lv-g.ok { padding: 0; border: 0; background: none; color: #15803d; }
 .admin-m .lv-ms a, .admin-m a.lv-g, .admin-m .am-want-k a { color: var(--ink) !important; } .admin-m .lv-ms a.on { color: #fff !important; }
 
+.am-lv { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1.5px dashed var(--border); color: var(--ink) !important; } .am-lv .d { flex: none; width: 46px; text-align: center; font-size: 15px; font-weight: 900; line-height: 1.2; } .am-lv .d small { display: block; font-size: 11px; color: var(--muted); }
+.am-lv .n { flex: 1; min-width: 0; } .am-lv .n b { display: block; font-size: 14px; line-height: 1.35; } .am-lv .n small { display: block; font-size: 12px; color: var(--muted); }
+.admin-m .am-lv-all { display: block; margin-top: 6px; padding: 10px; border: 2px solid var(--ink); border-radius: 12px; background: #ffd23f; color: var(--ink) !important; text-align: center; font-size: 14px; font-weight: 900; }
+
 /* 絞った形（運営者の判断 2027-01-01・v32.9）：聞くことを減らし、残りは「ほかも教える」、下の情報は「くわしく」の中へ */
 .aq.mini { padding: 0; background: #ffe58a; } .aq-i { scroll-margin-top: 76px; } .aq-i[hidden] { display: none; } .aq-i ~ .aq-i:not([hidden]) { margin-top: 4px; }
 .aq-i h3 { justify-content: center; margin: 13px 0 9px; gap: 6px; } .aq-i h3 .ico { width: 28px; height: 28px; display: block; } .aq-i .aq-b { min-height: 0; }

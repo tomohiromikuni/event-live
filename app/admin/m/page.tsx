@@ -5,6 +5,7 @@ import { pendingCounts } from '@/lib/admin-data';
 import { collectProblems, collectSupply } from '@/lib/collectHealth';
 import { getSetting, setSetting } from '@/lib/collect/run';
 import MHead from './MHead';
+import { liveList, md, wd } from '@/lib/liveList';
 import FloorSwitch from '../FloorSwitch';
 import { sweepProgress, sweepStatus } from '@/lib/collect/sweep';
 import { tickText } from '@/lib/tickText';
@@ -133,6 +134,8 @@ export default async function AdminMobile() {
   const lastLine = lastCollect.length > 110 ? `${lastCollect.slice(0, 110)}…` : lastCollect;
 
   const wants = (await q<{ n: number }>('SELECT COUNT(*)::int AS n FROM wants WHERE created_at >= $1 AND (picks <> \'\' OR note <> \'\')', [Date.now() - 7 * 86400e3]).catch(() => [{ n: 0 }]))[0]?.n ?? 0;
+  // ライブ日程：近い順に6件だけホームに直接（運営者の依頼 2027-01-01・1行のリンクだけでは気づかれなかった）
+  const lives = await liveList().catch(() => []);
   const gsc = await indexRequestState().catch(() => null);
   return (
     <div className="admin-m">
@@ -186,6 +189,15 @@ export default async function AdminMobile() {
         </div>}
       </section>
 
+      {lives.length > 0 && <section className="am-card am-xday">
+        <div className="am-xhead"><span className="am-label">🎤 ライブ日程</span><span className="am-xcount">{lives.length}件</span></div>
+        {lives.slice(0, 6).map((r) => <a key={r.id} href={`/events/${r.slug}`} className="am-lv">
+          <span className="d">{r.day === today ? '今日' : md(r.day)}<small>{r.day === today ? md(r.day) : wd(r.day)}</small></span>
+          <span className="n"><b>{r.name}</b><small>{r.hall}・{r.start ? `${r.start}開演` : '開演は未確認'}</small></span>
+        </a>)}
+        <a href="/admin/m/lives" className="am-lv-all">全部見る（{lives.length}件） ›</a>
+      </section>}
+
       {gsc && (gsc.rows.length > 0 || gsc.doneToday > 0 || gsc.check.state !== 'none') && <section className="am-card am-xday">
         <div className="am-xhead"><span className="am-label">🔎 Google に登録</span><span className="am-xcount">{gsc.rows.length ? `のこり${gsc.rows.length}件` : ''}{gsc.doneToday ? ` · 済 ${gsc.doneToday}` : ''}</span></div>
         <GscSummary c={gsc.check} />
@@ -202,7 +214,6 @@ export default async function AdminMobile() {
           <p className="am-sub">非公開 <b>{num(pubNow?.hidden ?? 0)}</b>件（終わっていないもの）</p>
           <p className="am-sub">今日増えた <b className={fresh?.pub ? 'am-up' : ''}>+{fresh?.pub ?? 0}</b>件{(fresh?.n ?? 0) > (fresh?.pub ?? 0) ? `（取り込み ${fresh?.n}件のうち）` : ''}</p>
         </div>
-        <a href="/admin/m/lives" className="am-row am-tap"><span className="am-label">🎤 ライブ一覧<small>日付順</small></span><b><small>見る</small> ›</b></a>
         <a href="/admin/m/views" className="am-tap am-block">
           <div className="am-row"><span className="am-label">👀 閲覧数</span><b>{num(v?.views ?? 0)}<small>回</small></b></div>
           <p className="am-sub">見た人 <b>{num(v?.visitors ?? 0)}</b>人</p>

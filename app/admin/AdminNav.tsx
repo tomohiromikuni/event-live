@@ -12,6 +12,7 @@ export default function AdminNav({ flags, removals, inquiries, candidates = 0, l
   const main: Item[] = [
     { href: '/admin', label: 'ホーム', match: (p) => p === '/admin' },
     { href: '/admin/events', label: 'イベント一覧', match: (p) => p.startsWith('/admin/events') },
+    { href: '/admin/lives', label: '🎤 ライブ日程', match: (p) => p.startsWith('/admin/lives') || p.startsWith('/admin/m/lives') },
     { href: '/admin/sns/x', label: 'X投稿', match: (p) => p.startsWith('/admin/sns/x') },
     { href: '/admin/inquiries', label: '問い合わせ', count: inquiries, match: (p) => p.startsWith('/admin/inquiries') },
     { href: '/admin/removals', label: '削除依頼', count: removals, match: (p) => p.startsWith('/admin/removals') },
