@@ -1,7 +1,6 @@
 'use client';
 import Ico from '@/components/Ico';
 import { useState } from 'react';
-import { askFirst } from './FirstPost';
 import AskSlot, { tellAsked } from './AskSlot';
 import EndRadar from './EndRadar';
 import type { EndLink } from '@/lib/endLink';
@@ -27,7 +26,7 @@ export default function EndCard({ eventId, event, word, shows, past, radar, list
 
   async function send(t: number) {
     const skew = now - Date.now() > 60_000 || Date.now() - now > 60_000 ? now - Date.now() : 0; // 端末の時計がずれているとき
-    if (busy || !(await askFirst())) return;
+    if (busy) return;
     setBusy(true); setErr('');
     try {
       const r = (await (await fetch('/api/goods', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ eventId, ended: Math.max(0, Math.round((Date.now() + skew - t) / 60_000)) }) })).json()) as { ok: boolean; error?: string; report?: GoodsReport };
@@ -62,7 +61,7 @@ export default function EndCard({ eventId, event, word, shows, past, radar, list
       </div>}
       {mine && <p className="ed-ok">✅ {hmOf(roundEnd(endAt(mine)))}ごろ終わったと投稿しました{asking && !fix && <button type="button" onClick={() => setFix(true)}>直す</button>}</p>}</AskSlot>
       {err && <p className="gd-err" role="alert">{err}</p>}
-      {thanks && mine && <PostedSheet event={event} what="終わった時刻" r={mine} label={`${hmOf(roundEnd(endAt(mine)))}ごろ`} onClose={() => { setThanks(false); tellAsked('end'); }}><p className="ed-w">次回の終わる時間の予測に、大切に使わせていただきます。</p></PostedSheet>}
+      {thanks && mine && <PostedSheet event={event} what="終わった時刻" r={mine} label={`${hmOf(roundEnd(endAt(mine)))}ごろ`} topic="end" onUndone={() => { setThanks(false); setMine(null); setFix(false); }} onClose={() => { setThanks(false); tellAsked('end'); }}><p className="ed-w">次回の終わる時間の予測に、大切に使わせていただきます。</p></PostedSheet>}
     </section>
   );
 }

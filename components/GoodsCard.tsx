@@ -1,6 +1,5 @@
 'use client';
 import Ico, { LineIco } from '@/components/Ico';
-import { askFirst } from './FirstPost';
 import PostedSheet, { PostedLine } from './PostedSheet';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -52,7 +51,7 @@ export default function GoodsCard({ eventId, shops, initial, serverNow, open, li
     return (await r.json()) as { ok: boolean; error?: string; report?: GoodsReport; size?: string };
   };
   async function tap(shop: string, value: string, trend = '', up?: number) {
-    if (busy || !(await askFirst())) return;
+    if (busy) return;
     setBusy(true); setErr(''); setErrAt(shop);
     try {
       const r = await send({ eventId, shop, value, trend, up });
@@ -113,7 +112,7 @@ export default function GoodsCard({ eventId, shops, initial, serverNow, open, li
         </div>
         </>}
         {endFrom > 0 && !lineOnly && !isPickup(shop) && now >= endFrom && <button type="button" className="gd-end" disabled={busy} aria-pressed={mine?.value === GOODS_END.value} onClick={() => void tap(shop, GOODS_END.value)}>{GOODS_END.label}</button>}
-        {thanks && mine && my && <PostedSheet key={mine.id} event={share.event} what={`${isPickup(shop) ? 'グッズ受け取りの列' : 'グッズ売り場の列'}${shop && `（${shop}）`}`} r={my} ask={asksPeople(list, my, shop, now, share.scale)} onClose={() => { setThanks(false); tellAsked('goods'); }}>
+        {thanks && mine && my && <PostedSheet key={mine.id} event={share.event} what={`${isPickup(shop) ? 'グッズ受け取りの列' : 'グッズ売り場の列'}${shop && `（${shop}）`}`} r={my} ask={asksPeople(list, my, shop, now, share.scale)} topic="goods" onUndone={() => { setThanks(false); setDone(null); setList((l) => l.filter((x) => x.id !== mine.id)); }} onClose={() => { setThanks(false); tellAsked('goods'); }}>
           {asksPeople(list, my, shop, now, share.scale) && <PeopleAsk opts={peopleAskFor('', share.scale, askFrom(list, my, shop, now, share.scale))} people={mine.people} busy={busy} onPick={(n) => void people(n)} />}
           {err && <p className="gd-err" role="alert">{err}</p>}
           <GoodsShare eventId={eventId} r={my} s={share} items={[]} />

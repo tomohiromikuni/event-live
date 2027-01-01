@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { createReport } from '@/lib/posting';
+import { createReport, undoReport } from '@/lib/posting';
 
 export async function POST(req: Request) {
   const body = await req.json().catch(() => null) as { spotId?: unknown; value?: unknown; sex?: unknown } | null;
@@ -10,4 +10,12 @@ export async function POST(req: Request) {
   // 現地情報の短いキャッシュを捨てて、次の自動更新ですぐ反映されるようにする
   if (res.ok) (globalThis as { __liveCache?: Map<number, unknown> }).__liveCache?.delete(res.report.event_id);
   return NextResponse.json(res, { status: res.ok ? 201 : 429 });
+}
+
+/** お礼の画面の「取り消す」（自分の投稿だけ） */
+export async function DELETE(req: Request) {
+  const b = (await req.json().catch(() => null)) as { id?: unknown } | null;
+  const ev = typeof b?.id === 'number' ? await undoReport(b.id) : null;
+  if (ev) (globalThis as { __liveCache?: Map<number, unknown> }).__liveCache?.delete(ev);
+  return NextResponse.json({ ok: !!ev }, { status: ev ? 200 : 400 });
 }

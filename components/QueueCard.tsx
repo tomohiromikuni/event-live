@@ -1,6 +1,5 @@
 'use client';
 import Ico, { LineIco } from '@/components/Ico';
-import { askFirst } from './FirstPost';
 import PostedSheet, { PostedLine } from './PostedSheet';
 import { useEffect, useState } from 'react';
 import { goodsNow, peopleAskFor, upPeople, downPeople, asksPeople, askFrom, type GoodsReport } from '@/lib/goods';
@@ -36,7 +35,7 @@ export default function QueueCard({ kind, eventId, initial, serverNow, open, sha
 
   const done = posted && now - posted.at < ASK_AGAIN ? posted : null; // 5分たったら、また続きを聞く
   const send = async (body: object, fail: string, ok: (r: { report?: GoodsReport; size?: string }) => void) => {
-    if (busy || !(await askFirst())) return;
+    if (busy) return;
     setBusy(true); setErr('');
     try {
       const r = (await (await fetch('/api/goods', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json()) as { ok: boolean; error?: string; report?: GoodsReport; size?: string };
@@ -56,7 +55,7 @@ export default function QueueCard({ kind, eventId, initial, serverNow, open, sha
         {done ? <PostedLine onOpen={() => setThanks(true)} /> : <p className="gd-q">いま見た状況をタップ</p>}
         <div className="gd-g">{queueOptions(kind).map((o) => <button key={o.value} type="button" disabled={busy} aria-pressed={done?.value === o.value} onClick={() => void tap(o.value)}><LineIco v={o.value} />{o.label}</button>)}</div>
         </>}
-        {thanks && done && mine && <PostedSheet key={done.id} event={share.event} what={Q.title} r={mine} ask={kind !== 'stall' && asksPeople(list, mine, Q.shop, now, share.scale)} onClose={() => { setThanks(false); tellAsked(kind); }}>
+        {thanks && done && mine && <PostedSheet key={done.id} event={share.event} what={Q.title} r={mine} ask={kind !== 'stall' && asksPeople(list, mine, Q.shop, now, share.scale)} topic={kind} onUndone={() => { setThanks(false); setDone(null); setList((l) => l.filter((x) => x.id !== done.id)); }} onClose={() => { setThanks(false); tellAsked(kind); }}>
           {kind !== 'stall' && asksPeople(list, mine, Q.shop, now, share.scale) && <PeopleAsk opts={peopleAskFor(Q.shop, share.scale, askFrom(list, mine, Q.shop, now, share.scale))} people={done.people} busy={busy} onPick={(n) => void people(n)} />}
           {err && <p className="gd-err" role="alert">{err}</p>}
           <GoodsShare eventId={eventId} r={mine} s={share} items={[]} queue={Q} />

@@ -51,6 +51,14 @@ export function waitText(sec: number) {
   return sec < 60 ? `あと約${Math.max(5, Math.ceil(sec / 5) * 5)}秒` : `あと約${Math.ceil(sec / 60)}分`;
 }
 
+/** お礼の画面の「取り消す」：自分のブラウザの投稿だけ・12時間以内。記録ごと消す */
+export const UNDO_MS = 12 * 3600_000;
+export async function undoReport(id: number): Promise<number | null> {
+  const v = (await cookies()).get(CID_COOKIE)?.value;
+  if (!v || !Number.isInteger(id)) return null;
+  return (await one<{ event_id: number }>('DELETE FROM reports WHERE id = $1 AND client_id = $2 AND hidden = 0 AND created_at >= $3 RETURNING event_id', [id, v, Date.now() - UNDO_MS]))?.event_id ?? null;
+}
+
 export async function createReport(spotId: number, value: string, askedSex?: unknown): Promise<PostResult> {
   if (!Number.isInteger(spotId)) return { ok: false, error: '地点が見つかりません' };
   const spot = await one<{ id: number; event_id: number; start_date: string; end_date: string; status: string; options: string | null; name: string; note: string; cat: string; ev: string; venue_name: string; prefecture: string; time_text: string; genre_slug: string }>(`SELECT s.id, s.event_id, s.name, s.note, c.slug AS cat, e.name AS ev, e.venue_name, e.prefecture, e.time_text, g.slug AS genre_slug, e.start_date, e.end_date, e.status, rt.options

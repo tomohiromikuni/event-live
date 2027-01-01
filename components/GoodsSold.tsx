@@ -1,6 +1,5 @@
 'use client';
 import Ico from '@/components/Ico';
-import { askFirst } from './FirstPost';
 import { useState, type Dispatch, type SetStateAction } from 'react';
 import { useRouter } from 'next/navigation';
 import { QUICK_ITEMS, badCount, GOODS_BAD, GOODS_SIZES, GOODS_SOLD, goodsGroups, goodsSold, itemSold, partLabel, type GoodsItem, type GoodsReport } from '@/lib/goods';
@@ -9,6 +8,7 @@ import AskSlot, { tellAsked } from './AskSlot';
 import GoodsShare, { type GoodsShareInfo } from './GoodsShare';
 import PostedSheet, { PostedLine } from './PostedSheet';
 import SoldWhat from './SoldWhat';
+import { deletePost, markUndone } from './UndoPost';
 import ToiletAsk from './ToiletAsk';
 
 /**
@@ -42,7 +42,7 @@ export default function GoodsSold({ eventId, shop, items, link, tip, pickOnly, l
   /** 商品を決めない「売り切れあり」（1人1日1回）。投稿の番号を返す */
   async function sendAny(): Promise<number | null> {
     if (any) return any.id;
-    if (busy || !(await askFirst())) return null;
+    if (busy) return null;
     const r = await post({ value: GOODS_SOLD.value });
     if (!r.ok || !r.report) return null;
     const p = r.report;
@@ -51,7 +51,7 @@ export default function GoodsSold({ eventId, shop, items, link, tip, pickOnly, l
   }
   /** value が空なら取り消し */
   async function send(item: string, value: string, size = '') {
-    if (busy || !(await askFirst())) return;
+    if (busy) return;
     const r = await post({ item, value, size });
     if (!r.ok) return;
     setAsking('');
@@ -66,6 +66,21 @@ export default function GoodsSold({ eventId, shop, items, link, tip, pickOnly, l
     setList((l) => [...(r.report ? [r.report] : []), ...l.filter((x) => x.id !== id)]);
     setMine((m) => { const n = { ...m }; if (value) n[item] = { value, size }; else delete n[item]; return n; });
     if (value === GOODS_SOLD.value) { setLast(r.report ?? null); setThanks(!!r.report); } else if (last?.item === item) setLast(any);
+  }
+  /** お礼の画面の「取り消す」：いま投稿した「売り切れあり」と、選んだ・書いた商品を全部 */
+  async function undo(): Promise<boolean> {
+    for (const [item, m] of Object.entries(mine)) {
+      if (m.value !== GOODS_SOLD.value) continue;
+      const r = await post({ item, value: '' });
+      if (!r.ok) return false;
+      if (r.removed) markUndone('goods', r.removed);
+      setList((l) => l.filter((x) => x.id !== r.removed));
+      setMine((o) => { const n = { ...o }; delete n[item]; return n; });
+    }
+    if (any && !(await deletePost('goods', any.id))) return false;
+    if (any) { markUndone('goods', any.id); setList((l) => l.filter((x) => x.id !== any.id)); }
+    setAny(null); setWrote([]); setLast(null); setThanks(false); setOpened(ask && items.length > 0);
+    return true;
   }
   const press = (x: GoodsItem) => {
     const m = mine[x.name];
@@ -147,7 +162,7 @@ export default function GoodsSold({ eventId, shop, items, link, tip, pickOnly, l
         </div></AskSlot>
       )}
       {thanks && last && (
-        <PostedSheet event={share.event} what="グッズ" r={last} label={names.length ? `${names.slice(0, 3).join('・')}${names.length > 3 ? 'など' : ''}の売り切れ` : '売り切れあり'} ask onClose={() => { setThanks(false); tellAsked('sold'); }}>
+        <PostedSheet event={share.event} what="グッズ" r={last} label={names.length ? `${names.slice(0, 3).join('・')}${names.length > 3 ? 'など' : ''}の売り切れ` : '売り切れあり'} ask topic="sold" undo={undo} onUndone={() => {}} onClose={() => { setThanks(false); tellAsked('sold'); }}>
           {panel}
           {err && <p className="gd-err" role="alert">{err}</p>}
           <GoodsShare eventId={eventId} r={last} s={share} items={names} />

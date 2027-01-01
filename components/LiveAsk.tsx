@@ -1,7 +1,6 @@
 'use client';
 import Ico from '@/components/Ico';
 import { useState } from 'react';
-import { askFirst } from './FirstPost';
 import AskSlot, { tellAsked } from './AskSlot';
 import PostedSheet from './PostedSheet';
 import type { GoodsReport } from '@/lib/goods';
@@ -23,7 +22,7 @@ export default function LiveAsk({ kind, eventId, event, word, start = 0, late = 
   const more = Array.from({ length: 42 }, (_, i) => (i + 1) * 5).filter((n) => okLate(n) && come(n) && !LATES.includes(n)).reverse(), sel = more.includes(pick) ? pick : more[0];
   const said = mine ? (kind === 'start' && mine.people > 0 ? `${at(mine.people)}ごろ（${stepLabel(mine)}）` : stepLabel(mine)) : '';
   async function send(n: number) {
-    if (busy || !(await askFirst())) return;
+    if (busy) return;
     setBusy(true); setErr('');
     try {
       const r = (await (await fetch('/api/goods', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ eventId, step: kind, n }) })).json()) as { ok: boolean; error?: string; report?: GoodsReport };
@@ -46,7 +45,7 @@ export default function LiveAsk({ kind, eventId, event, word, start = 0, late = 
       </>}
       {mine && <p className="la-ok">✅ 「{said}」で投稿しました</p>}
       {err && <p className="gd-err" role="alert">{err}</p>}
-      {thanks && mine && <PostedSheet event={event} what={what} r={mine} label={said} onClose={() => { setThanks(false); tellAsked(kind === 'open' ? 'gate' : kind); }} />}
+      {thanks && mine && <PostedSheet event={event} what={what} r={mine} label={said} topic={kind === 'open' ? 'gate' : kind} onUndone={() => { setThanks(false); setMine(null); setWhen(false); }} onClose={() => { setThanks(false); tellAsked(kind === 'open' ? 'gate' : kind); }} />}
     </div>
   );
 }

@@ -1,6 +1,5 @@
 'use client';
 import Ico from '@/components/Ico';
-import { askFirst } from './FirstPost';
 import PostedSheet, { PostedLine } from './PostedSheet';
 import GoodsShare, { type GoodsShareInfo } from './GoodsShare';
 import { useEffect, useState } from 'react';
@@ -36,7 +35,7 @@ export default function LockerCard({ eventId, floor, places, info, src, initial,
   }, [skew]);
 
   async function tap(shop: string, value: string) {
-    if (busy || !(await askFirst())) return;
+    if (busy) return;
     setBusy(true); setErr('');
     try {
       const r = (await (await fetch('/api/goods', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ eventId, shop, value }) })).json()) as { ok: boolean; error?: string; report?: GoodsReport };
@@ -70,7 +69,7 @@ export default function LockerCard({ eventId, floor, places, info, src, initial,
                 {open ? <>
                   {mine ? <PostedLine onOpen={() => setThanks(true)} /> : <p className="gd-q">いま見た状況をタップ</p>}
                   <div className="gd-g">{LOCKER_OPTIONS.map((o) => <button key={o.value} type="button" disabled={busy} aria-pressed={mine === o.value} onClick={() => void tap(shop, o.value)}><u style={{ background: levelColor(o.level) }} />{o.label}</button>)}</div>
-                  {thanks && done && mine && <PostedSheet key={done.r.id} event={share.event} what={`コインロッカー（${p.name}）`} r={done.r} onClose={() => setThanks(false)}><GoodsShare eventId={eventId} r={done.r} s={share} items={[]} queue={{ icon: 'locker', title: `コインロッカー（${p.name}）` }} /></PostedSheet>}
+                  {thanks && done && mine && <PostedSheet key={done.r.id} event={share.event} what={`コインロッカー（${p.name}）`} r={done.r} onUndone={() => { setThanks(false); setDone(null); setList((l) => l.filter((x) => x.id !== done.r.id)); }} onClose={() => setThanks(false)}><GoodsShare eventId={eventId} r={done.r} s={share} items={[]} queue={{ icon: 'locker', title: `コインロッカー（${p.name}）` }} /></PostedSheet>}
                   {err && <p className="gd-err" role="alert">{err}</p>}
                 </> : !p.at && <p className="gd-q">空きの投稿は、開催日に受け付けます</p>}
               </div>

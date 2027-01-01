@@ -6,6 +6,7 @@ import { goodsNow, lastLine, type GoodsReport } from '@/lib/goods';
 import { levelColor, relTime } from '@/lib/freshness';
 import { LIST_EVENT } from '@/lib/liveSteps';
 import { QUEUES, queueKinds } from '@/lib/queues';
+import { useUndone } from './UndoPost';
 import { ASKED, slotId } from './AskSlot';
 import { ASK_AGAIN } from './LineState';
 import QueueCard from './QueueCard';
@@ -36,6 +37,7 @@ export default function PrayQueues({ eventId, initial, serverNow, open, share }:
     addEventListener('evenow:goods', on); addEventListener(LIST_EVENT, mine); addEventListener(ASKED, asked);
     return () => { clearInterval(t); removeEventListener('evenow:goods', on); removeEventListener(LIST_EVENT, mine); removeEventListener(ASKED, asked); };
   }, [skew]);
+  useUndone((d) => { const t = KINDS.find((k) => k === d.topic); if (!t) return; setList((l) => l.filter((r) => r.id !== d.id)); setTold((o) => { const n = { ...o }; delete n[t]; return n; }); setTopic(t); });
 
   if (!open) return (
     <section className="sq bq"><div className="lv-hd"><h2>当日、ここで分かること</h2></div>

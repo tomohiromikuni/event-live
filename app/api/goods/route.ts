@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { postTip } from '@/lib/goodsTips';
-import { postEnd, postStep, postGoods, postGoodsItem, setGoodsPeople } from '@/lib/goodsStore';
+import { postEnd, postStep, postGoods, postGoodsItem, setGoodsPeople, undoGoods } from '@/lib/goodsStore';
 
 /** グッズ売り場の列：{ eventId, shop, value } で投稿、（trend が same＝いまも長い列・up＝さらに伸びた・down＝少し減った。up に選んだ人数・分からないなら 0）、{ id, people } で「長い列」のだいたいの人数を足す、{ eventId, shop, item, value, size } で商品の売り切れ・誤った情報（value が空なら取り消し） */
 export async function POST(req: Request) {
@@ -38,4 +38,12 @@ export async function POST(req: Request) {
   const r = await postGoods(b.eventId as number, b.shop, b.value, typeof b.trend === 'string' ? b.trend : '', Number.isInteger(b.up) ? (b.up as number) : undefined);
   if (r.ok) clear(b.eventId as number);
   return NextResponse.json(r, { status: r.ok ? 201 : 429 });
+}
+
+/** お礼の画面の「取り消す」（自分の投稿だけ） */
+export async function DELETE(req: Request) {
+  const b = (await req.json().catch(() => null)) as { id?: unknown } | null;
+  const ev = typeof b?.id === 'number' ? await undoGoods(b.id) : null;
+  if (ev) (globalThis as { __liveCache?: Map<number, unknown> }).__liveCache?.delete(ev);
+  return NextResponse.json({ ok: !!ev }, { status: ev ? 200 : 400 });
 }

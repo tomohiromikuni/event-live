@@ -8,7 +8,7 @@ import { isStepShop, NOT_YET, okLate, OPEN_SHOP, openFrom, START_MS, START_SHOP,
 import { hallPage } from './hall';
 import { showTimes } from './gateFirst';
 import { currentNotices, stopsToday } from './orgNotice';
-import { getOrCreateClientId, ipHash, LIMITS, waitText } from './posting';
+import { getOrCreateClientId, ipHash, LIMITS, UNDO_MS, waitText } from './posting';
 import { currentClientId } from './contrib';
 import { GOODS_BAD, GOODS_OPTIONS, peopleFor, peopleAskFor, askFrom, LINE_MORE, LINE_DOWN, upPeople, downPeople, scaleOf, GOODS_SIZES, GOODS_SOLD, GOODS_END, isPickup, isSoccer, PICKUP_NONE, ITEM_OPTIONS, goodsItems, goodsShops, goodsSoldItems, hasGoods, sameAct, type GoodsItem, type GoodsReport, type PastGoods, goodsNow, LAST_LINE_MS, LINE_UP, LINE_SAME, nextPeople } from './goods';
 import { isLockerShop, LOCKER_OPTIONS, lockerShop } from './lockers';
@@ -205,6 +205,13 @@ async function saveItem(eventId: number, shop: string, item: string, value: stri
 export async function myItem(eventId: number, shop: string, item: string, cid: string): Promise<GoodsReport | undefined> {
   const r = await one<GoodsReport>(`SELECT ${row} FROM goods_reports WHERE client_id = $1 AND event_id = $2 AND shop = $4 AND item = $5 AND created_at >= $6 AND hidden = 0 ORDER BY id DESC LIMIT 1`, [cid, eventId, SALT, shop, item, dayStart()]);
   return r && full(r);
+}
+
+/** お礼の画面の「取り消す」：自分のブラウザの投稿だけ（lib/posting.ts の undoReport と同じ決まり） */
+export async function undoGoods(id: number): Promise<number | null> {
+  const cid = await currentClientId();
+  if (!cid || !Number.isInteger(id)) return null;
+  return (await one<{ event_id: number }>('DELETE FROM goods_reports WHERE id = $1 AND client_id = $2 AND hidden = 0 AND created_at >= $3 RETURNING event_id', [id, cid, Date.now() - UNDO_MS]))?.event_id ?? null;
 }
 
 /** 「長い列」の人数（任意）：いま投稿した本人だけ・10分以内 */

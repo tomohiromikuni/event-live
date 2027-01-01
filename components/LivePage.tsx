@@ -8,6 +8,7 @@ import EndCard from './EndCard';
 import type { EndLink } from '@/lib/endLink';
 import DayTimes from './DayTimes';
 import LiveAsk from './LiveAsk';
+import { useUndone } from './UndoPost';
 import AskSlot, { ASKED, slotId } from './AskSlot';
 import { ASK_AGAIN } from './LineState';
 import { OUT_SHOP } from '@/lib/homeShop';
@@ -137,6 +138,8 @@ export default function LivePage({ info, rest, word, shops, soldItems, soldOk, s
     addEventListener(ASKED, on);
     return () => removeEventListener(ASKED, on);
   }, [skew]);
+  // お礼の画面で取り消したら、行も✅も元に戻す
+  useUndone((d) => { if (d.kind !== 'goods') return; setList((l) => l.filter((r) => r.id !== d.id)); if (d.topic) { const t = d.topic; setTold((o) => { const n = { ...o }; delete n[t]; return n; }); setTopic(t); } });
   const endGot = going && show ? endOf(list, show) : null;
   const label = (t: string) => (t === 'goods' ? (sells ? 'グッズの列' : '受け取りの列') : t === 'gate' ? '入場の列' : t === 'sold' ? '売り切れ' : t === 'start' ? name('start') : t === 'end' ? '終わった時間' : hname(t));
   const quest = (t: string) => (t === 'sold' ? '売り切れはありましたか？' : t === 'start' ? 'もう始まりましたか？' : t === 'end' ? (endGot ? `${hmOf(endGot.at)}ごろで合っていますか？` : '何時ごろ終わりましたか？') : t === OUT_SHOP ? '出口は、いまどうですか？' : `${label(t)}は、いまどうですか？`);

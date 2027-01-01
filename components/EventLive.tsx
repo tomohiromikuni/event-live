@@ -1,6 +1,6 @@
 'use client';
 import Ico, { IcoText, LineIco } from '@/components/Ico';
-import { askFirst } from './FirstPost';
+import UndoPost, { deletePost, isUndone, tellUndone, undoneText, useUndone } from './UndoPost';
 import { Confetti, useSwipeClose } from './sheetBits';
 import { cleanNote } from '@/lib/noteClean';
 import { useCallback, useEffect, useMemo, useRef, useState, useContext } from 'react';
@@ -360,7 +360,7 @@ export default function EventLive(p: Props) {
       const data = (await res.json()) as { now?: number; reports: Report[]; staff?: Record<number, StaffNow>; notices?: unknown[]; goods?: unknown[] };
       if (data.staff) setStaff(data.staff);
       if (data.notices) dispatchEvent(new CustomEvent('evenow:notices', { detail: { notices: data.notices, now: data.now ?? Date.now() } })); // 主催者からのお知らせ（OrgNoticeCard）
-      if (data.goods) dispatchEvent(new CustomEvent('evenow:goods', { detail: { goods: data.goods, now: data.now ?? Date.now() } })); // グッズ売り場の列（GoodsCard）
+      if (data.goods) dispatchEvent(new CustomEvent('evenow:goods', { detail: { goods: (data.goods as { id: number }[]).filter((x) => !isUndone('goods', x.id)), now: data.now ?? Date.now() } })); // グッズ売り場の列（GoodsCard）
       // 端末の控え（public/sw.js が返したもの）なら案内を出したまま、ネットから取れたら案内を消す
       const savedAt = Number(res.headers.get('x-evenow-saved') || 0);
       setOfflineAt(savedAt ? (data.now ?? savedAt) : null);
@@ -368,7 +368,7 @@ export default function EventLive(p: Props) {
       setReports((prev) => {
         const ids = new Set(data.reports.map((r) => r.id));
         const keep = prev.filter((r) => r.mine && !ids.has(r.id) && Date.now() + skew - r.created_at < 60_000);
-        return [...keep, ...data.reports];
+        return [...keep, ...data.reports.filter((r) => !isUndone('reports', r.id))];
       });
     } catch { /* オフライン時は前回の表示を維持 */ }
   }, [p.eventId]);
@@ -506,7 +506,7 @@ export default function EventLive(p: Props) {
   };
 
   async function post(spotId: number, value: string) {
-    if (posting || !(await askFirst())) return;
+    if (posting) return;
     const target = spotById.get(spotId);
     const sex: VoteSex = target && catById.get(target.category_id)?.slug === 'toilet' ? fixedSex(target) ?? (toiletSex === 'male' ? 'm' : 'f') : '';
     setPosting(true);
@@ -538,6 +538,9 @@ export default function EventLive(p: Props) {
       setPosting(false);
     }
   }
+
+  // お礼の画面で取り消したとき（トイレ・駐車場・列・売り切れなど全部）
+  useUndone((d) => { if (d.kind === 'reports') setReports((rs) => rs.filter((r) => r.id !== d.id)); setToast({ msg: undoneText(lang) }); });
 
   // 送れなかった投稿を、電波が戻ったら送る（ページを開いたとき・電波が戻ったとき・20秒ごと）
   const flushing = useRef(false);
@@ -614,7 +617,6 @@ export default function EventLive(p: Props) {
   }, [sheetOpen]);
 
   async function votePin(spotId: number, vote: number) {
-    if (!(await askFirst())) return;
     try {
       const res = await fetch('/api/pins/vote', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ spotId, vote }) });
       const d = await res.json();
@@ -624,7 +626,6 @@ export default function EventLive(p: Props) {
   }
   async function reportPin(kind: 'toilet' | 'parking') {
     setPinMenu(false);
-    if (!(await askFirst())) return;
     if (!('geolocation' in navigator)) { setToast({ msg: t('この端末では現在地を使えません'), error: true }); return; }
     setToast({ msg: t('現在地を確認しています…') });
     navigator.geolocation.getCurrentPosition(async (pos) => {
@@ -1245,6 +1246,7 @@ export default function EventLive(p: Props) {
                 <div><dt>{t('投稿内容')}</dt><dd>{nm(thanks.spot)}{withSex(thanks.spot, thanks.sex) !== thanks.spot && `（${FT[thanks.sex === 'f' ? 'women' : 'men'][lang]}）`}：<strong style={{ color: levelColor(thanks.level) }}>{lab(thanks.label)}</strong></dd></div>
                 <div><dt>{t('投稿日時')}</dt><dd>{whenText}</dd></div>
               </dl>
+              <UndoPost key={thanks.id} lang={lang} run={async () => { if (!(await deletePost('reports', thanks.id))) return false; setThanks(null); tellUndone({ kind: 'reports', id: thanks.id }); return true; }} />
               <div className="thanks-actions">
                 <button className="btn" onClick={() => {
                   const inside = floorInside(spotById.get(thanks.spotId) ?? {});

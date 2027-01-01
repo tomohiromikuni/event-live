@@ -2,7 +2,6 @@
 import Ico, { LineIco } from '@/components/Ico';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { askFirst } from './FirstPost';
 import PostedSheet, { PostedLine } from './PostedSheet';
 import { askFrom, asksPeople, upPeople, downPeople, goodsNow, GOODS_OPTIONS, peopleAskFor, type GoodsReport } from '@/lib/goods';
 import { exShop, homeOf, isExit, homeLabel, OUT_SHOP } from '@/lib/homeShop';
@@ -69,7 +68,7 @@ export default function HomeCard({ eventId, floor, shops: every, windows, initia
   if (!show && !(ahead && (!windows.length || windows.some(([a]) => a > now)))) return null;
 
   async function tap(shop: string, value: string, trend = '', up?: number) {
-    if (busy || !(await askFirst())) return;
+    if (busy) return;
     setBusy(true); setErr('');
     try {
       const r = (await (await fetch('/api/goods', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ eventId, shop, value, trend, up }) })).json()) as { ok: boolean; error?: string; report?: GoodsReport };
@@ -136,7 +135,7 @@ export default function HomeCard({ eventId, floor, shops: every, windows, initia
           <p className="hm-any">公演によって使えない出口があります。会場の案内に従ってください。</p>
         </div>
       </>, document.body)}
-      {thanks && mine && <PostedSheet key={mine.id} event={share.event} what={homeOf(last)?.title ?? ''} r={mine} ask={asksPeople(list, mine, last, now, share.scale)} onClose={() => { setThanks(false); tellAsked(isExit(last) ? OUT_SHOP : last); }}>
+      {thanks && mine && <PostedSheet key={mine.id} event={share.event} what={homeOf(last)?.title ?? ''} r={mine} ask={asksPeople(list, mine, last, now, share.scale)} topic={isExit(last) ? OUT_SHOP : last} onUndone={() => { setThanks(false); setDone((d) => { const n = { ...d }; delete n[last]; return n; }); setList((l) => l.filter((x) => x.id !== mine.id)); }} onClose={() => { setThanks(false); tellAsked(isExit(last) ? OUT_SHOP : last); }}>
         {asksPeople(list, mine, last, now, share.scale) && <PeopleAsk opts={peopleAskFor(last, share.scale, askFrom(list, mine, last, now, share.scale))} people={mine.people} busy={busy} onPick={(n) => void people(mine.id, n)} />}
         {err && <p className="gd-err" role="alert">{err}</p>}
         <GoodsShare eventId={eventId} r={mine} s={share} items={[]} queue={homeOf(last)} /></PostedSheet>}
