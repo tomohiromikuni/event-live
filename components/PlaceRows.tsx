@@ -1,4 +1,5 @@
 import Ico from '@/components/Ico';
+import { STATION_LOCKERS } from '@/lib/stationLockers';
 import MapLink from './MapLink';
 
 const go = <span className="mc-go" aria-hidden data-open="開く ▾" data-close="閉じる ▴" />;
@@ -6,7 +7,7 @@ const go = <span className="mc-go" aria-hidden data-open="開く ▾" data-close
 /**
  * ライブ・試合のページの下の一覧：コインロッカー（運営者の依頼 2027-01-01・v33.2）。
  * 会場の中は公式の案内で場所が分かるものだけ（lib/lockers.ts・none＝公式に「ありません」・places が無ければ未確認と書く）。
- * 駅のまわりは、場所を書かずに Google マップの検索へ（あるかどうかを確かめていないため「あります」とは書かない）。
+ * 駅は、鉄道会社の公式の案内で確かめた所だけ場所を書く（lib/stationLockers.ts・v33.3）。ほかは Google マップの検索だけ（確かめていないので「あります」とは書かない）。
  */
 export function LockerRow({ venue, pref, count, none, note, src, stations, children }: { venue: string; pref: string; count: number; none: boolean; note?: string; src?: string; stations: string[]; children?: React.ReactNode }) {
   if (!count && !none && !stations.length) return null;
@@ -18,8 +19,12 @@ export function LockerRow({ venue, pref, count, none, note, src, stations, child
         <h3>会場</h3>
         {count ? children : <p>{none ? `公式の案内では、会場にコインロッカーはありません。${note ? `${note}。` : ''}` : '公式の案内で、場所を確認できていません。'}{none && src && <a href={src} target="_blank" rel="noopener noreferrer">公式の案内 ↗</a>}</p>}
         {!none && <MapLink q={`${venue} ${pref}`}>📍 会場を Google マップで見る</MapLink>}
-        {stations.length > 0 && <><h3>駅の近く（Google マップで見る）</h3>
-          {stations.map((s) => <MapLink key={s} q={`コインロッカー ${s}`}>🚉 {s}のロッカー ↗</MapLink>)}</>}
+        {stations.length > 0 && <><h3>駅の近く</h3>
+          {stations.map((s) => { const k = STATION_LOCKERS[s]; return (
+            <div key={s} className="pl-st">
+              {k && <p><b>{s}</b>{k.at}<a href={k.src} target="_blank" rel="noopener noreferrer">公式の案内 ↗</a></p>}
+              <MapLink q={`コインロッカー ${s}`}>🚉 {k ? `${s}を地図で見る` : `${s}のロッカーを探す`} ↗</MapLink>
+            </div>); })}</>}
       </div>
     </details>
   );

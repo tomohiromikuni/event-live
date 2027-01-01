@@ -440,8 +440,8 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
   // 下の一覧の「コインロッカー」「グッズ売り場の場所」（運営者の依頼 2027-01-01・v33.2）
   const lk = lockers ?? (hall ? lockersOf(hallE) : undefined); // 館内図がまだ入っていない新しいページでも、公式で分かる場所は出す
   const places = hall && lang === 'ja' && !e.is_sample, goodsPlaces = goodsOn ? goodsShops(e.goods_shops).filter((s) => !isPickup(s) && !/^当日/.test(s) && !(e.venue_name ?? '').includes(s)) : [];
-  const moreCard = (
-      <div className="more-card">
+  // ライブ・試合のページは「会場の情報」と「そのほか」の2枚に分ける（運営者の依頼 2027-01-01・v33.3）
+  const infoRows = (<>
         {/* ライブ・試合のページ：下の情報はここに1行ずつ（v25.5） */}
         {hasNotice && !noticeTop && <details className="mc-row"><summary><span className="mc-ic" style={{ background: '#fff1e6' }} aria-hidden><Ico n="notice" /></span><span className="mc-tx"><h2>公式のお知らせ</h2><small>{noticeN}件{e.notice_at ? `・${new Date(Number(e.notice_at) + 9 * 3600_000).toISOString().slice(5, 10).replace('-', '/').replace(/^0/, '')} 確認` : ''}</small></span><span className="mc-go" aria-hidden data-open="開く ▾" data-close="閉じる ▴" /></summary><div className="mc-body"><div className="official-notice">{noticeBody}</div></div></details>}
         {places && <LockerRow venue={e.venue_name ?? ''} pref={e.prefecture} count={lk?.places.length ?? 0} none={lk ? !lk.places.length : /ロッカーは(ありません|無い|なし)/.test(e.notice ?? '')} note={lk?.info} src={lk?.src ?? e.notice_src} stations={stationsOf(e.venue_name)}>
@@ -457,6 +457,8 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
           </summary>
           <div className="mc-body info-card" data-nosnippet="">{overview}</div>
         </details>
+  </>);
+  const otherRows = (<>
         {/* 駐車場・トイレのまとめ（日本語版だけ。載っているデータだけで作る文章＝「イベント名＋駐車場／トイレ」で調べた人への答え） */}
         {!isEn && (summary || faq.length > 0) && (
           <details className="mc-row">
@@ -483,8 +485,8 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
         )}
         {hall && shareCard && <details className="mc-row"><summary><span className="mc-ic" style={{ background: '#e8eefe' }} aria-hidden><Ico n="share" /></span><span className="mc-tx"><h2>みんなに伝える</h2></span><span className="mc-go" aria-hidden data-open="開く ▾" data-close="閉じる ▴" /></summary><div className="mc-body mc-share">{shareCard}</div></details>}
         {hall && wantCard}
-      </div>
-  );
+  </>);
+  const moreCard = hall && !isEn ? <><p className="mc-hd">会場の情報</p><div className="more-card">{infoRows}</div><p className="mc-hd">そのほか</p><div className="more-card">{otherRows}</div></> : <div className="more-card">{infoRows}{otherRows}</div>;
   return (
     <div className="container event-page">
       {e.published ? <ViewBeacon eventId={e.id} /> : null}
