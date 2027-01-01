@@ -101,7 +101,7 @@ export default function GoodsSold({ eventId, shop, items, link, tip, pickOnly, l
       <li key={x.name}>
         <button type="button" className="gi-r" disabled={busy} aria-pressed={on} aria-expanded={x.sized ? on || asking === x.name : undefined} onClick={() => press(x)}><i aria-hidden>{on ? '☑' : '☐'}</i><span className="gi-n">{x.name}</span>{pill(x.name)}</button>
         {x.sized && (on || asking === x.name) && (
-          <div className="gi-s"><p>売り切れていたのは？{x.opts.length > 0 && <small>（いくつでも）</small>}</p><div>
+          <div className="gi-s"><p>売り切れていたのは、どれですか？{x.opts.length > 0 && <small>（いくつでも）</small>}</p><div>
             {x.opts.map((o) => <button key={o} type="button" disabled={busy} aria-pressed={on && (m.size === 'all' || m.size.split(',').includes(o))} onClick={() => pickOpt(x, o)}>{o}</button>)}
             {GOODS_SIZES.filter((z) => !x.opts.length || z.value === 'all').map((z) => <button key={z.value} type="button" disabled={busy} aria-pressed={on && m.size === z.value} onClick={() => void send(x.name, GOODS_SOLD.value, z.value)}>{partLabel(z.value, x.sized)}</button>)}
           </div></div>

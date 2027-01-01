@@ -3,12 +3,14 @@ import { startedAt, lateLabel, NOT_YET } from '@/lib/liveSteps';
 import { endOf, hmOf, type PastEnd, type Show } from '@/lib/showEnd';
 
 type Node = { t: number; label: string; sub: string; text?: string };
+/** 見出し（運営者の依頼 2027-01-01）：ふつうは「Liveタイムライン」、名前にコンサートとあれば「コンサートタイムライン」、舞台は「公演」・スポーツは「試合」 */
+const lineName = (event: string, word: string) => `${word === '試合' ? '試合' : /コンサート|CONCERT/i.test(event) ? 'コンサート' : /ミュージカル|舞台|歌舞伎|演劇|MUSICAL/i.test(event) ? '公演' : 'Live'}タイムライン`;
 /** その日の時間（グッズ販売 → 開場 → 開演 → 終わり）を1本の線で。公式に書かれた時刻だけ・終わりは投稿か前回から（v29.2） */
-export default function DayTimes({ shows, opens, goods, note, facts, day, past, list, now, word, on }: { shows: Show[]; /** 公演ごとの開場（無ければ 0） */ opens: number[]; /** グッズの販売が始まる時刻（無ければ 0） */ goods: number; note: string; /** 本人確認・整理券など、公式のお知らせから */ facts: string[]; /** 前の日までは「1/7」 */ day: string; past: PastEnd | null; list: GoodsReport[]; now: number; word: '公演' | '試合'; on: boolean }) {
+export default function DayTimes({ event, shows, opens, goods, note, facts, day, past, list, now, word, on }: { event: string; shows: Show[]; /** 公演ごとの開場（無ければ 0） */ opens: number[]; /** グッズの販売が始まる時刻（無ければ 0） */ goods: number; note: string; /** 本人確認・整理券など、公式のお知らせから */ facts: string[]; /** 前の日までは「1/7」 */ day: string; past: PastEnd | null; list: GoodsReport[]; now: number; word: '公演' | '試合'; on: boolean }) {
   const fin = word === '公演' ? '終演' : '試合終了';
   return (
     <section className="dt" aria-label="時間">
-      <h2><span aria-hidden>🕒</span> {day ? `${day}の時間` : '今日の時間'}</h2>
+      <h2><span aria-hidden>🕒</span> {day && `${day} `}{lineName(event, word)}<small>（目安）</small></h2>
       {shows.map((s, i) => {
         const got = endOf(list, s), like = past?.shows[i] ?? past?.shows[past.shows.length - 1], st = on ? startedAt(list, s.start, s.next, now) : null;
         const end: Node = got ? { t: got.at, label: '終わった', sub: `${got.n}人の投稿` } : s.official ? { t: s.official, label: `${fin}予定`, sub: '公式' }

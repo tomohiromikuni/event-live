@@ -28,7 +28,7 @@ export async function POST(req: Request) {
     if (r.ok) clear(b.eventId as number);
     return NextResponse.json(r, { status: r.ok ? 201 : 429 });
   }
-  // 並んだ時間・入場が始まった・開演の遅れ（lib/liveSteps.ts）
+  // 入場が始まった・開演の遅れ（lib/liveSteps.ts）
   if (b && Number.isInteger(b.eventId) && typeof b.step === 'string' && typeof b.n === 'number') {
     const r = await postStep(b.eventId as number, b.step, b.n);
     if (r.ok) clear(b.eventId as number);

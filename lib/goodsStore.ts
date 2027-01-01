@@ -4,7 +4,7 @@ import { todayJST } from './dates';
 import { homeShops, homeWindows, isOn, showDay, showsOf } from './homeward';
 import { END_SHOP, END_VALUE, endAt, endOf, inShow, type PastEnd } from './showEnd';
 import { homeLabel, isHomeShop } from './homeShop';
-import { isStepShop, LATES, NOT_YET, OPEN_SHOP, openFrom, START_MS, START_SHOP, stepLabel, WAIT_SHOP, WAITS } from './liveSteps';
+import { isStepShop, LATES, NOT_YET, OPEN_SHOP, openFrom, START_MS, START_SHOP, stepLabel } from './liveSteps';
 import { hallPage } from './hall';
 import { showTimes } from './gateFirst';
 import { currentNotices, stopsToday } from './orgNotice';
@@ -28,7 +28,7 @@ const dayStart = () => Date.parse(`${todayJST()}T00:00:00+09:00`);
 /** 直近90分の列の投稿と、今日の「売り切れが出ている」。それより古くても、場所ごとの最後の1件は6時間まで（「最後の投稿 1時間23分前」に使う）。匿名IDは返さない */
 export async function recentGoods(eventId: number): Promise<GoodsReport[]> {
   return (await q<GoodsReport>(`SELECT ${row} FROM goods_reports WHERE event_id = $1 AND hidden = 0 AND (created_at >= $2 OR ((value = 'soldout' OR item <> '' OR shop IN ('q:end', 'q:open', 'q:start')) AND created_at >= $4)
-    OR id IN (SELECT DISTINCT ON (shop) id FROM goods_reports WHERE event_id = $1 AND hidden = 0 AND item = '' AND value <> 'soldout' AND shop NOT IN ('q:end', 'q:open', 'q:start', 'q:wait') AND created_at >= $5 ORDER BY shop, created_at DESC)) ORDER BY created_at DESC LIMIT 900`,
+    OR id IN (SELECT DISTINCT ON (shop) id FROM goods_reports WHERE event_id = $1 AND hidden = 0 AND item = '' AND value <> 'soldout' AND shop NOT IN ('q:end', 'q:open', 'q:start') AND created_at >= $5 ORDER BY shop, created_at DESC)) ORDER BY created_at DESC LIMIT 900`,
     [eventId, Date.now() - 90 * 60_000, SALT, dayStart(), Date.now() - LAST_LINE_MS])).map(full);
 }
 
@@ -100,7 +100,7 @@ export async function postEnd(eventId: number, ago: number): Promise<Res> {
   if ((n?.i ?? 0) >= LIMITS.perIpMax) return { ok: false, error: '短時間の投稿が多すぎます。少し待ってから押してください' };
   return { ok: true, report: full((await one<GoodsReport>(`INSERT INTO goods_reports (event_id, shop, value, client_id, ip_hash, created_at, people) VALUES ($1, $2, $4, $5, $6, $7, $8) RETURNING ${row}`, [eventId, END_SHOP, SALT, END_VALUE, cid, iph, now, ago]))!) };
 }
-/** 並んだ時間・入場が始まった・開演の遅れ（lib/liveSteps.ts・ライブと試合のページだけ）。1人1つ（並んだ時間は1時間以内・ほかは1公演に1つ。押し直すと書きかえ） */
+/** 入場が始まった・開演の遅れ（lib/liveSteps.ts・ライブと試合のページだけ）。1人1公演に1つ（押し直すと書きかえ） */
 export async function postStep(eventId: number, step: string, n: number): Promise<Res> {
   const e = await event(eventId), now = Date.now(), bad: Res = { ok: false, error: '投稿できませんでした' };
   if (!e || !hallPage(e)) return bad;
@@ -108,10 +108,7 @@ export async function postStep(eventId: number, step: string, n: number): Promis
   if (why) return { ok: false, error: why };
   const day = showDay(e), shows = showsOf(e, day), opens = showTimes(e.time_text, day).open.map((m) => Date.parse(`${day}T00:00:00+09:00`) + m * 60_000);
   let shop = '', from = 0;
-  if (step === 'wait') {
-    if (!hasGoods(e) || !WAITS.includes(n)) return bad;
-    shop = WAIT_SHOP; from = now - 3600_000;
-  } else if (step === 'open') {
+  if (step === 'open') {
     const s = shows.find((x) => x.start > now), o = s && opens.filter((x) => x < s.start && x > (shows[shows.indexOf(s) - 1]?.start ?? 0)).pop();
     if (n !== 0 || queueFor(e) !== 'gate') return bad;
     if (!s || now < openFrom(s.start, o ?? 0)) return { ok: false, error: '「入場が始まった」は、開場のころから始まりまで押せます' };

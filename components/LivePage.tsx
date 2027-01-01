@@ -9,7 +9,7 @@ import AskSlot, { ASKED, slotId } from './AskSlot';
 import { ASK_AGAIN } from './LineState';
 import { OUT_SHOP } from '@/lib/homeShop';
 import { endOf, END_SHOP, hmOf, type PastEnd, type Show } from '@/lib/showEnd';
-import { lateLabel, LIST_EVENT, NOT_YET, openedAt, openFrom, startedAt, START_MS, waitLabel, waitNow } from '@/lib/liveSteps';
+import { lateLabel, LIST_EVENT, NOT_YET, openedAt, openFrom, startedAt, START_MS } from '@/lib/liveSteps';
 import { homeNow, PHASE_EVENT, phaseAt, type Phase, type PhaseInfo } from '@/lib/livePhase';
 
 type Slot = 'home' | 'gate' | 'goods' | 'live' | 'locker';
@@ -17,15 +17,15 @@ type Key = Slot | 'sold' | 'start' | 'end';
 /** 上の「いまの様子」に並べるもの（帰りは、あとに駅と出口） */
 const BOARD: Record<Phase, Key[]> = { pre: [], gate: ['goods', 'sold', 'gate'], show: ['start', 'end', 'goods', 'sold'], home: ['end'] };
 /** 「会場にいる方へ」で聞く順。1つ投稿すると次へ（帰りは、あとに出口と駅） */
-const ASKS: Record<Phase, string[]> = { pre: [], gate: ['goods', 'gate', 'sold', 'wait'], show: ['goods', 'start', 'sold', 'wait'], home: ['end'] };
+const ASKS: Record<Phase, string[]> = { pre: [], gate: ['goods', 'gate', 'sold'], show: ['goods', 'start', 'sold'], home: ['end'] };
 /** 下の「くわしく」 */
 const MORE: Record<Phase, Key[]> = { pre: ['goods', 'end', 'live', 'locker'], gate: ['goods', 'live', 'locker', 'end'], show: ['live', 'goods', 'end', 'locker'], home: ['goods', 'end', 'live'] }; // 帰りにコインロッカーは出さない（運営者の依頼 2026-12-31）
-const ICON: Record<Key | 'wait', string> = { gate: '🚪', goods: '🛍️', locker: '🔐', start: '🎵', end: '⏱️', sold: '🏷️', live: '🚻', home: '🚶', wait: '⏳' };
+const ICON: Record<Key, string> = { gate: '🚪', goods: '🛍️', locker: '🔐', start: '🎵', end: '⏱️', sold: '🏷️', live: '🚻', home: '🚶' };
 type State = { pill?: string; color?: string; old?: boolean; ago?: string; sub?: string; note?: string };
 
 /**
  * ライブ・試合のページの並び（運営者の依頼 2027-01-01・v29.2「なるべく分かりやすく、投稿したくなるつくりに・くわしい内容は下へ」）：
- * ①いまの様子（短い行だけ）②会場にいる方へ＝1つずつ聞いて、大きなボタンを押すだけ（投稿すると次の質問へ）③今日の時間 ④くわしく（売り切れの一覧・トイレ・ロッカーなど・折りたたみ）。
+ * ①いまの様子（短い行だけ）②会場にいる方へ＝1つずつ聞いて、大きなボタンを押すだけ（投稿すると次の質問へ）③Liveタイムライン（目安） ④くわしく（売り切れの一覧・トイレ・ロッカーなど・折りたたみ）。
  * 段階（入場前 → 公演中 → 帰り）は時刻で自動で変わる。開いたままの画面でも変えるが、押している途中・下のほうを読んでいるときは動かさず、画面の下に知らせを出す。
  * 投稿のボタンは各カードの中身（人数・お礼・共有）をそのまま使い、②の枠の中に出す（components/AskSlot.tsx）。部品は段階が変わっても作り直さない。
  */
@@ -93,7 +93,7 @@ export default function LivePage({ info, steps, rest, word, shops, soldItems, so
     }
     if (k === 'sold') { const at = Math.max(...sold.map((x) => x.at)), all = [...new Set(sold.map((x) => x.item))]; return { sub: `${all.slice(0, 3).join('・')}${all.length > 3 ? ` ほか${all.length - 3}点` : ''}`, pill: sold.every((x) => x.label.endsWith('かも')) ? 'かも' : `${all.length}点`, color: levelColor(3), ago: relTime(at, now) }; }
     if (!live) return { sub: '' };
-    if (k === 'goods') { const w = waitNow(list, now), s = line(shops.length ? shops : ['']); return w ? { ...s, note: [`並んだ人：${waitLabel(w.mins)}（${w.n}人）`, s.note].filter(Boolean).join('　') } : s; }
+    if (k === 'goods') return line(shops.length ? shops : ['']);
     const s = line(['q:gate']), n = nextShow, o = n && openedAt(list, n.start, times.opens[shows.indexOf(n)] ?? 0);
     return o ? { ...s, note: `${o.n > 1 ? '入場が始まりました' : '入場が始まったかも'}（${hmOf(o.at)}）` } : s;
   };
@@ -111,7 +111,7 @@ export default function LivePage({ info, steps, rest, word, shops, soldItems, so
 
   // ② 会場にいる方へ
   const sells = !!items.goods && !(shops.length && shops.every(isPickup)), selling = sells && soldOk;
-  const asks: string[] = !live || v !== phase ? [] : [...ASKS[v].filter((t) => (t === 'goods' ? !!items.goods : t === 'gate' ? !!items.gate : t === 'sold' ? selling : t === 'wait' ? !!items.goods : t === 'start' ? startOn : going && shows.length > 0)), ...[...homes].reverse()];
+  const asks: string[] = !live || v !== phase ? [] : [...ASKS[v].filter((t) => (t === 'goods' ? !!items.goods : t === 'gate' ? !!items.gate : t === 'sold' ? selling : t === 'start' ? startOn : going && shows.length > 0)), ...[...homes].reverse()];
   const doneAt = (t: string) => { const at = told[t]; return !!at && (!/^(goods|gate|q:)/.test(t) || now - at < ASK_AGAIN); }; // 列・混雑は、5分たったらまた聞く
   // 始まってすぐ（40分）は開演の遅れを先に。見ている途中で変わらないよう、段階が変わったときだけ決める
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -131,12 +131,11 @@ export default function LivePage({ info, steps, rest, word, shops, soldItems, so
     return () => removeEventListener(ASKED, on);
   }, [skew]);
   const endGot = going && show ? endOf(list, show) : null;
-  const label = (t: string) => (t === 'goods' ? (sells ? 'グッズの列' : '受け取りの列') : t === 'gate' ? '入場の列' : t === 'sold' ? '売り切れ' : t === 'wait' ? '並んだ時間' : t === 'start' ? name('start') : t === 'end' ? '終わった時間' : hname(t));
-  const quest = (t: string) => (t === 'sold' ? '売り切れていた商品は？' : t === 'wait' ? 'グッズは、何分くらい並んだ？' : t === 'start' ? '何分遅れで始まった？' : t === 'end' ? (endGot ? `${hmOf(endGot.at)}ごろで合っている？` : '何時ごろ終わった？') : t === OUT_SHOP ? '出口は、いまどう？' : `${label(t)}は、いまどう？`);
+  const label = (t: string) => (t === 'goods' ? (sells ? 'グッズの列' : '受け取りの列') : t === 'gate' ? '入場の列' : t === 'sold' ? '売り切れ' : t === 'start' ? name('start') : t === 'end' ? '終わった時間' : hname(t));
+  const quest = (t: string) => (t === 'sold' ? '売り切れはありましたか？' : t === 'start' ? '何分遅れで始まりましたか？' : t === 'end' ? (endGot ? `${hmOf(endGot.at)}ごろで合っていますか？` : '何時ごろ終わりましたか？') : t === OUT_SHOP ? '出口は、いまどうですか？' : `${label(t)}は、いまどうですか？`);
   // 投稿したくなる一言。数・時刻は実際のものだけ
   const nudge = (t: string) => {
     if (t === 'sold') return sold.length ? 'ほかにも見かけたら教えてください' : 'これから買う人が、いちばん知りたい情報です';
-    if (t === 'wait') return '買えた人へ。次に並ぶ人の目安になります';
     if (t === 'end') return '迎えに来る人・次の公演の人の役に立ちます';
     const r = rows.find((x) => x.id === t)?.s, last = list.filter((x) => (t === 'start' ? x.shop === 'q:start' : t === 'goods' ? !/^(q|lk):/.test(x.shop) && !x.item && x.value !== 'soldout' : t === OUT_SHOP ? x.shop.startsWith(OUT_SHOP) : x.shop === (t === 'gate' ? 'q:gate' : t))).reduce((m, x) => Math.max(m, x.created_at), 0);
     return !last ? 'まだ投稿がありません。最初の1人になりませんか？' : now - last < 600_000 && r?.pill ? `いまは「${r.pill}」。見たままを教えてください` : `最後の投稿は${relTime(last, now)}。いまも同じですか？`;
@@ -144,7 +143,7 @@ export default function LivePage({ info, steps, rest, word, shops, soldItems, so
   const gi = nextShow ? shows.indexOf(nextShow) : -1, canOpen = live && !!nextShow && now >= openFrom(nextShow.start, times.opens[gi] ?? 0);
 
   const step = (p: Phase, icon: string, label: string) => <button type="button" aria-pressed={v === p} aria-current={info.on && phase === p ? 'step' : undefined} onClick={() => { setView(p === phase ? null : p); setOpen({}); }}><span aria-hidden>{icon}</span> {label}{info.on && phase === p && <i>いま</i>}</button>;
-  const later = !info.on || info.home.some(([a]) => a > now), timeCard = shows.length > 0 && v !== 'home' && <DayTimes shows={shows} {...times} past={ends.past} list={list} now={now} word={word} on={live} />;
+  const later = !info.on || info.home.some(([a]) => a > now), timeCard = shows.length > 0 && v !== 'home' && <DayTimes event={ends.event} shows={shows} {...times} past={ends.past} list={list} now={now} word={word} on={live} />;
   const detail = (k: Key) => {
     const i = more.indexOf(k), s = k === 'live' ? null : state(k), up = !!open[k];
     return (
@@ -175,11 +174,10 @@ export default function LivePage({ info, steps, rest, word, shops, soldItems, so
       <section className="aq" id="ask" aria-label="会場にいる方へ" hidden={!asks.length}>
         <div className="aq-h"><h2><span aria-hidden>📣</span> 会場にいる方へ</h2><small>{seen > 0 ? `きょう ${seen.toLocaleString()}人が見ました` : '登録不要・押すだけ'}</small></div>
         {asks.length > 1 && <div className="aq-t" ref={tabs} role="group" aria-label="教えること">{asks.map((t) => <button key={t} type="button" aria-pressed={t0 === t} onClick={() => setTopic(t)}>{doneAt(t) && '✅ '}{label(t)}</button>)}</div>}
-        {allDone ? <p className="aq-ok" role="status">🎉 ぜんぶ教えてくれて、ありがとう！</p> : null}
-        {t0 && <><h3>{quest(t0)}</h3><p className="aq-n">{nudge(t0)}</p></>}
-        {['goods', 'gate', 'sold', 'wait', 'start', 'end', ...homeShops].map((t) => <div key={t} id={slotId(t)} className={`aq-b${t === 'sold' ? ' sold' : ''}`} hidden={t !== t0} />)}
+        {allDone ? <p className="aq-ok" role="status">🎉 ぜんぶ教えていただき、ありがとうございます！</p> : null}
+        {t0 && <><h3>{(quest(t0).match(/[^、]+、?/g) ?? []).map((x) => <span key={x}>{x}</span>)}</h3><p className="aq-n">{nudge(t0)}</p></>}
+        {['goods', 'gate', 'sold', 'start', 'end', ...homeShops].map((t) => <div key={t} id={slotId(t)} className={`aq-b${t === 'sold' ? ' sold' : ''}`} hidden={t !== t0} />)}
       </section>
-      <AskSlot to="wait"><LiveAsk kind="wait" eventId={ends.eventId} event={ends.event} word={word} onPosted={add} /></AskSlot>
       {startOn && show && <AskSlot to="start"><LiveAsk key={show.start} kind="start" eventId={ends.eventId} event={ends.event} word={word} late={(now - show.start) / 60_000} onPosted={add} /></AskSlot>}
       {canOpen && <AskSlot to="gate"><LiveAsk key={nextShow!.start} kind="open" eventId={ends.eventId} event={ends.event} word={word} onPosted={add} /></AskSlot>}
       <div hidden={v !== 'home' || going}>{items.home}</div>

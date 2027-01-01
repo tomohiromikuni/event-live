@@ -51,7 +51,7 @@ export default function EndCard({ eventId, event, word, shows, past, radar, list
       {!ask && rows.every((x) => !x.got && !x.s.official) && <p className="ed-p">{p ? '来場者の投稿です。日によって変わります' : `公式の${fin}時刻は未確認です。終わるころ、来場者の投稿で出ます`}</p>}
       {radar && !ask && rows.some((x) => !x.got) && <a className="ed-x" href={radar.url} target="_blank" rel="noopener noreferrer"><span><b>{radar.name}の過去の終演時刻を見る</b><small>ファン向けサイト「終演レーダー」（非公式）へ</small></span><i aria-hidden>↗</i></a>}
       <AskSlot to="end">{ask && <div className="ed-a">
-        <p className="ed-q">{mine ? '時刻を直す' : base ? `${hmOf(base)}ごろで合っていますか？` : `${word}が終わったのは、何時ごろ？`}</p>
+        <p className="ed-q">{mine ? '時刻を直す' : base ? `${hmOf(base)}ごろで合っていますか？` : `${word}が終わったのは、何時ごろですか？`}</p>
         {!mine && base > 0 && <p className="ed-p">ちがうときは、時刻を直してください</p>}
         <div><select aria-label="終わった時刻" value={sel} onChange={(ev) => setPick(Number(ev.target.value))}>{times.map((t) => <option key={t} value={t}>{hmOf(t)}</option>)}</select>
           <button type="button" disabled={busy} onClick={() => void send(sel)}>{!mine && base === sel ? '合っている' : 'この時刻で投稿'}</button></div>
