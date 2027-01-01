@@ -4,6 +4,8 @@ import { levelColor, relTime } from '@/lib/freshness';
 import { fmtRange } from '@/lib/dates';
 import { iconSvg } from '@/lib/icons';
 import { UNOFFICIAL } from '@/lib/site';
+import { hallPage } from '@/lib/hall';
+import { ogLive } from '@/lib/ogLive';
 
 /**
  * イベントごとの SNS 共有画像（1200×630）。
@@ -19,6 +21,8 @@ const YELLOW = '#ffd23f';
 const CREAM = '#fff6e6';
 const MUTED = '#4a4560';
 const BUBBLE = 'M22 8h66a16 16 0 0 1 16 16v38a16 16 0 0 1-16 16H48L26 96V78h-4A16 16 0 0 1 6 62V24A16 16 0 0 1 22 8z';
+
+const MARK = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 110 104"><path d="${BUBBLE}" fill="${INK}" transform="translate(5 5)"/><path d="${BUBBLE}" fill="${YELLOW}" stroke="${INK}" stroke-width="6" stroke-linejoin="round"/><circle cx="40" cy="43" r="11" fill="${PINK}" stroke="${INK}" stroke-width="5"/><path d="M62 30a18 18 0 0 1 0 26M76 22a30 30 0 0 1 0 42" fill="none" stroke="${INK}" stroke-width="6" stroke-linecap="round"/></svg>`;
 
 async function loadFont(text: string, weight: number): Promise<ArrayBuffer | null> {
   try {
@@ -43,6 +47,17 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
   const slug = (await params).slug;
   const e = await getEventBySlug(slug) ?? await redirectedSlug(slug).then((s) => (s ? getEventBySlug(s) : undefined));
   if (!e || !e.published) return Response.redirect(fallback, 302);
+
+  // ライブ・公演は、出演者の名前を大きく入れた絵（案A・v33.4）。試合・祭りなどは今までの形
+  if (e.genre_slug !== 'sports' && hallPage(e) && !e.is_sample) {
+    const o = ogLive(e), [font, bg] = await Promise.all([
+      loadFont(o.text, 900),
+      fetch(new URL(o.bg, req.url)).then(async (r) => (r.ok ? `data:image/jpeg;base64,${Buffer.from(await r.arrayBuffer()).toString('base64')}` : '')).catch(() => ''),
+    ]);
+    if (!font) return Response.redirect(fallback, 302);
+    return new ImageResponse(o.render(bg, svgData(MARK)), { width: 1200, height: 630, fonts: [{ name: 'Rounded', data: font, weight: 900, style: 'normal' }],
+      headers: { 'Cache-Control': 'public, max-age=600, s-maxage=3600, stale-while-revalidate=86400' } });
+  }
 
   const name = e.name;
   // 時間が長い（日ごとにちがうなど）ときは日付だけ。1行に入らないとイベント名の場所が無くなる（2026-12-27 修正）
@@ -70,7 +85,6 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
   // 1行あたり約 990px。名前の長さで文字サイズを決め、最大2行に収める
   const nameSize = live.length ? (name.length <= 14 ? 62 : name.length <= 18 ? 52 : name.length <= 50 ? 37 : 32) : name.length <= 14 ? 70 : name.length <= 17 ? 58 : name.length <= 34 ? 50 : 42;
   const genreIcon = iconSvg('genre', e.genre_slug, 30, 2.4)?.replace('currentColor', '#ffffff');
-  const mark = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 110 104"><path d="${BUBBLE}" fill="${INK}" transform="translate(5 5)"/><path d="${BUBBLE}" fill="${YELLOW}" stroke="${INK}" stroke-width="6" stroke-linejoin="round"/><circle cx="40" cy="43" r="11" fill="${PINK}" stroke="${INK}" stroke-width="5"/><path d="M62 30a18 18 0 0 1 0 26M76 22a30 30 0 0 1 0 42" fill="none" stroke="${INK}" stroke-width="6" stroke-linecap="round"/></svg>`;
   const pin = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="${MUTED}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/></svg>`;
   const cal = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="${MUTED}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>`;
 
@@ -87,7 +101,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
 
         {/* ロゴ */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-          <img src={svgData(mark)} width={70} height={66} alt="" />
+          <img src={svgData(MARK)} width={70} height={66} alt="" />
           <div style={{ fontSize: 44, fontWeight: 900 }}>EVENOW</div>
           <div style={{ fontSize: 22, fontWeight: 900, color: MUTED, marginLeft: 6 }}>イベナウ！</div>
         </div>

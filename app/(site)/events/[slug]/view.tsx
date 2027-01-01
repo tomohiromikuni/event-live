@@ -133,7 +133,8 @@ export async function eventMetadata(slug: string, lang: Lang): Promise<Metadata>
   const description = eventDescription(e, facts, topics);
   // 現地の新しい投稿があるときは「いまの状況」入りの共有画像（URLを10分ごとに変えて、X・LINE の古い画像の使い回しを避ける）。無ければ写真か、名前入りの画像
   const fresh = (latest[e.id]?.length ?? 0) > 0;
-  const ogImg = fresh ? { url: `/og/${e.slug}?t=${Math.floor(Date.now() / 600_000)}`, width: 1200, height: 630, alt: title } : e.image_url;
+  // ライブ・公演はいつも名前入りの絵（v33.4・v=a は前の絵の使い回しを避けるため）
+  const ogImg = e.genre_slug !== 'sports' && hallPage(e) ? { url: `/og/${e.slug}?v=a`, width: 1200, height: 630, alt: title } : fresh ? { url: `/og/${e.slug}?t=${Math.floor(Date.now() / 600_000)}`, width: 1200, height: 630, alt: title } : e.image_url;
   return {
     title, description,
     alternates: { canonical: `/events/${e.slug}`, languages },
@@ -439,7 +440,7 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
   const lockerCard = goods && !!lockers?.places.length && <LockerCard eventId={e.id} floor={lockers.floor} places={lockers.places} info={lockers.info} src={lockers.src} share={share} initial={goods} serverNow={nowMs} open={postable} />;
   // 下の一覧の「コインロッカー」「グッズ売り場の場所」（運営者の依頼 2027-01-01・v33.2）
   const lk = lockers ?? (hall ? lockersOf(hallE) : undefined); // 館内図がまだ入っていない新しいページでも、公式で分かる場所は出す
-  const places = hall && lang === 'ja' && !e.is_sample, goodsPlaces = goodsOn ? goodsShops(e.goods_shops).filter((s) => !isPickup(s) && !/^当日/.test(s) && !(e.venue_name ?? '').includes(s)) : [];
+  const places = hall && lang === 'ja' && !e.is_sample, goodsPlaces = goodsOn ? goodsShops(e.goods_shops).filter((s) => !isPickup(s) && !/^当日/.test(s) && !(e.venue_name ?? '').includes(s) && !/アプリ|\bApp\b|通販|オンライン/i.test(s) && !/^(物販|グッズ)(特設)?(ブース|売り?場|会場|コーナー|販売所?)$/.test(s)) : [];
   // ライブ・試合のページは「会場の情報」と「そのほか」の2枚に分ける（運営者の依頼 2027-01-01・v33.3）
   const infoRows = (<>
         {/* ライブ・試合のページ：下の情報はここに1行ずつ（v25.5） */}
