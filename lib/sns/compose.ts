@@ -1,10 +1,11 @@
 import { goodsShops, goodsTags, hasGoods, isPickup, sameAct } from '../goods';
 import { queueFor } from '../queues';
-import { gateWindows, noShow, showTimes } from '../gateFirst';
+import { gateWindows, noShow, showTimes, startsSoon } from '../gateFirst';
+import { RUSH_FIRST, shrineRank } from '../indexRank';
 import { homeNow, phaseAt } from '../livePhase';
 import { floorsOff } from '../venueFloor';
 import { floorOf, hallPage, isHallGenre, lockersOf } from '../hall';
-import { homeShops, homeWindowsOf } from '../homeward';
+import { homeShops, homeWindowsOf, isOver } from '../homeward';
 import { isLockerShop, lockerName } from '../lockers';
 import { withSex } from '../toiletSex';
 import { isDayOff } from '../holidays';
@@ -297,12 +298,8 @@ export const draftsFor = (day: string) => (isDayOff(day) ? 5 : 2);
  * X の無料アカウントは1日50件まで（2026年5月〜・30分ごとの小分けの制限もある）なので、現地の投稿などの分に10件残す
  */
 export const DAY_CAP = 40;
-/** 大晦日と元日はたくさん投稿する日（運営者の依頼 2026-12-24）：40件まで。朝6時・昼11時・夕方15時の3回に分けて作り、明日からのものも朝から出す。元日は午前に人が動くので朝を多めに */
+/** 大晦日と元日はたくさん投稿する日（運営者の依頼 2026-12-24）：大晦日は今日のものを全部、元日は明日からのものも朝から */
 export const isPushDay = (day: string) => ['12-31', '01-01'].includes(day.slice(5));
-const pushTarget = (day: string, h: number) => {
-  const [am, noon] = day.slice(5) === '01-01' ? [20, 32] : [14, 27];
-  return h < 6 || h >= 21 ? 0 : h < 11 ? am : h < 15 ? noon : DAY_CAP;
-};
 const METRO_PREFS = ['東京都', '神奈川県', '埼玉県', '千葉県', '大阪府', '京都府', '兵庫県', '愛知県', '福岡県'];
 const hourJST = () => new Date(Date.now() + 9 * 3600_000).getUTCHours();
 
@@ -436,25 +433,7 @@ export async function buildDrafts(opts: { liveMinUsers: number; liveGapMin: numb
     return out;
   }
 
-  if (push) {
-    // 元日：今日のもの（年越し・除夜の鐘・初詣など）と明日からのものを、点数の高い順に決まった数まで
-    let room = pushTarget(today, h) - (DAY_CAP - capLeft);
-    if (room <= 0) return out;
-    const recent = new Set((await q<{ event_id: number }>(`SELECT event_id FROM sns_posts WHERE kind = 'today' AND created_at >= $1`, [Date.now() - 7 * 86400_000])).map((r) => r.event_id));
-    const now = (await q<Ev>(`${EV_SELECT} AND e.status = 'scheduled' AND ${notStopped('$1')} AND e.start_date <= $1 AND e.end_date >= $1
-      AND e.end_date::date - e.start_date::date <= 14`, [today])).filter((e) => !recent.has(e.id) && !done.has(e.id) && !closedOn(e.time_text, today));
-    const next = await q<Ev>(`${EV_SELECT} AND e.status = 'scheduled' AND ${notStopped('$1')} AND e.start_date = $1`, [tomorrow]);
-    const had = new Set((await q<{ dedupe_key: string }>("SELECT dedupe_key FROM sns_posts WHERE created_at >= $1 AND kind = 'pre'", [dayStart])).map((r) => r.dedupe_key).concat(preKeys));
-    const nowIds = new Set(now.map((e) => e.id));
-    for (const { e } of await scoreEvents([...now, ...next])) {
-      if (room <= 0) break;
-      const key = nowIds.has(e.id) ? `today:${e.id}:${today}` : `pre:${e.id}:${e.start_date}`;
-      if (had.has(key)) continue;
-      out.push({ event_id: e.id, kind: nowIds.has(e.id) ? 'today' : 'pre', text: nowIds.has(e.id) ? guideText(e, 'today', today, out.length) : preText(e, today, out.length, off), dedupe_key: key, snapshot: '' });
-      room--;
-    }
-    return out;
-  }
+  if (push) { await fillPool(out, today, h, dayStart, off); return out; } // 元日
 
   // 当日案内（朝）：今日から始まるもの＋何日も続く開催中のもの（14日以内・同じイベントは7日に1回）。夕方の前日案内に1件残す
   if (h >= 6 && h < 12) {
@@ -487,7 +466,89 @@ export async function buildDrafts(opts: { liveMinUsers: number; liveGapMin: numb
       if (!strong) left--;
     }
   }
+  await fillPool(out, today, h, dayStart, off);
   return out;
+}
+
+/** ドームなどで開くが、公演でも試合でもないもの（トミカ博など） */
+const EXPO_LIKE = /博 in |博（|博覧会|マルシェ|ドッグパーク/;
+/** その日の文（ライブ・試合／フェス／ふつうの行事）。終わった・休みの日は null */
+const dayText = (e: Ev, today: string, n: number, off: Set<string>) => againText(e, today, Date.now(), off)?.(n) ?? null;
+const HATSU = /初詣|初もうで/;
+/** 年越しの行事は、元日の朝にはもう終わっている（初詣・今日も時刻の書かれた公演は残す） */
+const overForX = (e: Ev, today: string) => isOver({ ...e, venue_name: e.venue_name ?? '' })
+  || (today.slice(5) === '01-01' && e.start_date < today && e.end_date <= addDays(today, 1) && /カウントダウン|COUNTDOWN|年越/i.test(e.name) && !HATSU.test(e.name) && !showTimes(e.time_text ?? '', today).start.some((m) => m >= 360));
+
+/**
+ * 運営者が自分で選ぶための下書きを、1日60件まで足す（運営者の依頼 2027-01-01・v28.8：まず出す20件＋自分で選ぶ30件）。点数の高い順。
+ * 今日のもの（期間14日以内）と、明日からのもの（元日は朝から・ほかの日は15時から）。7日に1回の決まりは、ライブ・試合と三が日の初詣には使わない
+ */
+export const POOL = 60;
+async function fillPool(out: Draft[], today: string, h: number, dayStart: number, off: Set<string>) {
+  if (h < 6 || h >= 21) return;
+  const tomorrow = addDays(today, 1), sanga = today.slice(5) <= '01-03';
+  const made = await q<{ event_id: number; kind: string; dedupe_key: string }>("SELECT event_id, kind, dedupe_key FROM sns_posts WHERE created_at >= $1 AND kind IN ('pre', 'today', 'new')", [dayStart]);
+  const mine = [...made, ...out.filter((d) => d.kind === 'pre' || d.kind === 'today')];
+  let room = (h < 11 ? 30 : h < 15 ? 45 : POOL) - mine.length;
+  if (room <= 0) return;
+  const had = new Set(mine.map((d) => d.event_id));
+  const recent = new Set((await q<{ event_id: number }>("SELECT event_id FROM sns_posts WHERE kind = 'today' AND created_at >= $1", [Date.now() - 7 * 86400_000])).map((r) => r.event_id));
+  const now = (await q<Ev>(`${EV_SELECT} AND e.status = 'scheduled' AND ${notStopped('$1')} AND e.start_date <= $1 AND e.end_date >= $1
+    AND e.end_date::date - e.start_date::date <= 14`, [today])).filter((e) => !had.has(e.id) && !overForX(e, today)
+      && (!recent.has(e.id) || (sanga && HATSU.test(e.name)) || hallPage({ ...e, venue_name: e.venue_name ?? '' })));
+  const next = isPushDay(today) || h >= 15 ? (await q<Ev>(`${EV_SELECT} AND e.status = 'scheduled' AND ${notStopped('$1')} AND e.start_date = $1`, [tomorrow])).filter((e) => !had.has(e.id)) : [];
+  const nowIds = new Set(now.map((e) => e.id));
+  for (const { e } of await scoreEvents([...now, ...next])) {
+    if (room <= 0) break;
+    const isNow = nowIds.has(e.id), text = isNow ? dayText(e, today, out.length, off) : preText(e, today, out.length, off);
+    if (!text) continue;
+    out.push({ event_id: e.id, kind: isNow ? 'today' : 'pre', text, dedupe_key: isNow ? `today:${e.id}:${today}` : `pre:${e.id}:${e.start_date}`, snapshot: '' });
+    room--;
+  }
+}
+
+/** X の無料アカウントで1日に出せる数と、スマホの管理ページで「まず出す」数（運営者の依頼 2027-01-01） */
+export const X_DAY = 50, X_MUST = 20;
+/**
+ * 下書きを「いま出すべき順」に並べる（現地の投稿は別の枠なので入れない）。点数が大きいほど先。
+ * 中止・延期 ＞ 終わるころ・入場1時間前・もうすぐ始まる（時間が決まっている）＞ 今日のライブ・試合 ＞ 駅伝など日にちの決まった行事 ＞ 三が日の有名な寺社 ＞ 明日のライブ・試合（夕方から上へ）＞ ほか（大型・都市・閲覧の多い順）。
+ * 文はいまの段階に合わせて作り直す（開演をすぎたのに「本日○時開演」と出さない）。もう終わったものは外す。
+ */
+export async function rankDrafts(nowMs = Date.now()): Promise<Map<number, { score: number; timely: boolean; text: string }>> {
+  const today = todayJST(nowMs), h = new Date(nowMs + 9 * 3600_000).getUTCHours(), t0 = Date.parse(`${today}T00:00:00+09:00`), res = new Map<number, { score: number; timely: boolean; text: string }>();
+  const rows = await q<{ id: number; event_id: number; kind: SnsKind; text: string }>(`SELECT id, event_id, kind, text FROM sns_posts WHERE status = 'draft' AND kind <> 'live'
+    AND (kind NOT IN ('pre', 'today') OR created_at >= $1) AND (kind NOT IN ('gate', 'home') OR created_at >= $2)`, [t0, nowMs - 90 * 60_000]);
+  if (!rows.length) return res;
+  const ids = [...new Set(rows.map((r) => r.event_id))], evs = new Map((await q<Ev>(`${EV_SELECT} AND e.id IN (${ids.map((_, i) => `$${i + 1}`).join(', ')})`, ids)).map((e) => [e.id, e]));
+  const base = new Map((await scoreEvents([...evs.values()])).map((x) => [x.e.id, Math.min(400, x.score)]));
+  const seen = new Map((await q<{ event_id: number; v: number }>('SELECT event_id, views::int AS v FROM event_views WHERE day = $1', [today])).map((r) => [r.event_id, r.v])); // きょうよく見られているものを少し上へ
+  const posted = new Set((await q<{ event_id: number }>("SELECT event_id FROM sns_posts WHERE status = 'posted' AND posted_at >= $1", [t0])).map((r) => r.event_id));
+  const off = await floorsOff(q).catch(() => new Set<string>()), timed = new Set(rows.filter((r) => r.kind === 'gate' || r.kind === 'home').map((r) => r.event_id));
+  for (const r of rows) {
+    const e = evs.get(r.event_id);
+    if (!e) continue;
+    const hall = hallPage({ ...e, venue_name: e.venue_name ?? '' }) && !EXPO_LIKE.test(e.name), shrine = shrineRank(e.name), fixed = RUSH_FIRST.test(e.name) && !HATSU.test(e.name);
+    let score = base.get(e.id) ?? 0, text = r.text, timely = false;
+    if (r.kind === 'status') { score = 1000; timely = true; }
+    else if (r.kind === 'home') { score = 950; timely = true; }
+    else if (r.kind === 'gate') { score = 920; timely = true; }
+    else if (r.kind === 'pre') score = hall ? (h >= 15 ? 720 : 560) : fixed ? (h >= 15 ? 715 : 650) : Math.max(0, score - 40);
+    else {
+      if (r.kind === 'today') {
+        if (overForX(e, today) || timed.has(e.id)) continue; // 入場1時間前・終わるころの下書きがあるときは、そちらだけ
+        const t = againText(e, today, nowMs, off); // もう終わったものは出さない
+        if (!t) continue;
+        if (hall) text = t(r.id);
+      }
+      if (startsSoon(e, nowMs)) { score = 900; timely = true; }
+      else if (hall) score = 700;
+      else if (fixed) score = h < 14 ? 690 : 380; // 駅伝などは昼すぎに終わる
+      else if (today.slice(5) <= '01-03' && shrine < 99) score = (h < 17 ? 640 : 420) - shrine * 2;
+      if (posted.has(e.id)) score -= 300;
+    }
+    res.set(r.id, { score: score + Math.min(9, (base.get(e.id) ?? 0) / 45) + Math.min(30, (seen.get(e.id) ?? 0) / 5), timely, text });
+  }
+  return res;
 }
 
 /** 文の書き方を変えたら上げる：まだ出していない今日の案内の下書きを、新しい文に1回だけ書きかえる */
@@ -616,7 +677,7 @@ function againText(e: Ev, today: string, nowMs: number, off: Set<string>): ((n: 
     const g = gateTime(e, today); // 開場をすぎたら「○時開場」とは書かない
     if (p !== 'show') return (n) => gateText(e, today, g && g.at > nowMs ? g.open : '', n);
     const f = floorOf(v), see = ([f && !off.has(f.key) && 'トイレ列', hasGoods(v) && 'グッズ列'].filter(Boolean).join('や') || '会場') + 'の混雑状況';
-    return (n) => together(e, turn(today, n, 6), { when: `ただいま${e.genre_slug === 'sports' ? '試合中' : '公演中'}！`, to: 'いま会場にいる方へ。', see, tell: '並んだら', tags: goodsTags(v) });
+    return (n) => together(e, turn(today, n, 6), { when: `ただいま${EXPO_LIKE.test(e.name) ? '開催中' : e.genre_slug === 'sports' ? '試合中' : '公演中'}！`, to: 'いま会場にいる方へ。', see, tell: '並んだら', tags: goodsTags(v) });
   }
   if (end.length && nowMs > Date.parse(`${today}T00:00:00+09:00`) + Math.max(...end) * 60_000) return null;
   return isFest(e, today) ? (n) => festText(e, today, n) : (n) => guideText(e, 'today', today, n);

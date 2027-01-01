@@ -3,7 +3,7 @@ import { one, q } from '@/lib/db';
 import { addDays, todayJST } from '@/lib/dates';
 import { pendingCounts } from '@/lib/admin-data';
 import { collectProblems, collectSupply } from '@/lib/collectHealth';
-import { getSetting } from '@/lib/collect/run';
+import { getSetting, setSetting } from '@/lib/collect/run';
 import MHead from './MHead';
 import FloorSwitch from '../FloorSwitch';
 import { sweepProgress, sweepStatus } from '@/lib/collect/sweep';
@@ -14,7 +14,7 @@ import { XPostLink } from '@/components/admin/XPostLink';
 import StoryButton from '@/components/admin/StoryButton';
 import { STORY_COLS, storyOf, type StoryRow } from '@/lib/sns/story';
 import { showTimes, startsSoon } from '@/lib/gateFirst';
-import { closedOn, gatePlan, homePlan, hotAgain, rewordDrafts, isPushDay, KIND_LABEL } from '@/lib/sns/compose';
+import { closedOn, gatePlan, homePlan, hotAgain, rewordDrafts, KIND_LABEL, rankDrafts, X_DAY, X_MUST } from '@/lib/sns/compose';
 import { BubbleMark } from '@/components/Logo';
 import { GscSummary, indexRequestState, SC_HOME } from '../IndexRequests';
 import MIndexList from './MIndexRow';
@@ -83,7 +83,7 @@ export default async function AdminMobile() {
     WHERE p.status = 'draft' AND p.kind = 'live' ORDER BY p.created_at DESC LIMIT 5`).catch(() => []);
   // 本日の X 投稿（当日案内・前日案内・中止など＝現地の投稿以外の下書き。運営者の依頼 2026-12：閲覧数の上に）
   const xRows = await q<StoryRow & { id: number }>(`SELECT p.id, p.text, p.kind, ${STORY_COLS} FROM sns_posts p JOIN events e ON e.id = p.event_id JOIN genres g ON g.id = e.genre_id
-    WHERE p.status = 'draft' AND p.kind <> 'live' ORDER BY CASE p.kind WHEN 'status' THEN 0 WHEN 'home' THEN 1 WHEN 'gate' THEN 1 WHEN 'pre' THEN CASE WHEN g.slug IN ('music', 'sports') THEN 2 ELSE 4 END WHEN 'today' THEN 3 ELSE 4 END, p.created_at, p.id LIMIT 120`).catch(() => []);
+    WHERE p.status = 'draft' AND p.kind <> 'live' ORDER BY CASE p.kind WHEN 'status' THEN 0 WHEN 'home' THEN 1 WHEN 'gate' THEN 1 WHEN 'pre' THEN CASE WHEN g.slug IN ('music', 'sports') THEN 2 ELSE 4 END WHEN 'today' THEN 3 ELSE 4 END, p.created_at, p.id LIMIT 200`).catch(() => []);
   const hm = (t: number) => new Date(t + 9 * 3600e3).toISOString().slice(11, 16).replace(/^0/, '');
   // 本日のインスタ（運営者の依頼 2026-12-31）：X に出す前のものも、出したものも全部。これから始まるライブ・試合を早い順に先に、明日のものは後ろに
   const igRows = (await q<StoryRow & { id: number }>(`SELECT p.id, p.text, p.kind, ${STORY_COLS} FROM sns_posts p JOIN events e ON e.id = p.event_id JOIN genres g ON g.id = e.genre_id
@@ -98,12 +98,33 @@ export default async function AdminMobile() {
   const ig = (d: StoryRow & { id: number }) => { const s = storyOf(d, today); return s && <StoryButton id={`live${d.id}`} story={s} />; };
   // 1時間以内に始まるものは赤くして、いちばん上に（運営者の依頼 2026-12-31）
   const xAll = xRows.map((d) => ({ ...d, soon: d.kind === 'status' || d.kind === 'home' || d.status !== 'scheduled' || closedOn(d.time_text, today) ? null : startsSoon(d) }));
-  const xDrafts = [...xAll.filter((d) => d.soon).sort((a, b) => a.soon! - b.soon!), ...xAll.filter((d) => !d.soon)];
+  const xPosted = (await q<{ n: number }>("SELECT COUNT(*)::int AS n FROM sns_posts WHERE status = 'posted' AND posted_at >= $1", [todayMs]).catch(() => [{ n: 0 }]))[0]?.n ?? 0;
+  // まず出す20件と、自分で選ぶ分（運営者の依頼 2027-01-01）：いま大事な順。時間の決まっているもの（入場1時間前・終わるころなど）は20件を超えても必ず上に
+  const rank = await rankDrafts().catch(() => null);
+  const xDrafts = xAll.filter((d) => !rank || rank.has(d.id)).map((d) => ({ ...d, text: rank?.get(d.id)?.text ?? d.text, timely: !!d.soon || !!rank?.get(d.id)?.timely }))
+    .sort((a, b) => (rank ? rank.get(b.id)!.score - rank.get(a.id)!.score : 0) || (a.soon ?? Infinity) - (b.soon ?? Infinity) || a.id - b.id);
+  const mustSaved = (await getSetting('x_must', '')).split(':'), mustIds = new Set(mustSaved[0] === today ? (mustSaved[1] ?? '').split(',').filter(Boolean).map(Number) : []);
+  const mustDone = mustIds.size ? (await q<{ n: number }>(`SELECT COUNT(*)::int AS n FROM sns_posts WHERE status = 'posted' AND posted_at >= $1 AND id IN (${[...mustIds].join(',')})`, [todayMs]))[0]?.n ?? 0 : 0;
+  const xMust = xDrafts.filter((d, i) => d.timely || i < Math.min(X_MUST - mustDone, Math.max(0, X_DAY - xPosted))), xRest = xDrafts.filter((d) => !xMust.includes(d));
+  if (xMust.some((d) => !mustIds.has(d.id))) await setSetting('x_must', `${today}:${[...mustIds, ...xMust.map((d) => d.id).filter((i) => !mustIds.has(i))].join(',')}`);
   // これからできる「入場1時間前」の投稿（いつ見ればよいか分かるように・2026-12-29）
   const gates = (await gatePlan(today).catch(() => [])).filter((g) => g.at - Date.now() > 75 * 60_000);
   const homes = (await homePlan(today).catch(() => [])).filter((g) => g.at - Date.now() > 10 * 60_000); // これからできる「終わるころ」の投稿（2026-12-31）
   const again = await hotAgain().catch(() => []); // よく見られているものを、もう一度 X に（運営者の依頼 2026-12-31）
-  const xPosted = (await q<{ n: number }>("SELECT COUNT(*)::int AS n FROM sns_posts WHERE status = 'posted' AND posted_at >= $1", [todayMs]).catch(() => [{ n: 0 }]))[0]?.n ?? 0;
+  const xRow = (d: (typeof xDrafts)[number]) => (
+          <div key={d.id} className={`am-xrow${d.soon ? ' soon' : ''}`}>
+            {d.soon && <div className="am-xsoon">⏰ {hm(d.soon)}開始・あと{Math.max(1, Math.ceil((d.soon - Date.now()) / 60_000))}分</div>}
+            <details className="am-xd">
+              <summary><span className="am-kind">{KIND_LABEL[d.kind] ?? d.kind}</span><span className="am-xname">{d.name}</span></summary>
+              <p className="am-live-text">{d.text}</p>
+            </details>
+            <div className="am-xacts">
+              <XPostLink id={d.id} text={d.text} className="am-xbtn">X で投稿</XPostLink>
+              <form action={liveDone}><input type="hidden" name="id" value={d.id} /><input type="hidden" name="to" value="canceled" /><button className="am-xmini am-mini-ghost" title="出さない">×</button></form>
+            </div>
+          </div>
+        );
+  const xLeft = Math.max(0, X_DAY - xPosted);
   const num = (n: number) => n.toLocaleString('ja-JP');
   const lastLine = lastCollect.length > 110 ? `${lastCollect.slice(0, 110)}…` : lastCollect;
 
@@ -142,7 +163,11 @@ export default async function AdminMobile() {
       <section className="am-card am-xday">
         <div className="am-xhead"><span className="am-label">📣 本日の投稿（X）</span><span className="am-xcount">{xDrafts.length ? `${xDrafts.length}件` : 'なし'}{xPosted > 0 && <small>・済 {xPosted}</small>}</span></div>
         {xDrafts.length === 0 && <p className="am-sub">朝6時・夕方15時ごろに自動でできます</p>}
-        {(isPushDay(today) || xDrafts.length > 10) && <p className="am-sub">X の無料アカウントは1日50件までです。30分に4〜5件ずつがおすすめです{today.slice(5) === '12-31' ? '（今日開催のものを、大きい順に全部出しています）' : isPushDay(today) ? '（今日は朝6時・昼11時・夕方15時に増えます）' : ''}</p>}
+        <p className="am-xquota">きょうは <b>あと{xLeft}件</b> 出せます<small>（X の上限は1日{X_DAY}件・出した {xPosted}件）</small></p>
+        {xLeft === 0 && <p className="am-sub">今日の分はここまでです。続きは明日どうぞ</p>}
+        {xMust.length > 0 && <><p className="am-xsec must">⭐ まず出す {xMust.length}件<small>上から順に・30分に5件まで</small></p>{xMust.map(xRow)}</>}
+        {xMust.length === 0 && mustDone > 0 && <p className="am-xsec must">✅ まず出す分は、ぜんぶ出しました</p>}
+        {xRest.length > 0 && <details className="am-xrest"><summary>✋ 自分で選ぶ（候補 {xRest.length}件）</summary><p className="am-sub">{Math.max(0, xLeft - xMust.length) ? `この中から、あと${Math.min(xRest.length, xLeft - xMust.length)}件まで出せます` : '上の分で、今日の上限になります'}</p>{xRest.map(xRow)}</details>}
         {gates.length > 0 && <details className="am-gates"><summary>⏰ 入場1時間前の投稿：つぎは {hm(gates[0].at - 60 * 60e3)}ごろ（のこり{gates.length}件）</summary><ul>{gates.map((g) => <li key={g.e.id}><b>{hm(g.at - 60 * 60e3)}ごろ</b> {g.e.name}</li>)}</ul></details>}
         {homes.length > 0 && <details className="am-gates"><summary>🚶 終わるころの投稿：つぎは {hm(homes[0].at)}ごろ（のこり{homes.length}件）</summary><ul>{homes.map((g) => <li key={`${g.e.id}-${g.at}`}><b>{hm(g.at)}ごろ</b> {g.e.name}</li>)}</ul></details>}
         {again.length > 0 && <div className="am-again">
@@ -152,19 +177,6 @@ export default async function AdminMobile() {
             <div className="am-xacts"><XPostLink event={a.id} again text={a.text} className="am-xbtn">もう一度 X で投稿</XPostLink><small className="am-again-l">前回 {hm(a.last)}</small></div>
           </div>)}
         </div>}
-        {xDrafts.map((d) => (
-          <div key={d.id} className={`am-xrow${d.soon ? ' soon' : ''}`}>
-            {d.soon && <div className="am-xsoon">⏰ {hm(d.soon)}開始・あと{Math.max(1, Math.ceil((d.soon - Date.now()) / 60_000))}分</div>}
-            <details className="am-xd">
-              <summary><span className="am-kind">{KIND_LABEL[d.kind] ?? d.kind}</span><span className="am-xname">{d.name}</span></summary>
-              <p className="am-live-text">{d.text}</p>
-            </details>
-            <div className="am-xacts">
-              <XPostLink id={d.id} text={d.text} className="am-xbtn">X で投稿</XPostLink>
-              <form action={liveDone}><input type="hidden" name="id" value={d.id} /><input type="hidden" name="to" value="canceled" /><button className="am-xmini am-mini-ghost" title="出さない">×</button></form>
-            </div>
-          </div>
-        ))}
       </section>
 
       {gsc && (gsc.rows.length > 0 || gsc.doneToday > 0 || gsc.check.state !== 'none') && <section className="am-card am-xday">
