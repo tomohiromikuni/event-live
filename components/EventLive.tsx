@@ -1,5 +1,5 @@
 'use client';
-import Ico, { IcoText } from '@/components/Ico';
+import Ico, { IcoText, LineIco } from '@/components/Ico';
 import { askFirst } from './FirstPost';
 import { Confetti, useSwipeClose } from './sheetBits';
 import { cleanNote } from '@/lib/noteClean';
@@ -1154,14 +1154,14 @@ export default function EventLive(p: Props) {
                     <div className="sheet-now"><span className="sn-l">{selSplit && <SexMark sex={toiletSex === 'male' ? 'm' : 'f'} lang={lang} />}{t('いま見た状況をタップ')}</span>
                       {selLatest && !selLast && <span className="sheet-now-val">{freshness(selLatest.created_at, now) === 'stale' ? '⚠️ ' : <i style={{ background: levelColor(selLatest.level) }} />}{lab(selLatest.label).split(/[・（(]/)[0]} {rel(selLatest.created_at, now)}</span>}</div>
                     {/* 信号機の帯：色だけで分かるように横一列（緑→オレンジ→赤） */}
-                    <div className="option-band" role="group" aria-label={t('あなたが見た、いまの状況は？')}>
+                    <div className={selCat.slug === 'toilet' ? 'option-band ppl' : 'option-band'} role="group" aria-label={t('あなたが見た、いまの状況は？')}>
                       {selCat.options.map((o) => {
                         const [main, ...rest] = lab(o.label).split(/[・（(]/);
                         const sub = rest.join(' ').replace(/[）)]$/, '');
                         return (
-                          <button key={o.value} className="band-btn" disabled={posting} style={{ background: levelColor(o.level) }}
+                          <button key={o.value} className="band-btn" disabled={posting} style={selCat.slug === 'toilet' ? undefined : { background: levelColor(o.level) }}
                             onClick={() => post(sel.id, o.value)}>
-                            {main}{sub && <small>{sub}</small>}
+                            {selCat.slug === 'toilet' && <LineIco v={o.value} />}{main}{sub && <small>{sub}</small>}
                           </button>
                         );
                       })}

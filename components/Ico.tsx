@@ -17,4 +17,4 @@ export default function Ico({ n }: { n: string }) {
 }
 /** 混み具合のボタンの絵（運営者が作ったもの・案B＝顔も同じ色・2027-01-01・v31.2）：1人（緑）・3人（オレンジ）・大勢（赤） */
 const LINE_W: Record<string, number> = { none: 120, some: 241, long: 333 };
-export const LineIco = ({ v }: { v: string }) => <img className="ln-i" src={`/icons/line-${v}.webp`} alt="" width={LINE_W[v]} height={120} />;
+export const LineIco = ({ v }: { v: string }) => !LINE_W[v] ? null : <img className="ln-i" src={`/icons/line-${v}.webp`} alt="" width={LINE_W[v]} height={120} />;

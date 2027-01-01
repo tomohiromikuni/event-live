@@ -2532,3 +2532,9 @@ button.gi-r { cursor: pointer; } .gi-r > i { font-style: normal; flex: none; }
 .gd-g button:has(.ln-i), .aq-b .gd-g button:has(.ln-i) { flex-direction: column; gap: 5px; padding-top: 7px; padding-bottom: 7px; }
 .gd-g .ln-i { display: block; margin: 0; height: 29px; width: auto; max-width: 100%; object-fit: contain; } @media (max-width: 360px) { .gd-g .ln-i { height: 24px; } }
 .gd-g button[aria-pressed='true'] .ln-i { filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff); }
+/* トイレの混み具合も、列と同じ人の数の絵（運営者の依頼 2027-01-01・v31.3） */
+.option-band.ppl { display: flex; gap: 8px; border: 0; background: none; box-shadow: none; overflow: visible; border-radius: 0; }
+.ppl .band-btn, .ppl .band-btn + .band-btn { border: 2.5px solid var(--ink); border-radius: 14px; box-shadow: 2px 3px 0 var(--ink); color: #1b1530; gap: 5px; padding: 8px 2px; min-height: 74px; white-space: nowrap; }
+.ppl .band-btn:nth-child(1) { background: #ecfdf3; } .ppl .band-btn:nth-child(2) { background: #fff4e5; } .ppl .band-btn:nth-child(3) { background: #ffeef0; }
+.ppl .band-btn:active { transform: translate(2px, 3px); box-shadow: none; filter: none; }
+.ppl .ln-i { display: block; height: 29px; width: auto; max-width: 100%; object-fit: contain; } @media (max-width: 360px) { .ppl .ln-i { height: 24px; } .ppl .band-btn { font-size: 14px; } }
