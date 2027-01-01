@@ -101,11 +101,11 @@ export default async function AdminMobile() {
   const xPosted = (await q<{ n: number }>("SELECT COUNT(*)::int AS n FROM sns_posts WHERE status = 'posted' AND posted_at >= $1", [todayMs]).catch(() => [{ n: 0 }]))[0]?.n ?? 0;
   // まず出す20件と、自分で選ぶ分（運営者の依頼 2027-01-01）：いま大事な順。時間の決まっているもの（入場1時間前・終わるころなど）は20件を超えても必ず上に
   const rank = await rankDrafts().catch(() => null);
-  const xDrafts = xAll.filter((d) => !rank || rank.has(d.id)).map((d) => ({ ...d, text: rank?.get(d.id)?.text ?? d.text, timely: !!d.soon || !!rank?.get(d.id)?.timely }))
+  const xDrafts = xAll.filter((d) => !rank || rank.has(d.id)).map((d) => ({ ...d, text: rank?.get(d.id)?.text ?? d.text, timely: !rank?.get(d.id)?.spare && (!!d.soon || !!rank?.get(d.id)?.timely), spare: !!rank?.get(d.id)?.spare }))
     .sort((a, b) => (rank ? rank.get(b.id)!.score - rank.get(a.id)!.score : 0) || (a.soon ?? Infinity) - (b.soon ?? Infinity) || a.id - b.id);
   const mustSaved = (await getSetting('x_must', '')).split(':'), mustIds = new Set(mustSaved[0] === today ? (mustSaved[1] ?? '').split(',').filter(Boolean).map(Number) : []);
   const mustDone = mustIds.size ? (await q<{ n: number }>(`SELECT COUNT(*)::int AS n FROM sns_posts WHERE status = 'posted' AND posted_at >= $1 AND id IN (${[...mustIds].join(',')})`, [todayMs]))[0]?.n ?? 0 : 0;
-  const xMust = xDrafts.filter((d, i) => d.timely || i < Math.min(X_MUST - mustDone, Math.max(0, X_DAY - xPosted))), xRest = xDrafts.filter((d) => !xMust.includes(d));
+  const xMust = xDrafts.filter((d, i) => d.timely || (!d.spare && i < Math.min(X_MUST - mustDone, Math.max(0, X_DAY - xPosted)))), xRest = xDrafts.filter((d) => !xMust.includes(d));
   if (xMust.some((d) => !mustIds.has(d.id))) await setSetting('x_must', `${today}:${[...mustIds, ...xMust.map((d) => d.id).filter((i) => !mustIds.has(i))].join(',')}`);
   // これからできる「入場1時間前」の投稿（いつ見ればよいか分かるように・2026-12-29）
   const gates = (await gatePlan(today).catch(() => [])).filter((g) => g.at - Date.now() > 75 * 60_000);
@@ -169,7 +169,7 @@ export default async function AdminMobile() {
         {xLeft === 0 && <p className="am-sub">今日の分はここまでです。続きは明日どうぞ</p>}
         {xMust.length > 0 && <><p className="am-xsec must">⭐ まず出す {xMust.length}件<small>上から順に・30分に5件まで</small></p>{xMust.map(xRow)}</>}
         {xMust.length === 0 && mustDone > 0 && <p className="am-xsec must">✅ まず出す分は、ぜんぶ出しました</p>}
-        {xRest.length > 0 && <details className="am-xrest"><summary>✋ 自分で選ぶ（候補 {xRest.length}件）</summary><p className="am-sub">{Math.max(0, xLeft - xMust.length) ? `この中から、あと${Math.min(xRest.length, xLeft - xMust.length)}件まで出せます` : '上の分で、今日の上限になります'}</p>{xRest.map(xRow)}</details>}
+        {xRest.length > 0 && <details className="am-xrest"><summary>✋ 自分で選ぶ（候補 {xRest.length}件）</summary><p className="am-sub">{Math.max(0, xLeft - xMust.length) ? `この中から、あと${Math.min(xRest.length, xLeft - xMust.length)}件まで出せます` : '上の分で、今日の上限になります'}</p>{xRest.filter((d) => !d.spare).map(xRow)}{xRest.some((d) => d.spare) && <><p className="am-sub" style={{ fontWeight: 800 }}>⛩️ 余ったら：初詣など（{xRest.filter((d) => d.spare).length}件）</p>{xRest.filter((d) => d.spare).map(xRow)}</>}</details>}
         {sets.length > 0 && <details className="am-gates am-sets"><summary>🎤 ライブの3回セット（前日・当日・終了後）{sets.length}件</summary>
           <table><thead><tr><th>ライブ</th><th>前日</th><th>当日</th><th>終了後</th></tr></thead><tbody>{sets.map((x) => <tr key={`${x.id}-${x.tomorrow}`}><td>{x.tomorrow && <small>明日</small>}{x.name}</td><td>{setMark(x.pre)}</td><td>{setMark(x.day)}</td><td>{setMark(x.end)}</td></tr>)}</tbody></table>
           <p>✅ 出した・📝 下書きあり・— 出していません・時刻は下書きが出る目安・未確認＝開演時刻が分からず、終了後は出ません</p></details>}
