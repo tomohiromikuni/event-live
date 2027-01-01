@@ -4,6 +4,7 @@ import PostedSheet, { PostedLine } from './PostedSheet';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { GOODS_OPTIONS, peopleAskFor, askFrom, asksPeople, upPeople, downPeople, GOODS_END, isPickup, PICKUP_NONE, goodsNow, similarPast, type GoodsItem, type GoodsReport, type LineNow, type PastGoods, itemSold } from '@/lib/goods';
+import AskSlot, { tellAsked } from './AskSlot';
 import GoodsSold from './GoodsSold';
 import ToiletAsk from './ToiletAsk';
 import GoodsShare, { type GoodsShareInfo } from './GoodsShare';
@@ -15,13 +16,14 @@ import { ASK_AGAIN, isHot, LineBand, LineFollow, NoLine, PeopleAsk } from './Lin
  * グッズ売り場の列（案A・運営者の判断 2026-12-28）。ボタンは開催日だけ・それより前は1行だけ。地図には出さない。
  * 売り場が複数あると公式で分かったときは、名前ごとの行（1つ目は開いたまま・押した行も開く）。
  */
-export default function GoodsCard({ eventId, shops, initial, serverNow, open, link, note, share, pickOnly, tip, itemsLink, items, past, toilet, endFrom, lineOnly }: { /** 列だけ（サッカー）：売り切れ・販売終了を出さない */ lineOnly: boolean; endFrom: number; toilet: boolean; past: PastGoods | null; items: GoodsItem[]; pickOnly: boolean; tip: number; itemsLink: string; note: string; share: GoodsShareInfo; eventId: number; shops: string[]; initial: GoodsReport[]; serverNow: number; open: boolean; link: string }) {
+export default function GoodsCard({ eventId, shops, initial, serverNow, open, link, note, share, pickOnly, tip, itemsLink, items, past, toilet, endFrom, lineOnly, ask = false }: { /** ライブのページ：投稿のボタンは「会場にいる方へ」の枠に出し、ここにはくわしい内容だけ */ ask?: boolean; /** 列だけ（サッカー）：売り切れ・販売終了を出さない */ lineOnly: boolean; endFrom: number; toilet: boolean; past: PastGoods | null; items: GoodsItem[]; pickOnly: boolean; tip: number; itemsLink: string; note: string; share: GoodsShareInfo; eventId: number; shops: string[]; initial: GoodsReport[]; serverNow: number; open: boolean; link: string }) {
   const [list, setList] = useState(initial);
   const [now, setNow] = useState(serverNow);
   const [skew] = useState(() => (typeof window === 'undefined' ? 0 : serverNow - Date.now()));
   const [at, setAt] = useState<string[]>(shops.slice(0, 1)), [errAt, setErrAt] = useState(''); // 開いている売り場。2つ目を開いても、1つ目は開いたまま（運営者の依頼 2026-12-31）
   const [done, setDone] = useState<{ id: number; shop: string; value: string; people: number; at: number } | null>(null);
   const [thanks, setThanks] = useState(false); // お礼の画面
+  const [askShop, setAskShop] = useState(shops.find((s) => !isPickup(s)) ?? shops[0] ?? ''); // 枠の中で選んでいる売り場
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
 
@@ -110,7 +112,7 @@ export default function GoodsCard({ eventId, shops, initial, serverNow, open, li
         </div>
         </>}
         {endFrom > 0 && !lineOnly && !isPickup(shop) && now >= endFrom && <button type="button" className="gd-end" disabled={busy} aria-pressed={mine?.value === GOODS_END.value} onClick={() => void tap(shop, GOODS_END.value)}>{GOODS_END.label}</button>}
-        {thanks && mine && my && <PostedSheet key={mine.id} event={share.event} what={`${isPickup(shop) ? 'グッズ受け取りの列' : 'グッズ売り場の列'}${shop && `（${shop}）`}`} r={my} ask={asksPeople(list, my, shop, now, share.scale)} onClose={() => setThanks(false)}>
+        {thanks && mine && my && <PostedSheet key={mine.id} event={share.event} what={`${isPickup(shop) ? 'グッズ受け取りの列' : 'グッズ売り場の列'}${shop && `（${shop}）`}`} r={my} ask={asksPeople(list, my, shop, now, share.scale)} onClose={() => { setThanks(false); tellAsked('goods'); }}>
           {asksPeople(list, my, shop, now, share.scale) && <PeopleAsk opts={peopleAskFor('', share.scale, askFrom(list, my, shop, now, share.scale))} people={mine.people} busy={busy} onPick={(n) => void people(n)} />}
           {err && <p className="gd-err" role="alert">{err}</p>}
           <GoodsShare eventId={eventId} r={my} s={share} items={[]} />
@@ -124,7 +126,20 @@ export default function GoodsCard({ eventId, shops, initial, serverNow, open, li
   // いちばん上に「売り切れ Tシャツ・タオル」を1行で（運営者の依頼 2026-12-31）。2人以上のものを先に、1人だけのものは「かも」
   const out = lineOnly ? [] : (shops.length ? shops : ['']).filter((s) => !isPickup(s)).flatMap((s) => items.flatMap((x) => { const v = itemSold(list, s, x); return v ? [{ name: x.name, part: /^一部/.test(v.label), may: v.label.endsWith('かも'), first: v.first }] : []; }))
     .sort((a, b) => Number(a.may) - Number(b.may) || b.first - a.first).filter((x, k, l) => l.findIndex((y) => y.name === x.name) === k);
-  const soldPart = (shop: string) => !lineOnly && !isPickup(shop) && <GoodsSold eventId={eventId} shop={shop} items={items} link={itemsLink} tip={tip} pickOnly={pickOnly} list={list} setList={setList} now={now} active={shops.length < 2 || at.includes(shop)} share={share} toilet={toilet} />;
+  const soldPart = (shop: string) => !lineOnly && !isPickup(shop) && <GoodsSold eventId={eventId} shop={shop} items={items} link={itemsLink} tip={tip} pickOnly={pickOnly} list={list} setList={setList} now={now} active={shops.length < 2 || (ask ? askShop === shop : at.includes(shop))} share={share} toilet={toilet} ask={ask} />;
+  if (ask) {
+    const pick = (l: string[]) => l.length > 1 && <div className="aq-shops" role="group" aria-label="売り場">{l.map((s) => <button key={s} type="button" aria-pressed={askShop === s} onClick={() => { setAskShop(s); setErr(''); }}>{s}</button>)}</div>;
+    const sell = shops.filter((s) => !isPickup(s)), ss = shops.length ? shops : [''];
+    return (
+      <section className="gd" aria-label={title}>
+        <AskSlot to="goods">{pick(shops)}{buttons(askShop)}</AskSlot>
+        <AskSlot to="sold">{pick(sell)}</AskSlot>
+        {shops.length > 1 ? shops.map((s) => <div key={s} className="gd-s"><p className="gd-l as"><span>{s}</span>{state(s)}</p>{soldPart(s)}</div>) : <>{shops.length === 1 && <p className="gd-one"><span>📍 {shops[0]}</span></p>}{soldPart(ss[0])}</>}
+        {before}
+        {link && <p className="gd-f"><a href={link} target="_blank" rel="noopener noreferrer">公式のグッズの案内 ↗</a></p>}
+      </section>
+    );
+  }
   return (
     <section className={`gd${isHot(one) ? ' hot' : ''}`} aria-labelledby="gd-h">
       {one ? <LineBand id="gd-h" icon="🛍️" title={title} c={one} label={labelOf(shops[0] ?? '', one)} now={now} /> : <div className="gd-h"><h2 id="gd-h"><span aria-hidden>🛍️</span>{title}</h2>{shops.length > 1 ? <span className="gd-n">{shops.length}か所</span> : <NoLine list={list} shop={shops[0] ?? ''} now={now} />}</div>}

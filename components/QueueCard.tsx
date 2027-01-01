@@ -7,11 +7,11 @@ import { QUEUES, queueOptions, type QueueKind } from '@/lib/queues';
 import { levelColor } from '@/lib/freshness';
 import { tellList } from '@/lib/liveSteps';
 import { ASK_AGAIN, isHot, LineBand, LineFollow, NoLine, PeopleAsk } from './LineState';
-import { slotId } from './AskSlot';
+import AskSlot, { tellAsked } from './AskSlot';
 import GoodsShare, { type GoodsShareInfo } from './GoodsShare';
 
 /** 入場の列・参拝の列（運営者の依頼 2026-12-28）。グッズの列と同じ見た目・同じしくみ。「長い列」の人にだけ、だいたいの人数も聞く（選択肢は会場の規模で変わる＝peopleFor） */
-export default function QueueCard({ kind, eventId, initial, serverNow, open, share }: { kind: QueueKind; eventId: number; initial: GoodsReport[]; serverNow: number; open: boolean; share: GoodsShareInfo }) {
+export default function QueueCard({ kind, eventId, initial, serverNow, open, share, ask = false }: { /** ライブのページ：「会場にいる方へ」の枠にボタンだけ出す */ ask?: boolean; kind: QueueKind; eventId: number; initial: GoodsReport[]; serverNow: number; open: boolean; share: GoodsShareInfo }) {
   const Q = QUEUES[kind];
   const [list, setList] = useState(initial);
   const [now, setNow] = useState(serverNow);
@@ -46,6 +46,7 @@ export default function QueueCard({ kind, eventId, initial, serverNow, open, sha
   const tap = (value: string, trend = '', up?: number) => send({ eventId, shop: Q.shop, value, trend, up }, '投稿できませんでした', (r) => { if (!r.report) return; setList((l) => [r.report!, ...l.filter((x) => x.id !== r.report!.id)]); setNow(Date.now() + skew); setDone({ id: r.report.id, value, people: r.report.people, at: r.report.created_at }); setThanks(true); });
   const people = (n: number) => done && send({ id: done.id, people: n }, '人数を送れませんでした（投稿はできています）', (r) => { setDone({ ...done, people: n }); setList((l) => l.map((x) => (x.id === done.id ? { ...x, people: n, size: r.size ?? x.size } : x))); });
 
+  if (!open && ask) return null;
   if (!open) return <section className="gd" aria-label={Q.title}><p className="gd-pre in"><b><span aria-hidden>{Q.icon}</span> {Q.title}</b><span>当日、列の様子がここに出ます</span></p></section>;
   const c = goodsNow(list, Q.shop, now, share.scale), mine = done && list.find((r) => r.id === done.id);
   const body = (
@@ -54,7 +55,7 @@ export default function QueueCard({ kind, eventId, initial, serverNow, open, sha
         {done ? <PostedLine onOpen={() => setThanks(true)} /> : <p className="gd-q">いま見た状況をタップ</p>}
         <div className="gd-g">{queueOptions(kind).map((o) => <button key={o.value} type="button" disabled={busy} aria-pressed={done?.value === o.value} onClick={() => void tap(o.value)}><u style={{ background: levelColor(o.level) }} />{o.label}</button>)}</div>
         </>}
-        {thanks && done && mine && <PostedSheet key={done.id} event={share.event} what={Q.title} r={mine} ask={kind !== 'stall' && asksPeople(list, mine, Q.shop, now, share.scale)} onClose={() => setThanks(false)}>
+        {thanks && done && mine && <PostedSheet key={done.id} event={share.event} what={Q.title} r={mine} ask={kind !== 'stall' && asksPeople(list, mine, Q.shop, now, share.scale)} onClose={() => { setThanks(false); tellAsked(kind); }}>
           {kind !== 'stall' && asksPeople(list, mine, Q.shop, now, share.scale) && <PeopleAsk opts={peopleAskFor(Q.shop, share.scale, askFrom(list, mine, Q.shop, now, share.scale))} people={done.people} busy={busy} onPick={(n) => void people(n)} />}
           {err && <p className="gd-err" role="alert">{err}</p>}
           <GoodsShare eventId={eventId} r={mine} s={share} items={[]} queue={Q} />
@@ -62,12 +63,12 @@ export default function QueueCard({ kind, eventId, initial, serverNow, open, sha
         {err && <p className="gd-err" role="alert">{err}</p>}
       </div>
   );
+  if (ask) return <AskSlot to={kind}>{body}</AskSlot>;
   return (
     <section className={`gd${isHot(c) ? ' hot' : ''}`} aria-labelledby={`q-${kind}`}>
       {c ? <LineBand id={`q-${kind}`} icon={Q.icon} title={Q.title} c={c} label={c.report.label} now={now} /> :
       <div className="gd-h"><h2 id={`q-${kind}`}><span aria-hidden>{Q.icon}</span>{Q.title}</h2><NoLine list={list} shop={Q.shop} now={now} /></div>}
       {body}
-      {kind === 'gate' && <div id={slotId('open')} className="q-open" />}{/* ライブのページ：「入場が始まった」（components/LivePage.tsx） */}
     </section>
   );
 }
