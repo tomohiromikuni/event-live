@@ -114,7 +114,7 @@ export const floorIcon = (sex: FloorSex, size = 15) => iconHtml('category', sex 
 export const floorToilet = (ext?: string | null) => (ext ? TOILETS.get(ext) : undefined);
 
 /** スタジアム・ドーム・展示場など、形の決まった大きな会場か（「公式のガイドマップを教えてください」の枠を出さない・運営者の依頼 2026-12-26） */
-export const isBigVenue = (name: string) => FLOORS.some((f) => name.includes(f.venue)) || /スタジアム|ドーム|アリーナ|競技場|球場|サーキット|メッセ|展示場|ビッグサイト|武道館|国技館|ピースウイング|Kanadevia Hall|ガーデンシアター|Sky Expo/.test(name);
+export const isBigVenue = (name: string) => FLOORS.some((f) => name.includes(f.venue)) || /スタジアム|ドーム|アリーナ|競技場|球場|サーキット|メッセ|展示場|ビッグサイト|武道館|国技館|ピースウイング|Kanadevia Hall|ガーデンシアター|Sky Expo|クロコくんホール|ガイシホール|ワールド記念ホール/.test(name);
 
 /** 階の書き方（B2F＝地下2階） */
 export const floorLabel = (n: number, ja: boolean) => (n === 98 ? (ja ? '外野' : 'Outfield') : n === 99 ? (ja ? 'コンコース' : 'Concourse') : n < 0 ? `B${-n}F` : ja ? `${n}階` : `${n}F`);

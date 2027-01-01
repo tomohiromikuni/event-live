@@ -933,6 +933,8 @@ UPDATE events SET lat = 33.88961, lng = 130.88548, loc_src = 'manual', city = '�
    INSERT INTO view_days (day, people) SELECT day, COUNT(DISTINCT viewer) FROM event_view_seen WHERE day >= to_char(now() AT TIME ZONE 'Asia/Tokyo' - INTERVAL '1 day', 'YYYY-MM-DD') GROUP BY day ON CONFLICT (day) DO NOTHING`,
   // V150：初詣は三が日まで出す（運営者の依頼 2027-01-01）
   async (q) => { const { hatsumodeTo3 } = await import('./hatsumode2027'); await hatsumodeTo3(q); },
+  // V151：地方の8会場を足したので、次の定期実行ですぐ読む（運営者の了承 2027-01-01）
+  "DELETE FROM app_settings WHERE key = 'tick_last_arena_cal'",
 ];
 
 export type Param = string | number | null;

@@ -35,7 +35,7 @@ export const PRAY_PEOPLE = [{ value: 100, ask: '100人くらい', show: '約100�
 /** 会場の規模で人数の目安を変える（運営者の依頼 2026-12-28・グッズの列と入場の列）：L＝ドーム・スタジアム・展示場、M＝アリーナ・武道館など（約8千〜2万人）、S＝それ以外 */
 export type Scale = 'S' | 'M' | 'L';
 const MID_PEOPLE = [{ value: 100, ask: '100人くらい', show: '約100人' }, { value: 300, ask: '300人くらい', show: '約300人' }, { value: 500, ask: '500人以上', show: '500人以上' }] as const;
-const MID_RE = /アリーナ|ARENA|武道館|国技館|体育館|サンドーム|マリンメッセ|北九州メッセ|西日本総合展示場|大阪城ホール|ガイシホール|ワールド記念ホール|ガーデンシアター/i;
+const MID_RE = /アリーナ|ARENA|武道館|国技館|体育館|サンドーム|マリンメッセ|北九州メッセ|西日本総合展示場|大阪城ホール|ガイシホール|ワールド記念ホール|朱鷺メッセ|ガーデンシアター/i;
 const LARGE_RE = /ドーム(?!シティ)|スタジアム|球場|競技場|ラグビー場|サーキット|メッセ|展示場|展示館|ビッグサイト|インテックス|Sky ?Expo|エスコンフィールド|ZOZOマリン|ピースウイング/i;
 export function scaleOf(e: { name: string; venue_name: string | null }): Scale {
   const v = e.venue_name ?? '';

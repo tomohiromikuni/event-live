@@ -93,6 +93,14 @@ export const VENUES = {
   yoyogi: { venue: '国立代々木競技場 第一体育館', pref: '東京都', city: '渋谷区', address: '東京都渋谷区神南2-1-1', lat: 35.66753, lng: 139.70029, src: 'https://www.jpnsport.go.jp/yoyogi/event/', parking: '', notice: '', toilet: '' }, // 予定表から自動で（lib/collect/arenaCalendar.ts・2027-01-01）
   sundome: { venue: 'サンドーム福井', pref: '福井県', city: '越前市', address: '福井県越前市瓜生町5-1-1', lat: 0, lng: 0, src: '', parking: '', notice: '', toilet: '' },
   skyexpo: { venue: 'Aichi Sky Expo（愛知県国際展示場）', pref: '愛知県', city: '常滑市', address: '愛知県常滑市セントレア5-10-1', lat: 0, lng: 0, src: '', parking: '', notice: '', toilet: '' },
+  // 2027-01-01 に追加（地方の大きなアリーナ・lib/collect/localArenas.ts・v31.9）
+  miyagi: { venue: 'セキスイハイムスーパーアリーナ（グランディ・21）', pref: '宮城県', city: '利府町', address: '宮城県宮城郡利府町菅谷字舘40-1', lat: 0, lng: 0, src: 'https://www.mspf.jp/grande21/', parking: '', notice: '', toilet: '' },
+  gaishi: { venue: 'クロコくんホール（日本ガイシホール）', pref: '愛知県', city: '名古屋市南区', address: '愛知県名古屋市南区東又兵ヱ町5-1-16', lat: 35.09575, lng: 136.92275, src: 'https://www.nespa.or.jp/hall/event/concert.html', parking: '', notice: '', toilet: '' },
+  kobeworld: { venue: '神戸ワールド記念ホール', pref: '兵庫県', city: '神戸市中央区', address: '兵庫県神戸市中央区港島中町6-12-2', lat: 0, lng: 0, src: 'https://www.kobe-spokyo.jp/world-kobe/', parking: '', notice: '', toilet: '' },
+  ecopa: { venue: 'エコパアリーナ', pref: '静岡県', city: '袋井市', address: '静岡県袋井市愛野2300-1', lat: 0, lng: 0, src: 'https://www.ecopa.jp/event_list/concert', parking: '', notice: '', toilet: '' },
+  tokimesse: { venue: '朱鷺メッセ（新潟コンベンションセンター）', pref: '新潟県', city: '新潟市中央区', address: '新潟県新潟市中央区万代島6-1', lat: 37.92517, lng: 139.0598, src: 'https://www.tokimesse.com/visitor/event/index', parking: '', notice: '', toilet: '' },
+  happiness: { venue: 'ハピネスアリーナ（長崎スタジアムシティ）', pref: '長崎県', city: '長崎市', address: '長崎県長崎市幸町7-1', lat: 32.75945, lng: 129.86462, src: 'https://www.nagasakistadiumcity.com/event/', parking: '', notice: '', toilet: '' },
+  okinawa: { venue: '沖縄サントリーアリーナ（沖縄アリーナ）', pref: '沖縄県', city: '沖縄市', address: '沖縄県沖縄市山内1-16-1', lat: 26.33295, lng: 127.78323, src: 'https://okinawa-arena.jp/', parking: '', notice: '', toilet: '' },
 } satisfies Record<string, V>;
 export type E = { v: keyof typeof VENUES; slug: string; /** 同じ催しがもうあるかを見る言葉 */ like: string; name: string; what: string; from: string; to: string; time: string; genre?: 'sports' | 'music' | 'marche'; url?: string; parking?: string; notice?: string; pos?: [number, number] };
 const EVENTS: E[] = [

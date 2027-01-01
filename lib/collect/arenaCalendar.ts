@@ -2,6 +2,7 @@ import { q as db } from '../db';
 import { todayJST } from '../dates';
 import { VENUES } from '../addArenas2027';
 import { fetchBinary, fetchHtml } from './web';
+import { LOCAL_ARENAS } from './localArenas';
 import { actName, groupDays, linesOf, months, p2, save, type Day } from './liveCalendar';
 
 /**
@@ -10,11 +11,13 @@ import { actName, groupDays, linesOf, months, p2, save, type Day } from './liveC
  * 同じ会場・同じ日のページがあれば作らない（save）。会場を増やすときは ARENAS に1件足す。
  * まだ読めない会場：バンテリンドーム・マリンメッセ福岡・GLION ARENA（予定表が画面の中で組み立てられる）、TOYOTA ARENA（1件ずつ開く必要がある）、PayPayドーム（手で足している）。
  */
-type Arena = { v: keyof typeof VENUES; slug: string; short: string; like: string; n: number; url: (y: number, m: number) => string; json?: boolean; parse: (body: string, y: number, m: number) => Day[] };
+/** link＝公演ごとのページ（時刻を読む） */
+export type ADay = Day & { link?: string };
+export type Arena = { /** 近い催ししか読めない会場：1件も無くても「読めない」とは書かない */ quiet?: boolean; /** 公演ごとのページから時刻を読む（「MM-DD」→ 開場・開演） */ detail?: (body: string) => Record<string, string>; v: keyof typeof VENUES; slug: string; short: string; like: string; n: number; url: (y: number, m: number) => string; json?: boolean; parse: (body: string, y: number, m: number) => ADay[] };
 
 const NOT_LIVE = /LEAGUE|リーグ|選手権|競技会|大会|\bCUP\b|BOXING|ボクシング|プロレス|WRESTLING|相撲|RIZIN|格闘技|K-1|ROUND\s*\d|[ 　]vs\.?[ 　]|バレーボール|バスケ|卓球|体操|チア|フィギュア|ON ICE|成人|式典|入学式|卒業式|入社式|説明会|就職|転職|見本市|展示会|即売|販売会|集会|総会|TRANO|PRIVATE|設営|貸切|運動会|モーターショー/i;
 /** 予定表の文字：&#8211; などの記号も元に戻し、画像の説明の切れはし（「…">」）は捨てる */
-const textOf = (html: string) => linesOf(html.replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))).filter((x) => !/">$/.test(x));
+export const textOf = (html: string) => linesOf(html.replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))).filter((x) => !/">$/.test(x));
 /** だれの公演か：出演者の欄が短ければそれ、役名つきの一覧・「Coming Soon」などなら公演の題名から */
 export function actOf(artist: string, title: string): string {
   const a = artist.replace(/　/g, ' ').trim(), t = title.trim();
@@ -149,19 +152,24 @@ async function get(a: Arena, url: string): Promise<string | null> {
 }
 /** 会場ごとの、これからのライブ（重なりは1つに） */
 export async function readArena(a: Arena, today = todayJST()): Promise<Day[]> {
-  const out: Day[] = [];
+  const out: ADay[] = [];
   for (const [y, m] of months(today, a.n)) {
     const body = await get(a, a.url(y, m));
     if (body) try { out.push(...a.parse(body, y, m)); } catch { /* 作りが変わった月は飛ばす */ }
   }
-  return out.filter((d) => d.date >= today && live(d)).filter((d, i, l) => l.findIndex((x) => x.date === d.date && x.act === d.act) === i);
+  const list = out.filter((d) => d.date >= today && live(d)).filter((d, i, l) => l.findIndex((x) => x.date === d.date && x.act === d.act) === i).sort((p, q) => p.date.localeCompare(q.date));
+  if (a.detail) for (const link of [...new Set(list.flatMap((d) => (d.link ? [d.link] : [])))].slice(0, 7)) { // 近い順に7件まで（ほかの分は日が近づいたら）
+    const body = await get(a, link), at = body ? a.detail(body) : {};
+    for (const d of list) if (d.link === link && at[d.date.slice(5)]) d.time = at[d.date.slice(5)];
+  }
+  return list;
 }
 
 export async function arenaCalendarStep(): Promise<string> {
   const made: string[] = [], fixed: string[] = [], bad: string[] = [];
-  const got = await Promise.all(ARENAS.map(async (a) => ({ a, days: await readArena(a) })));
+  const got = await Promise.all([...ARENAS, ...LOCAL_ARENAS].map(async (a) => ({ a, days: await readArena(a) })));
   for (const { a, days } of got) {
-    if (!days.length) { bad.push(a.short); continue; }
+    if (!days.length) { if (!a.quiet) bad.push(a.short); continue; }
     for (const g of groupDays(days)) {
       const name = `${g.act} ${a.short}公演`;
       const r = await save(db, { v: a.v, slug: `${a.slug}-${g.from.replaceAll('-', '')}`, like: a.like, name, what: `${g.act} の公演`, genre: 'music', from: g.from, to: g.to, time: g.time });

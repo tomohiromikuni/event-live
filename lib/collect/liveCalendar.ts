@@ -19,7 +19,7 @@ export const months = (today: string, n: number) => Array.from({ length: n }, (_
 export const p2 = (n: number | string) => String(n).padStart(2, '0');
 
 /** 検索されやすい名前に（公演の題名だけでは、だれの公演か分かりにくいもの） */
-const ALIAS: [RegExp, string][] = [[/Bruno Mars/i, 'ブルーノ・マーズ'], [/Inui Toko/i, '戌亥とこ'], [/Prema World Tour|Fujii Kaze/i, '藤井風'], [/まふまふ/, 'まふまふ'], [/FRUITS ZIPPER/, 'FRUITS ZIPPER'], [/HIRAIDAI/, '平井大'], [/Disney on CLASSIC/i, 'ディズニー・オン・クラシック'], [/Charlie Puth/i, 'チャーリー・プース'], [/Maroon 5/i, 'マルーン5'], [/BON JOVI/i, 'ボン・ジョヴィ'], [/SAKANAQUARIUM/i, 'サカナクション'], [/Hey! ?Say! ?JUMP/i, 'Hey! Say! JUMP'],
+const ALIAS: [RegExp, string][] = [[/AIMYON/i, 'あいみょん'], [/SUPER JUNIOR-D&E/i, 'SUPER JUNIOR-D&E'], [/刀剣乱舞.*真剣乱舞祭/, '真剣乱舞祭2026（ミュージカル『刀剣乱舞』）'], [/羽生結弦/, '羽生結弦 notte stellata'], [/Bruno Mars/i, 'ブルーノ・マーズ'], [/Inui Toko/i, '戌亥とこ'], [/Prema World Tour|Fujii Kaze/i, '藤井風'], [/まふまふ/, 'まふまふ'], [/FRUITS ZIPPER/, 'FRUITS ZIPPER'], [/HIRAIDAI/, '平井大'], [/Disney on CLASSIC/i, 'ディズニー・オン・クラシック'], [/Charlie Puth/i, 'チャーリー・プース'], [/Maroon 5/i, 'マルーン5'], [/BON JOVI/i, 'ボン・ジョヴィ'], [/SAKANAQUARIUM/i, 'サカナクション'], [/Hey! ?Say! ?JUMP/i, 'Hey! Say! JUMP'],
   [/ラブライブ[!！]フェス/, 'ラブライブ！フェス'], [/Da-iCE/, 'Da-iCE'], [/MAZZEL/, 'MAZZEL'], [/LAPOSTA/, 'LAPOSTA'], [/ライスボウル/, 'ライスボウル アメフト日本選手権'], [/WRESTLE KINGDOM/, '新日本プロレス WRESTLE KINGDOM'], [/井上尚弥/, '井上尚弥 世界タイトルマッチ']];
 export function actName(title: string): string {
   const a = ALIAS.find(([re]) => re.test(title));
