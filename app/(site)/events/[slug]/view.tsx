@@ -1,3 +1,4 @@
+import Ico from '@/components/Ico';
 import FirstPost from '@/components/FirstPost';
 import { isBigVenue } from '@/lib/venueFloor';
 import { dedupeSpots } from '@/lib/dedupe';
@@ -582,7 +583,7 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
       <div className="more-card">
         {/* ライブ・試合のページ：下の情報はここに1行ずつ（v25.5） */}
         {hasNotice && !noticeTop && <details className="mc-row"><summary><span className="mc-ic" style={{ background: '#fff1e6' }} aria-hidden>⚠️</span><span className="mc-tx"><h2>公式のお知らせ</h2><small>{noticeN}件{e.notice_at ? `・${new Date(Number(e.notice_at) + 9 * 3600_000).toISOString().slice(5, 10).replace('-', '/').replace(/^0/, '')} 確認` : ''}</small></span><span className="mc-go" aria-hidden data-open="開く ▾" data-close="閉じる ▴" /></summary><div className="mc-body"><div className="official-notice">{noticeBody}</div></div></details>}
-        {hall && seat && <a className="mc-row mc-a" href={seat.url} target="_blank" rel="noopener noreferrer"><span className="mc-ic" style={{ background: '#e6f6f4' }} aria-hidden>👀</span><span className="mc-tx"><b>席からの見え方（3D）</b><small>{seat.title}・ファンが作った非公式のサイト（目安）</small></span><span className="mc-go" aria-hidden>↗</span></a>}
+        {hall && seat && <a className="mc-row mc-a" href={seat.url} target="_blank" rel="noopener noreferrer"><span className="mc-ic" style={{ background: '#e6f6f4' }} aria-hidden><Ico n="stage" /></span><span className="mc-tx"><b>席からの見え方（3D）</b><small>{seat.title}・ファンが作った非公式のサイト（目安）</small></span><span className="mc-go" aria-hidden>↗</span></a>}
         <details className="mc-row" id="info" style={{ scrollMarginTop: 70 }}>
           <summary>
             <span className="mc-ic" style={{ background: '#fde7ee' }} aria-hidden>📋</span>
@@ -615,7 +616,7 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
             </div>
           </details>
         )}
-        {hall && shareCard && <details className="mc-row"><summary><span className="mc-ic" style={{ background: '#e8eefe' }} aria-hidden>📣</span><span className="mc-tx"><h2>みんなに伝える</h2><small>X・LINE・リンクのコピー</small></span><span className="mc-go" aria-hidden data-open="開く ▾" data-close="閉じる ▴" /></summary><div className="mc-body mc-share">{shareCard}</div></details>}
+        {hall && shareCard && <details className="mc-row"><summary><span className="mc-ic" style={{ background: '#e8eefe' }} aria-hidden><Ico n="tell" /></span><span className="mc-tx"><h2>みんなに伝える</h2><small>X・LINE・リンクのコピー</small></span><span className="mc-go" aria-hidden data-open="開く ▾" data-close="閉じる ▴" /></summary><div className="mc-body mc-share">{shareCard}</div></details>}
         {hall && wantCard}
       </div>
 

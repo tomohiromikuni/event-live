@@ -11,7 +11,7 @@ type Cell = { label?: string; text: string; sub?: string };
  * 段階とその日の時間を1枚に（案C・運営者の判断 2027-01-01・v30.3）：「入場前 → 公演中 → 帰り」の帯の下に、開場・開演・終わりの時刻。いまの段階はピンク。
  * 段を押すと、その段階の内容を先に見られる（初めて来た人に「帰り」もあると知ってもらう）。指で動かす丸は使いづらかったのでやめた。公式に書かれた時刻だけ・終わりは投稿か前回から。1日2回公演は、いまの回だけ（入場前は次の回）
  */
-export default function DayTimes({ home, view, onView, phase, over, auto, radar, shows, opens, goods, day, past, list, now, word, on }: { /** 帰りの内容がある */ home: boolean; /** 押して見ている段階（無ければ今の段階） */ view: Phase | null; onView: (p: Phase | null) => void; phase: Phase; /** 帰りの時間帯も終わった */ over: boolean; /** このあと自動で変わる */ auto: boolean; /** 過去の終演時刻へのリンク（外部・くわしい説明は「終わる時間」の行に） */ radar?: EndLink; shows: Show[]; /** 公演ごとの開場（無ければ 0） */ opens: number[]; /** グッズの販売が始まる時刻（無ければ 0） */ goods: number; /** 前の日までは「1/7」 */ day: string; past: PastEnd | null; list: GoodsReport[]; now: number; word: '公演' | '試合'; on: boolean }) {
+export default function DayTimes({ home, view, onView, phase, over, auto, radar, shows, opens, goods, day, past, list, now, word, on, soccer }: { /** サッカーボールの絵はサッカーだけ（相撲・格闘技などは 🏟️ のまま） */ soccer: boolean; /** 帰りの内容がある */ home: boolean; /** 押して見ている段階（無ければ今の段階） */ view: Phase | null; onView: (p: Phase | null) => void; phase: Phase; /** 帰りの時間帯も終わった */ over: boolean; /** このあと自動で変わる */ auto: boolean; /** 過去の終演時刻へのリンク（外部・くわしい説明は「終わる時間」の行に） */ radar?: EndLink; shows: Show[]; /** 公演ごとの開場（無ければ 0） */ opens: number[]; /** グッズの販売が始まる時刻（無ければ 0） */ goods: number; /** 前の日までは「1/7」 */ day: string; past: PastEnd | null; list: GoodsReport[]; now: number; word: '公演' | '試合'; on: boolean }) {
   const s = (on && phase === 'gate' ? shows.find((x) => x.start > now) : on ? shows.filter((x) => x.start <= now).pop() : shows[0]) ?? shows[0];
   if (!s) return null;
   const i = shows.indexOf(s), got = on ? endOf(list, s) : null, like = past?.shows[i] ?? past?.shows[past.shows.length - 1], st = on ? startedAt(list, s.start, s.next, now) : null;
@@ -21,7 +21,7 @@ export default function DayTimes({ home, view, onView, phase, over, auto, radar,
     { label: word === '公演' ? '開演' : '開始', text: hmOf(s.start), sub: st && st.late !== NOT_YET ? `${lateLabel(st.late)}${st.n > 1 ? '' : 'かも'}` : undefined },
     got ? { text: `${hmOf(got.at)}ごろ`, sub: `${got.n}人の投稿` } : s.official ? { label: '終了予定', text: hmOf(s.official) }
       : guess ? { text: `${hmOf(s.start + like.mins * 60_000)}ごろ`, sub: '前回と同じなら' } : { label: '終わり', text: '未確認' }];
-  const steps = [['gate', 'before', '入場前'], ['show', word === '公演' ? 'show' : '🏟️', `${word}中`], ['home', 'home', '帰り']] as const;
+  const steps = [['gate', 'before', '入場前'], ['show', word === '公演' ? 'show' : soccer ? 'match' : '🏟️', `${word}中`], ['home', 'home', '帰り']] as const;
   const base = phase === 'pre' ? 'gate' : phase, v = view && view !== 'pre' ? view : base, at = steps.findIndex(([k]) => k === base);
   const link = radar && !got && !s.official && !guess && phase !== 'home';
   return (

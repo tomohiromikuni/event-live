@@ -1,4 +1,5 @@
 'use client';
+import Ico from '@/components/Ico';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { GoodsReport } from '@/lib/goods';
@@ -29,7 +30,7 @@ export default function PostedSheet({ event, what, r, label = r.label, ask = fal
         <div className="sheet-grip" />
         <div className="sheet-xbar"><button type="button" className="sheet-x" aria-label="閉じる" onClick={onClose}>✕</button></div>
         <div className={hold ? 'thanks-timer off' : 'thanks-timer'} aria-hidden />
-        <h3><span className="pop">🎉</span>ありがとうございます！</h3>
+        <h3><span className="pop"><Ico n="thanks" /></span>ありがとうございます！</h3>
         <p className="thanks-lead">あなたの投稿で、みんなが助かります。</p>
         <dl className="thanks-detail">
           <div><dt>イベント</dt><dd>{event}</dd></div>

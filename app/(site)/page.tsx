@@ -53,7 +53,7 @@ export default async function Home() {
       <div className="dl-d"><b>{md(d.day)}</b><small>{wd(d.day)}</small></div>
       <ul>{d.items.map((e) => <li key={e.id}><Link href={`/events/${e.slug}`}><b>{actName(e)}</b><span>{hallName(e)}</span></Link></li>)}</ul>
     </div>))}</div>;
-  const chip = (v: string) => <li key={v}><Link href={`/search?q=${encodeURIComponent(v)}`}>🏟️ {v}</Link></li>;
+  const chip = (v: string) => <li key={v}><Link href={`/search?q=${encodeURIComponent(v)}`}><Ico n="stage" /> {v}</Link></li>;
 
   return (
     <div className="container hero-wrap home">
@@ -76,7 +76,7 @@ export default async function Home() {
 
       {cards.length > 0 && (
         <section className="section">
-          <div className="section-head"><h2>🎤 今日のライブ</h2><small className="tl-day">{md(today)}（{wd(today)}）</small></div>
+          <div className="section-head"><h2><Ico n="show" /> 今日のライブ</h2><small className="tl-day">{md(today)}（{wd(today)}）</small></div>
           {cards.slice(0, TODAY_MAX).map(({ e, name, venue, time, home, rows }) => (
             <Link key={e.id} href={`/events/${e.slug}`} className={`tl${rows.some((r) => r.hot) ? ' hot' : ''}`}>
               <span className="tl-h">
@@ -89,13 +89,13 @@ export default async function Home() {
               {!rows.length && <span className="tl-r none"><span>🙋 まだ投稿なし</span><b>最初の1人になりませんか？</b></span>}
             </Link>
           ))}
-          {cards.length > TODAY_MAX && <ul className="home-ny">{cards.slice(TODAY_MAX).map(({ e, name, venue }) => <li key={e.id}><Link href={`/events/${e.slug}`}>🎤 {name}（{venue}）</Link></li>)}</ul>}
+          {cards.length > TODAY_MAX && <ul className="home-ny">{cards.slice(TODAY_MAX).map(({ e, name, venue }) => <li key={e.id}><Link href={`/events/${e.slug}`}><Ico n="show" /> {name}（{venue}）</Link></li>)}</ul>}
         </section>
       )}
 
       {days.length > 0 && (
         <section className="section">
-          <div className="section-head"><h2>{cards.length ? 'もうすぐのライブ' : '🎤 次のライブ'}</h2></div>
+          <div className="section-head"><h2>{cards.length ? 'もうすぐのライブ' : <><Ico n="show" /> 次のライブ</>}</h2></div>
           {dayRows(first)}
           {rest.length > 0 && <details className="dl-more"><summary>もっと先のライブを見る（30日分・あと{rest.reduce((a, d) => a + d.items.length, 0)}件）</summary>{dayRows(rest)}</details>}
         </section>
@@ -124,7 +124,7 @@ export default async function Home() {
           <li><Link href="/search?genre=sports">⚽ スポーツの試合</Link></li>
           <li><Link href="/areas#soon">📅 日付から探す</Link></li>
           <li><Link href="/areas">🗾 都道府県から探す</Link></li>
-          {shrines.map(({ e, label }) => <li key={e.id}><Link href={`/events/${e.slug}`}>{/寺|大師|成田山/.test(label) ? '🔔' : '⛩️'} {label}の初詣</Link></li>)}
+          {shrines.map(({ e, label }) => <li key={e.id}><Link href={`/events/${e.slug}`}>{/寺|大師|成田山/.test(label) ? '🔔' : <Ico n="pray" />} {label}の初詣</Link></li>)}
         </ul>
         {soon.length > 0 && <ul className="home-ny home-soon" style={{ marginTop: 8 }}>{soon.map((e) => <li key={e.slug}><Link href={`/events/${e.slug}`}><b>{md(e.start_date)}</b><span>{e.name}</span></Link></li>)}</ul>}
       </section>
@@ -138,7 +138,7 @@ export default async function Home() {
 
       {/* 主催者向けの入り口（運営者の判断 2026-12・ライブが主役になってからは下へ） */}
       <Link href="/organizers#add" className="home-org">
-        <span className="ho-i" aria-hidden="true">📣</span>
+        <span className="ho-i" aria-hidden="true"><Ico n="tell" /></span>
         <span className="ho-t"><small>イベントを主催する方へ</small><b>無料でイベントを掲載できます</b></span>
         <span className="ho-a" aria-hidden="true">›</span>
       </Link>

@@ -8,9 +8,9 @@ import { homeLabel, homeOf, STALL_SHOP } from './homeShop';
  */
 export const QUEUES = {
   gate: { shop: 'q:gate', icon: 'gate', title: '入場の列', none: 'すぐ入れる' },
-  pray: { shop: 'q:pray', icon: '⛩️', title: '参拝の列', none: 'すぐ参拝できる' },
-  amulet: { shop: 'q:amulet', icon: '🔔', title: 'お守りの列', none: 'すぐ買える' },
-  stall: { shop: STALL_SHOP, icon: '🍢', title: '屋台の混雑', none: '空いている' },
+  pray: { shop: 'q:pray', icon: 'pray', title: '参拝の列', none: 'すぐ参拝できる' },
+  amulet: { shop: 'q:amulet', icon: 'amulet', title: 'お守りの列', none: 'すぐ買える' },
+  stall: { shop: STALL_SHOP, icon: 'stall', title: '屋台の混雑', none: '空いている' },
 } as const;
 export type QueueKind = keyof typeof QUEUES;
 /** そのページに出す列（寺社の行事は、参拝のほかに お守り・屋台も＝運営者の依頼 2027-01-01・v29.2。屋台は「飲食・屋台の混雑は扱わない」の例外） */

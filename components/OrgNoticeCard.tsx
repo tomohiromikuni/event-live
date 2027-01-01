@@ -1,4 +1,5 @@
 'use client';
+import Ico from '@/components/Ico';
 import { useEffect, useState } from 'react';
 import { EXTRA_SHOW_MS, NOTICE_EXTRA, NOTICE_REASON, NOTICE_STATES, noticeForeign, noticeTitle, type OrgNotice } from '@/lib/noticeOptions';
 
@@ -14,7 +15,7 @@ export function NoticeBox({ n, today, now, lang = 'ja' }: { n: OrgNotice; today:
   const made = jstDay(n.created_at);
   return (
     <div className={`org-n ${NOTICE_STATES.find((s) => s.value === n.state)?.tone ?? 'wait'}`}>
-      <div className="org-h"><span>📣 {f ? f.head : '主催者からのお知らせ'}</span><span>{made === today ? '' : `${Number(made.slice(5, 7))}/${Number(made.slice(8, 10))} `}{hm(n.created_at)}{ja ? ' 更新' : ''}</span></div>
+      <div className="org-h"><span><Ico n="tell" /> {f ? f.head : '主催者からのお知らせ'}</span><span>{made === today ? '' : `${Number(made.slice(5, 7))}/${Number(made.slice(8, 10))} `}{hm(n.created_at)}{ja ? ' 更新' : ''}</span></div>
       <div className="org-b">
         <strong>{f ? f.title : noticeTitle(n, today)}</strong>
         {ja && reason && <span>理由：{reason}</span>}

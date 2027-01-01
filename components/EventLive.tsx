@@ -1214,7 +1214,7 @@ export default function EventLive(p: Props) {
               {/* 右上の ✕ ですぐ閉じられるように（運営者の依頼 2026-12・施設のシートと同じ） */}
               <div className="sheet-xbar"><button type="button" className="sheet-x" aria-label={t('閉じる')} onClick={(e) => { e.stopPropagation(); setThanks(null); }}>✕</button></div>
               {!thanksHold && <div className="thanks-timer" aria-hidden />}
-              <h3><span className="pop">🎉</span>{t('ありがとうございます！')}</h3>
+              <h3><span className="pop"><Ico n="thanks" /></span>{t('ありがとうございます！')}</h3>
               <p className="thanks-lead">{t('あなたの投稿で、みんなが助かります。')}</p>
               <dl className="thanks-detail">
                 <div><dt>{t('イベント')}</dt><dd>{p.eventName}</dd></div>

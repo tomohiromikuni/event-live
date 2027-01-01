@@ -2527,3 +2527,4 @@ button.gi-r { cursor: pointer; } .gi-r > i { font-style: normal; flex: none; }
 .aq-t i .ico { width: 32px; height: 32px; display: block; } .wk-i .ico { width: 28px; height: 28px; } .lv-b > i .ico { width: 30px; height: 30px; display: block; }
 .dt-g .ico { width: 24px; height: 24px; vertical-align: -6px; } .dt-g .sel .ico, .dt-g .now .ico, .aq-t button[aria-pressed='true'] .ico { filter: drop-shadow(1px 0 #fff) drop-shadow(-1px 0 #fff) drop-shadow(0 1px #fff) drop-shadow(0 -1px #fff); }
 .tl-t img.ico { width: 1.35em; height: 1.35em; border: 0; border-radius: 0; background: none; flex: none; }
+.mc-ic .ico, .ho-i .ico { width: 26px; height: 26px; vertical-align: middle; } .aq-h h2 .ico { width: 1.5em; height: 1.5em; } .pop .ico { width: 1.5em; height: 1.5em; }

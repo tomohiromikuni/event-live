@@ -56,9 +56,9 @@ export default function PrayQueues({ eventId, initial, serverNow, open, share }:
         <div className="lv-hd"><h2>いまの境内の様子</h2><small>来場者の投稿</small></div>
         <div className="bq-in">{[...full, ...none].map((r) => <BoardRow key={r.k} {...r} icon={QUEUES[r.k].icon} name={QUEUES[r.k].title} go={() => ask(r.k)} />)}</div></section>}
       <section className="aq" id="ask" aria-label="境内にいる方へ">
-        <div className="aq-h"><h2><span aria-hidden>📣</span> いま境内にいる方へ</h2><p>見たままを1つ押すだけ。登録はいりません</p></div>
+        <div className="aq-h"><h2><span aria-hidden><Ico n="tell" /></span> いま境内にいる方へ</h2><p>見たままを1つ押すだけ。登録はいりません</p></div>
         <div className="aq-s"><i aria-hidden>1</i>教えるものを選ぶ</div><div className="aq-t" style={{ gridTemplateColumns: `repeat(3, minmax(0, 1fr))` }} role="group" aria-label="教えること">{KINDS.map((k) => <button key={k} type="button" aria-pressed={topic === k} onClick={() => setTopic(k)}><i aria-hidden><Ico n={doneAt(k) ? '✅' : QUEUES[k].icon} /></i>{QUEUES[k].title}</button>)}</div>
-        {KINDS.every((k) => doneAt(k)) && <p className="aq-ok" role="status">🎉 ぜんぶ教えていただき、ありがとうございます！</p>}
+        {KINDS.every((k) => doneAt(k)) && <p className="aq-ok" role="status"><Ico n="thanks" /> ぜんぶ教えていただき、ありがとうございます！</p>}
         <h3><i aria-hidden>2</i><b>{topic === 'stall' ? '屋台' : QUEUES[topic].title}は、いまどうですか？</b></h3><p className="aq-n">{nudge}</p>
         {KINDS.map((k) => <div key={k} id={slotId(k)} className="aq-b" hidden={k !== topic} />)}
       </section>
