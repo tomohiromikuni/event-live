@@ -453,7 +453,7 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
           {/* 日本語は2行（案②・運営者の判断 2026-12）：小さく「みんなの投稿で」、大きく「イベントの『今』がわかる」（「今」は黄色の札）。外国語は訳があるので今までの見出し */}
           {lang === 'ja'
             // 見出しではなく飾りの一文（見出しはイベント名の h1 から始める・SEOの見直し 2026-12）
-            ? hall ? <HallHero words={heroWords} initial={phaseAt(nowMs, phase)} />
+            ? hall ? <HallHero words={heroWords} good={/相撲/.test(e.name) ? '一日' : genre.slug === 'sports' ? '試合' : /舞台|ミュージカル|歌劇|劇団/.test(e.name) ? '公演' : 'Live'} initial={phaseAt(nowMs, phase)} />
             : <p className="hb-h hb-two"><span className="hb-1">みんなの投稿で</span><span className="hb-2">イベントの「<span className="hb-ima">今</span>」がわかる</span></p>
             : <p className="hb-h">{t(hasShuttle ? '駐車場・バス・トイレの「今」がわかる' : '駐車場・トイレの「今」がわかる')}</p>}
         </div>
