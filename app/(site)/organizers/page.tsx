@@ -47,7 +47,7 @@ export default function Organizers() {
             <li>🔗 <strong>公式サイト・会場図</strong>のURL</li>
           </ul>
         </div>
-        <p className="small muted">分かる分だけで大丈夫です。運営が確認して、手で登録します。</p>
+        <p className="small muted">分かる分だけで大丈夫です</p>
         <p><Link className="btn" href={`/contact?topic=${encodeURIComponent('掲載してほしいイベント')}`}>掲載を依頼する</Link></p>
       </section>
 

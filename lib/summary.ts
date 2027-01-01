@@ -39,9 +39,9 @@ export function crowdSummary(ev: Ev, spots: Spot[], cats: Category[]): { parking
     };
     parking.push(`${venue}の周りには常設の駐車場が${pkPerm.length}か所あります${named.length ? `。${venue}から近いところでは${named.map(desc).join('、')}があります` : `。いちばん近いものは${venue}から${fmt(dist(pkPerm[0]))}です`}。`);
   }
-  if (ev.parking_info.trim()) parking.push('駐車場についての公式の案内も、駐車場のタブに載せています。');
-  if (ev.traffic_info.trim()) parking.push('交通規制の案内があります（駐車場のタブ）。');
-  if (ev.shuttle_info.trim()) parking.push('シャトルバスの運行の案内があります（シャトルバスのタブ）。');
+  if (ev.parking_info.trim()) parking.push('公式の案内は駐車場のタブにあります。');
+  if (ev.traffic_info.trim()) parking.push('交通規制の案内があります。');
+  if (ev.shuttle_info.trim()) parking.push('シャトルバスの運行があります。');
 
   const toilet: string[] = [];
   const tl = of('toilet');

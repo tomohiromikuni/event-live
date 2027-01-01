@@ -186,7 +186,7 @@ export const FT = {
   inside: w('の中を見る', 'See inside', '查看馆内', '查看館內', '실내 보기', 'Xem bên trong'),
   sub: w('トイレ {n}か所・混み具合', '{n} toilets · how busy they are', '{n}处厕所・拥挤情况', '{n}處廁所・擁擠情況', '화장실 {n}곳 · 혼잡도', '{n} nhà vệ sinh · tình trạng đông'),
   title: w('の館内トイレ', ' toilets', ' 馆内厕所', ' 館內廁所', ' 실내 화장실', ' – nhà vệ sinh'),
-  num: w('使っていないホール・階のトイレは使えません。当日は会場の案内に従ってください。', 'Toilets in halls or floors not in use are closed. Please follow the signs at the venue.', '未使用的展厅、楼层的厕所无法使用，请以现场指引为准。', '未使用的展廳、樓層的廁所無法使用，請以現場指引為準。', '사용하지 않는 홀·층의 화장실은 이용할 수 없습니다. 현장 안내를 따라 주세요.', 'Nhà vệ sinh ở hội trường/tầng không dùng sẽ đóng. Hãy theo chỉ dẫn tại chỗ.'),
+  num: w('使っていないホール・階のトイレは使えません', 'Toilets in halls or floors not in use are closed. Please follow the signs at the venue.', '未使用的展厅、楼层的厕所无法使用，请以现场指引为准。', '未使用的展廳、樓層的廁所無法使用，請以現場指引為準。', '사용하지 않는 홀·층의 화장실은 이용할 수 없습니다. 현장 안내를 따라 주세요.', 'Nhà vệ sinh ở hội trường/tầng không dùng sẽ đóng. Hãy theo chỉ dẫn tại chỗ.'),
   // 館内図の上の呼びかけ（黄色い帯・2行）と、投稿の無いトイレの「列は？」（運営者の判断 2026-12-29：ただのトイレマップに見えないように）
   share: w('トイレの列を、みんなで共有しよう！', 'Let’s share the toilet lines!', '一起分享厕所的排队情况吧！', '一起分享廁所的排隊情況吧！', '화장실 줄, 함께 공유해요!', 'Cùng chia sẻ tình trạng xếp hàng nhà vệ sinh!'),
   shareHow: w('使ったトイレを押して、混み具合を選ぶだけ', 'Tap the toilet you used and pick how busy it is', '点击用过的厕所，选择拥挤程度即可', '點擊用過的廁所，選擇擁擠程度即可', '이용한 화장실을 눌러 혼잡도를 고르기만 하면 돼요', 'Chỉ cần chạm nhà vệ sinh bạn vừa dùng và chọn mức độ đông'),
@@ -217,10 +217,10 @@ export const FT = {
   approx: w('位置は目安', 'approx. location', '位置为大致', '位置為大致', '위치는 대략적', 'vị trí gần đúng'),
   big: w('大きく', 'Enlarge', '放大', '放大', '크게', 'Phóng to'),
   whole: w('全体を見る', 'Whole map', '查看全图', '查看全圖', '전체 보기', 'Xem toàn bộ'),
-  own: w('イベナウの簡単な図です。', 'Simplified drawing by EVENOW.', 'EVENOW 绘制的简图。', 'EVENOW 繪製的簡圖。', 'EVENOW가 그린 간략도입니다.', 'Sơ đồ đơn giản của EVENOW.'),
+  own: w('簡単な図・', 'Simplified drawing by EVENOW.', 'EVENOW 绘制的简图。', 'EVENOW 繪製的簡圖。', 'EVENOW가 그린 간략도입니다.', 'Sơ đồ đơn giản của EVENOW.'),
   official: w('公式のフロアマップを見る', 'See the official map', '查看官方地图', '查看官方地圖', '공식 안내도 보기', 'Xem bản đồ chính thức'),
-  posted: w('館内に掲示の案内図', 'Map posted inside the venue', '馆内张贴的示意图', '館內張貼的示意圖', '실내에 게시된 안내도', 'Sơ đồ dán trong địa điểm'),
-  site: w('会場の公式サイト', 'Venue official site', '会场官网', '會場官網', '행사장 공식 사이트', 'Trang chính thức của địa điểm'),
+  posted: w('館内の掲示', 'Map posted inside the venue', '馆内张贴的示意图', '館內張貼的示意圖', '실내에 게시된 안내도', 'Sơ đồ dán trong địa điểm'),
+  site: w('公式サイト', 'Venue official site', '会场官网', '會場官網', '행사장 공식 사이트', 'Trang chính thức của địa điểm'),
 };
 const PART: [RegExp, (m: string[]) => W][] = [
   [/^館内コンコース$/, () => w('', 'Inside, concourse', '馆内大厅通道', '館內大廳通道', '실내 콩코스', 'Bên trong, hành lang chính')],

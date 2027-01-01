@@ -327,13 +327,13 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
   </>;
   // 写真の上の見出し：載っているものだけを、段階ごとに（グッズ・入場の列・トイレが無いページでは、その言葉を出さない）
   const colsOf = (...w: (string | false | undefined)[]) => { const x = w.filter(Boolean); return x.length ? `${x.join('と')}の列` : 'イベント'; };
-  const heroWords = { gate: colsOf(queue === 'gate' && '入場', goodsOn && 'グッズ'), show: colsOf(!goodsOnly && 'トイレ', goodsOn && 'グッズ'), home: `${hall && homeShops(raw!).some((s) => s.startsWith('q:st:')) ? '駅と出口' : '会場の出口'}の混雑` };
   const seat = lang === 'ja' && !e.is_sample ? seatLink(hallE) : undefined;
   const items = lineOnly ? [] : goodsItems(e.goods_items);
   const toiletOk = !goodsOnly && !hide.has('toilet') && spots.some((s) => categories.find((c) => c.id === s.category_id)?.slug === 'toilet'); // グッズを投稿した人に、トイレの列もお願いする
   const past = goods && goodsOn && !lineOnly ? await pastGoods({ id: e.id, name: raw!.name, start_date: e.start_date }).catch(() => null) : null; // 前回の公演の売り切れ
   // 終わる時間（ライブ・試合で、始まる時刻が分かる日だけ・lib/showEnd.ts）
   const endShows = hall && goods ? showsOf(raw!, homeDay) : [], endPast = endShows.length ? await pastEnds({ id: e.id, name: raw!.name }, homeDay).catch(() => null) : null;
+  const heroWords = { gate: colsOf(queue === 'gate' && '入場', goodsOn && 'グッズ'), show: colsOf(!goodsOnly && 'トイレ', goodsOn && 'グッズ'), home: endShows.length ? `終わった時間と${hall && homeShops(raw!).some((s) => s.startsWith('q:st:')) ? '駅' : '出口'}の混雑` : `${hall && homeShops(raw!).some((s) => s.startsWith('q:st:')) ? '駅と出口' : '会場の出口'}の混雑` };
   const blocked = isEn
     ? (e.status === 'canceled' ? tx('This event is canceled.') : e.status === 'postponed' ? tx('This event is postponed.') : !ongoing ? tx('Reports open during the event ({d})', { d: fmt(e.start_date, e.end_date) }) : stopped ? noticeForeign(stopped, today, lang).title : '')
     : e.status === 'canceled' ? 'このイベントは中止のため、投稿を受け付けていません。'
@@ -412,7 +412,7 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
                 ))}
               </ul>
               {missing.length > 0 && <p className="muted small one-line" title={missing.join(isEn ? ', ' : '・')}>{t('未確認：')}{missing.join(isEn ? ', ' : '・')}</p>}
-              {venueOk && <p className="small" style={{ margin: '4px 0 0' }}><Link href={venuePath(raw!.prefecture, raw!.venue_name)}>📍 {raw!.venue_name}の駐車場・トイレ（会場のページ）</Link></p>}
+              {venueOk && <p className="small" style={{ margin: '4px 0 0' }}><Link href={venuePath(raw!.prefecture, raw!.venue_name)}>📍 {raw!.venue_name}の駐車場・トイレ</Link></p>}
             </>
           );
         })()}
@@ -432,6 +432,48 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
   );
   const organizer = <OrganizerCard url={`${base}/events/${e.slug}`} name={e.name} slug={e.slug} official={!!raw?.official} />;
 
+  // 下の1行ずつのカード（ライブ・試合のページでは LivePage の「くわしく」の中・v32.9）
+  const moreCard = (
+      <div className="more-card">
+        {/* ライブ・試合のページ：下の情報はここに1行ずつ（v25.5） */}
+        {hasNotice && !noticeTop && <details className="mc-row"><summary><span className="mc-ic" style={{ background: '#fff1e6' }} aria-hidden><Ico n="notice" /></span><span className="mc-tx"><h2>公式のお知らせ</h2><small>{noticeN}件{e.notice_at ? `・${new Date(Number(e.notice_at) + 9 * 3600_000).toISOString().slice(5, 10).replace('-', '/').replace(/^0/, '')} 確認` : ''}</small></span><span className="mc-go" aria-hidden data-open="開く ▾" data-close="閉じる ▴" /></summary><div className="mc-body"><div className="official-notice">{noticeBody}</div></div></details>}
+        {hall && seat && <a className="mc-row mc-a" href={seat.url} target="_blank" rel="noopener noreferrer"><span className="mc-ic" style={{ background: '#e6f6f4' }} aria-hidden><Ico n="stage" /></span><span className="mc-tx"><b>席からの見え方（3D）</b><small>ファンが作った非公式サイト</small></span><span className="mc-go" aria-hidden>↗</span></a>}
+        <details className="mc-row" id="info" style={{ scrollMarginTop: 70 }}>
+          <summary>
+            <span className="mc-ic" style={{ background: '#fde7ee' }} aria-hidden><Ico n="info" /></span>
+            <span className="mc-tx"><h2>{t('開催概要')}</h2>{!hall && <small>{isEn ? tx('Dates, venue, access and source') : '日時・会場・アクセス・情報元'}</small>}</span>
+            <span className="mc-go" aria-hidden data-open={isEn ? '▾' : '開く ▾'} data-close={isEn ? '▴' : '閉じる ▴'} />
+          </summary>
+          <div className="mc-body info-card" data-nosnippet="">{overview}</div>
+        </details>
+        {/* 駐車場・トイレのまとめ（日本語版だけ。載っているデータだけで作る文章＝「イベント名＋駐車場／トイレ」で調べた人への答え） */}
+        {!isEn && (summary || faq.length > 0) && (
+          <details className="mc-row">
+            <summary>
+              <span className="mc-ic" style={{ background: '#e8eefe' }} aria-hidden><Ico n={hall ? 'faq' : 'parking'} /></span>
+              <span className="mc-tx"><h2>{hall ? 'よくある質問' : hide.has('toilet') ? '駐車場のまとめ' : '駐車場・トイレのまとめ'}</h2>{!hall && <small>{faq.length > 0 ? 'よくある質問も' : '載っている情報から'}</small>}</span>
+              <span className="mc-go" aria-hidden data-open="開く ▾" data-close="閉じる ▴" />
+            </summary>
+            <div className="mc-body crowd-summary">
+              <h3 className="cs-name">{e.name}{hall ? '' : hide.has('toilet') ? 'の駐車場' : 'の駐車場・トイレ'}</h3>
+              {summary && summary.parking.length > 0 && <><h3><Ico n="parking" /> 駐車場</h3>{summary.parking.map((x) => <p key={x}>{x}</p>)}</>}
+              {summary && summary.toilet.length > 0 && <><h3><Ico n="toilet" /> トイレ</h3>{summary.toilet.map((x) => <p key={x}>{x}</p>)}</>}
+              {/* よくある質問（載っているデータだけ・構造化データ FAQPage と同じ中身・2026-12） */}
+              {faq.length > 0 && (
+                <section className="faq" id="faq">
+                  <h3><Ico n="faq" /> よくある質問</h3>
+                  <dl>{faq.map((f) => <div key={f.q}><dt>Q. {f.q}</dt><dd>A. {f.a}</dd></div>)}</dl>
+                </section>
+              )}
+              {!hall && <p className="muted small">地図の施設は OpenStreetMap・公式の案内などからの情報で、イベント当日に使えるとは限りません。いまの混み具合は、上の地図と一覧で来場者の投稿を確認してください。</p>}
+              {venueOk && <p><Link className="home-more" href={venuePath(raw!.prefecture, raw!.venue_name)}>{raw!.venue_name}の駐車場・トイレ→</Link></p>}
+            </div>
+          </details>
+        )}
+        {hall && shareCard && <details className="mc-row"><summary><span className="mc-ic" style={{ background: '#e8eefe' }} aria-hidden><Ico n="share" /></span><span className="mc-tx"><h2>みんなに伝える</h2></span><span className="mc-go" aria-hidden data-open="開く ▾" data-close="閉じる ▴" /></summary><div className="mc-body mc-share">{shareCard}</div></details>}
+        {hall && wantCard}
+      </div>
+  );
   return (
     <div className="container event-page">
       {e.published ? <ViewBeacon eventId={e.id} /> : null}
@@ -542,7 +584,7 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
           // その日の開場（公演ごと）・グッズ販売の時刻は、公式の文に書かれているものだけ
           const at = (m: number) => Date.parse(`${homeDay}T00:00:00+09:00`) + m * 60_000, op = showTimes(raw!.time_text ?? '', homeDay).open.map(at), note = goodsOn ? (e.goods_note ?? '').trim() : '', sale = note ? showTimes(note, homeDay).start[0] : undefined;
           const times = { opens: !endShows.length ? op.slice(0, 1) : endShows.map((s, i) => op.filter((o) => o < s.start && o > (endShows[i - 1]?.start ?? 0)).pop() ?? 0), goods: sale === undefined ? 0 : at(sale), day: ongoing && !rest ? '' : md(homeDay) };
-          return <LivePage info={phase} rest={rest ? `きょうは公演がありません。次は ${md(rest.next)} です` : undefined} word={genre.slug === 'sports' ? '試合' : '公演'} scale={share.scale} soldItems={goodsOn ? items : []} soldOk={goodsOn && !lineOnly} times={times} homeShops={homeCard ? homeShops(raw!).filter((s) => !isExit(s)) : []} seen={views && views.today >= 30 ? views.today : 0}
+          return <LivePage info={phase} rest={rest ? `きょうは公演がありません。次は ${md(rest.next)} です` : undefined} word={genre.slug === 'sports' ? '試合' : '公演'} scale={share.scale} soldItems={goodsOn ? items : []} soldOk={goodsOn && !lineOnly} times={times} homeShops={homeCard ? homeShops(raw!).filter((s) => !isExit(s)) : []} foot={moreCard}
             goodsMore={!!past || !!note || goodsShops(e.goods_shops).length > 0 || (!ongoing && items.length > 0) || [e.goods_src, e.goods_items_src].some((u) => /^https?:\/\/[^/]+\/./.test(u ?? '') && u !== e.official_url)}
             shops={goodsShops(e.goods_shops)} lockers={lockers?.places.length ?? 0} serverNow={nowMs} initial={goods ?? []} ends={{ eventId: e.id, event: e.name, shows: endShows, past: endPast, radar: genre.slug === 'sports' ? undefined : endLink(raw!.name, raw!.venue_name ?? '') }} items={{ home: homeCard || null, gate: gateCard || null, goods: goodsCard || null, locker: lockerCard || null, live: main, bare: goodsOnly }} />;
         }
@@ -578,45 +620,7 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
       {/* 主催者・関係者向けの案内（「みんなに伝える」の下・開催概要の上＝運営者の依頼 2026-12）：QRはブラウザで作る。日本語版のみ */}
       {!hall && lang === 'ja' && !e.is_sample && e.published && organizer}
       {/* 開催概要・まとめ（案A1・運営者の判断 2026-12）：1枚のカードに折りたたみの行を2つ。中身はページの中に残るので検索エンジンには読まれる */}
-      <div className="more-card">
-        {/* ライブ・試合のページ：下の情報はここに1行ずつ（v25.5） */}
-        {hasNotice && !noticeTop && <details className="mc-row"><summary><span className="mc-ic" style={{ background: '#fff1e6' }} aria-hidden><Ico n="notice" /></span><span className="mc-tx"><h2>公式のお知らせ</h2><small>{noticeN}件{e.notice_at ? `・${new Date(Number(e.notice_at) + 9 * 3600_000).toISOString().slice(5, 10).replace('-', '/').replace(/^0/, '')} 確認` : ''}</small></span><span className="mc-go" aria-hidden data-open="開く ▾" data-close="閉じる ▴" /></summary><div className="mc-body"><div className="official-notice">{noticeBody}</div></div></details>}
-        {hall && seat && <a className="mc-row mc-a" href={seat.url} target="_blank" rel="noopener noreferrer"><span className="mc-ic" style={{ background: '#e6f6f4' }} aria-hidden><Ico n="stage" /></span><span className="mc-tx"><b>席からの見え方（3D）</b><small>{seat.title}・ファンが作った非公式のサイト（目安）</small></span><span className="mc-go" aria-hidden>↗</span></a>}
-        <details className="mc-row" id="info" style={{ scrollMarginTop: 70 }}>
-          <summary>
-            <span className="mc-ic" style={{ background: '#fde7ee' }} aria-hidden><Ico n="info" /></span>
-            <span className="mc-tx"><h2>{t('開催概要')}</h2><small>{isEn ? tx('Dates, venue, access and source') : '日時・会場・アクセス・情報元'}</small></span>
-            <span className="mc-go" aria-hidden data-open={isEn ? '▾' : '開く ▾'} data-close={isEn ? '▴' : '閉じる ▴'} />
-          </summary>
-          <div className="mc-body info-card" data-nosnippet="">{overview}</div>
-        </details>
-        {/* 駐車場・トイレのまとめ（日本語版だけ。載っているデータだけで作る文章＝「イベント名＋駐車場／トイレ」で調べた人への答え） */}
-        {!isEn && (summary || faq.length > 0) && (
-          <details className="mc-row">
-            <summary>
-              <span className="mc-ic" style={{ background: '#e8eefe' }} aria-hidden><Ico n={hall ? 'faq' : 'parking'} /></span>
-              <span className="mc-tx"><h2>{hall ? 'よくある質問' : hide.has('toilet') ? '駐車場のまとめ' : '駐車場・トイレのまとめ'}</h2><small>{hall ? (goodsOn ? '会場・グッズなど' : '会場・トイレなど') : faq.length > 0 ? 'よくある質問も' : '載っている情報から'}</small></span>
-              <span className="mc-go" aria-hidden data-open="開く ▾" data-close="閉じる ▴" />
-            </summary>
-            <div className="mc-body crowd-summary">
-              <h3 className="cs-name">{e.name}{hall ? '' : hide.has('toilet') ? 'の駐車場' : 'の駐車場・トイレ'}</h3>
-              {summary && summary.parking.length > 0 && <><h3><Ico n="parking" /> 駐車場</h3>{summary.parking.map((x) => <p key={x}>{x}</p>)}</>}
-              {summary && summary.toilet.length > 0 && <><h3><Ico n="toilet" /> トイレ</h3>{summary.toilet.map((x) => <p key={x}>{x}</p>)}</>}
-              {/* よくある質問（載っているデータだけ・構造化データ FAQPage と同じ中身・2026-12） */}
-              {faq.length > 0 && (
-                <section className="faq" id="faq">
-                  <h3><Ico n="faq" /> よくある質問</h3>
-                  <dl>{faq.map((f) => <div key={f.q}><dt>Q. {f.q}</dt><dd>A. {f.a}</dd></div>)}</dl>
-                </section>
-              )}
-              {!hall && <p className="muted small">地図の施設は OpenStreetMap・公式の案内などからの情報で、イベント当日に使えるとは限りません。いまの混み具合は、上の地図と一覧で来場者の投稿を確認してください。</p>}
-              {venueOk && <p><Link className="home-more" href={venuePath(raw!.prefecture, raw!.venue_name)}>{raw!.venue_name}の駐車場・トイレ（会場のページ）→</Link></p>}
-            </div>
-          </details>
-        )}
-        {hall && shareCard && <details className="mc-row"><summary><span className="mc-ic" style={{ background: '#e8eefe' }} aria-hidden><Ico n="share" /></span><span className="mc-tx"><h2>みんなに伝える</h2><small>X・LINE・リンクのコピー</small></span><span className="mc-go" aria-hidden data-open="開く ▾" data-close="閉じる ▴" /></summary><div className="mc-body mc-share">{shareCard}</div></details>}
-        {hall && wantCard}
-      </div>
+      {!hall && moreCard}
 
       {/* このページに関するお問い合わせ（独立した1行のカード・案A1・2026-12。種類はお問い合わせページで選ぶ。日本語版のみ） */}
       {hall && lang === 'ja' && !e.is_sample && !!e.published && (

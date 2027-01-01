@@ -72,7 +72,7 @@ export async function SiteFooter() {
         </nav>
         <p className="footer-note">
           {ja
-            ? <>{UNOFFICIAL && <>イベナウ！は<strong>非公式</strong>のサービスです。</>}現地の状況は来場者の投稿で、正確とは限りません。最新の情報は各イベントの公式サイトでご確認ください。</>
+            ? <>{UNOFFICIAL && <>イベナウ！は<strong>非公式</strong>のサービスです。</>}投稿は正確とは限りません。最新の情報は公式サイトでご確認ください。</>
             : <><strong>{tx('{site} is an unofficial service.', { site: SITE_NAME })}</strong> {tx('Always check the official website for the latest information. Live status is reported by visitors and is not guaranteed to be accurate. Event information is machine-translated from Japanese.')}</>}
         </p>
         <p className="footer-langs" aria-label="Language">

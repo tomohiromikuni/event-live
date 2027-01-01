@@ -18,7 +18,7 @@ import ToiletAsk from './ToiletAsk';
  */
 export default function GoodsSold({ eventId, shop, items, link, tip, pickOnly, list, setList, now, active, share, toilet, ask = false }: { /** 売り切れの投稿を「会場にいる方へ」の枠に出す（ライブのページ） */ ask?: boolean; eventId: number; shop: string; items: GoodsItem[]; link: string; /** 1＝来場者が書いた商品だけ・2＝公式の一覧に足した */ tip: number; pickOnly: boolean; list: GoodsReport[]; setList: Dispatch<SetStateAction<GoodsReport[]>>; now: number; /** ボタンを出す（売り場が複数のときは、開いている売り場だけ） */ active: boolean; share: GoodsShareInfo; toilet: boolean }) {
   const router = useRouter();
-  const [opened, setOpened] = useState(ask && items.length > 0);
+  const [opened, setOpened] = useState(false);
   const [asking, setAsking] = useState(''); // サイズ・種類を選ぶ前の商品
   const [mine, setMine] = useState<Record<string, { value: string; size: string }>>({}); // 自分の答え（商品ごと）
   const [any, setAny] = useState<GoodsReport | null>(null); // 商品を決めない「売り切れあり」の投稿（名前を書くときに要る）
@@ -154,7 +154,7 @@ export default function GoodsSold({ eventId, shop, items, link, tip, pickOnly, l
       {gone && <p className="gi-gone" role="status">👎 が集まったため、「{gone}」の投稿を消しました。教えてくれてありがとうございます。</p>}
       {active && (
         <AskSlot to={ask ? 'sold' : undefined}><div className="gd-so">
-          <div className="gd-sr" hidden={ask && items.length > 0}><p><b>グッズの売り切れ</b><small>{total ? <><strong>{total.n}人が投稿</strong>・{relTime(total.at, now)}{!sold.length && <><br />どの商品かは、まだ分かりません</>}</> : '見かけたら教えてください'}</small></p>
+          <div className="gd-sr"><p hidden={ask}><b>グッズの売り切れ</b><small>{total ? <><strong>{total.n}人が投稿</strong>・{relTime(total.at, now)}{!sold.length && <><br />どの商品かは、まだ分かりません</>}</> : '見かけたら教えてください'}</small></p>
             <button type="button" disabled={busy} aria-expanded={opened} onClick={() => { if (last && !items.length) setThanks(true); else if (!opened && !items.length) void sendAny().then((id) => { if (id) setOpened(true); }); else setOpened(!opened); }}><span aria-hidden><Ico n="soldout" /></span>売り切れあり</button></div>
           {last && <PostedLine onOpen={() => setThanks(true)} />}
           {opened && !thanks && (items.length > 0 || !last) && panel}

@@ -151,7 +151,7 @@ export default function ContactForm({ kind, event, topic, onlyGuide, onlyOfficia
       </div>
 
       <p className="muted small" style={{ margin: 0 }}>
-        ご入力の内容は、このお問い合わせへの対応のためにのみ使用します。
+        内容は、お問い合わせへの対応だけに使います。
         {kind === 'removal' && ' 確認のため、ご本人・ご関係を確認させていただく場合があります。'}
       </p>
       {res && !res.ok && <div role="alert" style={{ color: 'var(--danger)', fontWeight: 700 }}>⚠️ {res.message}</div>}

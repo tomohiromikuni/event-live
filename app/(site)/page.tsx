@@ -21,10 +21,10 @@ export const metadata: Metadata = {
 
 /** ライブの日にわかること（実際にページで見られるものだけ） */
 const LIVE_INFO = [
-  { icon: 'gate', title: '入場の列', items: 'すぐ入れるか、何人くらい並んでいるか', bg: '#ffd23f' },
-  { icon: 'goods', title: 'グッズ', items: '列の長さと、売り切れた商品', bg: '#ffb3c9' },
-  { icon: 'toilet', title: '館内のトイレ', items: '場所と列（女性用・男性用）', bg: '#a5e8f5' },
-  { icon: 'home', title: '終演と帰り', items: '終わった時間・駅と出口の混雑', bg: '#c9f2d0' },
+  { icon: 'gate', title: '入場の列', items: '列と、だいたいの人数', bg: '#ffd23f' },
+  { icon: 'goods', title: 'グッズ', items: '列と、売り切れた商品', bg: '#ffb3c9' },
+  { icon: 'toilet', title: '館内のトイレ', items: '女性用・男性用の列', bg: '#a5e8f5' },
+  { icon: 'home', title: '終演と帰り', items: '終わった時間・駅の混雑', bg: '#c9f2d0' },
 ];
 const md = (d: string) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
 const wd = (d: string) => '日月火水木金土'[new Date(`${d}T00:00:00Z`).getUTCDay()];
@@ -97,7 +97,7 @@ export default async function Home() {
         <section className="section">
           <div className="section-head"><h2>{cards.length ? 'もうすぐのライブ' : <><Ico n="show" /> 次のライブ</>}</h2></div>
           {dayRows(first)}
-          {rest.length > 0 && <details className="dl-more"><summary>もっと先のライブを見る（30日分・あと{rest.reduce((a, d) => a + d.items.length, 0)}件）</summary>{dayRows(rest)}</details>}
+          {rest.length > 0 && <details className="dl-more"><summary>もっと先のライブ（あと{rest.reduce((a, d) => a + d.items.length, 0)}件）</summary>{dayRows(rest)}</details>}
         </section>
       )}
 
@@ -118,7 +118,7 @@ export default async function Home() {
 
       <section className="section">
         <div className="section-head"><h2><Ico n="firework" /> ライブ以外のイベント</h2><Link href="/search">すべて見る</Link></div>
-        <p className="home-lead small muted">祭り・花火・スポーツなどは、駐車場・トイレの場所と混み具合がわかります。</p>
+        <p className="home-lead small muted">駐車場・トイレの混み具合がわかります</p>
         <ul className="home-ny">
           {nySeason && <li><Link href={NEWYEAR_PATH}>🎍 初詣の駐車場・トイレ</Link></li>}
           <li><Link href="/search?genre=sports">⚽ スポーツの試合</Link></li>
@@ -132,7 +132,7 @@ export default async function Home() {
       <section className="section">
         <div className="home-cta" style={{ margin: 0 }}>
           <h3>並んだら、次の人に教えてあげよう！</h3>
-          <p style={{ margin: 0 }}>ライブのページを開いて、列の様子を選ぶだけ。<br />登録不要・匿名です。</p>
+          <p style={{ margin: 0 }}>列の様子を選ぶだけ。登録不要・匿名です。</p>
         </div>
       </section>
 
@@ -147,7 +147,7 @@ export default async function Home() {
         <div className="section-head"><h2>イベナウ！について</h2></div>
         <p>ライブやイベントの当日の列・混み具合を、参加者の投稿で知らせ合う独立した情報サービスです。</p>
         <ul className="home-about-points">
-          <li>参加者の投稿と公式の案内は、分けて表示しています。</li>
+          <li>投稿と公式の案内は分けて表示</li>
           {UNOFFICIAL && <li>主催者の公式サイトではありません。最新の情報は各イベントの公式サイトでご確認ください。</li>}
         </ul>
         <p><Link href="/about" className="home-more">くわしく見る →</Link></p>

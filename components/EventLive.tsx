@@ -497,7 +497,7 @@ export default function EventLive(p: Props) {
   // 公演中は館内のトイレを大きく（運営者の判断・見本で決定 2027-01-01・v31.5）：図のトイレを押すと、すぐ下に3つのボタン
   const [mainSel, setMainSel] = useState<number | null>(null), [mainAll, setMainAll] = useState(false);
   const mainSpot = mainSel ? floorSpots.find((s) => s.id === mainSel && floorFit(floorSex(floorToilet(s.ext_id)!), floorKind)) : undefined;
-  const mainPick = (id: number) => { if (!p.postable) { setSelected(id); return; } setMainSel(id); setTimeout(() => document.getElementById('tl-q')?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'nearest' }), 80); };
+  const mainPick = (id: number) => { if (!p.postable) { setSelected(id); return; } setMainSel(id); setTimeout(() => document.getElementById('tq-q')?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'nearest' }), 80); };
   const freeNow = floorSpots.flatMap((s) => { const x = floorToilet(s.ext_id)!, r = latestBySpot.get(s.id); return r && r.level === 0 && freshness(r.created_at, now) === 'fresh' && floorFit(floorSex(x), floorKind) ? [{ s, x, r }] : []; }).sort((a, b) => b.r.created_at - a.r.created_at).slice(0, 3);
   const floorShare = p.postable ? { main: FT.share[lang], sub: floorReports.length ? FT.shareNow[lang].replace('{n}', String(floorReports.length)).replace('{t}', rel(floorLast, now)) : FT.shareHow[lang] }
     : p.soon ? { main: FT.shareSoon[lang], sub: FT.shareSoonHow[lang] } : undefined;
@@ -729,7 +729,7 @@ export default function EventLive(p: Props) {
             </div>
             {tabTemps.some((s) => !placed(s)) && (
               <a className="temp-unplaced" href={`#topic-${tab}`} onClick={(e) => { e.preventDefault(); document.getElementById(`topic-${tab}`)?.scrollIntoView({ behavior: 'smooth' }); }}>
-                🟧 {t(tab === 'toilet' ? '仮設トイレ {n}か所は位置が未確認です（下の一覧へ）' : tab === 'shuttle' ? 'シャトルバス乗り場 {n}か所は位置が未確認です（下の一覧へ）' : '臨時駐車場 {n}か所は位置が未確認です（下の一覧へ）', { n: tabTemps.filter((s) => !placed(s)).length })} ›
+                🟧 {t(tab === 'toilet' ? '仮設トイレ {n}か所は位置が未確認' : tab === 'shuttle' ? 'シャトルバス乗り場 {n}か所は位置が未確認' : '臨時駐車場 {n}か所は位置が未確認', { n: tabTemps.filter((s) => !placed(s)).length })} ›
               </a>
             )}
             {p.venuePrev && <p className="muted small" style={{ margin: '6px 0 0' }}>📍 {t('会場の位置は前回の開催を参考にしています。今年の会場は公式サイトでご確認ください')}</p>}
@@ -744,7 +744,7 @@ export default function EventLive(p: Props) {
               {!pinMenu ? (
                 <button type="button" className="pin-cta" onClick={() => setPinMenu(true)}>
                   <span className="pin-cta-plus" aria-hidden>＋</span>
-                  <span className="pin-cta-txt">{t('地図にないトイレ・駐車場を報告')}<small>{t('いる場所で押すだけ・位置はこの1回だけ送信')}</small></span>
+                  <span className="pin-cta-txt">{t('地図にないトイレ・駐車場を報告')}<small>{t('位置を送るのは、この1回だけ')}</small></span>
                 </button>
               ) : (
                 <div className="pin-menu">
@@ -1001,20 +1001,20 @@ export default function EventLive(p: Props) {
       {indoor && floor ? (
         <>
           {p.hall && liveMain && (
-            <div className="tl" id="inside" style={{ scrollMarginTop: 70 }}>
-              <div className="tl-h"><i aria-hidden><Ico n="toilet" /></i><div><h2>{p.postable ? 'いまのトイレの列' : '館内のトイレ'}</h2><small>{p.postable ? '色で混み具合がわかります' : p.soon ? '当日は、ここに列の様子が出ます' : `${floorPins.length}か所`}</small></div></div>
-              <div className="tl-in">
+            <div className="tq" id="inside" style={{ scrollMarginTop: 70 }}>
+              <div className="tq-h"><i aria-hidden><Ico n="toilet" /></i><div><h2>{p.postable ? 'いまのトイレの列' : '館内のトイレ'}</h2>{!p.postable && <small>{p.soon ? '当日は、ここに列の様子が出ます' : `${floorPins.length}か所`}</small>}</div></div>
+              <div className="tq-in">
                 <VenueFloor floor={floor} pins={floorPins} lang={lang} ask={sexAsk} kind={floorKind} onKind={(k) => { setMainSel(null); setFloorKind(k); }} onPick={mainPick} noTitle main={{ sel: mainSel }} onBig={() => { setFloorMove(''); setFloorOpen(true); }}>
                   {p.postable && (mainSpot ? (
-                    <div className="tl-q" id="tl-q" style={{ scrollMarginBottom: 14 }}>
+                    <div className="tq-q" id="tq-q" style={{ scrollMarginBottom: 14 }}>
                       <p className="n"><FloorBadge toilet={floorToilet(mainSpot.ext_id)!} lang={lang} /><b>{floorTitle(mainSpot.name)}</b></p>
                       <h3>ここの列は、いまどうですか？</h3>
                       <div className="option-band ppl" role="group" aria-label="列の様子">{(catById.get(mainSpot.category_id)?.options ?? []).map((o) => <button key={o.value} type="button" className="band-btn" disabled={posting} onClick={() => void post(mainSpot.id, o.value)}><LineIco v={o.value} />{o.label.split(/[・（(]/)[0]}</button>)}</div>
-                      <p className="tl-x"><button type="button" onClick={() => setSelected(mainSpot.id)}>このトイレのくわしい情報 ›</button><button type="button" onClick={() => setMainSel(null)}>やめる</button></p>
+                      <p className="tq-x"><button type="button" onClick={() => setSelected(mainSpot.id)}>このトイレのくわしい情報 ›</button><button type="button" onClick={() => setMainSel(null)}>やめる</button></p>
                     </div>
-                  ) : <p className="tl-tap">👆 使ったトイレを押して、列を教える</p>)}
-                  {freeNow.length > 0 && <div className="tl-f"><h3>いま空いているトイレ</h3>{freeNow.map(({ s, x, r }) => <button key={s.id} type="button" onClick={() => { setMainSel(s.id); setTimeout(() => document.querySelector('.tl .vf-lv')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80); }}><span><FloorBadge toilet={x} lang={lang} /><b>{floorTitle(s.name)}</b></span><strong style={{ background: levelColor(0) }}>{lab(r.label)}<small>{rel(r.created_at, now)}</small></strong></button>)}</div>}
-                  <button type="button" className="tl-all" aria-expanded={mainAll} onClick={() => setMainAll(!mainAll)}>{mainAll ? '一覧を閉じる ▴' : `全部のトイレの一覧 ▾`}</button>
+                  ) : <p className="tq-tap">👆 使ったトイレを押して、列を教える</p>)}
+                  {freeNow.length > 0 && <div className="tq-f"><h3>いま空いているトイレ</h3>{freeNow.map(({ s, x, r }) => <button key={s.id} type="button" onClick={() => { setMainSel(s.id); setTimeout(() => document.querySelector('.tq .vf-lv')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80); }}><span><FloorBadge toilet={x} lang={lang} /><b>{floorTitle(s.name)}</b></span><strong style={{ background: levelColor(0) }}>{lab(r.label)}<small>{rel(r.created_at, now)}</small></strong></button>)}</div>}
+                  <button type="button" className="tq-all" aria-expanded={mainAll} onClick={() => setMainAll(!mainAll)}>{mainAll ? '一覧を閉じる ▴' : `全部のトイレの一覧 ▾`}</button>
                 </VenueFloor>
               </div>
             </div>
@@ -1025,7 +1025,7 @@ export default function EventLive(p: Props) {
             const n = p.spots.filter((s) => s.source === 'venue').length;
             return (
               <button type="button" className="hall-t" aria-expanded={toiletOpen} aria-controls="inside" onClick={() => setToiletOpen(!toiletOpen)}>
-                <i aria-hidden><Ico n="toilet" /></i><span><b>{p.postable ? 'いまのトイレの列' : '館内のトイレ'}</b><small>{r ? `${floorTitle(p.spots.find((s) => s.id === r.spot_id)?.name ?? '')}` : !p.postable ? `${n}か所・館内図で見る${p.soon ? '・当日は列の様子も' : ''}` : floorLast ? `最後の投稿 ${rel(floorLast, now)}・${lab(floorAll.find((x) => x.created_at === floorLast)?.label ?? '')}` : 'まだ投稿なし・最初の1人になりませんか？'}</small></span>
+                <i aria-hidden><Ico n="toilet" /></i><span><b>{p.postable ? 'いまのトイレの列' : '館内のトイレ'}</b><small>{r ? `${floorTitle(p.spots.find((s) => s.id === r.spot_id)?.name ?? '')}` : !p.postable ? `${n}か所・館内図で見る${p.soon ? '・当日は列の様子も' : ''}` : floorLast ? `最後の投稿 ${rel(floorLast, now)}・${lab(floorAll.find((x) => x.created_at === floorLast)?.label ?? '')}` : 'まだ投稿なし'}</small></span>
                 {r && <span className="gd-v"><b style={{ background: levelColor(r.level) }}>{lab(r.label)}</b><small>{rel(r.created_at, now)}</small></span>}<em aria-hidden style={{ fontStyle: 'normal' }}>{toiletOpen ? '▴' : '▾'}</em>
               </button>
             );

@@ -58,11 +58,11 @@ export default function EndCard({ eventId, event, word, shows, past, radar, list
         <div>{/* 文字は上に重ねて、どの端末でも真ん中に出す（iPhone は select の文字を左に寄せる・運営者の依頼 2027-01-01） */}
           <span className="ed-t"><b aria-hidden>{hmOf(sel)}</b><svg aria-hidden width="12" height="18" viewBox="0 0 12 18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M2 6.5 6 2.5l4 4M2 11.5l4 4 4-4" /></svg><select aria-label="終わった時刻" value={sel} onChange={(ev) => setPick(Number(ev.target.value))}>{times.map((t) => <option key={t} value={t}>{hmOf(t)}</option>)}</select></span>
           <button type="button" disabled={busy} onClick={() => void send(sel)}>{!mine && base === sel ? '合っている' : 'この時刻で投稿'}</button></div>
-        <p className="ed-w">次回の終わる時間の予測に役立ちます。<br />ぜひ教えてください🙏</p>
+        <p className="ed-w">次回の予測に役立ちます🙏</p>
       </div>}
       {mine && <p className="ed-ok">✅ {hmOf(roundEnd(endAt(mine)))}ごろ終わったと投稿しました{asking && !fix && <button type="button" onClick={() => setFix(true)}>直す</button>}</p>}</AskSlot>
       {err && <p className="gd-err" role="alert">{err}</p>}
-      {thanks && mine && <PostedSheet event={event} what="終わった時刻" r={mine} label={`${hmOf(roundEnd(endAt(mine)))}ごろ`} topic="end" onUndone={() => { setThanks(false); setMine(null); setFix(false); }} onClose={() => { setThanks(false); tellAsked('end'); }}><p className="ed-w">次回の終わる時間の予測に、大切に使わせていただきます。</p></PostedSheet>}
+      {thanks && mine && <PostedSheet event={event} what="終わった時刻" r={mine} label={`${hmOf(roundEnd(endAt(mine)))}ごろ`} topic="end" onUndone={() => { setThanks(false); setMine(null); setFix(false); }} onClose={() => { setThanks(false); tellAsked('end'); }}><p className="ed-w">次回の予測に使わせていただきます</p></PostedSheet>}
     </section>
   );
 }

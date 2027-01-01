@@ -606,7 +606,7 @@ export default function VenueFloor({ floor, pins: every, lang, kind: given, onKi
       {children}
       {!onLevel && <>
         {!exit && <p className="vf-note">{FT.num[lang]}</p>}
-        <p className="vf-note small">{FT.own[lang]} {floor.posted && <>{ja ? 'もとにしたもの：' : 'Based on: '}{FT.posted[lang]} ／ </>}<a href={floor.guide} target="_blank" rel="noopener noreferrer">{floor.posted ? FT.site[lang] : FT.official[lang]} ↗</a>{ja ? `（${mo}/${d} 確認）` : ` (${mo}/${d})`}</p>
+        <p className="vf-note small">{FT.own[lang]}{ja ? '' : ' '}{floor.posted && <>{ja ? 'もと：' : 'Based on: '}{FT.posted[lang]}／</>}<a href={floor.guide} target="_blank" rel="noopener noreferrer">{floor.posted ? FT.site[lang] : FT.official[lang]} ↗</a>{ja ? `（${mo}/${d} 確認）` : ` (${mo}/${d})`}</p>
       </>}
     </>
   );

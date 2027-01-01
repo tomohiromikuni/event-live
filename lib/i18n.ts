@@ -47,11 +47,11 @@ const EN: Record<string, string> = {
   // 地図
   '{x}の地図': '{x} map', '会場の地図': 'Venue map', '地点をタップで、状況の確認・投稿ができます': 'Tap a place to see or report its status', '地図を読み込み中…': 'Loading map…',
   '会場の外を見る': 'Outside the venue', '会場の外のトイレ': 'Toilets outside the venue', '会場の中のトイレ': 'Toilets inside the venue',
-  '地図にないトイレ・駐車場を報告': 'Report a toilet/parking not on the map', 'いる場所で押すだけ・位置はこの1回だけ送信': 'Tap where you are · location sent only this once',
+  '地図にないトイレ・駐車場を報告': 'Report a toilet/parking not on the map', '位置を送るのは、この1回だけ': 'Tap where you are · location sent only this once',
   '＋ ここにトイレ・駐車場がある（現在地で報告）': '+ There is a toilet/parking here (report at my location)',
   'いる場所に何がありますか？（位置はこの1回だけ送ります）': 'What is here? (Your location is sent only this once. Shown separately from official info.)',
   '🚻 トイレ': '🚻 Toilet', '🅿️ 駐車場': '🅿️ Parking', '🚌 乗り場': '🚌 Bus stop', 'やめる': 'Cancel',
-  '良好': 'Good', 'やや': 'Fair', '混雑': 'Busy', '非常に': 'Very busy', '利用不可': 'Closed', '情報なし': 'No info', '点線＝{n}分以上前': 'Dotted = {n}+ min ago', '{n}分以上前': '{n}+ min ago', '破線の枠＝位置は目安': 'Dashed = approx. location', '会場の位置は前回の開催を参考にしています。今年の会場は公式サイトでご確認ください': 'The venue location is based on the previous edition. Please check the official website for this year\'s venue.', '臨時・仮設（公式）': 'Temporary (official)', '仮設トイレ {n}か所は位置が未確認です（下の一覧へ）': '{n} temporary toilet(s) not yet on the map. See the list below', 'シャトルバス乗り場 {n}か所は位置が未確認です（下の一覧へ）': '{n} shuttle stop(s) not yet on the map. See the list below', '臨時駐車場 {n}か所は位置が未確認です（下の一覧へ）': '{n} temporary parking lot(s) not yet on the map. See the list below',
+  '良好': 'Good', 'やや': 'Fair', '混雑': 'Busy', '非常に': 'Very busy', '利用不可': 'Closed', '情報なし': 'No info', '点線＝{n}分以上前': 'Dotted = {n}+ min ago', '{n}分以上前': '{n}+ min ago', '破線の枠＝位置は目安': 'Dashed = approx. location', '会場の位置は前回の開催を参考にしています。今年の会場は公式サイトでご確認ください': 'The venue location is based on the previous edition. Please check the official website for this year\'s venue.', '臨時・仮設（公式）': 'Temporary (official)', '仮設トイレ {n}か所は位置が未確認': '{n} temporary toilet(s) not yet on the map. See the list below', 'シャトルバス乗り場 {n}か所は位置が未確認': '{n} shuttle stop(s) not yet on the map. See the list below', '臨時駐車場 {n}か所は位置が未確認': '{n} temporary parking lot(s) not yet on the map. See the list below',
   '施設・会場の範囲の一部：': 'Some places & venue area: ',
   '📍 自分から近い順': '📍 Nearest to you', '🚩 会場から近い順': '🚩 Nearest to the venue',
   '会場から離れているので、会場からの方角で表示しています': 'You are far from the venue, so directions are from the venue.',

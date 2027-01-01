@@ -11,7 +11,7 @@ export default function PrayTimeCard({ t, days }: { t: PrayTime | null; days: Pr
       {t?.general && <div><b>一般的な目安</b>
         <p><i className="busy">混みやすい</i><span>{GENERAL_TIME.busy}</span></p>
         <p><i className="calm">狙いめ</i><span>{GENERAL_TIME.calm}</span></p>
-        <small>この寺社だけの予想ではありません。開いている時間は公式でご確認ください。</small></div>}
+        <small>開いている時間は公式でご確認ください</small></div>}
       {days.map((d) => <div key={d.day}><b>{d.label}の来場者の投稿</b>
         <ul>{d.hours.map((h) => <li key={h.hour}><span>{h.hour}時台</span><em><u style={{ background: levelColor(h.level) }} />{h.label}</em><small>{h.n}人の投稿</small></li>)}</ul></div>)}
     </section>

@@ -19,12 +19,12 @@ export default function SponsorPage() {
   return (
     <div className="container" style={{ maxWidth: 720, paddingTop: 16 }}>
       <h1 className="page-title">協賛・掲載パートナー募集</h1>
-      <p style={{ fontSize: 18, fontWeight: 900, margin: '8px 0 14px' }}>地域のイベントを、地域のお店と一緒に盛り上げる。</p>
+      <p style={{ fontSize: 18, fontWeight: 900, margin: '8px 0 14px' }}>イベントを、地域のお店と一緒に。</p>
       <p>{SITE_NAME}（イベナウ！）は、全国のイベント情報と、イベント当日の駐車場・トイレ・シャトルバスの混雑状況を共有するサービスです。
         利用してくださる方が増えていくことを目指し、地域のお店や企業と連携した取り組みを検討しています。</p>
 
       <section className="section">
-        <h2>こんな取り組みを考えています（構想）</h2>
+        <h2>考えている取り組み（構想）</h2>
         <p className="muted small" style={{ marginTop: -4 }}>※ いずれも構想の段階で、まだ実施していません。</p>
         <ul>
           <li><strong>① 地域のお店・企業の掲載</strong>：イベント周辺の飲食店・宿泊施設・観光施設・地域のサービス事業者の情報を、イベントページに掲載する。</li>
@@ -35,7 +35,7 @@ export default function SponsorPage() {
       </section>
 
       <section className="section">
-        <h2>協賛・掲載パートナーを募集しています</h2>
+        <h2>協賛・掲載パートナー募集</h2>
         <p>サービスは立ち上げの段階のため、掲載の内容・料金・協賛の方法は、まだ決まっていません。
           地域のお店や企業、イベントに関わる方々と相談しながら、双方にとってメリットのある形を一緒に考えていきたいと思っています。</p>
         <p>例えば、次のようなご相談を歓迎します。</p>

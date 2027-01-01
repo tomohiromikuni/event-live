@@ -24,8 +24,8 @@ export default async function AreasPage() {
     <div className="container" style={{ maxWidth: 760 }}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ldScript(ld) }} />
       <h1 className="page-title">都道府県から探す</h1>
-      <p className="muted small">開催中・これから開かれるイベントの駐車場・トイレの情報がある都道府県です。</p>
-      {newYearSeason() && <p><Link className="home-more" href={NEWYEAR_PATH}>🎍 年末年始（初詣・カウントダウン）の駐車場・交通規制 →</Link></p>}
+      <p className="muted small">駐車場・トイレの情報がある都道府県です</p>
+      {newYearSeason() && <p><Link className="home-more" href={NEWYEAR_PATH}>🎍 初詣・年末年始の駐車場 →</Link></p>}
       {REGIONS.map((r) => (
         <section key={r.name} className="section area-region">
           <h2 className="area-region-h">{r.name}</h2>

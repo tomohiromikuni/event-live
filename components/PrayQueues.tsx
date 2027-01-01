@@ -51,7 +51,7 @@ export default function PrayQueues({ eventId, initial, serverNow, open, share }:
   });
   const full = rows.filter((r) => r.pill).sort(newest), none = rows.filter((r) => !r.pill), t = rows.find((r) => r.k === topic)!;
   const at = list.reduce((m, r) => (r.shop === QUEUES[topic].shop ? Math.max(m, r.created_at) : m), 0);
-  const nudge = !at ? (topic === 'stall' ? 'だいたいの様子で大丈夫です。最初の1人になりませんか？' : 'まだ投稿がありません。最初の1人になりませんか？') : now - at < 600_000 && t.pill ? `いまは「${t.pill}」と出ています` : `最後の投稿は${relTime(at, now)}です`;
+  const nudge = !at ? (topic === 'stall' ? 'だいたいの様子で大丈夫です。最初の1人になりませんか？' : 'まだ投稿がありません') : now - at < 600_000 && t.pill ? `いまは「${t.pill}」と出ています` : `最後の投稿は${relTime(at, now)}です`;
   return (
     <div className="sq">
       {full.length > 0 && <section className="bq bd" aria-label="境内の様子">

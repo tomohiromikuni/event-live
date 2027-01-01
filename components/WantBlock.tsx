@@ -48,12 +48,12 @@ export default function WantBlock({ eventId, options, row = false }: { eventId: 
   }
 
   if (hidden) return null;
-  const wrap = (x: ReactNode) => (row ? <details className="mc-row"><summary><span className="mc-ic" style={{ background: '#fff4c9' }} aria-hidden>💡</span><span className="mc-tx"><h2>ほかに知りたいこと</h2><small>押すだけ・次に載せる情報の参考にします</small></span><span className="mc-go" aria-hidden data-open="開く ▾" data-close="閉じる ▴" /></summary><div className="mc-body mc-want">{x}</div></details> : x);
+  const wrap = (x: ReactNode) => (row ? <details className="mc-row"><summary><span className="mc-ic" style={{ background: '#fff4c9' }} aria-hidden>💡</span><span className="mc-tx"><h2>ほかに知りたいこと</h2></span><span className="mc-go" aria-hidden data-open="開く ▾" data-close="閉じる ▴" /></summary><div className="mc-body mc-want">{x}</div></details> : x);
   if (state === 'done') return wrap( <section className="want" role="status"><p className="want-thx">ありがとうございます！</p><p className="want-sub">次に載せる情報の参考にします。</p></section>);
   return wrap(
     <section className="want" aria-labelledby="want-h">
       <h2 id="want-h">ほかに何が知りたいですか？</h2>
-      <p className="want-sub">押すだけ・いくつでも。次に載せる情報の参考にします</p>
+      <p className="want-sub">押すだけ・いくつでも</p>
       <div className="want-g">
         {options.map((w) => <button key={w} type="button" className="want-c" aria-pressed={picks.includes(w)} onClick={() => tap(w)}><IcoText t={WANTS[w]} /></button>)}
         {/* 「その他」は書いて送ったときに数える（押しただけでは送らない） */}
