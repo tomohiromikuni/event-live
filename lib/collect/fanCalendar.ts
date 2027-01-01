@@ -16,7 +16,7 @@ const HALLS: [RegExp, VK, string, string][] = [
   [/ぴあアリーナ(?:MM)?|PIA ARENA(?: MM)?/i, 'pia', 'ぴあアリーナ', 'ぴあアリーナMM'], [/有明アリーナ|ARIAKE ARENA/i, 'ariake', '有明アリーナ', '有明アリーナ'], [/GMO ?アリーナ|GMO ARENA|さいたまスーパーアリーナ/i, 'ssa', 'GMOアリーナ|さいたまスーパーアリーナ', 'GMOアリーナさいたま'],
   [/Kanadevia Hall/i, 'tdchall', 'Kanadevia Hall|TOKYO DOME CITY HALL', 'Kanadevia Hall'], [/東京ガーデンシアター|TOKYO GARDEN THEATER/i, 'garden', 'ガーデンシアター', '東京ガーデンシアター'], [/幕張メッセ|MAKUHARI MESSE/i, 'messe', '幕張メッセ', '幕張メッセ'],
   [/東京ドーム(?!シティ|ホテル)|TOKYO DOME(?! CITY)/i, 'tdome', '東京ドーム(?!シティ|ホテル)', '東京ドーム'], [/京セラドーム/, 'kyocera', '京セラドーム', '京セラドーム大阪'], [/大阪城ホール/, 'osakajo', '大阪城ホール', '大阪城ホール'], [/TOYOTA ARENA TOKYO/i, 'toyota', 'TOYOTA ARENA', 'TOYOTA ARENA TOKYO'],
-  [/GLION ARENA/i, 'glion', 'GLION', 'GLION ARENA KOBE'], [/IGアリーナ|\bIG ARENA/i, 'igarena', 'IGアリーナ', 'IGアリーナ'], [/マリンメッセ福岡 ?A館/, 'marinemesse', 'マリンメッセ', 'マリンメッセ福岡'], [/サンドーム福井/, 'sundome', 'サンドーム福井', 'サンドーム福井'], [/Aichi Sky Expo/i, 'skyexpo', 'Sky Expo|愛知県国際展示場', 'Aichi Sky Expo'],
+  [/GLION ARENA/i, 'glion', 'GLION', 'GLION ARENA KOBE'], [/IGアリーナ|\bIG ARENA/i, 'igarena', 'IGアリーナ', 'IGアリーナ'], [/マリンメッセ福岡 ?A館/, 'marinemesse', 'マリンメッセ', 'マリンメッセ福岡'], [/サンドーム福井/, 'sundome', 'サンドーム福井', 'サンドーム福井'], [/ららアリーナ|LaLa ?arena/i, 'lala', 'ららアリーナ|LaLa ?arena', 'ららアリーナ東京ベイ'], [/Aichi Sky Expo/i, 'skyexpo', 'Sky Expo|愛知県国際展示場', 'Aichi Sky Expo'],
 ];
 /** 会場が1つに決まるときだけ返す */
 function hallIn(lines: string[]) {

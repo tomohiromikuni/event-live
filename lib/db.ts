@@ -935,6 +935,7 @@ UPDATE events SET lat = 33.88961, lng = 130.88548, loc_src = 'manual', city = '�
   async (q) => { const { hatsumodeTo3 } = await import('./hatsumode2027'); await hatsumodeTo3(q); },
   // V151：地方の8会場を足したので、次の定期実行ですぐ読む（運営者の了承 2027-01-01）
   "DELETE FROM app_settings WHERE key = 'tick_last_arena_cal'",
+  "DELETE FROM app_settings WHERE key = 'tick_last_arena_cal'", // V152：ららアリーナ・Asueアリーナ大阪を足した
 ];
 
 export type Param = string | number | null;

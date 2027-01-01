@@ -114,6 +114,26 @@ export const LOCAL_ARENAS: Arena[] = [
       }
       return out.filter(ok);
     } },
+  // ── 大都市（運営者の了承 2027-01-01・v32.0）。東京国際フォーラムは展示会・映画コンサートが多く見送り。長居・パシフィコ横浜・福岡国際センター・きたえーるは予定を読み取れない
+  { v: 'lala', slug: 'lala-arena', short: 'ららアリーナ東京ベイ', like: 'ららアリーナ|LaLa ?arena', n: 1, url: () => 'https://lalaarenatokyo-bay.com/event/',
+    // 1ページに15か月分：今月が cards1、来月が cards2 …（月の数字が合わないものは飛ばす）
+    parse: (b, y, m) => b.split(/<div id="cards(?=\d)/).slice(1).flatMap((box) => {
+      const k = m - 1 + Number(/^\d+/.exec(box)![0]) - 1, yy = y + Math.floor(k / 12), mm = (k % 12) + 1;
+      return box.split('p-eventbox__date').slice(1).flatMap((x): ADay[] => {
+        const d = /^[^>]*>\s*(\d+)\.(\d+)/.exec(x), of = (c: string) => textOf(new RegExp(`${c}"[^>]*>([\\s\\S]*?)</(?:p|h2)>`).exec(x)?.[1] ?? '').join(' ');
+        if (!d || Number(d[1]) !== mm) return [];
+        const title = of('p-eventbox__title'), t = of('p-detail__text'), o = /開場\s*(\d+):(\d\d)/.exec(t), s = [...t.matchAll(/開演\s*((?:\d+:\d\d[\s\/／・]*)+)/g)].flatMap((z) => [...z[1].matchAll(/(\d+):(\d\d)/g)]);
+        return [{ date: `${yy}-${p2(mm)}-${p2(d[2])}`, act: actOf(of('p-eventbox__artist'), title), title, genre: 'music', time: s.map((z, i) => T(!i && o ? hm(o[1], o[2]) : undefined, hm(z[1], z[2]))).join('／') }];
+      });
+    }).filter(ok) },
+  { v: 'asue', slug: 'asue-arena', short: 'Asueアリーナ大阪', like: 'Asue ?アリーナ|大阪市中央体育館', n: 4, quiet: true, url: (y, m) => `https://www.yahataya-park.jp/osaka_arena/schedule/schedule1.html?select_month=${y}-${p2(m)}-01`,
+    // 練習・大会の多い体育館なので、「（有料）」と書かれた LIVE・TOUR・コンサートだけ
+    parse: (b, y, m) => (b.includes(`class="month">${y}年${p2(m)}月`) ? [...b.replace(/<!--[\s\S]*?-->/g, '').matchAll(/<tbody day="(\d+)">([\s\S]*?)<\/tbody>/g)] : []).flatMap((r): ADay[] => {
+      const t = textOf(r[2]).join(' '), x = /^\d+\s*.\s+(.*?)（有料）(.*)$/.exec(t);
+      if (!x || !/live|tour|ツアー|ライブ|コンサート|concert/i.test(x[1])) return [];
+      const s = /(\d+):(\d\d)\s*開演/.exec(x[2]), o = /(\d+):(\d\d)\s*開場/.exec(x[2]);
+      return [{ date: `${y}-${p2(m)}-${r[1]}`, act: actOf('', x[1].replace(/^.*『([^』]+)』$/, '$1').replace(/^Ado 歌ってみた/, 'Ado')), title: x[1], genre: 'music', time: s ? T(o ? hm(o[1], o[2]) : undefined, hm(s[1], s[2])) : '' }];
+    }).filter(ok) },
 ];
 /** 長崎の日付の枠だけ */
 function textDay(r: string) { const i = r.indexOf('date--num'); return i < 0 ? '' : r.slice(i, r.indexOf('</div>', i) + 6); }

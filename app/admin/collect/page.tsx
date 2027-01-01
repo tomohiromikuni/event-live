@@ -21,7 +21,7 @@ type Run = { id: number; trigger: string; started_at: number; finished_at: numbe
 const TICK_JOBS: [string, string, number][] = [
   ['automap', '会場マップの自動作成（毎回）', 15], ['collect', '自動収集（公式サイトの読み取り→公開）', 30], ['discover', 'AIで探す・まとめ探し', 30],
   ['portal', 'まとめサイトの名簿', 15], ['police', '警察の交通規制のお知らせ', 30], ['police_search', '警察だけに載っているイベントを探す', 30], ['newyear_fix', '初詣・全国の有名なイベントを必ず載せる', 30], ['gsc_check', 'Google に登録されたかの確認', 60], ['official_x', '公式サイトの公式Xのリンクを拾う', 60], ['photo_season', '会場の写真が季節に合うか', 60], ['guide_src', 'ガイドマップの出典のページを探し直す', 60],
-  ['live_cal2', '大型ライブ・サッカー日本代表の公式カレンダー', 1440], ['arena_cal', '大きなアリーナの公式の予定表（8会場）', 1440], ['fan_cal', 'にじさんじ・ホロライブ・刀剣乱舞の公式日程', 1440], ['goods_find', '公式のグッズの商品名を読む', 30], ['temp_search', '臨時駐車場のWeb検索', 15], ['temp_final', '前日の最終確認', 15], ['translate', '翻訳', 30],
+  ['live_cal2', '大型ライブ・サッカー日本代表の公式カレンダー', 1440], ['arena_cal', '大きなアリーナの公式の予定表（18会場）', 1440], ['fan_cal', 'にじさんじ・ホロライブ・刀剣乱舞の公式日程', 1440], ['goods_find', '公式のグッズの商品名を読む', 30], ['temp_search', '臨時駐車場のWeb検索', 15], ['temp_final', '前日の最終確認', 15], ['translate', '翻訳', 30],
   ['health', '点検（1日1回）', 1440], ['indexnow', 'IndexNow', 60],
 ];
 

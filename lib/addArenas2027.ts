@@ -101,6 +101,9 @@ export const VENUES = {
   tokimesse: { venue: '朱鷺メッセ（新潟コンベンションセンター）', pref: '新潟県', city: '新潟市中央区', address: '新潟県新潟市中央区万代島6-1', lat: 37.92517, lng: 139.0598, src: 'https://www.tokimesse.com/visitor/event/index', parking: '', notice: '', toilet: '' },
   happiness: { venue: 'ハピネスアリーナ（長崎スタジアムシティ）', pref: '長崎県', city: '長崎市', address: '長崎県長崎市幸町7-1', lat: 32.75945, lng: 129.86462, src: 'https://www.nagasakistadiumcity.com/event/', parking: '', notice: '', toilet: '' },
   okinawa: { venue: '沖縄サントリーアリーナ（沖縄アリーナ）', pref: '沖縄県', city: '沖縄市', address: '沖縄県沖縄市山内1-16-1', lat: 26.33295, lng: 127.78323, src: 'https://okinawa-arena.jp/', parking: '', notice: '', toilet: '' },
+  // 2027-01-01 に追加（大都市の大きな会場・v32.0）
+  lala: { venue: 'ららアリーナ東京ベイ（LaLa arena TOKYO-BAY）', pref: '千葉県', city: '船橋市', address: '千葉県船橋市浜町2-5-15', lat: 0, lng: 0, src: 'https://lalaarenatokyo-bay.com/event/', parking: '会場に駐車場・駐輪場はありません（会場の公式サイトより）', notice: '会場に駐車場・駐輪場はありません。公共交通機関で', toilet: '' },
+  asue: { venue: 'Asueアリーナ大阪（大阪市中央体育館）', pref: '大阪府', city: '大阪市港区', address: '大阪府大阪市港区田中3-1-40', lat: 34.65949, lng: 135.44488, src: 'https://www.yahataya-park.jp/osaka_arena/schedule/index.html', parking: '', notice: '', toilet: '' },
 } satisfies Record<string, V>;
 export type E = { v: keyof typeof VENUES; slug: string; /** 同じ催しがもうあるかを見る言葉 */ like: string; name: string; what: string; from: string; to: string; time: string; genre?: 'sports' | 'music' | 'marche'; url?: string; parking?: string; notice?: string; pos?: [number, number] };
 const EVENTS: E[] = [
