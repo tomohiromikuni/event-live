@@ -26,6 +26,7 @@ export default function HomeCard({ eventId, floor, shops: every, windows, initia
   const [list, setList] = useState(initial);
   const [done, setDone] = useState<Record<string, { id: number; value: string; at: number }>>({}), [last, setLast] = useState(''), [thanks, setThanks] = useState(false);
   const [busy, setBusy] = useState(false), [err, setErr] = useState('');
+  const [opened, setOpened] = useState<Record<string, boolean>>({}); // 1行ずつのとき、開いている駅・出口（いちばん上は最初から開く）
   const [map, setMap] = useState(false), [gate, setGate] = useState('');
   useEffect(() => {
     const on = (ev: Event) => {
@@ -159,14 +160,15 @@ export default function HomeCard({ eventId, floor, shops: every, windows, initia
   return (
     <Box className={cards ? 'hm-cards' : `gd hm${rows.some((x) => isHot(x.c)) || byGate.some((x) => isHot(x.c)) ? ' hot' : ''}`} {...(cards ? {} : { 'aria-labelledby': 'home-h' })}>
       {cards ? [...rows].sort((a, b) => Number(a.shop === OUT_SHOP) - Number(b.shop === OUT_SHOP)).map((x, i, l) => {
-        const out = x.shop === OUT_SHOP, name = out ? homeOf(x.shop)!.title : x.shop.slice(5), id = `hm-${i}`;
+        const out = x.shop === OUT_SHOP, c = x.c, up = opened[x.shop] ?? i === 0, hot = out ? byGate.find((g) => isHot(g.c)) : undefined;
         return (
-          <section key={x.shop} className={`gd hm${isHot(x.c) || (out && byGate.some((g) => isHot(g.c))) ? ' hot' : ''}`} aria-labelledby={id}>
-            {x.c ? <LineBand id={id} icon={homeOf(x.shop)!.icon} title={name} c={x.c} label={x.c.report.label} now={now} />
-              : <div className="gd-h"><h2 id={id}><span aria-hidden>{homeOf(x.shop)!.icon}</span>{name}</h2>{!(out && byGate.length) && <NoLine list={list} shop={x.shop} now={now} />}</div>}
-            {inner(x)}
+          <div key={x.shop} className="hm-row">
+            <button type="button" className="lv-b" aria-expanded={up} onClick={() => setOpened({ ...opened, [x.shop]: !up })}><i aria-hidden>{homeOf(x.shop)!.icon}</i>
+              <span>{out ? homeOf(x.shop)!.title : x.shop.slice(5)}<small>{c ? [c.people, !c.stale && `${c.count}人の投稿`].filter(Boolean).join('・') : out && byGate.length ? `${byGate.length}か所の投稿` : 'まだ投稿なし'}</small>{(c?.up || c?.lasting) && <small className="nt">{c.up ? `📈 さらに${out ? '伸びて' : '混んで'}います` : `🕒 ${c.lasting}続いています`}</small>}</span>
+              {c ? <span className="lv-s"><b className={c.stale ? 'old' : undefined} style={c.stale ? undefined : { background: levelColor(c.report.level) }}>{c.report.label}</b><small>{c.stale && '⚠️ '}{relTime(c.report.created_at, now)}</small></span> : hot ? <span className="lv-s"><b style={{ background: levelColor(hot.c.report.level) }}>{hot.g.name}</b><small>{hot.c.report.label}</small></span> : null}<em aria-hidden>{up ? '▴' : '▾'}</em></button>
+            {up && <div className="gd hm">{inner(x)}</div>}
             {(last ? x.shop === last : i === l.length - 1) && after}
-          </section>
+          </div>
         );
       }) : <>
         <div className="hm-h"><h2 id="home-h"><span aria-hidden>🚶</span> 帰りの混雑</h2><p>いまの様子をタップで知らせ合えます</p></div>

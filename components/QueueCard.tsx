@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { goodsNow, peopleAskFor, upPeople, downPeople, asksPeople, askFrom, type GoodsReport } from '@/lib/goods';
 import { QUEUES, queueOptions, type QueueKind } from '@/lib/queues';
 import { levelColor } from '@/lib/freshness';
+import { tellList } from '@/lib/liveSteps';
 import { ASK_AGAIN, isHot, LineBand, LineFollow, NoLine, PeopleAsk } from './LineState';
 import GoodsShare, { type GoodsShareInfo } from './GoodsShare';
 
@@ -28,6 +29,8 @@ export default function QueueCard({ kind, eventId, initial, serverNow, open, sha
     const t = setInterval(() => setNow(Date.now() + skew), 15_000);
     return () => { removeEventListener('evenow:goods', on); clearInterval(t); };
   }, [skew]);
+
+  useEffect(() => { if (kind === 'gate') tellList('gate', list); }, [kind, list]);
 
   const done = posted && now - posted.at < ASK_AGAIN ? posted : null; // 5分たったら、また続きを聞く
   const send = async (body: object, fail: string, ok: (r: { report?: GoodsReport; size?: string }) => void) => {

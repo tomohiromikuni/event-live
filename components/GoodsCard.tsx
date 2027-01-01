@@ -8,6 +8,7 @@ import GoodsSold from './GoodsSold';
 import ToiletAsk from './ToiletAsk';
 import GoodsShare, { type GoodsShareInfo } from './GoodsShare';
 import { levelColor, relTime } from '@/lib/freshness';
+import { tellList } from '@/lib/liveSteps';
 import { ASK_AGAIN, isHot, LineBand, LineFollow, NoLine, PeopleAsk } from './LineState';
 
 /**
@@ -40,6 +41,8 @@ export default function GoodsCard({ eventId, shops, initial, serverNow, open, li
     const t = setInterval(() => setNow(Date.now() + skew), 15_000);
     return () => { removeEventListener('evenow:goods', on); clearInterval(t); };
   }, [skew, router]);
+
+  useEffect(() => tellList('goods', list), [list]); // ライブのページのいちばん上の行も、すぐ変える
 
   const send = async (body: object) => {
     const r = await fetch('/api/goods', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });

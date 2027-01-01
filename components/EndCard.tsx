@@ -10,7 +10,7 @@ const md = (d: string) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
  * 終わる時間（運営者の依頼 2026-12-31・lib/showEnd.ts）：始まる前・公演中は1枚の小さな枠（公式の終演時刻 → 前回の投稿 → 未確認）、
  * 帰りの時間帯は「何時ごろ終わりましたか？」。推測の時刻は書かない（「同じ長さなら」は、2人以上の投稿があった前回だけ）。
  */
-export default function EndCard({ eventId, event, word, shows, past, radar, list, now, asking }: { eventId: number; event: string; word: '公演' | '試合'; shows: Show[]; past: PastEnd | null; /** 同じ出演者の過去の終演時刻（外部の非公式サイト・lib/endLink.ts） */ radar?: { name: string; url: string }; list: GoodsReport[]; now: number; /** 帰りの時間帯（投稿できる） */ asking: boolean }) {
+export default function EndCard({ eventId, event, word, shows, past, radar, list, now, asking, onPosted }: { onPosted?: (r: GoodsReport) => void; eventId: number; event: string; word: '公演' | '試合'; shows: Show[]; past: PastEnd | null; /** 同じ出演者の過去の終演時刻（外部の非公式サイト・lib/endLink.ts） */ radar?: { name: string; url: string }; list: GoodsReport[]; now: number; /** 帰りの時間帯（投稿できる） */ asking: boolean }) {
   const [busy, setBusy] = useState(false), [err, setErr] = useState(''), [mine, setMine] = useState<GoodsReport | null>(null), [thanks, setThanks] = useState(false), [fix, setFix] = useState(false), [pick, setPick] = useState(0);
   const all = mine ? [mine, ...list.filter((r) => r.id !== mine.id && !(r.shop === mine.shop && r.who === mine.who && endAt(r) > shows[0].start && r.created_at <= mine.created_at))] : list;
   const fin = word === '公演' ? '終演' : '試合終了', multi = shows.length > 1;
@@ -27,7 +27,7 @@ export default function EndCard({ eventId, event, word, shows, past, radar, list
     setBusy(true); setErr('');
     try {
       const r = (await (await fetch('/api/goods', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ eventId, ended: Math.max(0, Math.round((Date.now() + skew - t) / 60_000)) }) })).json()) as { ok: boolean; error?: string; report?: GoodsReport };
-      if (r.ok && r.report) { setMine(r.report); setFix(false); setThanks(true); } else setErr(r.error ?? '投稿できませんでした');
+      if (r.ok && r.report) { setMine(r.report); onPosted?.(r.report); setFix(false); setThanks(true); } else setErr(r.error ?? '投稿できませんでした');
     } catch { setErr('電波が弱く、送れませんでした。もう一度押してください'); }
     setBusy(false);
   }
@@ -35,7 +35,7 @@ export default function EndCard({ eventId, event, word, shows, past, radar, list
   const p = past && past.shows.length ? past : null;
   const pastLine = p && <p className="ed-p">{p.same ? `${md(p.date)}` : `前回（${md(p.date)}${p.venue ? ` ${p.venue}` : ''}）`}は {p.shows.map((x) => `${hmOf(x.end)}ごろ${fin}${x.n > 1 ? '' : 'かも'}（${lengthOf(x.mins)}）`).join('・')}</p>;
   return (
-    <section className={`ed${ask ? ' ask' : ''}`} aria-label="終わる時間">
+    <section className={`ed${ask ? ' ask' : ''}${multi ? ' multi' : ''}`} aria-label="終わる時間">
       {rows.map(({ s, i, got }) => {
         const like = p && (p.shows[i] ?? p.shows[p.shows.length - 1]);
         return (
