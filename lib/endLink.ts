@@ -29,45 +29,11 @@ const ACTS: [string, string][] = [
   ['星野源', 'gen-hoshino'], ['INI', 'ini'], ['IVE', 'ive'], ['JO1', 'jo1'], ['≠ME', 'not-equal-me'], ['JX', 'jx'],
   ['優里', 'yuuri'],
 ];
-/** 出演者のページが無いときは、同じ会場の過去の公演のページへ（運営者の依頼 2027-01-01・v29.5・終演の記録がある会場だけ＝2027-01-01 確認） */
-const VENUES: [RegExp, string, string][] = [
-  [/東京ドーム(?!シティ|ホテル)/, '東京ドーム', 'tokyo'],
-  [/京セラドーム/, '京セラドーム大阪', 'osaka'],
-  [/日本武道館/, '日本武道館', 'budokan'],
-  [/バンテリンドーム|ナゴヤドーム/, 'バンテリンドーム ナゴヤ', 'nagoya'],
-  [/PayPayドーム/, 'みずほPayPayドーム福岡', 'fukuoka'],
-  [/プレミストドーム|札幌ドーム/, '札幌ドーム', 'sapporo'],
-  [/ベルーナドーム/, 'ベルーナドーム', 'belluna'],
-  [/横浜アリーナ/, '横浜アリーナ', 'yokohama'],
-  [/Kアリーナ/, 'Kアリーナ横浜', 'k-arena'],
-  [/ぴあアリーナ/, 'ぴあアリーナMM', 'pia'],
-  [/GMOアリーナさいたま|さいたまスーパーアリーナ/, 'GMOアリーナさいたま', 'saitama'],
-  [/有明アリーナ/, '有明アリーナ', 'aria'],
-  [/TOYOTA ARENA TOKYO/, 'TOYOTA ARENA TOKYO', 'toyota-arena'],
-  [/代々木/, '代々木第一体育館', 'yoyogi'],
-  [/大阪城ホール/, '大阪城ホール', 'osakajo'],
-  [/IGアリーナ/, 'IGアリーナ', 'ig'],
-  [/GLION/, 'GLION ARENA KOBE', 'glion'],
-  [/ワールド記念ホール/, '神戸ワールド記念ホール', 'kobe'],
-  [/マリンメッセ福岡(?!.*B館)/, 'マリンメッセ福岡A館', 'marine'],
-  [/幕張メッセ/, '幕張メッセ', 'makuhari'],
-  [/北九州メッセ/, '北九州メッセ', 'kitakyushu-messe'],
-  [/ポートメッセ/, 'ポートメッセなごや', 'portmesse'],
-  [/Aichi Sky Expo/, 'Aichi Sky Expo', 'aichi'],
-  [/日産スタジアム/, '日産スタジアム', 'nissan-stadium'],
-  [/国立競技場/, '国立競技場', 'kokuritsu'],
-  [/味の素スタジアム/, '味の素スタジアム', 'ajinomoto'],
-  [/横浜スタジアム/, '横浜スタジアム', 'hamasta'],
-  [/LaLa arena|ららアリーナ/, 'LaLa arena TOKYO-BAY', 'lalaport'],
-  [/ガーデンシアター/, '東京ガーデンシアター', 'garden'],
-  [/セキスイハイムスーパーアリーナ/, 'セキスイハイムスーパーアリーナ', 'miyagi'],
-];
-/** venue＝会場のページ（ほかの出演者の公演） */
-export type EndLink = { name: string; url: string; venue?: boolean };
+export type EndLink = { name: string; url: string };
 const flat = (s: string) => s.normalize('NFKC').toLowerCase().replace(/[’‘´]/g, "'").replace(/ /g, '');
 const KEYS = ACTS.map(([n, slug]) => ({ key: flat(n), name: n, slug })).sort((a, b) => b.key.length - a.key.length);
 /** イベント名の先頭が出演者の名前のときだけ（「LISANI！」を LiSA とまちがえないよう、英数字の名前は続きが英字なら使わない＝空白を消す前の文で見る） */
-export function endLink(name: string, venue = ''): EndLink | undefined {
+export function endLink(name: string): EndLink | undefined {
   const raw = name.normalize('NFKC').toLowerCase().replace(/[’‘´]/g, "'"), all = flat(name);
   const hit = KEYS.find(({ key }) => {
     if (!all.startsWith(key)) return false;
@@ -75,7 +41,5 @@ export function endLink(name: string, venue = ''): EndLink | undefined {
     while (k < key.length && i < raw.length) { if (raw[i] !== ' ') k++; i++; }
     return !(/[a-z0-9]$/.test(key) && /[a-z0-9_&-]/.test(raw[i] ?? ''));
   });
-  if (hit) return { name: hit.name, url: `https://shuen.anosaka.com/artists/${hit.slug}/` };
-  const v = VENUES.find(([re]) => re.test(venue.normalize('NFKC')));
-  return v && { name: v[1], url: `https://shuen.anosaka.com/venue/${v[2]}/`, venue: true };
+  return hit && { name: hit.name, url: `https://shuen.anosaka.com/artists/${hit.slug}/` }; // 記録の無い出演者は何も出さない（会場のページへのリンクは v34.1 でやめた）
 }

@@ -34,7 +34,7 @@ export default function DayTimes({ free, home, view, onView, phase, over, radar,
         <p className="dt-gs"><span><span aria-hidden><Ico n="goods" /></span> グッズ販売</span>{goods > 0 && <> <b>{hmOf(goods)}〜</b></>}{places.length > 0 && <button type="button" aria-expanded={where} onClick={() => setWhere(!where)}>場所 {where ? '▴' : '▾'}</button>}</p>
         {where && <ul>{places.map((x) => <li key={x}>{x}</li>)}</ul>}</div>}
       {shows.length > 1 && <p className="dt-n">{shows.length}回公演（{shows.map((x) => hmOf(x.start)).join('・')}）の{i + 1}回目</p>}
-      {(!on || free || over || link) && <p className="dt-f"><span>{!on ? `📅 ${day ? `${day}の予定` : '当日の予定'}` : free ? '👆 いまの段階を押してください' : over ? `${word}は終わりました` : ''}</span>{link && <a href={radar.url} target="_blank" rel="noopener noreferrer">{radar.venue ? '会場の過去の終演' : '過去の終演時刻'} ↗</a>}</p>}
+      {(!on || free || over || link) && <p className="dt-f"><span>{!on ? `📅 ${day ? `${day}の予定` : '当日の予定'}` : free ? '👆 いまの段階を押してください' : over ? `${word}は終わりました` : ''}</span>{link && <a href={radar.url} target="_blank" rel="noopener noreferrer">過去の終演時刻 ↗</a>}</p>}
     </section>
   );
 }
