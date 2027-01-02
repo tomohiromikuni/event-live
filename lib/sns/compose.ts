@@ -20,7 +20,7 @@ import { FRESH_MIN, clockTime } from '../freshness';
 import { cleanTag, hashtagsFor, OFFICIAL_TAG } from '../hashtags';
 import { cutVenue, liveTags } from '../liveTags';
 import { composePost, nowTok, xLength } from '../share';
-import { nowOf, nowSentence, repsOf, type Now } from './now';
+import { nowLine, nowOf, nowSentence, repsOf, type Now } from './now';
 import { siteUrl } from '../site';
 import { hiddenCats } from '../hideCats';
 import { BIG_EVENT_SQL } from '../tempFacilities';
@@ -296,11 +296,13 @@ function statusText(e: Ev) {
  */
 function liveText(e: Ev, x: Now, ref: string, now = Date.now()): string {
   const [top, ...rest] = x.items, t = tags(e, 'live'), url = `${link(e, ref)}&n=${nowTok(now)}`;
-  const from = `（${['来場者の投稿', top.many, top.fresh && `${clockTime(top.created_at)}時点`].filter(Boolean).join('・')}）`;
-  const make = (k: number, n: number, head = headOf(e)) => [head, '', nowSentence(top), from, ...rest.slice(0, k).map((r) => `・${r.spot_name}：${r.label}（${clockTime(r.created_at)}）`), '', 'もっと詳しく知りたい方はこちら👇', url, t.slice(0, n).join(' ')].join('\n');
+  const from = `（${['来場者の投稿', top.many, (top.fresh || top.value === 'soldout') && `${clockTime(top.created_at)}時点`].filter(Boolean).join('・')}）`;
+  const make = (k: number, n: number, head = headOf(e)) => [head, '', nowSentence(top), from, ...rest.slice(0, k).map(nowLine), '', 'もっと詳しく知りたい方はこちら👇', url, t.slice(0, n).join(' ')].join('\n');
   return [make(3, 5), make(2, 5), make(2, 3), make(1, 3), make(0, 3), make(0, 2), make(0, 2, `【${e.name}】`), make(0, 1, `【${e.name}】`)].find((s) => xLength(s) <= DRAFT_LIMIT) ?? composePost([`【${e.name}】`, nowSentence(top)], url, t.slice(0, 2), DRAFT_LIMIT);
 }
 
+/** 直近30分の投稿と、2時間以内の売り切れ（売り切れは時間がたっても戻らないことが多いため） */
+const recentReps = async (id: number, now: number) => (await repsOf(id, now - 2 * 3600_000)).filter((r) => r.value === 'soldout' || Number(r.created_at) >= now - FRESH_MIN * 60_000);
 /** 長い列などの下書き：同じイベントの間隔と、1日の数（ほかの案内の数には入れない） */
 const BUSY_GAP_MIN = 20, BUSY_DAY = 15;
 /**
@@ -308,7 +310,7 @@ const BUSY_GAP_MIN = 20, BUSY_DAY = 15;
  * まだ出していない下書きがあれば、新しく作らず中身を今の状況に書きかえる。
  */
 async function liveDraft(e: Ev, opts: { liveMinUsers: number; liveGapMin: number }): Promise<(Draft & { busy: boolean }) | null> {
-  const now = Date.now(), today = todayJST(), x = nowOf(await repsOf(e.id, now - FRESH_MIN * 60_000), e, now);
+  const now = Date.now(), today = todayJST(), x = nowOf(await recentReps(e.id, now), e, now);
   if (!x || (!x.busy && x.users < opts.liveMinUsers)) return null;
   const last = (await q<{ id: number; created_at: number; snapshot: string; status: string }>("SELECT id, created_at, snapshot, status FROM sns_posts WHERE event_id = $1 AND kind = 'live' AND status IN ('draft', 'posted', 'canceled') ORDER BY created_at DESC, id DESC LIMIT 1", [e.id]))[0];
   const text = liveText(e, x, 'x_auto_live'), snapshot = JSON.stringify({ content: x.content, newest: x.newest, count: x.count });
@@ -328,7 +330,7 @@ async function liveDraft(e: Ev, opts: { liveMinUsers: number; liveGapMin: number
 export async function liveDraftUndo(eventId: number): Promise<void> {
   const e = (await q<Ev>(`${EV_SELECT} AND e.id = $1`, [eventId]))[0], now = Date.now();
   if (!e) return;
-  const x = nowOf(await repsOf(e.id, now - FRESH_MIN * 60_000), e, now);
+  const x = nowOf(await recentReps(e.id, now), e, now);
   if (x?.busy) await liveDraft(e, { liveMinUsers: 99, liveGapMin: 60 });
   else await q("UPDATE sns_posts SET status = 'canceled', updated_at = $2 WHERE event_id = $1 AND status = 'draft' AND dedupe_key LIKE 'busy:%'", [eventId, now]);
 }

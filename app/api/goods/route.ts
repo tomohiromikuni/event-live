@@ -11,6 +11,7 @@ export async function POST(req: Request) {
   if (b && Number.isInteger(b.id) && typeof b.tip === 'string') {
     const r = await postTip(b.id as number, b.tip.slice(0, 200));
     clear(r.event_id);
+    if (r.ok && r.event_id) after(() => liveAlert(r.event_id!)); // 商品名が分かったら、X の文にも
     return NextResponse.json(r, { status: r.ok ? 201 : 400 });
   }
   if (b && Number.isInteger(b.id) && typeof b.people === 'number') {
@@ -21,7 +22,7 @@ export async function POST(req: Request) {
   }
   if (b && Number.isInteger(b.eventId) && typeof b.item === 'string' && typeof b.shop === 'string' && typeof b.value === 'string') {
     const r = await postGoodsItem(b.eventId as number, b.shop, b.item, b.value, typeof b.size === 'string' ? b.size : '');
-    if (r.ok) clear(b.eventId as number);
+    if (r.ok) { clear(b.eventId as number); after(() => liveAlert(b.eventId as number, b.value !== 'soldout')); }
     return NextResponse.json(r, { status: r.ok ? 201 : 429 });
   }
   // 終わった時刻（ended＝何分前）

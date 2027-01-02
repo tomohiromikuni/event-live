@@ -4,7 +4,7 @@ import type { GoodsReport } from '@/lib/goods';
 import { isPickup, GOODS_END, GOODS_SOLD, peopleShow, type Scale } from '@/lib/goods';
 import { goodsImage } from '@/lib/goodsImage';
 import { clockTime, levelColor } from '@/lib/freshness';
-import { composePost, nowTok, shareUrl, xIntent } from '@/lib/share';
+import { composePost, nowTok, shareUrl, soldText, xIntent } from '@/lib/share';
 
 export type GoodsShareInfo = { scale: Scale; event: string; base: string; path: string; tags: string[] };
 
@@ -23,7 +23,7 @@ export default function GoodsShare({ eventId, r, s, items, queue }: { queue?: { 
 
   const rec = (channel: string) => { fetch('/api/share', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ eventId, channel, context: 'live' }), keepalive: true }).catch(() => {}); };
   const sold = r.value === GOODS_SOLD.value;
-  const lines = [`【${s.event}】`, r.value === GOODS_END.value ? `グッズ売り場、販売は終わっていました（${time}時点）` : sold ? `いま、グッズの売り切れが出ています（${time}時点）` : r.label === '長い列' ? `いま、${(queue?.title ?? (isPickup(r.shop) ? 'グッズ受け取りの列' : 'グッズの列')).replace(/の列$/, '')}が長い列になっています（${people ? `${people}・` : ''}${time}時点）` : `${queue?.title ?? (isPickup(r.shop) ? 'グッズ受け取りの列' : 'グッズ売り場の列')}、いま「${r.label}${people ? `・${people}` : ''}」です（${time}時点）`, sold && items.length ? `売り切れ：${items.slice(0, 4).join('・')}${items.length > 4 ? ' など' : ''}` : '', r.shop && !queue ? `📍 ${r.shop}` : '', 'もっと詳しく知りたい方はこちら👇'];
+  const lines = [`【${s.event}】`, r.value === GOODS_END.value ? `グッズ売り場、販売は終わっていました（${time}時点）` : sold ? `🏷️ ${soldText(items)}（${time}時点）` : r.label === '長い列' ? `いま、${(queue?.title ?? (isPickup(r.shop) ? 'グッズ受け取りの列' : 'グッズの列')).replace(/の列$/, '')}が長い列になっています（${people ? `${people}・` : ''}${time}時点）` : `${queue?.title ?? (isPickup(r.shop) ? 'グッズ受け取りの列' : 'グッズ売り場の列')}、いま「${r.label}${people ? `・${people}` : ''}」です（${time}時点）`, r.shop && !queue ? `📍 ${r.shop}` : '', 'もっと詳しく知りたい方はこちら👇'];
   const url = (ref: string) => `${shareUrl(s.base, s.path, ref)}&n=${nowTok(r.created_at)}`; // n＝サムネにこの投稿を出す（lib/sns/now.ts）
   async function insta() {
     if (!file) return;
