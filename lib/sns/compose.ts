@@ -19,8 +19,8 @@ import { addDays, todayJST } from '../dates';
 import { FRESH_MIN, clockTime } from '../freshness';
 import { cleanTag, hashtagsFor, OFFICIAL_TAG } from '../hashtags';
 import { cutVenue, liveTags } from '../liveTags';
-import { composePost, xLength } from '../share';
-import { consensus } from '../consensus';
+import { composePost, nowTok, xLength } from '../share';
+import { nowOf, nowSentence, repsOf, type Now } from './now';
 import { siteUrl } from '../site';
 import { hiddenCats } from '../hideCats';
 import { BIG_EVENT_SQL } from '../tempFacilities';
@@ -290,39 +290,55 @@ function statusText(e: Ev) {
   ], link(e, 'x_auto'), tags(e, 'default'));
 }
 
-/** グッズ売り場の列の投稿も、現地の投稿として並べる（地点の番号は重ならないようにマイナス） */
-const GOODS_REPS = `UNION ALL SELECT -1 - ABS(hashtext(shop) % 1000000) - CASE WHEN value = 'soldout' THEN 2000000 ELSE 0 END AS spot_id, CASE WHEN shop LIKE 'lk:%' THEN shop WHEN shop = 'q:gate' THEN '入場の列' WHEN shop = 'q:pray' THEN '参拝の列' WHEN shop = 'q:amulet' THEN 'お守りの列' WHEN shop = 'q:stall' THEN '屋台の混雑' WHEN shop = 'q:out' THEN '会場の出口' WHEN shop LIKE 'q:out:%' THEN '会場の出口（' || substr(shop, 7) || '）' WHEN shop LIKE 'q:st:%' THEN '帰りの' || substr(shop, 6) ELSE CASE WHEN shop ~ '受け?取' THEN 'グッズ' ELSE 'グッズ売り場' END || CASE WHEN shop = '' THEN '' ELSE '（' || shop || '）' END END, value,
-  CASE WHEN shop LIKE 'q:out%' THEN CASE value WHEN 'none' THEN 'すぐ出られる' WHEN 'some' THEN '少し待つ' ELSE 'かなり待つ' END WHEN shop LIKE 'q:st:%' OR shop = 'q:stall' THEN CASE value WHEN 'none' THEN '空いている' WHEN 'some' THEN '混んでいる' ELSE 'かなり混雑' END ELSE CASE value WHEN 'none' THEN CASE shop WHEN 'q:gate' THEN 'すぐ入れる' WHEN 'q:pray' THEN 'すぐ参拝できる' WHEN 'q:amulet' THEN 'すぐ買える' ELSE CASE WHEN shop ~ '受け?取' THEN 'すぐ受け取れる' ELSE '並ばず買える' END END WHEN 'some' THEN '少し並ぶ' WHEN 'long' THEN '長い列' WHEN 'soldout' THEN '売り切れが出ています' WHEN 'ended' THEN '販売は終わっていた' WHEN 'lk_free' THEN '空きあり' WHEN 'lk_few' THEN '残りわずか' WHEN 'lk_full' THEN '空きなし' ELSE '販売していない' END END,
-  CASE value WHEN 'none' THEN 0 WHEN 'some' THEN 1 WHEN 'long' THEN 3 WHEN 'lk_free' THEN 0 WHEN 'lk_few' THEN 1 WHEN 'lk_full' THEN 3 ELSE 4 END, created_at, client_id, '' FROM goods_reports WHERE event_id = $1 AND hidden = 0 AND shop NOT IN ('q:end', 'q:open', 'q:start') AND (item = '' OR value = 'soldout') AND created_at >= $2`;
-type Rep = { spot_id: number; spot_name: string; value: string; label: string; level: number; created_at: number; client_id: string; sex: string };
-/** 地点ごとにまとめる（トイレは女性用と男性用を分ける＝lib/toiletSex.ts） */
-function groupReps(reps: Rep[], e: Ev) {
-  const m = new Map<string, Rep[]>();
-  for (const r of reps) { const k = `${r.spot_id}${r.sex}`; (m.get(k) ?? m.set(k, []).get(k)!).push({ ...r, spot_name: isLockerShop(r.spot_name) ? `コインロッカー ${lockerName(floorOf(e)?.key, r.spot_name)}`.trim() : withSex(r.spot_name, r.sex) }); }
-  return m;
+/**
+ * 現地の投稿（運営者の依頼 2027-01-02・v33.8）：【名前｜会場】→「いま、グッズが長い列になっているようです。」→ 来場者の投稿・人数・時刻 → ほかの場所 →「もっと詳しく知りたい方はこちら」。
+ * リンクの n＝この時刻。サムネに同じ状況（グッズが長い列！500人以上・15:20の投稿）が出る（app/og/[slug]）
+ */
+function liveText(e: Ev, x: Now, ref: string, now = Date.now()): string {
+  const [top, ...rest] = x.items, t = tags(e, 'live'), url = `${link(e, ref)}&n=${nowTok(now)}`;
+  const from = `（${['来場者の投稿', top.many, top.fresh && `${clockTime(top.created_at)}時点`].filter(Boolean).join('・')}）`;
+  const make = (k: number, n: number, head = headOf(e)) => [head, '', nowSentence(top), from, ...rest.slice(0, k).map((r) => `・${r.spot_name}：${r.label}（${clockTime(r.created_at)}）`), '', 'もっと詳しく知りたい方はこちら👇', url, t.slice(0, n).join(' ')].join('\n');
+  return [make(3, 5), make(2, 5), make(2, 3), make(1, 3), make(0, 3), make(0, 2), make(0, 2, `【${e.name}】`), make(0, 1, `【${e.name}】`)].find((s) => xLength(s) <= DRAFT_LIMIT) ?? composePost([`【${e.name}】`, nowSentence(top)], url, t.slice(0, 2), DRAFT_LIMIT);
 }
 
-/** 現地の投稿：直近（FRESH_MIN 分）の投稿を地点ごとに最新1件ずつ。時刻・件数を必ず書く */
-function liveText(e: Ev, reps: Rep[]) {
-  // 地点ごとに多数決（同じ人は1票）。意見が割れている地点は X には出さない（誤った情報を広めないため）
-  const bySpot = groupReps(reps, e);
-  const items: Rep[] = [];
-  for (const list of bySpot.values()) {
-    const c = consensus(list.map((r) => ({ ...r, created_at: Number(r.created_at), who: r.client_id })), Date.now());
-    if (c && !c.stale && !c.split) items.push(c.report);
+/** 長い列などの下書き：同じイベントの間隔と、1日の数（ほかの案内の数には入れない） */
+const BUSY_GAP_MIN = 20, BUSY_DAY = 15;
+/**
+ * 現地の投稿の下書き1件。「長い列」・満車・売り切れなど（busy）は、1人の投稿でもすぐ作る（「〜ようです」と書く）。ほかの状況は今までどおり2人以上から。
+ * まだ出していない下書きがあれば、新しく作らず中身を今の状況に書きかえる。
+ */
+async function liveDraft(e: Ev, opts: { liveMinUsers: number; liveGapMin: number }): Promise<(Draft & { busy: boolean }) | null> {
+  const now = Date.now(), today = todayJST(), x = nowOf(await repsOf(e.id, now - FRESH_MIN * 60_000), e, now);
+  if (!x || (!x.busy && x.users < opts.liveMinUsers)) return null;
+  const last = (await q<{ id: number; created_at: number; snapshot: string; status: string }>("SELECT id, created_at, snapshot, status FROM sns_posts WHERE event_id = $1 AND kind = 'live' AND status IN ('draft', 'posted', 'canceled') ORDER BY created_at DESC, id DESC LIMIT 1", [e.id]))[0];
+  const text = liveText(e, x, 'x_auto_live'), snapshot = JSON.stringify({ content: x.content, newest: x.newest, count: x.count });
+  if (last) {
+    const age = (now - Number(last.created_at)) / 60_000, same = (JSON.parse(last.snapshot || '{}') as { content?: string }).content === x.content;
+    if (last.status === 'draft') {
+      await q("UPDATE sns_posts SET text = $1, snapshot = $2, updated_at = $3 WHERE id = $4 AND status = 'draft'", [text, snapshot, now, last.id]);
+      return null;
+    }
+    if (age < (x.busy ? BUSY_GAP_MIN : opts.liveGapMin) || (same && (last.status === 'posted' || age < 60))) return null; // 前回と同じ状況なら出さない
   }
-  items.sort((a, b) => b.created_at - a.created_at);
-  if (!items.length) return null;
-  const newest = items[0].created_at;
-  const lines = [
-    `【${e.name}｜現地の投稿 ${clockTime(newest)}時点】`,
-    `参加者どうしの知らせ合い・${reps.length}件（公式発表ではありません）`,
-    ...items.map((r) => `・${r.spot_name}：${r.label}（${clockTime(r.created_at)}）`),
-  ];
-  // 長すぎるときは composePost が後ろ（古い投稿）の行から削る
-  const text = post(lines, link(e, 'x_auto_live'), tags(e, 'live'));
-  const content = items.map((r) => `${r.spot_id}${r.sex}:${r.label}`).join('|');
-  return { text, content, newest, count: reps.length };
+  if (x.busy && ((await q<{ n: number }>("SELECT COUNT(*)::int AS n FROM sns_posts WHERE dedupe_key LIKE 'busy:%' AND created_at >= $1", [Date.parse(`${today}T00:00:00+09:00`)]))[0]?.n ?? 0) >= BUSY_DAY) return null;
+  const hash = crypto.createHash('sha1').update(x.content).digest('hex').slice(0, 12);
+  return { event_id: e.id, kind: 'live', text, snapshot, busy: x.busy, dedupe_key: x.busy ? `busy:${e.id}:${Math.floor(now / 60_000)}` : `live:${e.id}:${today}:${hash}` };
+}
+/** 投稿が取り消された・消されたとき：まだ出していない下書きを今の投稿に合わせる（もう長い列などの投稿が無ければ取り消す） */
+export async function liveDraftUndo(eventId: number): Promise<void> {
+  const e = (await q<Ev>(`${EV_SELECT} AND e.id = $1`, [eventId]))[0], now = Date.now();
+  if (!e) return;
+  const x = nowOf(await repsOf(e.id, now - FRESH_MIN * 60_000), e, now);
+  if (x?.busy) await liveDraft(e, { liveMinUsers: 99, liveGapMin: 60 });
+  else await q("UPDATE sns_posts SET status = 'canceled', updated_at = $2 WHERE event_id = $1 AND status = 'draft' AND dedupe_key LIKE 'busy:%'", [eventId, now]);
+}
+/** 「長い列」などの投稿が来たら、15分ごとの定期実行を待たずに下書きを作る（app/api/goods・app/api/reports から）。作ったら true */
+export async function liveDraftNow(eventId: number): Promise<boolean> {
+  const h = hourJST(), today = todayJST();
+  if (h < 8 || h >= 23) return false;
+  const e = (await q<Ev>(`${EV_SELECT} AND e.status = 'scheduled' AND ${notStopped('$1')} AND e.start_date <= $1 AND e.end_date >= $1 AND e.id = $2`, [today, eventId]))[0];
+  const d = e && await liveDraft(e, { liveMinUsers: 99, liveGapMin: 60 });
+  return !!d && (await saveDrafts([d])) > 0;
 }
 
 /**
@@ -377,7 +393,7 @@ export async function buildDrafts(opts: { liveMinUsers: number; liveGapMin: numb
   const dayStart = Date.parse(`${today}T00:00:00+09:00`);
   // 大型イベント（交通規制・特別・名簿で「大」）の下書きは数えない＝上限なく作る（運営者の判断・2026-12：大型イベントが重なる日は全部知らせる）
   const made = await q<{ kind: string }>(`SELECT p.kind FROM sns_posts p JOIN events e ON e.id = p.event_id WHERE p.created_at >= $1 AND p.kind IN ('pre', 'today', 'live')
-    AND p.snapshot <> '${FEST_MARK}' AND p.dedupe_key NOT LIKE 'manual:%' AND NOT (${BIG_EVENT_SQL} OR e.police = 1)`, [dayStart]); // フェスの呼びかけも数えない
+    AND p.snapshot <> '${FEST_MARK}' AND p.dedupe_key NOT LIKE 'manual:%' AND p.dedupe_key NOT LIKE 'busy:%' AND NOT (${BIG_EVENT_SQL} OR e.police = 1)`, [dayStart]); // フェスの呼びかけも数えない
   const push = isPushDay(today);
   const limit = draftsFor(today);
   let left = push ? 8 : limit - made.length; // 大晦日・元日は、案内とは別に現地の投稿を1回8件まで
@@ -393,25 +409,15 @@ export async function buildDrafts(opts: { liveMinUsers: number; liveGapMin: numb
 
   // 現地の投稿（開催中・直近の投稿が複数人から・前回から一定時間あいている）＝いちばん優先
   if (h >= 8 && h < 23) {
-    const since = Date.now() - FRESH_MIN * 60_000;
     const ongoing = await q<Ev>(`${EV_SELECT} AND e.status = 'scheduled' AND ${notStopped('$1')} AND e.start_date <= $1 AND e.end_date >= $1`, [today]);
     const strongIds = new Set((await scoreEvents(ongoing)).filter((x) => x.strong).map((x) => x.e.id));
     for (const e of ongoing) {
       const strong = strongIds.has(e.id);
-      if (left <= 0 && !strong) continue;
-      const reps = await q<Rep>(`SELECT r.spot_id, s.name AS spot_name, r.value, r.label, r.level, r.created_at, r.client_id, r.sex FROM reports r JOIN spots s ON s.id = r.spot_id
-        WHERE s.source <> 'venue_off' AND r.event_id = $1 AND r.hidden = 0 AND r.created_at >= $2 ${GOODS_REPS} ORDER BY created_at DESC`, [e.id, since]);
-      if (new Set(reps.map((r) => r.client_id)).size < opts.liveMinUsers) continue; // 1人だけの投稿では発信しない
-      const last = (await q<{ created_at: number; snapshot: string }>(`SELECT created_at, snapshot FROM sns_posts WHERE event_id = $1 AND kind = 'live'
-        AND status IN ('draft', 'posted') ORDER BY created_at DESC LIMIT 1`, [e.id]))[0];
-      if (last && Date.now() - last.created_at < opts.liveGapMin * 60_000) continue;
-      const l = liveText(e, reps);
-      if (!l) continue;
-      if (last && (JSON.parse(last.snapshot || '{}') as { content?: string }).content === l.content) continue; // 前回と同じ状況なら出さない
-      const hash = crypto.createHash('sha1').update(l.content).digest('hex').slice(0, 12);
-      out.push({ event_id: e.id, kind: 'live', text: l.text, dedupe_key: `live:${e.id}:${today}:${hash}`,
-        snapshot: JSON.stringify({ content: l.content, newest: l.newest, count: l.count }) });
-      if (!strong) left--;
+      const d = await liveDraft(e, opts);
+      if (!d) continue;
+      if (left <= 0 && !strong && !d.busy) continue;
+      out.push(d);
+      if (!strong && !d.busy) left--;
     }
   }
 
@@ -695,26 +701,9 @@ export async function saveDrafts(drafts: Draft[]) {
 export async function manualLiveText(eventId: number, hours = 2): Promise<{ text: string; count: number; newest: number; content: string; times: number[] } | null> {
   const e = (await q<Ev>(`${EV_SELECT} AND e.id = $1`, [eventId]))[0];
   if (!e) return null;
-  const reps = await q<Rep>(`SELECT r.spot_id, s.name AS spot_name, r.value, r.label, r.level, r.created_at, r.client_id, r.sex FROM reports r JOIN spots s ON s.id = r.spot_id
-    WHERE s.source <> 'venue_off' AND r.event_id = $1 AND r.hidden = 0 AND r.ip_hash <> 'seed' AND r.created_at >= $2 ${GOODS_REPS} ORDER BY created_at DESC`, [eventId, Date.now() - hours * 3600_000]);
-  if (!reps.length) return null;
-  const bySpot = groupReps(reps, e);
-  const items: Rep[] = [];
-  for (const list of bySpot.values()) {
-    const latest = list[0];
-    // 直近30分に違う答えが混ざっていれば出さない（誤った情報を広めないため）
-    const recent = list.filter((r) => Number(r.created_at) >= Number(latest.created_at) - FRESH_MIN * 60_000);
-    if (new Set(recent.map((r) => r.label)).size > 1) continue;
-    items.push(latest);
-  }
-  if (!items.length) return null;
-  items.sort((a, b) => Number(b.created_at) - Number(a.created_at));
-  const lines = [
-    `【${e.name}｜現地の投稿 ${clockTime(Number(items[0].created_at))}時点】`,
-    `参加者どうしの知らせ合い・${reps.length}件（公式発表ではありません）`,
-    ...items.map((r) => `・${r.spot_name}：${r.label}（${clockTime(Number(r.created_at))}）`),
-  ];
-  return { text: post(lines, link(e, 'x_manual_live'), tags(e, 'live')), count: reps.length, newest: Number(reps[0].created_at), content: items.map((r) => `${r.spot_id}${r.sex}:${r.label}`).join('|'), times: reps.map((r) => Number(r.created_at)) };
+  const now = Date.now(), reps = await repsOf(eventId, now - hours * 3600_000), x = nowOf(reps, e, now);
+  if (!x) return null;
+  return { text: liveText(e, x, 'x_manual_live', now), count: x.count, newest: Number(reps[0].created_at), content: x.content, times: reps.map((r) => Number(r.created_at)) };
 }
 
 /** 「今日の投稿」から X に出したあと、新しい投稿が何件たまったらもう一度「X で投稿する」を出すか（運営者の依頼 2026-12-31） */

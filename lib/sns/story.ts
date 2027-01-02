@@ -40,7 +40,7 @@ export function storyOf(e: StoryRow, today: string): Story | null {
     hall && home.length > 0 && ['🚶', home.some((s) => s.startsWith('q:st:')) ? '帰りの駅と出口の混雑' : '帰りの出口の混雑'],
   ].filter(Boolean) as [string, string][]).slice(0, 4);
   // 現地の投稿の下書き：文面の「・場所：様子（時刻）」をそのまま使う
-  const live = e.kind !== 'live' ? [] : e.text.split('\n').flatMap((l) => { const m = l.match(/^・(.+)：(.+)（(\d{1,2}:\d\d)）$/); return m ? [{ name: m[1], label: m[2], time: m[3] }] : []; }).slice(0, 4);
+  const live = e.kind !== 'live' ? [] : e.text.split('\n').flatMap((l, i, a) => { const h = l.match(/^いま、(.+?)[がは](.+?)(?:になっている|している|の|出ている)?ようです。$/), t = h && a[i + 1]?.match(/(\d{1,2}:\d\d)時点/); if (h && t) return [{ name: h[1], label: h[2].replace(/[「」]/g, ''), time: t[1] }]; const m = l.match(/^・(.+)：(.+)（(\d{1,2}:\d\d)）$/); return m ? [{ name: m[1], label: m[2], time: m[3] }] : []; }).slice(0, 4);
   if (!items.length && !live.length) return null;
   // 名前の最後の「（会場名）」は、下の場所の行にあるので外す
   const paren = e.name.match(/（([^）]+)）$/)?.[1], name = paren && e.venue_name.includes(paren) ? e.name.replace(/\s*（[^）]+）$/, '') : e.name;

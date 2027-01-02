@@ -1,4 +1,5 @@
 'use server';
+import { liveDraftUndo } from '@/lib/sns/compose';
 import { dropTipItem } from '@/lib/goodsTips';
 import { goodsItems, goodsShops, goodsItemsText } from '@/lib/goods';
 import { autoMap, autoMapPending } from '@/lib/automap';
@@ -214,9 +215,11 @@ export async function moderateReport(f: FormData) {
   await requireAdmin();
   const id = n(f, 'id');
   const op = s(f, 'op');
+  const ev = (await q<{ event_id: number }>('SELECT event_id FROM reports WHERE id = $1', [id]))[0]?.event_id;
   if (op === 'hide') await q('UPDATE reports SET hidden = 1 WHERE id = $1', [id]);
   if (op === 'show') await q('UPDATE reports SET hidden = 0 WHERE id = $1', [id]);
   if (op === 'delete') await q('DELETE FROM reports WHERE id = $1', [id]);
+  if (ev && (op === 'hide' || op === 'delete')) await liveDraftUndo(ev).catch(() => {}); // X の下書きに残さない
   if (op === 'resolve' || op === 'hide' || op === 'show') await q('UPDATE report_flags SET resolved = 1 WHERE report_id = $1', [id]);
   revalidatePath('/admin/reports');
 }
@@ -416,6 +419,7 @@ export async function hideGoodsReport(f: FormData) {
   await requireAdmin();
   const [r] = await q<{ event_id: number; item: string }>('UPDATE goods_reports SET hidden = 1 WHERE id = $1 RETURNING event_id, item', [n(f, 'id')]);
   if (r?.item) await dropTipItem(r.event_id, r.item, 2); // 来場者が書いた商品なら、商品の一覧からも消す
+  if (r) await liveDraftUndo(r.event_id).catch(() => {}); // X の下書きに残さない
   redirect('/admin/m/posts');
 }
 

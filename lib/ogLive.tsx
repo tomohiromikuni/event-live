@@ -2,6 +2,7 @@ import { Fragment } from 'react';
 import { addDays, fmtRange } from './dates';
 import { noShow } from './gateFirst';
 import { goodsName, hasGoods } from './goods';
+import { hallPage } from './hall';
 import { cutVenue } from './liveTags';
 import { queueFor } from './queues';
 import { themeFor } from './themes';
@@ -42,33 +43,36 @@ export function dayLabel(e: EventCard, day?: string | null): string {
   return on(d) ? '本日開催！' : on(addDays(d, 1)) ? '明日開催！' : '';
 }
 
-export function ogLive(e: EventCard, postDay?: string | null) {
-  const cut = cutVenue(goodsName(e)), { lines, size } = nameLines(cut.length >= 2 ? cut : e.name);
+/** now＝来場者の投稿（「グッズが長い列！500人以上」「15:20の投稿」・v33.8）。あれば下の帯と右上の札に出す */
+export function ogLive(e: EventCard, postDay?: string | null, now?: { text: string; at: string; color: string } | null) {
+  const live = e.genre_slug !== 'sports' && hallPage(e); // 初詣・試合などは、ライブの絵を使わず、名前もそのまま
+  const cut = live ? cutVenue(goodsName(e)) : e.name.replace(/（[^）]*）$/, '').trim(), { lines, size } = nameLines(cut.length >= 2 ? cut : e.name);
   const day = fmtRange(e.start_date, e.end_date).replace(/20\d\d年\s*/g, '');
   const venue = (e.venue_name ?? '').replace(/（[^）]*）|\([^)]*\)/g, '').replace(/^大和ハウス /, '').trim() || `${e.prefecture}${e.city}`;
   const stop = e.status === 'canceled' ? '開催中止' : e.status === 'postponed' ? '開催延期' : '';
-  const band = stop || `${[hasGoods(e) && 'グッズ', (queueFor(e) === 'gate' || !hasGoods(e)) && '入場'].filter(Boolean).join('・')}、今どれくらい並んでる？`, label = dayLabel(e, postDay);
+  const band = stop || now?.text || `${[hasGoods(e) && 'グッズ', (queueFor(e) === 'gate' || !hasGoods(e)) && '入場'].filter(Boolean).join('・')}、今どれくらい並んでる？`, label = !stop && now ? now.at : dayLabel(e, postDay);
   const info = `${day}  ${venue}`, infoSize = Math.min(50, Math.floor(1020 / wide(info)));
-  return { text: lines.join('') + info + band + label + 'イベナウ！非公式', bg: `/themes/og-${themeFor(e)?.key ?? 'live'}.jpg`, render: (bg: string, mark: string) => (
+  const tall = !stop && !!now, bandSize = tall ? Math.min(74, Math.floor(1120 / wide(band))) : stop ? 54 : 50, key = themeFor(e)?.key ?? 'live';
+  return { text: lines.join('') + info + band + label + 'イベナウ！非公式', bg: live && /^live\d?$/.test(key) ? `/themes/og-${key}.jpg` : '', render: (bg: string, mark: string) => (
     <div style={{ width: 1200, height: 630, display: 'flex', position: 'relative', background: '#21134a', fontFamily: 'Rounded', fontWeight: 900, color: '#fff' }}>
       {bg && <img src={bg} width={1200} height={630} style={{ position: 'absolute', left: 0, top: 0 }} alt="" />}
       <div style={{ position: 'absolute', left: 48, top: 34, display: 'flex', alignItems: 'center', gap: 14, fontSize: 36 }}>
         <img src={mark} width={64} height={60} alt="" />イベナウ！
         <div style={{ display: 'flex', fontSize: 22, border: '3px solid #fff', borderRadius: 99, padding: '2px 16px' }}>非公式</div>
       </div>
-      {label && <div style={{ position: 'absolute', right: 40, top: 24, display: 'flex', alignItems: 'center', height: 88, background: PINK, border: '5px solid #fff', borderRadius: 99, padding: '0 36px', fontSize: 52 }}>{label}</div>}
+      {label && <div style={{ position: 'absolute', right: 40, top: 24, display: 'flex', alignItems: 'center', height: 88, background: tall ? '#fff' : PINK, color: tall ? INK : '#fff', border: `5px solid ${tall ? INK : '#fff'}`, borderRadius: 99, padding: '0 36px', fontSize: 52 }}>{label}</div>}
       {/* ふちどり：太い線の文字を下に、ふつうの文字を上に重ねる */}
       {[true, false].map((edge) => (
-        <div key={String(edge)} style={{ position: 'absolute', left: 0, top: 112, width: 1200, height: 262, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', fontSize: size, lineHeight: 1.16, color: edge ? INK : '#fff', ...(edge ? { WebkitTextStroke: `18px ${INK}` } : {}) }}>
+        <div key={String(edge)} style={{ position: 'absolute', left: 0, top: tall ? 108 : 112, width: 1200, height: tall ? 244 : 262, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', fontSize: size, lineHeight: 1.16, color: edge ? INK : '#fff', ...(edge ? { WebkitTextStroke: `18px ${INK}` } : {}) }}>
           {lines.map((l, i) => <Fragment key={i}><div style={{ display: 'flex', whiteSpace: 'nowrap' }}>{l}</div></Fragment>)}
         </div>
       ))}
-      <div style={{ position: 'absolute', left: 0, top: 392, width: 1200, display: 'flex', justifyContent: 'center' }}>
+      <div style={{ position: 'absolute', left: 0, top: tall ? 366 : 392, width: 1200, display: 'flex', justifyContent: 'center' }}>
         <div style={{ display: 'flex', alignItems: 'center', height: 90, background: YELLOW, color: INK, border: `5px solid ${INK}`, borderRadius: 22, padding: '0 34px', fontSize: infoSize, gap: 30 }}>
           <div style={{ display: 'flex', whiteSpace: 'nowrap' }}>{day}</div><div style={{ display: 'flex', whiteSpace: 'nowrap' }}>{venue}</div>
         </div>
       </div>
-      <div style={{ position: 'absolute', left: 0, bottom: 0, width: 1200, height: 96, display: 'flex', alignItems: 'center', justifyContent: 'center', background: stop ? INK : PINK, borderTop: `5px solid ${INK}`, fontSize: stop ? 54 : 50 }}>{band}</div>
+      <div style={{ position: 'absolute', left: 0, bottom: 0, width: 1200, height: tall ? 148 : 96, display: 'flex', alignItems: 'center', justifyContent: 'center', background: stop ? INK : tall ? now!.color : PINK, borderTop: `5px solid ${INK}`, fontSize: bandSize }}>{band}</div>
     </div>
   ) };
 }

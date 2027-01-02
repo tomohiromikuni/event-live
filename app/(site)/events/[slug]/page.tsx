@@ -3,8 +3,9 @@ import { EventView, eventMetadata } from './view';
 
 export const dynamic = 'force-dynamic';
 
-export async function generateMetadata({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ d?: string }> }): Promise<Metadata> {
-  return eventMetadata((await params).slug, 'ja', (await searchParams).d);
+export async function generateMetadata({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ d?: string; n?: string }> }): Promise<Metadata> {
+  const { d, n } = await searchParams;
+  return eventMetadata((await params).slug, 'ja', d, n);
 }
 
 export default async function EventPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ ref?: string }> }) {

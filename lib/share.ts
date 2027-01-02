@@ -31,6 +31,9 @@ export function composePost(lines: string[], url: string, tags: string[], limit 
   return text + tail;
 }
 
+/** リンクに付ける時刻（分・36進）：X は URL ごとに画像を覚えるので、状況が変わるたびに別のURLにし、サムネにその時刻の状況を出す（lib/sns/now.ts） */
+export const nowTok = (ms: number) => Math.ceil(ms / 60_000).toString(36);
+
 /** 共有リンク（どこから来たか分かるように ref を付ける） */
 export function shareUrl(base: string, path: string, ref: string) {
   return `${base}${path}${path.includes('?') ? '&' : '?'}ref=${encodeURIComponent(ref)}${ref === 'x' || ref === 'line' ? `&d=${todayJST().slice(5).replace('-', '')}` : ''}`; // d＝共有した日。X・LINE が覚えている前の日の画像を使わせない・画像に「明日開催！」「本日開催！」を出す（lib/ogLive.tsx）

@@ -3,7 +3,7 @@ import { q } from '../db';
 import { getSetting, setSetting } from '../collect/run';
 import { SITE_NAME, siteUrl } from '../site';
 import { todayJST } from '../dates';
-import { isPushDay } from './compose';
+import { isPushDay, liveDraftNow, liveDraftUndo } from './compose';
 
 /**
  * X の投稿待ちの下書きを、1日2回メールで知らせる（0円のまま手間を減らす：X API の自動投稿は有料のため）。
@@ -56,9 +56,14 @@ export async function notifyLiveDrafts(): Promise<string> {
     body: JSON.stringify({
       from: process.env.CONTACT_FROM || `${SITE_NAME} <onboarding@resend.dev>`, to: [to],
       subject: `【${SITE_NAME}】🔥 現地の投稿あり：${drafts[0].name}${drafts.length > 1 ? ` ほか${drafts.length - 1}件` : ''}（1時間以内に X へ）`,
-      text: `来場者の投稿がそろいました。1時間で下書きが消えるので、早めに X へどうぞ（料金はかかりません）。\n\n${body}\n\nスマホの管理ページ：${siteUrl()}/admin/m`,
+      text: `来場者の投稿が届きました。1時間で下書きが消えるので、早めに X へどうぞ（料金はかかりません）。\n\n${body}\n\nスマホの管理ページ：${siteUrl()}/admin/m`,
     }),
     signal: AbortSignal.timeout(15000),
   }).catch(() => null);
   return res?.ok ? `現地の投稿を${drafts.length}件メールで知らせました` : '現地の投稿のメールに失敗';
+}
+
+/** 「長い列」・満車・売り切れの投稿が来た直後（運営者の依頼 2027-01-02・v33.8）：X の下書きをすぐ作り、できたらメールで知らせる。失敗しても来場者の投稿には影響しない */
+export async function liveAlert(eventId: number, undo = false): Promise<void> {
+  try { if (undo) await liveDraftUndo(eventId); else if (await liveDraftNow(eventId)) await notifyLiveDrafts(); } catch (e) { console.error('liveAlert', e instanceof Error ? e.message : e); }
 }

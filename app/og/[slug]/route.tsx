@@ -1,6 +1,7 @@
 import { ImageResponse } from 'next/og';
 import { getEventBySlug, latestSpotStatuses, redirectedSlug } from '@/lib/queries';
-import { levelColor, relTime } from '@/lib/freshness';
+import { clockTime, levelColor, relTime } from '@/lib/freshness';
+import { nowAt, nowShort } from '@/lib/sns/now';
 import { fmtRange } from '@/lib/dates';
 import { iconSvg } from '@/lib/icons';
 import { UNOFFICIAL } from '@/lib/site';
@@ -49,14 +50,16 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
   if (!e || !e.published) return Response.redirect(fallback, 302);
 
   // ライブ・公演は、出演者の名前を大きく入れた絵（案A・v33.4）。試合・祭りなどは今までの形
-  if (e.genre_slug !== 'sports' && hallPage(e) && !e.is_sample) {
-    const o = ogLive(e, new URL(req.url).searchParams.get('day')), [font, bg] = await Promise.all([
+  // n＝X に「いま長い列になっているようです」と出したときのリンク：どのイベントも、その時刻の来場者の投稿を大きく（v33.8・実際の投稿が無ければふだんの画像）
+  const sp = new URL(req.url).searchParams, top = e.status === 'scheduled' ? await nowAt(e, sp.get('n')).catch(() => null) : null;
+  if (top || (e.genre_slug !== 'sports' && hallPage(e) && !e.is_sample)) {
+    const o = ogLive(e, sp.get('day'), top && { text: nowShort(top), at: `${clockTime(top.created_at)}の投稿`, color: levelColor(top.value === 'soldout' ? 3 : top.level) }), [font, bg] = await Promise.all([
       loadFont(o.text, 900),
-      fetch(new URL(o.bg, req.url)).then(async (r) => (r.ok ? `data:image/jpeg;base64,${Buffer.from(await r.arrayBuffer()).toString('base64')}` : '')).catch(() => ''),
+      !o.bg ? '' : fetch(new URL(o.bg, req.url)).then(async (r) => (r.ok ? `data:image/jpeg;base64,${Buffer.from(await r.arrayBuffer()).toString('base64')}` : '')).catch(() => ''),
     ]);
     if (!font) return Response.redirect(fallback, 302);
     return new ImageResponse(o.render(bg, svgData(MARK)), { width: 1200, height: 630, fonts: [{ name: 'Rounded', data: font, weight: 900, style: 'normal' }],
-      headers: { 'Cache-Control': 'public, max-age=600, s-maxage=3600, stale-while-revalidate=86400' } });
+      headers: { 'Cache-Control': top || sp.get('n') ? 'public, max-age=60, s-maxage=60' : 'public, max-age=600, s-maxage=3600, stale-while-revalidate=86400' } });
   }
 
   const name = e.name;
