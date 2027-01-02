@@ -7,6 +7,7 @@ import { iconSvg } from '@/lib/icons';
 import { UNOFFICIAL } from '@/lib/site';
 import { hallPage } from '@/lib/hall';
 import { ogLive } from '@/lib/ogLive';
+import { ogJpeg, toJpeg } from '@/lib/ogImage';
 
 /**
  * イベントごとの SNS 共有画像（1200×630）。
@@ -25,19 +26,37 @@ const BUBBLE = 'M22 8h66a16 16 0 0 1 16 16v38a16 16 0 0 1-16 16H48L26 96V78h-4A1
 
 const MARK = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 110 104"><path d="${BUBBLE}" fill="${INK}" transform="translate(5 5)"/><path d="${BUBBLE}" fill="${YELLOW}" stroke="${INK}" stroke-width="6" stroke-linejoin="round"/><circle cx="40" cy="43" r="11" fill="${PINK}" stroke="${INK}" stroke-width="5"/><path d="M62 30a18 18 0 0 1 0 26M76 22a30 30 0 0 1 0 42" fill="none" stroke="${INK}" stroke-width="6" stroke-linecap="round"/></svg>`;
 
-async function loadFont(text: string, weight: number): Promise<ArrayBuffer | null> {
-  try {
-    const css = await (await fetch(
-      `https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@${weight}&text=${encodeURIComponent(text)}`,
-    )).text();
-    const url = css.match(/src: url\((.+?)\) format\('(?:opentype|truetype)'\)/)?.[1];
-    if (!url) return null;
-    const res = await fetch(url);
-    return res.ok ? await res.arrayBuffer() : null;
-  } catch {
-    return null;
+async function loadFont(text: string, weight: number): Promise<ArrayBuffer> {
+  const chars = [...new Set(text)].sort().join('');
+  for (let i = 0; ; i++) {
+    try {
+      const css = await (await fetch(
+        `https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@${weight}&text=${encodeURIComponent(chars)}`, { signal: AbortSignal.timeout(4000) },
+      )).text();
+      const url = css.match(/src: url\((.+?)\) format\('(?:opentype|truetype)'\)/)?.[1];
+      const res = url ? await fetch(url, { signal: AbortSignal.timeout(4000) }) : null;
+      if (!res?.ok) throw new Error('font');
+      return await res.arrayBuffer();
+    } catch (e) {
+      if (i) throw e; // 2回だめなら共通の画像にする（覚えない）
+    }
   }
 }
+
+/** 背景の絵は、一度読んだら覚えておく */
+const BG = new Map<string, Buffer>();
+async function loadBg(path: string, base: string): Promise<Buffer | null> {
+  if (!path) return null;
+  const had = BG.get(path);
+  if (had) return had;
+  const r = await fetch(new URL(path, base), { signal: AbortSignal.timeout(4000) });
+  if (!r.ok) throw new Error('bg');
+  const b = Buffer.from(await r.arrayBuffer());
+  BG.set(path, b);
+  return b;
+}
+
+const jpeg = (b: Buffer, cache: string) => new Response(new Uint8Array(b), { headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': cache } });
 
 function svgData(svg: string) {
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
@@ -53,13 +72,17 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
   // n＝X に「いま長い列になっているようです」と出したときのリンク：どのイベントも、その時刻の来場者の投稿を大きく（v33.8・実際の投稿が無ければふだんの画像）
   const sp = new URL(req.url).searchParams, top = e.status === 'scheduled' ? await nowAt(e, sp.get('n')).catch(() => null) : null;
   if (top || (e.genre_slug !== 'sports' && hallPage(e) && !e.is_sample)) {
-    const o = ogLive(e, sp.get('day'), top && { text: nowShort(top), at: `${clockTime(top.created_at)}の投稿`, color: levelColor(top.value === 'soldout' ? 3 : top.level) }), [font, bg] = await Promise.all([
-      loadFont(o.text, 900),
-      !o.bg ? '' : fetch(new URL(o.bg, req.url)).then(async (r) => (r.ok ? `data:image/jpeg;base64,${Buffer.from(await r.arrayBuffer()).toString('base64')}` : '')).catch(() => ''),
-    ]);
-    if (!font) return Response.redirect(fallback, 302);
-    return new ImageResponse(o.render(bg, svgData(MARK)), { width: 1200, height: 630, fonts: [{ name: 'Rounded', data: font, weight: 900, style: 'normal' }],
-      headers: { 'Cache-Control': top || sp.get('n') ? 'public, max-age=60, s-maxage=60' : 'public, max-age=600, s-maxage=3600, stale-while-revalidate=86400' } });
+    const o = ogLive(e, sp.get('day'), top && { text: nowShort(top), at: `${clockTime(top.created_at)}の投稿`, color: levelColor(top.value === 'soldout' ? 3 : top.level) });
+    try {
+      const img = await ogJpeg(['live', o.key], async () => {
+        const [font, bg] = await Promise.all([loadFont(o.text, 900), loadBg(o.bg, req.url)]);
+        const png = new ImageResponse(o.render(!!bg, svgData(MARK)), { width: 1200, height: 630, fonts: [{ name: 'Rounded', data: font, weight: 900, style: 'normal' }] });
+        return toJpeg(await png.arrayBuffer(), bg);
+      });
+      return jpeg(img, top || sp.get('n') ? 'public, max-age=60, s-maxage=60' : 'public, max-age=600, s-maxage=3600, stale-while-revalidate=86400');
+    } catch {
+      return Response.redirect(fallback, 302);
+    }
   }
 
   const name = e.name;
@@ -79,11 +102,12 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
   }));
   const liveHead = '現地の投稿・いまの状況';
 
+  try {
+  const img = await ogJpeg(['event', name, date, place, status, e.genre_slug, e.genre_name, e.genre_color, e.is_sample, live], async () => {
   const [bold, regular] = await Promise.all([
     loadFont(name + status + e.genre_name + brand + cta, 900),
     loadFont(date + place + note + '日時場所' + liveHead + live.map((l) => l.icon + l.spot + l.label + l.ago).join(''), 700),
   ]);
-  if (!bold || !regular) return Response.redirect(fallback, 302);
 
   // 1行あたり約 990px。名前の長さで文字サイズを決め、最大2行に収める
   const nameSize = live.length ? (name.length <= 14 ? 62 : name.length <= 18 ? 52 : name.length <= 50 ? 37 : 32) : name.length <= 14 ? 70 : name.length <= 17 ? 58 : name.length <= 34 ? 50 : 42;
@@ -95,7 +119,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
     <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 26, fontWeight: 900, color, background: bg, padding: '6px 18px', borderRadius: 14, border: `4px solid ${INK}` }}>{text}</div>
   );
 
-  return new ImageResponse(
+  const png = new ImageResponse(
     (
       <div style={{ width: 1200, height: 630, display: 'flex', flexDirection: 'column', background: CREAM, padding: '40px 56px', fontFamily: 'Rounded', color: INK, position: 'relative' }}>
         {/* 飾り */}
@@ -154,7 +178,12 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
         { name: 'Rounded', data: bold, weight: 900, style: 'normal' },
         { name: 'Rounded', data: regular, weight: 700, style: 'normal' },
       ],
-      headers: { 'Cache-Control': live.length ? 'public, max-age=300, s-maxage=600' : 'public, max-age=600, s-maxage=3600, stale-while-revalidate=86400' },
     },
   );
+  return toJpeg(await png.arrayBuffer());
+  });
+  return jpeg(img, live.length ? 'public, max-age=300, s-maxage=600' : 'public, max-age=600, s-maxage=3600, stale-while-revalidate=86400');
+  } catch {
+    return Response.redirect(fallback, 302);
+  }
 }

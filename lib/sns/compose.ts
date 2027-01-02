@@ -54,7 +54,7 @@ function tags(e: Ev, ctx: 'tomorrow' | 'today' | 'live' | 'default') {
   return [OFFICIAL_TAG, ...(nameTag ? [nameTag] : []), ...rest].filter((t, i, a) => a.indexOf(t) === i).slice(0, 3);
 }
 // d＝月日：X は同じURLの画像を何日も覚えたままにする（前の会場の写真＝野球が出た）ので、日ごとにURLを変えて読み直してもらう（2026-12-31）
-const link = (e: Ev, ref: string) => `${siteUrl()}/events/${e.slug}?ref=${ref}&d=${todayJST().slice(5).replace('-', '')}`;
+const link = (e: Ev, ref: string) => `${siteUrl()}/events/${e.slug}?ref=${ref}&d=${todayJST().slice(5).replace('-', '')}&c=2`; // c＝X が「画像なし」と覚えたリンク（v33.9 まで）を使わせない（v34.0）
 /** 下書きの長さの上限（X の無料アカウントの上限は 280。全角2・URL 23 で数える） */
 export const DRAFT_LIMIT = 278;
 const post = (lines: string[], url: string, t: string[]) => composePost(lines, url, t, 240);
@@ -660,7 +660,7 @@ export async function rankDrafts(nowMs = Date.now()): Promise<Map<number, { scor
 }
 
 /** 文の書き方を変えたら上げる：まだ出していない今日の案内の下書きを、新しい文に1回だけ書きかえる */
-const WORD_VER = '11';
+const WORD_VER = '12';
 export async function rewordDrafts(): Promise<number> {
   const { getSetting, setSetting } = await import('../collect/run');
   if ((await getSetting('x_word_ver', '')) === WORD_VER) return 0;

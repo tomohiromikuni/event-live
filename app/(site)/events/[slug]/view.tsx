@@ -135,7 +135,7 @@ export async function eventMetadata(slug: string, lang: Lang, d?: string | strin
   const fresh = (latest[e.id]?.length ?? 0) > 0;
   // ライブ・公演はいつも名前入りの絵（v33.4・v は前の絵の使い回しを避けるため。X・LINE に貼るリンクの &d=月日 が今日なら「明日開催！」「本日開催！」の札を付ける＝v33.6）
   const now = typeof n === 'string' && /^[0-9a-z]{5,7}$/.test(n) ? `&n=${n}` : ''; // X に現地の状況を出したときのリンク：その時刻の投稿入りの画像（v33.8）
-  const ogImg = now && !(e.genre_slug !== 'sports' && hallPage(e)) ? { url: `/og/${e.slug}?v=b${now}`, width: 1200, height: 630, alt: title } : e.genre_slug !== 'sports' && hallPage(e) ? { url: `/og/${e.slug}?v=b${d === todayJST().slice(5).replace('-', '') ? `&day=${d}` : ''}${now}`, width: 1200, height: 630, alt: title } : fresh ? { url: `/og/${e.slug}?t=${Math.floor(Date.now() / 600_000)}`, width: 1200, height: 630, alt: title } : e.image_url;
+  const ogImg = now && !(e.genre_slug !== 'sports' && hallPage(e)) ? { url: `/og/${e.slug}?v=c${now}`, width: 1200, height: 630, alt: title } : e.genre_slug !== 'sports' && hallPage(e) ? { url: `/og/${e.slug}?v=c${d === todayJST().slice(5).replace('-', '') ? `&day=${d}` : ''}${now}`, width: 1200, height: 630, alt: title } : fresh ? { url: `/og/${e.slug}?t=${Math.floor(Date.now() / 600_000)}`, width: 1200, height: 630, alt: title } : e.image_url;
   return {
     title, description,
     alternates: { canonical: `/events/${e.slug}`, languages },

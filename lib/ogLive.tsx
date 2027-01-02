@@ -53,9 +53,9 @@ export function ogLive(e: EventCard, postDay?: string | null, now?: { text: stri
   const band = stop || now?.text || `${[hasGoods(e) && 'グッズ', (queueFor(e) === 'gate' || !hasGoods(e)) && '入場'].filter(Boolean).join('・')}、今どれくらい並んでる？`, label = !stop && now ? now.at : dayLabel(e, postDay);
   const info = `${day}  ${venue}`, infoSize = Math.min(50, Math.floor(1020 / wide(info)));
   const tall = !stop && !!now, bandSize = tall ? Math.min(74, Math.floor(1120 / wide(band))) : stop ? 54 : 50, key = themeFor(e)?.key ?? 'live';
-  return { text: lines.join('') + info + band + label + 'イベナウ！非公式', bg: live && /^live\d?$/.test(key) ? `/themes/og-${key}.jpg` : '', render: (bg: string, mark: string) => (
-    <div style={{ width: 1200, height: 630, display: 'flex', position: 'relative', background: '#21134a', fontFamily: 'Rounded', fontWeight: 900, color: '#fff' }}>
-      {bg && <img src={bg} width={1200} height={630} style={{ position: 'absolute', left: 0, top: 0 }} alt="" />}
+  const bgPath = live && /^live\d?$/.test(key) ? `/themes/og-${key}.jpg` : '';
+  return { key: [lines, size, day, venue, band, label, stop, tall, now?.color ?? '', bgPath], text: lines.join('') + info + band + label + 'イベナウ！非公式', bg: bgPath, /* photo＝背景の絵はあとで重ねる（lib/ogImage.ts の toJpeg）ので、地は透明に */ render: (photo: boolean, mark: string) => (
+    <div style={{ width: 1200, height: 630, display: 'flex', position: 'relative', background: photo ? 'transparent' : '#21134a', fontFamily: 'Rounded', fontWeight: 900, color: '#fff' }}>
       <div style={{ position: 'absolute', left: 48, top: 34, display: 'flex', alignItems: 'center', gap: 14, fontSize: 36 }}>
         <img src={mark} width={64} height={60} alt="" />イベナウ！
         <div style={{ display: 'flex', fontSize: 22, border: '3px solid #fff', borderRadius: 99, padding: '2px 16px' }}>非公式</div>

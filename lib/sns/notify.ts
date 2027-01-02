@@ -3,6 +3,7 @@ import { q } from '../db';
 import { getSetting, setSetting } from '../collect/run';
 import { SITE_NAME, siteUrl } from '../site';
 import { todayJST } from '../dates';
+import { warmDrafts } from '../ogImage';
 import { isPushDay, liveDraftNow, liveDraftUndo } from './compose';
 
 /**
@@ -65,5 +66,5 @@ export async function notifyLiveDrafts(): Promise<string> {
 
 /** 「長い列」・満車・売り切れの投稿が来た直後（運営者の依頼 2027-01-02・v33.8）：X の下書きをすぐ作り、できたらメールで知らせる。失敗しても来場者の投稿には影響しない */
 export async function liveAlert(eventId: number, undo = false): Promise<void> {
-  try { if (undo) await liveDraftUndo(eventId); else if (await liveDraftNow(eventId)) await notifyLiveDrafts(); } catch (e) { console.error('liveAlert', e instanceof Error ? e.message : e); }
+  try { if (undo) await liveDraftUndo(eventId); else if (await liveDraftNow(eventId)) { await notifyLiveDrafts(); await warmDrafts(); } } catch (e) { console.error('liveAlert', e instanceof Error ? e.message : e); }
 }

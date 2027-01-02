@@ -22,6 +22,7 @@ import { liveCalendarStep } from '@/lib/collect/liveCalendar';
 import { fanCalendarStep } from '@/lib/collect/fanCalendar';
 import { arenaCalendarStep } from '@/lib/collect/arenaCalendar';
 import { goodsFindStep } from '@/lib/collect/goodsFind';
+import { warmDrafts } from '@/lib/ogImage';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -102,8 +103,10 @@ export async function POST(req: Request) {
   if (tickRests()) return NextResponse.json({ ok: true, job: null, skipped: 'rest' }); // 夜中の半分の回はデータベースを起こさない
   const out: Record<string, unknown> = {};
   try { out.sns = await runSnsCron(); } catch (e) { out.sns = { error: e instanceof Error ? e.message : String(e) }; }
+  const warm = warmDrafts().catch(() => 0); // X のサムネを先に作っておく（v34.0）
   try { const m = await notifySnsDrafts(); if (m) out.snsMail = m; } catch { /* 知らせは無くてもよい */ }
   try { const m = await notifyLiveDrafts(); if (m) out.snsLive = m; } catch { /* 知らせは無くてもよい */ }
+  out.ogWarm = await warm;
   const started = Date.now();
   // 夜中（日本時間0〜6時）は重い処理を30分に1回だけ（運営者の判断 2026-12：Vercel の使用量を抑えるため。
   // 夜は検索も投稿も少なく、収集・地図づくりは朝にまとめて進めても間に合う）。X の下書きと知らせは毎回動かす
