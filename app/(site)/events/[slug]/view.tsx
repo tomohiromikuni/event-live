@@ -487,7 +487,9 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
         {hall && shareCard && <details className="mc-row"><summary><span className="mc-ic" style={{ background: '#e8eefe' }} aria-hidden><Ico n="share" /></span><span className="mc-tx"><h2>みんなに伝える</h2></span><span className="mc-go" aria-hidden data-open="開く ▾" data-close="閉じる ▴" /></summary><div className="mc-body mc-share">{shareCard}</div></details>}
         {hall && wantCard}
   </>);
-  const moreCard = hall && !isEn ? <><p className="mc-hd">会場の情報</p><div className="more-card">{infoRows}</div><p className="mc-hd">そのほか</p><div className="more-card">{otherRows}</div></> : <div className="more-card">{infoRows}{otherRows}</div>;
+  const split = hall && !isEn; // ライブ・試合は2枚に分ける。「会場の情報」は「くわしく」の上にいつも出す（運営者の依頼 2027-01-02）
+  const venueCard = split ? <><p className="mc-hd">会場の情報</p><div className="more-card">{infoRows}</div></> : null;
+  const moreCard = split ? <><p className="mc-hd">そのほか</p><div className="more-card">{otherRows}</div></> : <div className="more-card">{infoRows}{otherRows}</div>;
   return (
     <div className="container event-page">
       {e.published ? <ViewBeacon eventId={e.id} /> : null}
@@ -596,7 +598,7 @@ export async function EventView({ slug, searchParams, lang }: { slug: string; se
           // その日の開場（公演ごと）・グッズ販売の時刻は、公式の文に書かれているものだけ
           const at = (m: number) => Date.parse(`${homeDay}T00:00:00+09:00`) + m * 60_000, op = showTimes(raw!.time_text ?? '', homeDay).open.map(at), note = goodsOn ? (e.goods_note ?? '').trim() : '', sale = note ? showTimes(note, homeDay).start[0] : undefined;
           const times = { opens: !endShows.length ? op.slice(0, 1) : endShows.map((s, i) => op.filter((o) => o < s.start && o > (endShows[i - 1]?.start ?? 0)).pop() ?? 0), goods: sale === undefined ? 0 : at(sale), day: ongoing && !rest ? '' : md(homeDay), places: goodsPlaces };
-          return <LivePage info={phase} rest={rest ? `きょうは公演がありません。次は ${md(rest.next)} です` : undefined} word={genre.slug === 'sports' ? '試合' : '公演'} scale={share.scale} soldItems={goodsOn ? items : []} soldOk={goodsOn && !lineOnly} times={times} homeShops={homeCard ? homeShops(raw!).filter((s) => !isExit(s)) : []} foot={moreCard}
+          return <LivePage info={phase} rest={rest ? `きょうは公演がありません。次は ${md(rest.next)} です` : undefined} word={genre.slug === 'sports' ? '試合' : '公演'} scale={share.scale} soldItems={goodsOn ? items : []} soldOk={goodsOn && !lineOnly} times={times} homeShops={homeCard ? homeShops(raw!).filter((s) => !isExit(s)) : []} venue={venueCard} foot={moreCard}
             goodsMore={!!past || !!note || goodsShops(e.goods_shops).length > 0 || (!ongoing && items.length > 0) || [e.goods_src, e.goods_items_src].some((u) => /^https?:\/\/[^/]+\/./.test(u ?? '') && u !== e.official_url)}
             shops={goodsShops(e.goods_shops)} serverNow={nowMs} initial={goods ?? []} ends={{ eventId: e.id, event: e.name, shows: endShows, past: endPast, radar: genre.slug === 'sports' ? undefined : endLink(raw!.name, raw!.venue_name ?? '') }} items={{ home: homeCard || null, gate: gateCard || null, goods: goodsCard || null, live: main, bare: goodsOnly }} />;
         }

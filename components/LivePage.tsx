@@ -35,7 +35,7 @@ type State = { pill?: string; color?: string; old?: boolean; more?: string; at?:
  * 段階（入場前 → 公演中 → 帰り）は時刻で自動で変わる。開いたままの画面でも変えるが、押している途中・下のほうを読んでいるときは動かさず、画面の下に知らせを出す。
  * 投稿のボタンは各カードの中身（人数・お礼・共有）をそのまま使い、②の枠の中に出す（components/AskSlot.tsx）。部品は段階が変わっても作り直さない。
  */
-export default function LivePage({ info, rest, word, shops, soldItems, soldOk, scale, serverNow, initial, items, ends, times, homeShops  , goodsMore, foot }: { /** 帰りの駅・会場の出口（q:st:駅名・q:out） */ homeShops: string[]; /** グッズの「くわしく」に出すものがある（前回の売り切れ・公式のリンクなど） */ goodsMore: boolean; /** お知らせ・開催概要などの1行ずつのカード（「くわしく」の中） */ foot: ReactNode;
+export default function LivePage({ info, rest, word, shops, soldItems, soldOk, scale, serverNow, initial, items, ends, times, homeShops  , goodsMore, venue, foot }: { /** 「会場の情報」（お知らせ・ロッカー・売り場・見え方・開催概要）。「くわしく」の上にいつも出す */ venue: ReactNode; /** 帰りの駅・会場の出口（q:st:駅名・q:out） */ homeShops: string[]; /** グッズの「くわしく」に出すものがある（前回の売り切れ・公式のリンクなど） */ goodsMore: boolean; /** よくある質問などの1行ずつのカード（「くわしく」の中） */ foot: ReactNode;
   ends: { eventId: number; event: string; shows: Show[]; past: PastEnd | null; radar?: EndLink };
   /** 開場・グッズ販売の時刻など（components/DayTimes.tsx） */ times: { opens: number[]; goods: number; day: string; /** グッズ売り場の場所の名前 */ places: string[] };
   info: PhaseInfo; /** 期間の途中の、公演の無い日の一言 */ rest?: string; word: '公演' | '試合';
@@ -178,6 +178,7 @@ export default function LivePage({ info, rest, word, shops, soldItems, soldOk, s
       {startOn && show && <AskSlot to="start"><LiveAsk key={show.start} kind="start" eventId={ends.eventId} event={ends.event} word={word} start={show.start} late={(now - show.start) / 60_000} onPosted={add} /></AskSlot>}
       {canOpen && <AskSlot to="gate"><LiveAsk key={nextShow!.start} kind="open" eventId={ends.eventId} event={ends.event} word={word} onPosted={add} /></AskSlot>}
       <div hidden>{items.gate}</div>
+      {venue && <div className="lv-venue">{venue}</div>}
       {fold && <button type="button" className={`lv-deep${deep ? ' on' : ''}`} aria-expanded={deep} onClick={() => setDeep(!deep)}>くわしく<span aria-hidden>{deep ? '▴' : '▾'}</span></button>}
       {[...more, ...(['goods', 'end', 'live', 'home'] as Key[]).filter((k) => has(k) && !more.includes(k))].map(detail)}
       {items.bare && items.live}
